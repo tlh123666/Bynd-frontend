@@ -7,34 +7,100 @@ import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_dimensions.dart';
 import '../../../../design_system/tokens/app_typography.dart';
 import '../../domain/models/activity_type.dart';
+import '../../application/activity_location_controller.dart';
+import '../../../device/application/device_scope.dart';
+import '../widgets/activity_route_map.dart';
+import 'activity_live_session_page.dart';
 import '../../data/local_workout_store.dart';
 import '../localization/activity_type_localizations.dart';
+import '../localization/activity_gps_localizations.dart';
 import '../widgets/activity_selection_sheet.dart';
 import '../widgets/activity_preparation_controls.dart';
 import '../widgets/activity_preparation_heart_rate.dart';
 import '../widgets/activity_type_icon.dart';
 import '../widgets/strength_workout_sheet.dart';
 
-/// 活动准备页：演示数据明确标记，尚未接入真实会话。
+/// 活动准备页：共享运动配置，并按需启用定位预览。
 class ActivityPreparationPage extends StatefulWidget {
   const ActivityPreparationPage({
     required this.initialActivity,
     this.initialWorkout,
+    this.locationSource,
     super.key,
   });
 
   final ActivityType initialActivity;
   final LocalWorkoutPlan? initialWorkout;
+  final ActivityLocationSource? locationSource;
 
   @override
   State<ActivityPreparationPage> createState() =>
       _ActivityPreparationPageState();
 }
 
-class _ActivityPreparationPageState extends State<ActivityPreparationPage> {
+class _ActivityPreparationPageState extends State<ActivityPreparationPage>
+    with WidgetsBindingObserver {
   late ActivityType _activity = widget.initialActivity;
   late LocalWorkoutPlan? _workout = widget.initialWorkout?.copy();
   bool _routeRecordingEnabled = false;
+  late final _location = ActivityLocationController(
+    source: widget.locationSource,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_routeRecordingEnabled) return;
+    if (state == AppLifecycleState.resumed &&
+        _location.status == ActivityGpsStatus.off) {
+      _location.enable();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _location.disable();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _location.dispose();
+    super.dispose();
+  }
+
+  void _setRouteEnabled(bool enabled) {
+    setState(() => _routeRecordingEnabled = enabled);
+    if (enabled) {
+      _location.enable();
+    } else {
+      _location.disable();
+    }
+  }
+
+  Future<void> _startActivity() async {
+    final recordRoute = _activity.hasRouteToggle && _routeRecordingEnabled;
+    if (recordRoute && !_location.hasFreshPosition) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.activityGpsRequired)));
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ActivityLiveSessionPage(
+          location: _location,
+          recordRoute: recordRoute,
+          activityName: activityTypeLocalizedName(_activity, context.l10n),
+        ),
+      ),
+    );
+    if (mounted) _location.clearRecording();
+  }
 
   Future<void> _changeActivity() async {
     final selected = await ActivitySelectionSheet.show(
@@ -50,6 +116,8 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage> {
       workout = start.plan;
     }
 
+    await _location.disable();
+    if (!mounted) return;
     setState(() {
       _activity = selected;
       _workout = workout?.copy();
@@ -63,11 +131,18 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage> {
     final activityName = activityTypeLocalizedName(_activity, strings);
     // 没有实际地图时显示静态示例心率；路线预览开启时保留地图区域。
     final showHeartRate = !(_activity.hasRouteToggle && _routeRecordingEnabled);
+    final deviceController = DeviceScope.maybeOf(context);
+    final device = deviceController?.device;
+    final deviceLabel = device == null || !device.connected
+        ? strings.activityBandDisconnected
+        : '${strings.activityBandBattery}: ${device.batteryPercent == null ? '—' : '${device.batteryPercent}%'}${deviceController!.isDemo ? ' · ${strings.preparationDemoLabel}' : ''}';
     final hero = Column(
       children: [
         Expanded(
           child: showHeartRate
-              ? const ActivityPreparationHeartRate()
+              ? ActivityPreparationHeartRate(
+                  demo: deviceController?.isDemo == true,
+                )
               : const SizedBox(),
         ),
         Padding(
@@ -83,7 +158,7 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage> {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  strings.preparationBatteryExample,
+                  deviceLabel,
                   style: AppTypography.caption.copyWith(
                     color: AppColors.textMuted,
                     fontSize: 13,
@@ -95,105 +170,140 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage> {
         ),
       ],
     );
-    const controls = ActivityPreparationControls();
+    final controls = ActivityPreparationControls(onStart: _startActivity);
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF21303B), Color(0xFF151E24), Color(0xFF0F1519)],
-            stops: [0, .40, 1],
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              _PreparationHeader(
-                activityName: activityName,
-                activity: _activity,
-                onClose: () => Navigator.of(context).pop(),
-                onChangeActivity: _changeActivity,
+      body: Stack(
+        children: [
+          const Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFF21303B),
+                    Color(0xFF151E24),
+                    Color(0xFF0F1519),
+                  ],
+                  stops: [0, .40, 1],
+                ),
               ),
-              if (_workout != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 8,
-                  ),
-                  child: Column(
-                    children: [
-                      Text(_workout!.name, style: AppTypography.title),
-                      const SizedBox(height: 4),
-                      Text(
-                        strings.strengthExerciseCount(
-                          _workout!.exercises.length,
-                          _workout!.setCount,
-                        ),
-                        style: AppTypography.caption,
-                      ),
-                      Text(
-                        strings.workoutPlanPreview,
-                        style: AppTypography.caption.copyWith(
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
+            ),
+          ),
+          Positioned.fill(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              child: showHeartRate
+                  ? const SizedBox.expand(key: ValueKey('heart-background'))
+                  : ActivityRouteMap(
+                      key: const ValueKey('route-background'),
+                      location: _location,
+                    ),
+            ),
+          ),
+          SafeArea(
+            child: Column(
+              children: [
+                _PreparationHeader(
+                  activityName: activityName,
+                  activity: _activity,
+                  onClose: () => Navigator.of(context).pop(),
+                  onChangeActivity: _changeActivity,
                 ),
-              if (_activity.hasRouteToggle)
-                _RouteRecordingToggle(
-                  enabled: _routeRecordingEnabled,
-                  onChanged: (enabled) =>
-                      setState(() => _routeRecordingEnabled = enabled),
-                ),
-              Expanded(
-                child: AppPullToRefresh(
-                  successLabel: strings.preparationDemoRefreshed,
-                  // 当前只刷新明确标记的演示内容，不代表设备或天气已同步。
-                  onRefresh: () async {
-                    if (mounted) setState(() {});
-                  },
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      // 空间不足时整页可滚动；常规高度时面板固定贴底。
-                      if (constraints.maxHeight <
-                          520 * MediaQuery.textScalerOf(context).scale(1)) {
+                if (_workout != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 8,
+                    ),
+                    child: Column(
+                      children: [
+                        Text(_workout!.name, style: AppTypography.title),
+                        const SizedBox(height: 4),
+                        Text(
+                          strings.strengthExerciseCount(
+                            _workout!.exercises.length,
+                            _workout!.setCount,
+                          ),
+                          style: AppTypography.caption,
+                        ),
+                        Text(
+                          strings.workoutPlanPreview,
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (_activity.hasRouteToggle)
+                  _RouteRecordingToggle(
+                    location: _location,
+                    enabled: _routeRecordingEnabled,
+                    onChanged: _setRouteEnabled,
+                  ),
+                Expanded(
+                  child: AppPullToRefresh(
+                    successLabel: strings.preparationDemoRefreshed,
+                    // 当前只刷新明确标记的演示内容，不代表设备或天气已同步。
+                    onRefresh: () async {
+                      if (mounted) setState(() {});
+                    },
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        // 地图区域不截获指针，拖动、缩放由地图处理；面板独立响应手势。
+                        if (!showHeartRate) {
+                          return Column(
+                            children: [
+                              Expanded(child: IgnorePointer(child: hero)),
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxHeight: constraints.maxHeight * .75,
+                                ),
+                                child: SingleChildScrollView(child: controls),
+                              ),
+                            ],
+                          );
+                        }
+                        // 空间不足时整页可滚动；常规高度时面板固定贴底。
+                        if (constraints.maxHeight <
+                            520 * MediaQuery.textScalerOf(context).scale(1)) {
+                          return SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            child: Column(
+                              children: [
+                                SizedBox(
+                                  height: showHeartRate ? 300 : 200,
+                                  child: hero,
+                                ),
+                                controls,
+                              ],
+                            ),
+                          );
+                        }
+
                         return SingleChildScrollView(
                           physics: const AlwaysScrollableScrollPhysics(),
-                          child: Column(
-                            children: [
-                              SizedBox(
-                                height: showHeartRate ? 300 : 200,
-                                child: hero,
-                              ),
-                              controls,
-                            ],
+                          child: SizedBox(
+                            height: constraints.maxHeight,
+                            child: Column(
+                              children: [
+                                Expanded(child: hero),
+                                controls,
+                              ],
+                            ),
                           ),
                         );
-                      }
-
-                      return SingleChildScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        child: SizedBox(
-                          height: constraints.maxHeight,
-                          child: Column(
-                            children: [
-                              Expanded(child: hero),
-                              controls,
-                            ],
-                          ),
-                        ),
-                      );
-                    },
+                      },
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -269,7 +379,13 @@ class _PreparationHeader extends StatelessWidget {
 }
 
 class _RouteRecordingToggle extends StatelessWidget {
-  const _RouteRecordingToggle({required this.enabled, required this.onChanged});
+  const _RouteRecordingToggle({
+    required this.location,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final ActivityLocationController location;
 
   final bool enabled;
   final ValueChanged<bool> onChanged;
@@ -294,12 +410,26 @@ class _RouteRecordingToggle extends StatelessWidget {
                   color: AppColors.textSecondary,
                 ),
               ),
-              Text(
-                context.l10n.gpsUnavailable,
-                style: AppTypography.caption.copyWith(
-                  color: AppColors.textMuted,
+              if (enabled)
+                ListenableBuilder(
+                  listenable: location,
+                  builder: (context, _) {
+                    final s = context.l10n;
+                    final label = activityGpsLabel(s, location.status);
+                    final canRetry =
+                        location.status != ActivityGpsStatus.ready &&
+                        location.status != ActivityGpsStatus.locating;
+                    return InkWell(
+                      onTap: canRetry ? location.enable : null,
+                      child: Text(
+                        canRetry ? '$label · ${s.activityRetryGps}' : label,
+                        style: AppTypography.caption.copyWith(
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    );
+                  },
                 ),
-              ),
             ],
           ),
         ),

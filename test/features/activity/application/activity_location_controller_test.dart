@@ -1,0 +1,167 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:new_jcvital/features/activity/application/activity_location_controller.dart';
+
+class FakeLocationSource implements ActivityLocationSource {
+  bool enabled = true;
+  LocationPermission permission = LocationPermission.whileInUse;
+  Completer<bool>? serviceResult;
+  final stream = StreamController<Position>.broadcast(sync: true);
+  @override
+  Future<bool> serviceEnabled() =>
+      serviceResult?.future ?? Future.value(enabled);
+  @override
+  Future<LocationPermission> checkPermission() async => permission;
+  @override
+  Future<LocationPermission> requestPermission() async => permission;
+  @override
+  Stream<Position> positions() => stream.stream;
+}
+
+Position point(
+  double longitude,
+  int seconds, {
+  double accuracy = 5,
+  DateTime? timestamp,
+}) => Position(
+  latitude: 0,
+  longitude: longitude,
+  timestamp: timestamp ?? DateTime.utc(2026).add(Duration(seconds: seconds)),
+  accuracy: accuracy,
+  altitude: 0,
+  altitudeAccuracy: 0,
+  heading: 0,
+  headingAccuracy: 0,
+  speed: 0,
+  speedAccuracy: 0,
+);
+
+void main() {
+  test('关闭时取消异步权限请求，避免重新启动定位', () async {
+    final source = FakeLocationSource()..serviceResult = Completer<bool>();
+    final controller = ActivityLocationController(source: source);
+    final enabling = controller.enable();
+    await Future<void>.delayed(Duration.zero);
+    await controller.disable();
+    source.serviceResult!.complete(true);
+    await enabling;
+    expect(controller.status, ActivityGpsStatus.off);
+    expect(source.stream.hasListener, false);
+    controller.dispose();
+    await source.stream.close();
+  });
+
+  test('权限拒绝时不订阅位置', () async {
+    final source = FakeLocationSource()
+      ..permission = LocationPermission.deniedForever;
+    final controller = ActivityLocationController(source: source);
+    await controller.enable();
+    expect(controller.status, ActivityGpsStatus.deniedForever);
+    expect(source.stream.hasListener, false);
+    controller.dispose();
+    await source.stream.close();
+  });
+
+  test('只记录会话有效定位，暂停期间不累计距离，恢复后分段', () async {
+    final source = FakeLocationSource();
+    final controller = ActivityLocationController(
+      source: source,
+      now: () => DateTime.utc(2026).add(const Duration(seconds: 15)),
+      policy: const ActivityLocationPolicy(
+        maxAge: Duration(minutes: 1),
+        futureTolerance: Duration(minutes: 1),
+      ),
+    );
+    await controller.enable();
+    source.stream.add(point(0, 0));
+    expect(controller.status, ActivityGpsStatus.ready);
+    expect(controller.route, isEmpty);
+    controller.startRecording();
+    expect(controller.route.length, 1);
+    source.stream.add(point(0, 1));
+    source.stream.add(point(.0001, 11));
+    final distance = controller.distanceMeters;
+    expect(distance, greaterThan(10));
+    source.stream.add(point(.2, 12));
+    source.stream.add(point(.0002, 13, accuracy: 200));
+    expect(controller.distanceMeters, distance);
+    controller.pauseRecording();
+    source.stream.add(point(.01, 20));
+    controller.resumeRecording();
+    source.stream.add(point(.02, 30));
+    expect(controller.distanceMeters, distance);
+    expect(controller.segments.length, 2);
+    await controller.disable();
+    expect(source.stream.hasListener, false);
+    controller.dispose();
+    await source.stream.close();
+  });
+  testWidgets('过期、低精度和超时不会标记就绪，新位置可恢复', (tester) async {
+    var now = DateTime.utc(2026).add(const Duration(seconds: 30));
+    final source = FakeLocationSource();
+    final controller = ActivityLocationController(
+      source: source,
+      now: () => now,
+      policy: const ActivityLocationPolicy(
+        maxAge: Duration(seconds: 10),
+        acquisitionTimeout: Duration(seconds: 5),
+      ),
+    );
+    await controller.enable();
+    source.stream.add(point(0, 10));
+    source.stream.add(point(0, 30, accuracy: 101));
+    expect(controller.status, ActivityGpsStatus.locating);
+    await tester.pump(const Duration(seconds: 5));
+    expect(controller.status, ActivityGpsStatus.unavailable);
+    source.stream.add(point(0, 30));
+    expect(controller.hasFreshPosition, isTrue);
+    now = now.add(const Duration(seconds: 11));
+    await tester.pump(const Duration(seconds: 10));
+    expect(controller.hasFreshPosition, isFalse);
+    controller.startRecording();
+    expect(controller.route, isEmpty);
+    source.stream.add(point(.001, 41));
+    expect(controller.status, ActivityGpsStatus.ready);
+    expect(controller.route.length, 1);
+    controller.dispose();
+    await source.stream.close();
+  });
+
+  test('定位流结束时清除就绪状态，关闭服务时不订阅', () async {
+    final source = FakeLocationSource()..enabled = false;
+    final controller = ActivityLocationController(source: source);
+    await controller.enable();
+    expect(controller.status, ActivityGpsStatus.serviceDisabled);
+    expect(source.stream.hasListener, isFalse);
+    source.enabled = true;
+    await controller.enable();
+    await source.stream.close();
+    expect(controller.status, ActivityGpsStatus.unavailable);
+    controller.dispose();
+  });
+
+  test('长轨迹数据转换耗时测量', () async {
+    final source = FakeLocationSource();
+    final controller = ActivityLocationController(
+      source: source,
+      now: () => DateTime.utc(2026).add(const Duration(seconds: 3000)),
+      policy: const ActivityLocationPolicy(maxAge: Duration(hours: 2)),
+    );
+    await controller.enable();
+    controller.startRecording();
+    for (var i = 0; i < 3000; i++) {
+      source.stream.add(point(i * .00004, i));
+    }
+    final timer = Stopwatch()..start();
+    final snapshot = controller.segments;
+    timer.stop();
+    expect(snapshot.single.length, 3000);
+    // 基础数据层测量；地图渲染帧率仍需在真机上验证。
+    // ignore: avoid_print
+    print('3000 GPS points snapshot: ${timer.elapsedMicroseconds} µs');
+    controller.dispose();
+    await source.stream.close();
+  });
+}

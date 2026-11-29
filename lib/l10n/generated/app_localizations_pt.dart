@@ -6401,6 +6401,78 @@ class AppLocalizationsPt extends AppLocalizations {
   String communityStartsOn(String date) {
     return 'Começa $date';
   }
+
+  @override
+  String get activityGpsLocating => 'Localizando GPS…';
+
+  @override
+  String get activityGpsReady => 'GPS pronto';
+
+  @override
+  String get activityGpsDisabled => 'Ative os serviços de localização';
+
+  @override
+  String get activityGpsDenied => 'Permissão de localização negada';
+
+  @override
+  String get activityGpsDeniedForever => 'Permita a localização nos ajustes';
+
+  @override
+  String get activityGpsError => 'GPS indisponível';
+
+  @override
+  String get activityBandDisconnected => 'Pulseira desconectada';
+
+  @override
+  String get activityBandBattery => 'Bateria da pulseira';
+
+  @override
+  String get activityHeartUnavailable => 'Frequência cardíaca indisponível';
+
+  @override
+  String get activitySessionLocal => 'Sessão local · não salva';
+
+  @override
+  String get activityDistance => 'Distância';
+
+  @override
+  String get activityPause => 'Pausar';
+
+  @override
+  String get activityResume => 'Continuar';
+
+  @override
+  String get activityFinish => 'Finalizar';
+
+  @override
+  String get activityDiscardTitle => 'Finalizar esta sessão local?';
+
+  @override
+  String get activityDiscardMessage =>
+      'A sessão e o percurso serão descartados.';
+
+  @override
+  String get activityCancel => 'Cancelar';
+
+  @override
+  String get activityConfirm => 'Finalizar';
+
+  @override
+  String get activityGpsRequired =>
+      'Aguarde o GPS ou desative o registro do percurso.';
+
+  @override
+  String get activityRecenter => 'Centralizar mapa';
+
+  @override
+  String get activityRetryGps => 'Tentar novamente';
+
+  @override
+  String get activityPausedInBackground =>
+      'Pausado em segundo plano · toque em Continuar';
+
+  @override
+  String get activityDemoLoad => 'Carga de demonstração';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -12800,4 +12872,76 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String communityStartsOn(String date) {
     return 'Começa $date';
   }
+
+  @override
+  String get activityGpsLocating => 'Localizando GPS…';
+
+  @override
+  String get activityGpsReady => 'GPS pronto';
+
+  @override
+  String get activityGpsDisabled => 'Ative os serviços de localização';
+
+  @override
+  String get activityGpsDenied => 'Permissão de localização negada';
+
+  @override
+  String get activityGpsDeniedForever => 'Permita a localização nos ajustes';
+
+  @override
+  String get activityGpsError => 'GPS indisponível';
+
+  @override
+  String get activityBandDisconnected => 'Pulseira desconectada';
+
+  @override
+  String get activityBandBattery => 'Bateria da pulseira';
+
+  @override
+  String get activityHeartUnavailable => 'Frequência cardíaca indisponível';
+
+  @override
+  String get activitySessionLocal => 'Sessão local · não salva';
+
+  @override
+  String get activityDistance => 'Distância';
+
+  @override
+  String get activityPause => 'Pausar';
+
+  @override
+  String get activityResume => 'Continuar';
+
+  @override
+  String get activityFinish => 'Finalizar';
+
+  @override
+  String get activityDiscardTitle => 'Finalizar esta sessão local?';
+
+  @override
+  String get activityDiscardMessage =>
+      'A sessão e o percurso serão descartados.';
+
+  @override
+  String get activityCancel => 'Cancelar';
+
+  @override
+  String get activityConfirm => 'Finalizar';
+
+  @override
+  String get activityGpsRequired =>
+      'Aguarde o GPS ou desative o registro do percurso.';
+
+  @override
+  String get activityRecenter => 'Centralizar mapa';
+
+  @override
+  String get activityRetryGps => 'Tentar novamente';
+
+  @override
+  String get activityPausedInBackground =>
+      'Pausado em segundo plano · toque em Continuar';
+
+  @override
+  String get activityDemoLoad => 'Carga de demonstração';
 }

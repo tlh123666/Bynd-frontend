@@ -12259,6 +12259,144 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Começa {date}'**
   String communityStartsOn(String date);
+
+  /// No description provided for @activityGpsLocating.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Localizando GPS…'**
+  String get activityGpsLocating;
+
+  /// No description provided for @activityGpsReady.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'GPS pronto'**
+  String get activityGpsReady;
+
+  /// No description provided for @activityGpsDisabled.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ative os serviços de localização'**
+  String get activityGpsDisabled;
+
+  /// No description provided for @activityGpsDenied.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Permissão de localização negada'**
+  String get activityGpsDenied;
+
+  /// No description provided for @activityGpsDeniedForever.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Permita a localização nos ajustes'**
+  String get activityGpsDeniedForever;
+
+  /// No description provided for @activityGpsError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'GPS indisponível'**
+  String get activityGpsError;
+
+  /// No description provided for @activityBandDisconnected.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pulseira desconectada'**
+  String get activityBandDisconnected;
+
+  /// No description provided for @activityBandBattery.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Bateria da pulseira'**
+  String get activityBandBattery;
+
+  /// No description provided for @activityHeartUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Frequência cardíaca indisponível'**
+  String get activityHeartUnavailable;
+
+  /// No description provided for @activitySessionLocal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sessão local · não salva'**
+  String get activitySessionLocal;
+
+  /// No description provided for @activityDistance.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Distância'**
+  String get activityDistance;
+
+  /// No description provided for @activityPause.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pausar'**
+  String get activityPause;
+
+  /// No description provided for @activityResume.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Continuar'**
+  String get activityResume;
+
+  /// No description provided for @activityFinish.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Finalizar'**
+  String get activityFinish;
+
+  /// No description provided for @activityDiscardTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Finalizar esta sessão local?'**
+  String get activityDiscardTitle;
+
+  /// No description provided for @activityDiscardMessage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A sessão e o percurso serão descartados.'**
+  String get activityDiscardMessage;
+
+  /// No description provided for @activityCancel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Cancelar'**
+  String get activityCancel;
+
+  /// No description provided for @activityConfirm.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Finalizar'**
+  String get activityConfirm;
+
+  /// No description provided for @activityGpsRequired.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Aguarde o GPS ou desative o registro do percurso.'**
+  String get activityGpsRequired;
+
+  /// No description provided for @activityRecenter.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Centralizar mapa'**
+  String get activityRecenter;
+
+  /// No description provided for @activityRetryGps.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tentar novamente'**
+  String get activityRetryGps;
+
+  /// No description provided for @activityPausedInBackground.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pausado em segundo plano · toque em Continuar'**
+  String get activityPausedInBackground;
+
+  /// No description provided for @activityDemoLoad.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carga de demonstração'**
+  String get activityDemoLoad;
 }
 
 class _AppLocalizationsDelegate

@@ -6513,4 +6513,76 @@ class AppLocalizationsEn extends AppLocalizations {
   String communityStartsOn(String date) {
     return 'Starts $date';
   }
+
+  @override
+  String get activityGpsLocating => 'Finding GPS…';
+
+  @override
+  String get activityGpsReady => 'GPS ready';
+
+  @override
+  String get activityGpsDisabled => 'Turn on location services';
+
+  @override
+  String get activityGpsDenied => 'Location permission denied';
+
+  @override
+  String get activityGpsDeniedForever => 'Allow location access in settings';
+
+  @override
+  String get activityGpsError => 'GPS unavailable';
+
+  @override
+  String get activityBandDisconnected => 'Band disconnected';
+
+  @override
+  String get activityBandBattery => 'Band battery';
+
+  @override
+  String get activityHeartUnavailable => 'Heart rate unavailable';
+
+  @override
+  String get activitySessionLocal => 'Local session · not saved';
+
+  @override
+  String get activityDistance => 'Distance';
+
+  @override
+  String get activityPause => 'Pause';
+
+  @override
+  String get activityResume => 'Resume';
+
+  @override
+  String get activityFinish => 'Finish';
+
+  @override
+  String get activityDiscardTitle => 'Finish this local session?';
+
+  @override
+  String get activityDiscardMessage =>
+      'The session and route will be discarded.';
+
+  @override
+  String get activityCancel => 'Cancel';
+
+  @override
+  String get activityConfirm => 'Finish';
+
+  @override
+  String get activityGpsRequired =>
+      'Wait for GPS before starting, or turn route recording off.';
+
+  @override
+  String get activityRecenter => 'Recenter map';
+
+  @override
+  String get activityRetryGps => 'Retry';
+
+  @override
+  String get activityPausedInBackground =>
+      'Paused in background · tap Resume to continue';
+
+  @override
+  String get activityDemoLoad => 'Example load';
 }

@@ -170,6 +170,10 @@ void main() {
 
     final selector = find.byType(ActivitySelectionSheet);
     expect(selector, findsOneWidget);
+    expect(
+      find.descendant(of: selector, matching: find.text('Start activity')),
+      findsOneWidget,
+    );
     for (final label in [
       'Search 140 activities',
       'RECENT',
