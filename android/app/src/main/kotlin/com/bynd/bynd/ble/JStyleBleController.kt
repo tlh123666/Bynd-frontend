@@ -29,6 +29,7 @@ import com.jstyle.blesdkv8.model.MyPersonalInfo
 import io.flutter.plugin.common.MethodChannel
 import java.util.ArrayDeque
 import java.util.Calendar
+import java.util.TimeZone
 import java.util.UUID
 import kotlin.math.roundToInt
 
@@ -39,6 +40,7 @@ class JStyleBleController(
     private val enableRealtimeMeasurements: Boolean = true,
 ) {
     private val appContext = context.applicationContext
+    private val ppgHistory = BandPpgHistory(appContext)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val bluetoothManager =
         appContext.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
@@ -63,6 +65,7 @@ class JStyleBleController(
     private var connectTimeout: Runnable? = null
     private var pendingHistoryResult: MethodChannel.Result? = null
     private var pendingHistory: BandHistoryRead? = null
+    private var pendingHrvWindows: List<BandPpgWindow>? = null
     private var historyTimeout: Runnable? = null
     private var managementResult: MethodChannel.Result? = null
     private var managementTimeout: Runnable? = null
@@ -75,6 +78,8 @@ class JStyleBleController(
     private var measurementLoopRunnable: Runnable? = null
     private var ecgActive = false
     private var ecgStartedAtMillis = 0L
+    private var ecgBandTimeZone = TimeZone.getDefault()
+    private var earlierPpgWindows = emptyList<BandPpgWindow>()
     private var ecgDurationSeconds = 0
     private var ecgFinishRunnable: Runnable? = null
     private var ecgHardTimeoutRunnable: Runnable? = null
@@ -290,6 +295,12 @@ class JStyleBleController(
             return
         }
 
+        pendingHrvWindows = if (sleep) null else runCatching {
+            ppgHistory.windows(requireNotNull(BandDeviceIdentity.serial(deviceInfo)))
+        }.getOrElse {
+            result.error("history_storage_unavailable", "Unable to verify band history.", null)
+            return
+        }
         val commands = if (sleep) {
             mapOf("sleep" to BleSDK.GetDetailSleepDataWithMode(READ_START, ""))
         } else {
@@ -413,10 +424,29 @@ class JStyleBleController(
             return
         }
 
+        val startedAt = System.currentTimeMillis()
+        val bandZone = TimeZone.getDefault()
+        val latestResult = startedAt + durationSeconds * 1000L +
+            ECG_START_RETRY_MS * ECG_START_MAX_RETRIES + ECG_FINISH_GRACE_MS + ECG_RESULT_WAIT_MS
+        val captureWindow = BandPpgWindow.fromEpoch(
+            startedAt - BAND_CLOCK_TOLERANCE_MS,
+            latestResult + BAND_CLOCK_TOLERANCE_MS,
+            bandZone,
+        )
+        earlierPpgWindows = runCatching {
+            val serial = requireNotNull(BandDeviceIdentity.serial(deviceInfo))
+            val previous = ppgHistory.windows(serial)
+            check(ppgHistory.record(serial, previous, captureWindow))
+            previous
+        }.getOrElse {
+            result.error("history_storage_unavailable", "Unable to protect band history.", null)
+            return
+        }
+        ecgBandTimeZone = bandZone
         measurementLoopRunnable?.let { mainHandler.removeCallbacks(it) }
         measurementLoopRunnable = null
         ecgActive = true
-        ecgStartedAtMillis = System.currentTimeMillis()
+        ecgStartedAtMillis = startedAt
         ecgDurationSeconds = durationSeconds
         onEcgEvent?.invoke(
             mapOf(
@@ -535,18 +565,6 @@ class JStyleBleController(
         completeEcgMeasurement(cancelled)
     }
 
-    // 完成：向 Dart 发 ecg_completed（携带本次会话捕获的全部指标值，
-    // 包括 ECGResult 的血压），复位状态并恢复实时心率/血氧循环。
-    // 手环历史行的时间格式：yyyy.MM.dd HH:mm:ss（按手机时区解释，与
-    // SetDeviceTime 的写入一致）。解析失败返回 null。
-    private fun parseBandDate(value: String?): Long? {
-        if (value.isNullOrBlank()) return null
-        return runCatching {
-            java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss", java.util.Locale.US)
-                .parse(value)?.time
-        }.getOrNull()
-    }
-
     private fun completeEcgMeasurement(cancelled: Boolean) {
         if (!ecgActive) return
         ecgFinishRunnable?.let { mainHandler.removeCallbacks(it) }
@@ -557,15 +575,11 @@ class JStyleBleController(
         ecgRetryRunnable = null
         val elapsed = (System.currentTimeMillis() - ecgStartedAtMillis).coerceAtLeast(0L)
         ecgActive = false
+        earlierPpgWindows = emptyList()
         onEcgEvent?.invoke(
             mapOf(
                 "event" to if (cancelled) "ecg_cancelled" else "ecg_completed",
                 "durationMillis" to elapsed,
-                "heartRate" to heartRate.takeIf { it > 0 },
-                "hrv" to hrv.takeIf { it > 0 },
-                "stress" to stress.takeIf { it > 0 },
-                "systolicBloodPressure" to highBloodPressure.takeIf { it > 0 },
-                "diastolicBloodPressure" to lowBloodPressure.takeIf { it > 0 },
             ),
         )
         if (connectionReady) {
@@ -1064,20 +1078,8 @@ class JStyleBleController(
                 }
             }
             BleConst.ECGResult -> {
-                if (!ecgActive) {
-                    Log.d(TAG, "ecg result arrived after session closed - dropped")
-                    return
-                }
+                if (!ecgActive || !ecgWaveformSeen) return
                 val entry = payloadMap(maps)
-                heartRate = entry.intValue(DeviceKey.ECGHrValue) ?: heartRate
-                hrv = entry.intValue(DeviceKey.ECGHrvValue) ?: hrv
-                stress = entry.intValue(DeviceKey.ECGStreesValue) ?: stress
-                highBloodPressure = entry.intValue(DeviceKey.ECGhighBpValue) ?: highBloodPressure
-                lowBloodPressure = entry.intValue(DeviceKey.ECGLowBpValue) ?: lowBloodPressure
-                Log.d(
-                    TAG,
-                    "ecg result received hr=$heartRate hrv=$hrv stress=$stress bp=$highBloodPressure/$lowBloodPressure",
-                )
                 onEcgEvent?.invoke(
                     mapOf(
                         "event" to "ecg_metrics",
@@ -1172,54 +1174,51 @@ class JStyleBleController(
             }
 
             BleConst.GetHRVData -> {
-                val records = storeHistory("hrv", maps)
-                val entry = records.firstOrNull()
-                heartRate = entry.intValue(DeviceKey.HeartRate) ?: heartRate
-                hrv = entry.intValue(DeviceKey.HRV) ?: hrv
-                stress = entry.intValue(DeviceKey.Stress) ?: stress
-                highBloodPressure = entry.intValue(DeviceKey.highBP)
-                    ?: entry.intValue(DeviceKey.HighPressure)
-                    ?: highBloodPressure
-                lowBloodPressure = entry.intValue(DeviceKey.lowBP)
-                    ?: entry.intValue(DeviceKey.LowPressure)
-                    ?: lowBloodPressure
-                vascularAging = entry.intValue(DeviceKey.VascularAging) ?: vascularAging
-                // ECG 收尾路径：软结束后读 HRV 历史取本次测量结果。**只有
-                // 时间戳落在本次会话窗口内的行才允许作为结果**——实测（2026-11-20
-                // 三块记录）手环不会把手动测量即时写进历史，直接取首行会把
-                // 几天前自动监测的旧值当成当次结果入库，属于错误数据。
+                val records = maps.records().map(::normalizeMap)
                 if (ecgActive && ecgHardTimeoutRunnable != null) {
-                    val entryAt = parseBandDate(entry?.get("date")?.toString())
-                    val now = System.currentTimeMillis()
-                    val inSession = entryAt != null &&
-                        entryAt >= ecgStartedAtMillis - BAND_CLOCK_TOLERANCE_MS &&
-                        entryAt <= now + BAND_CLOCK_TOLERANCE_MS
-                    if (inSession) {
-                        Log.d(
-                            TAG,
-                            "ecg result via HRV history hr=$heartRate hrv=$hrv stress=$stress bp=$highBloodPressure/$lowBloodPressure",
-                        )
+                    val window = BandPpgWindow.fromEpoch(
+                        ecgStartedAtMillis - BAND_CLOCK_TOLERANCE_MS,
+                        System.currentTimeMillis() + BAND_CLOCK_TOLERANCE_MS,
+                        ecgBandTimeZone,
+                    )
+                    val entry = records.firstOrNull { row ->
+                        val time = BandPpgWindow.historyTime(row[DeviceKey.Date]?.toString())
+                        time != null && window.contains(time) && earlierPpgWindows.none { it.contains(time) }
+                    }
+                    if (entry != null) {
                         onEcgEvent?.invoke(
                             mapOf(
                                 "event" to "ecg_metrics",
-                                "heartRate" to heartRate.takeIf { it > 0 },
-                                "hrv" to hrv.takeIf { it > 0 },
-                                "stress" to stress.takeIf { it > 0 },
-                                "systolicBloodPressure" to highBloodPressure.takeIf { it > 0 },
-                                "diastolicBloodPressure" to lowBloodPressure.takeIf { it > 0 },
+                                "heartRate" to entry.intValue(DeviceKey.HeartRate)?.takeIf { it > 0 },
+                                "hrv" to entry.intValue(DeviceKey.HRV)?.takeIf { it > 0 },
+                                "stress" to entry.intValue(DeviceKey.Stress)?.takeIf { it > 0 },
+                                "systolicBloodPressure" to (entry.intValue(DeviceKey.highBP)
+                                    ?: entry.intValue(DeviceKey.HighPressure))?.takeIf { it > 0 },
+                                "diastolicBloodPressure" to (entry.intValue(DeviceKey.lowBP)
+                                    ?: entry.intValue(DeviceKey.LowPressure))?.takeIf { it > 0 },
                             ),
-                        )
-                    } else {
-                        Log.w(
-                            TAG,
-                            "ecg: HRV history row ${entry?.get("date")} is not from this session " +
-                                "(started $ecgStartedAtMillis); recording without result metrics",
                         )
                     }
                     completeEcgMeasurement(cancelled = false)
                 }
-                receiveHistoryPage("hrv", maps) {
-                    BleSDK.GetHRVDataWithMode(READ_CONTINUE, "")
+                pendingHrvWindows?.let { excluded ->
+                    val importable = records.filter {
+                        BandPpgWindow.permitsHrv(it[DeviceKey.Date]?.toString(), excluded)
+                    }
+                    val entry = storeHistory("hrv", importable).firstOrNull()
+                    heartRate = entry.intValue(DeviceKey.HeartRate) ?: heartRate
+                    hrv = entry.intValue(DeviceKey.HRV) ?: hrv
+                    stress = entry.intValue(DeviceKey.Stress) ?: stress
+                    highBloodPressure = entry.intValue(DeviceKey.highBP)
+                        ?: entry.intValue(DeviceKey.HighPressure)
+                        ?: highBloodPressure
+                    lowBloodPressure = entry.intValue(DeviceKey.lowBP)
+                        ?: entry.intValue(DeviceKey.LowPressure)
+                        ?: lowBloodPressure
+                    vascularAging = entry.intValue(DeviceKey.VascularAging) ?: vascularAging
+                    receiveHistoryPage("hrv", maps) {
+                        BleSDK.GetHRVDataWithMode(READ_CONTINUE, "")
+                    }
                 }
             }
 
@@ -1262,6 +1261,22 @@ class JStyleBleController(
             BleConst.StopMeasurementHrvCallback,
             BleConst.StopMeasurementOxygenCallback -> {
                 val entry = payloadMap(maps)
+                if (dataType == BleConst.MeasurementHrvCallback || dataType == BleConst.StopMeasurementHrvCallback) {
+                    if (ecgActive && ecgWaveformSeen && dataType == BleConst.MeasurementHrvCallback) {
+                        onEcgEvent?.invoke(
+                            mapOf(
+                                "event" to "ecg_metrics",
+                                "heartRate" to entry.intValue(DeviceKey.HeartRate),
+                                "hrv" to entry.intValue(DeviceKey.HRV),
+                                "stress" to entry.intValue(DeviceKey.Stress),
+                                "systolicBloodPressure" to entry.intValue(DeviceKey.highBP),
+                                "diastolicBloodPressure" to entry.intValue(DeviceKey.lowBP),
+                                "respiratoryRate" to entry.intValue(DeviceKey.ECGBreathValue),
+                            ),
+                        )
+                    }
+                    if (ecgActive || !enableRealtimeMeasurements) return
+                }
                 heartRate = entry.intValue(DeviceKey.HeartRate) ?: heartRate
                 bloodOxygen = entry.intValue(DeviceKey.Blood_oxygen) ?: bloodOxygen
                 hrv = entry.intValue(DeviceKey.HRV) ?: hrv
@@ -1286,19 +1301,6 @@ class JStyleBleController(
                     }
                 } else if (spo2OnDemandActive && dataType == BleConst.StopMeasurementOxygenCallback) {
                     Log.d(TAG, "spo2 on-demand stop packet while waiting: $entry")
-                }
-                if (ecgActive && dataType == BleConst.MeasurementHrvCallback) {
-                    onEcgEvent?.invoke(
-                        mapOf(
-                            "event" to "ecg_metrics",
-                            "heartRate" to entry.intValue(DeviceKey.HeartRate),
-                            "hrv" to entry.intValue(DeviceKey.HRV),
-                            "stress" to entry.intValue(DeviceKey.Stress),
-                            "systolicBloodPressure" to entry.intValue(DeviceKey.highBP),
-                            "diastolicBloodPressure" to entry.intValue(DeviceKey.lowBP),
-                            "respiratoryRate" to entry.intValue(DeviceKey.ECGBreathValue),
-                        ),
-                    )
                 }
             }
 
@@ -1397,6 +1399,7 @@ class JStyleBleController(
         historyTimeout = null
         pendingHistoryResult = null
         pendingHistory = null
+        pendingHrvWindows = null
         result.error(code, message, null)
     }
 
@@ -1419,6 +1422,7 @@ class JStyleBleController(
         historyTimeout = null
         pendingHistoryResult = null
         pendingHistory = null
+        pendingHrvWindows = null
         val completed = history.completedStreams
         Log.d(
             TAG,
@@ -1579,8 +1583,12 @@ class JStyleBleController(
     private fun storeHistory(
         key: String,
         maps: Map<String, Any>,
+    ): List<Map<String, Any?>> = storeHistory(key, maps.records().map(::normalizeMap))
+
+    private fun storeHistory(
+        key: String,
+        records: List<Map<String, Any?>>,
     ): List<Map<String, Any?>> {
-        val records = maps.records().map(::normalizeMap)
         if (records.isEmpty()) return emptyList()
 
         val bucket = historyData.getOrPut(key) { mutableListOf() }
@@ -1673,6 +1681,7 @@ class JStyleBleController(
     private fun clearConnectionState() {
         if (ecgActive) {
             ecgActive = false
+            earlierPpgWindows = emptyList()
             onEcgEvent?.invoke(mapOf("event" to "ecg_failed", "message" to "Band disconnected."))
         }
         if (spo2OnDemandActive) {

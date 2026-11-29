@@ -126,7 +126,11 @@ class HeartRecordingController extends ChangeNotifier {
           if (generation == _generation) _event(event);
         },
         onError: (Object e) {
-          if (generation == _generation) _fail('capture_failed');
+          if (generation == _generation &&
+              (status == HeartRecordingStatus.starting ||
+                  status == HeartRecordingStatus.measuring)) {
+            _fail('capture_failed');
+          }
         },
       );
       await gateway.start(captureDevice).timeout(const Duration(seconds: 20));
@@ -222,8 +226,8 @@ class HeartRecordingController extends ChangeNotifier {
           _fail('incomplete_recording');
           return;
         }
-        // 弱信号门：不合格的波形在这里丢弃——不落库、不进血压估计、
-        // 不进 ATLAS。这是保存前唯一的入口，reject 即全链路不可见。
+        // Only quality-checked captures can become app recordings.
+        // Android filters the band's separate HRV history during sync.
         if (!heartWaveformLooksValid(samples)) {
           _fail('weak_signal');
           return;
@@ -243,6 +247,8 @@ class HeartRecordingController extends ChangeNotifier {
         _watchdog?.cancel();
         unawaited(save());
       case 'ecg_cancelled':
+        samples = [];
+        metrics = {};
         status = HeartRecordingStatus.cancelled;
         _watchdog?.cancel();
       case 'ecg_failed':
@@ -253,6 +259,9 @@ class HeartRecordingController extends ChangeNotifier {
 
   void _fail(String code) {
     if (_disposed) return;
+    samples = [];
+    metrics = {};
+    _payload = null;
     errorCode = code;
     status = HeartRecordingStatus.failed;
     _watchdog?.cancel();
