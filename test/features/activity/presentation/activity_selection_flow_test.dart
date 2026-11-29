@@ -187,7 +187,7 @@ void main() {
     await tester.tap(find.text('Corrida').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Pulseira 82% · demonstração'), findsOneWidget);
+    expect(find.text('Pulseira desconectada'), findsOneWidget);
     expect(find.text('Iniciar atividade'), findsOneWidget);
     expect(find.text('Registrar o percurso'), findsOneWidget);
   });
@@ -216,7 +216,7 @@ void main() {
     await tester.tap(find.text('Caminhada').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Pulseira 82% · demonstração'), findsOneWidget);
+    expect(find.text('Pulseira desconectada'), findsOneWidget);
     expect(find.text('Iniciar atividade'), findsOneWidget);
   });
 
@@ -247,7 +247,7 @@ void main() {
     await tester.tap(find.text('Começar sem plano'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Pulseira 82% · demonstração'), findsOneWidget);
+    expect(find.text('Pulseira desconectada'), findsOneWidget);
     expect(find.text('Musculação'), findsOneWidget);
   });
 }

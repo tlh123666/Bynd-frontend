@@ -2329,5 +2329,28 @@
         "type": "String"
       }
     }
-  }
+  },
+  "activityGpsLocating": "Localizando GPS…",
+  "activityGpsReady": "GPS pronto",
+  "activityGpsDisabled": "Ative os serviços de localização",
+  "activityGpsDenied": "Permissão de localização negada",
+  "activityGpsDeniedForever": "Permita a localização nos ajustes",
+  "activityGpsError": "GPS indisponível",
+  "activityBandDisconnected": "Pulseira desconectada",
+  "activityBandBattery": "Bateria da pulseira",
+  "activityHeartUnavailable": "Frequência cardíaca indisponível",
+  "activitySessionLocal": "Sessão local · não salva",
+  "activityDistance": "Distância",
+  "activityPause": "Pausar",
+  "activityResume": "Continuar",
+  "activityFinish": "Finalizar",
+  "activityDiscardTitle": "Finalizar esta sessão local?",
+  "activityDiscardMessage": "A sessão e o percurso serão descartados.",
+  "activityCancel": "Cancelar",
+  "activityConfirm": "Finalizar",
+  "activityGpsRequired": "Aguarde o GPS ou desative o registro do percurso.",
+  "activityRecenter": "Centralizar mapa",
+  "activityRetryGps": "Tentar novamente",
+  "activityPausedInBackground": "Pausado em segundo plano · toque em Continuar",
+  "activityDemoLoad": "Carga de demonstração"
 }

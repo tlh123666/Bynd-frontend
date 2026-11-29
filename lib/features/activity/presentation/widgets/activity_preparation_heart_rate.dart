@@ -7,13 +7,17 @@ import '../../../../l10n/app_localizations_context.dart';
 
 /// 非 GPS 运动的示例心率环；示例数值不代表设备测量或个人分区。
 class ActivityPreparationHeartRate extends StatelessWidget {
-  const ActivityPreparationHeartRate({super.key});
+  const ActivityPreparationHeartRate({this.demo = false, super.key});
+
+  final bool demo;
 
   @override
   Widget build(BuildContext context) {
     final s = context.l10n;
     return Semantics(
-      label: s.preparationHeartRateSemantics,
+      label: demo
+          ? s.preparationHeartRateSemantics
+          : s.activityHeartUnavailable,
       child: ExcludeSemantics(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -27,7 +31,7 @@ class ActivityPreparationHeartRate extends StatelessWidget {
                 width: width,
                 height: width * 300 / 320,
                 child: CustomPaint(
-                  painter: const _HeartRateRingPainter(),
+                  painter: _HeartRateRingPainter(showMarker: demo),
                   child: Center(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -46,7 +50,9 @@ class ActivityPreparationHeartRate extends StatelessWidget {
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                s.preparationHeartRateZone,
+                                demo
+                                    ? s.preparationHeartRateZone
+                                    : s.activityHeartUnavailable,
                                 style: AppTypography.kicker.copyWith(
                                   fontSize: 11,
                                   color: AppColors.textSecondary,
@@ -55,7 +61,7 @@ class ActivityPreparationHeartRate extends StatelessWidget {
                             ],
                           ),
                           Text(
-                            '74',
+                            demo ? '74' : '—',
                             style: AppTypography.signalValue.copyWith(
                               fontSize: 104,
                               letterSpacing: -3.1,
@@ -63,18 +69,21 @@ class ActivityPreparationHeartRate extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            s.preparationHeartRateRest,
+                            demo
+                                ? s.preparationHeartRateRest
+                                : s.activityHeartUnavailable,
                             style: AppTypography.caption.copyWith(
                               fontSize: 13,
                               color: AppColors.textMuted,
                             ),
                           ),
-                          Text(
-                            s.preparationHeartRateDemo,
-                            style: AppTypography.caption.copyWith(
-                              color: AppColors.textMuted,
+                          if (demo)
+                            Text(
+                              s.preparationHeartRateDemo,
+                              style: AppTypography.caption.copyWith(
+                                color: AppColors.textMuted,
+                              ),
                             ),
-                          ),
                         ],
                       ),
                     ),
@@ -90,7 +99,9 @@ class ActivityPreparationHeartRate extends StatelessWidget {
 }
 
 class _HeartRateRingPainter extends CustomPainter {
-  const _HeartRateRingPainter();
+  const _HeartRateRingPainter({required this.showMarker});
+
+  final bool showMarker;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -111,21 +122,24 @@ class _HeartRateRingPainter extends CustomPainter {
       false,
       ring,
     );
-    final angle = (135 + (74 - 50) / (186 - 50) * 270) * math.pi / 180;
-    final dot =
-        center + Offset(math.cos(angle) * radius, math.sin(angle) * radius);
-    canvas.drawCircle(dot, 4.75, Paint()..color = const Color(0xffa7aeb7));
-    canvas.drawCircle(
-      dot,
-      4.75,
-      Paint()
-        ..color = AppColors.textPrimary
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
-    );
+    if (showMarker) {
+      final angle = (135 + (74 - 50) / (186 - 50) * 270) * math.pi / 180;
+      final dot =
+          center + Offset(math.cos(angle) * radius, math.sin(angle) * radius);
+      canvas.drawCircle(dot, 4.75, Paint()..color = const Color(0xffa7aeb7));
+      canvas.drawCircle(
+        dot,
+        4.75,
+        Paint()
+          ..color = AppColors.textPrimary
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
+    }
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant _HeartRateRingPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _HeartRateRingPainter oldDelegate) =>
+      oldDelegate.showMarker != showMarker;
 }

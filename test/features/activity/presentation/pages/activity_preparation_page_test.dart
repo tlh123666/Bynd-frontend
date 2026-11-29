@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_map/flutter_map.dart';
+import '../../application/activity_location_controller_test.dart'
+    show FakeLocationSource, point;
 
 import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_preparation_page.dart';
@@ -39,7 +42,7 @@ void main() {
         ),
       ),
     );
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, 300));
+    await tester.dragFrom(const Offset(200, 200), const Offset(0, 300));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 1600));
@@ -48,7 +51,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('小屏准备页展示标记明确的演示数据且不能启动真实会话', (tester) async {
+  testWidgets('小屏准备页展示演示天气并进入倒计时', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -62,11 +65,9 @@ void main() {
       ),
     );
 
-    expect(find.text('Pulseira 82% · demonstração'), findsOneWidget);
+    expect(find.text('Pulseira desconectada'), findsOneWidget);
     expect(find.text('Dados ilustrativos · não conectados'), findsOneWidget);
-    expect(find.text('74'), findsOneWidget);
-    expect(find.text('ZONA 0'), findsOneWidget);
-    expect(find.text('Exemplo · não conectado'), findsOneWidget);
+    expect(find.text('Frequência cardíaca indisponível'), findsWidgets);
     expect(
       find.text('Carga sugerida · LEVE', findRichText: true),
       findsOneWidget,
@@ -79,10 +80,8 @@ void main() {
     await tester.ensureVisible(find.text('Iniciar atividade'));
     await tester.tap(find.text('Iniciar atividade'));
     await tester.pump();
-    expect(
-      find.text('Aguardando integração de sensores e sessão'),
-      findsOneWidget,
-    );
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('3'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -119,10 +118,6 @@ void main() {
     );
 
     expect(
-      find.text('GPS indisponível; nenhum percurso será gravado'),
-      findsOneWidget,
-    );
-    expect(
       find.byKey(const ValueKey('route-recording-switch')),
       findsOneWidget,
     );
@@ -134,8 +129,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('preparation-heart-rate')), findsNothing);
 
+    expect(find.byKey(const ValueKey('route-background')), findsOneWidget);
+    await tester.ensureVisible(find.text('Iniciar atividade'));
+    await tester.tap(find.text('Iniciar atividade'));
+    await tester.pump();
     expect(
-      find.text('GPS indisponível; nenhum percurso será gravado'),
+      find.text('Aguarde o GPS ou desative o registro do percurso.'),
       findsOneWidget,
     );
   });
@@ -163,5 +162,66 @@ void main() {
     expect(routeSwitch.bottom, lessThan(panel.top));
     expect(panel.bottom, greaterThan(1200));
     expect(tester.takeException(), isNull);
+  });
+  testWidgets('面板拖动跟手并吸附到收起位置', (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityPreparationPage(
+          initialActivity: ActivityTypeCatalog.findById('corrida')!,
+        ),
+      ),
+    );
+    final panel = find.byKey(const ValueKey('activity-preparation-controls'));
+    final before = tester.getTopLeft(panel).dy;
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const ValueKey('activity-panel-handle'))),
+    );
+    await gesture.moveBy(const Offset(0, 20));
+    await tester.pump();
+    await gesture.moveBy(const Offset(0, 100));
+    await tester.pump();
+    final during = tester.getTopLeft(panel).dy;
+    expect(during, greaterThan(before + 30));
+    await gesture.moveBy(const Offset(0, 150));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(panel).dy, greaterThan(during));
+    expect(find.text('Iniciar atividade'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('准备页地图区域可拖动，面板手柄可独立操作', (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final source = FakeLocationSource();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityPreparationPage(
+          initialActivity: ActivityTypeCatalog.findById('corrida')!,
+          locationSource: source,
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('route-recording-switch')));
+    await tester.pump();
+    await tester.pump();
+    source.stream.add(point(0, 0, timestamp: DateTime.now().toUtc()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(FlutterMap), findsOneWidget);
+    await tester.dragFrom(const Offset(180, 300), const Offset(100, 0));
+    await tester.pump();
+    expect(find.byIcon(Icons.location_searching), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('activity-recenter-map')));
+    await tester.pump();
+    expect(find.byIcon(Icons.my_location), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await source.stream.close();
   });
 }

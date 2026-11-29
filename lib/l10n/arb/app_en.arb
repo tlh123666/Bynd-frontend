@@ -2353,5 +2353,28 @@
         "type": "String"
       }
     }
-  }
+  },
+  "activityGpsLocating": "Finding GPS…",
+  "activityGpsReady": "GPS ready",
+  "activityGpsDisabled": "Turn on location services",
+  "activityGpsDenied": "Location permission denied",
+  "activityGpsDeniedForever": "Allow location access in settings",
+  "activityGpsError": "GPS unavailable",
+  "activityBandDisconnected": "Band disconnected",
+  "activityBandBattery": "Band battery",
+  "activityHeartUnavailable": "Heart rate unavailable",
+  "activitySessionLocal": "Local session · not saved",
+  "activityDistance": "Distance",
+  "activityPause": "Pause",
+  "activityResume": "Resume",
+  "activityFinish": "Finish",
+  "activityDiscardTitle": "Finish this local session?",
+  "activityDiscardMessage": "The session and route will be discarded.",
+  "activityCancel": "Cancel",
+  "activityConfirm": "Finish",
+  "activityGpsRequired": "Wait for GPS before starting, or turn route recording off.",
+  "activityRecenter": "Recenter map",
+  "activityRetryGps": "Retry",
+  "activityPausedInBackground": "Paused in background · tap Resume to continue",
+  "activityDemoLoad": "Example load"
 }
