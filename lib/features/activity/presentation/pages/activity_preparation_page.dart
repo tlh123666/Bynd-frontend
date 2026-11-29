@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations_context.dart';
 
-import '../../../../design_system/components/app_pull_to_refresh.dart';
+import '../../../../design_system/components/elastic_refresh_container.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_dimensions.dart';
 import '../../../../design_system/tokens/app_typography.dart';
@@ -207,97 +207,121 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
           SafeArea(
             child: Column(
               children: [
+                // 导航栏独立于刷新区域，拖动时保持固定。
                 _PreparationHeader(
                   activityName: activityName,
                   activity: _activity,
                   onClose: () => Navigator.of(context).pop(),
                   onChangeActivity: _changeActivity,
                 ),
-                if (_workout != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 8,
-                    ),
+                Expanded(
+                  child: ElasticRefreshContainer(
+                    childIsScrollable: true,
+                    onRefresh: () async {
+                      if (deviceController == null || deviceController.isDemo) {
+                        throw StateError('No real device refresh source');
+                      }
+                      await deviceController.refresh(throwOnFailure: true);
+                      // 仅恢复本地空状态并不代表已读取设备数据。
+                      if (deviceController.device?.transportId == null) {
+                        throw StateError('No paired device to refresh');
+                      }
+                    },
                     child: Column(
                       children: [
-                        Text(_workout!.name, style: AppTypography.title),
-                        const SizedBox(height: 4),
-                        Text(
-                          strings.strengthExerciseCount(
-                            _workout!.exercises.length,
-                            _workout!.setCount,
+                        if (_workout != null)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 8,
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  _workout!.name,
+                                  style: AppTypography.title,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  strings.strengthExerciseCount(
+                                    _workout!.exercises.length,
+                                    _workout!.setCount,
+                                  ),
+                                  style: AppTypography.caption,
+                                ),
+                                Text(
+                                  strings.workoutPlanPreview,
+                                  style: AppTypography.caption.copyWith(
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          style: AppTypography.caption,
-                        ),
-                        Text(
-                          strings.workoutPlanPreview,
-                          style: AppTypography.caption.copyWith(
-                            color: AppColors.textMuted,
+                        if (_activity.hasRouteToggle)
+                          _RouteRecordingToggle(
+                            location: _location,
+                            enabled: _routeRecordingEnabled,
+                            onChanged: _setRouteEnabled,
+                          ),
+                        Expanded(
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              // 地图区域不截获指针，拖动、缩放由地图处理；面板独立响应手势。
+                              if (!showHeartRate) {
+                                return Column(
+                                  children: [
+                                    Expanded(child: IgnorePointer(child: hero)),
+                                    ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        maxHeight: constraints.maxHeight * .75,
+                                      ),
+                                      child: SingleChildScrollView(
+                                        physics:
+                                            const AlwaysScrollableScrollPhysics(),
+                                        child: controls,
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              }
+                              // 空间不足时整页可滚动；常规高度时面板固定贴底。
+                              if (constraints.maxHeight <
+                                  520 *
+                                      MediaQuery.textScalerOf(
+                                        context,
+                                      ).scale(1)) {
+                                return SingleChildScrollView(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  child: Column(
+                                    children: [
+                                      SizedBox(
+                                        height: showHeartRate ? 300 : 200,
+                                        child: hero,
+                                      ),
+                                      controls,
+                                    ],
+                                  ),
+                                );
+                              }
+
+                              return SingleChildScrollView(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                child: SizedBox(
+                                  height: constraints.maxHeight,
+                                  child: Column(
+                                    children: [
+                                      Expanded(child: hero),
+                                      controls,
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                if (_activity.hasRouteToggle)
-                  _RouteRecordingToggle(
-                    location: _location,
-                    enabled: _routeRecordingEnabled,
-                    onChanged: _setRouteEnabled,
-                  ),
-                Expanded(
-                  child: AppPullToRefresh(
-                    successLabel: strings.preparationDemoRefreshed,
-                    // 当前只刷新明确标记的演示内容，不代表设备或天气已同步。
-                    onRefresh: () async {
-                      if (mounted) setState(() {});
-                    },
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        // 地图区域不截获指针，拖动、缩放由地图处理；面板独立响应手势。
-                        if (!showHeartRate) {
-                          return Column(
-                            children: [
-                              Expanded(child: IgnorePointer(child: hero)),
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxHeight: constraints.maxHeight * .75,
-                                ),
-                                child: SingleChildScrollView(child: controls),
-                              ),
-                            ],
-                          );
-                        }
-                        // 空间不足时整页可滚动；常规高度时面板固定贴底。
-                        if (constraints.maxHeight <
-                            520 * MediaQuery.textScalerOf(context).scale(1)) {
-                          return SingleChildScrollView(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            child: Column(
-                              children: [
-                                SizedBox(
-                                  height: showHeartRate ? 300 : 200,
-                                  child: hero,
-                                ),
-                                controls,
-                              ],
-                            ),
-                          );
-                        }
-
-                        return SingleChildScrollView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          child: SizedBox(
-                            height: constraints.maxHeight,
-                            child: Column(
-                              children: [
-                                Expanded(child: hero),
-                                controls,
-                              ],
-                            ),
-                          ),
-                        );
-                      },
                     ),
                   ),
                 ),

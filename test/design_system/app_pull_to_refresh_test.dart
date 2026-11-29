@@ -31,9 +31,11 @@ void main() {
     expect(find.text('Atualizado'), findsNothing);
     refresh.complete();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
     expect(find.text('Atualizado'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 2300));
+    await tester.pump(const Duration(milliseconds: 1201));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Atualizado'), findsNothing);
     expect(tester.takeException(), isNull);
   });

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:new_jcvital/features/device/application/device_controller.dart';
+import 'package:new_jcvital/features/device/application/device_scope.dart';
+import '../../../device/device_test_support.dart';
 import '../../application/activity_location_controller_test.dart'
     show FakeLocationSource, point;
 
@@ -30,7 +33,60 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('准备页下拉刷新明确标识为演示数据', (tester) async {
+  testWidgets('下拉时导航固定，仪表盘和底部面板保持同步位移', (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            padding: const EdgeInsets.only(top: 24),
+            viewPadding: const EdgeInsets.only(top: 24),
+          ),
+          child: child!,
+        ),
+        home: ActivityPreparationPage(
+          initialActivity: ActivityTypeCatalog.findById('musculacao')!,
+        ),
+      ),
+    );
+    final header = find.text('Musculação');
+    final heart = find.byKey(const ValueKey('preparation-heart-rate'));
+    final panel = find.byKey(const ValueKey('activity-preparation-controls'));
+    final weather = find.text('Dados ilustrativos · não conectados');
+    final button = find.text('Iniciar atividade');
+    final before = [
+      header,
+      heart,
+      panel,
+      weather,
+      button,
+    ].map((finder) => tester.getTopLeft(finder).dy).toList();
+    final gesture = await tester.startGesture(const Offset(200, 230));
+    await gesture.moveBy(const Offset(0, 30));
+    await tester.pump();
+    await gesture.moveBy(const Offset(0, 120));
+    await tester.pump();
+    expect(tester.getTopLeft(header).dy, before[0]);
+    final displacement = tester.getTopLeft(heart).dy - before[1];
+    expect(displacement, greaterThan(0));
+    for (var i = 2; i < before.length; i++) {
+      final finder = [header, heart, panel, weather, button][i];
+      expect(
+        tester.getTopLeft(finder).dy - before[i],
+        closeTo(displacement, .01),
+      );
+    }
+    await gesture.cancel();
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(header).dy, before[0]);
+    expect(tester.getTopLeft(heart).dy, closeTo(before[1], .01));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('准备页没有真实刷新源时不会报告成功', (tester) async {
     tester.view.physicalSize = const Size(400, 840);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -44,10 +100,12 @@ void main() {
     );
     await tester.dragFrom(const Offset(200, 200), const Offset(0, 300));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(find.text('Não foi possível atualizar'), findsOneWidget);
+    expect(find.text('Atualizado'), findsNothing);
     await tester.pump(const Duration(milliseconds: 1600));
-    expect(find.text('Demonstração atualizada'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 2300));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(tester.takeException(), isNull);
   });
 
@@ -223,5 +281,74 @@ void main() {
     expect(find.byIcon(Icons.my_location), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await source.stream.close();
+  });
+  testWidgets('真实设备控制器没有配对设备时刷新不会报告成功', (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = TestDeviceRepository(testDeviceStore());
+    final initial = await repository.restore();
+    await repository.unbind(initial!.id);
+    final controller = DeviceController(
+      repository: repository,
+      gateway: TestDeviceGateway(),
+      isDemo: false,
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeviceScope(
+          controller: controller,
+          child: ActivityPreparationPage(
+            initialActivity: ActivityTypeCatalog.findById('musculacao')!,
+          ),
+        ),
+      ),
+    );
+    await tester.dragFrom(const Offset(200, 200), const Offset(0, 300));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(find.text('Não foi possível atualizar'), findsOneWidget);
+    expect(find.text('Atualizado'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('准备页刷新等待设备数据读取并显示真实成功', (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = DeviceController(
+      repository: TestDeviceRepository(testDeviceStore()),
+      gateway: TestDeviceGateway(),
+      isDemo: false,
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeviceScope(
+          controller: controller,
+          child: ActivityPreparationPage(
+            initialActivity: ActivityTypeCatalog.findById('musculacao')!,
+          ),
+        ),
+      ),
+    );
+    await tester.dragFrom(const Offset(200, 200), const Offset(0, 300));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(controller.initialized, isTrue);
+    expect(find.text('Atualizado'), findsOneWidget);
+    expect(find.text('Demonstração atualizada'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 1201));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
   });
 }

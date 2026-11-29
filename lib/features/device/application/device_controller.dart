@@ -42,8 +42,14 @@ class DeviceController extends ChangeNotifier {
 
   Future<void> initialize() => _initialization ??= refresh();
 
-  Future<void> refresh() async {
-    if (loading || busy) return;
+  Future<void> refresh({bool throwOnFailure = false}) async {
+    if (loading || busy) {
+      if (throwOnFailure) {
+        throw const DeviceFailure('Device refresh is busy', code: 'busy');
+      }
+      return;
+    }
+    final previous = device;
     loading = true;
     error = null;
     _emit();
@@ -54,11 +60,16 @@ class DeviceController extends ChangeNotifier {
           device = await gateway.read(device!);
           await repository.saveTelemetry(device!);
         } on DeviceFailure {
+          if (throwOnFailure) rethrow;
           device = device!.copyWith(connected: false);
         }
       }
     } catch (cause) {
       error = _failure(cause).message;
+      if (throwOnFailure) {
+        device = previous;
+        rethrow;
+      }
     } finally {
       loading = false;
       initialized = true;

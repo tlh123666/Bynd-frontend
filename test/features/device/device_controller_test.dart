@@ -7,6 +7,16 @@ import 'package:new_jcvital/features/device/data/device_gateways.dart';
 import 'package:new_jcvital/features/device/domain/device_models.dart';
 import 'device_test_support.dart';
 
+class _RefreshFailRepository extends TestDeviceRepository {
+  _RefreshFailRepository(super.store);
+  bool failRefresh = false;
+  @override
+  Future<DeviceSnapshot?> restore() {
+    if (failRefresh) throw StateError('offline');
+    return super.restore();
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test('换绑失败保留旧设备，并关闭刚连上的新设备', () async {
@@ -125,5 +135,25 @@ void main() {
         ),
       ),
     );
+  });
+  test('显式刷新失败时向调用方报告并保留先前设备', () async {
+    final repository = _RefreshFailRepository(testDeviceStore());
+    final controller = DeviceController(
+      repository: repository,
+      gateway: TestDeviceGateway(),
+      isDemo: false,
+    );
+    addTearDown(controller.dispose);
+    await controller.refresh(throwOnFailure: true);
+    final previous = controller.device;
+    expect(previous, isNotNull);
+    repository.failRefresh = true;
+    await expectLater(
+      controller.refresh(throwOnFailure: true),
+      throwsStateError,
+    );
+    expect(controller.device, same(previous));
+    expect(controller.error, isNotNull);
+    expect(controller.loading, isFalse);
   });
 }
