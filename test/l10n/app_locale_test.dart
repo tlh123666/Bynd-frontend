@@ -8,6 +8,7 @@ import 'package:new_jcvital/main.dart';
 import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
 import 'package:new_jcvital/features/activity/domain/models/activity_type.dart';
 import 'package:new_jcvital/features/activity/presentation/localization/activity_type_localizations.dart';
+import 'package:new_jcvital/features/activity/presentation/widgets/activity_selection_sheet.dart';
 import 'package:new_jcvital/shared/navigation/app_side_menu.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -167,11 +168,22 @@ void main() {
     await tester.tap(find.text('Start\nactivity'));
     await tester.pumpAndSettle();
 
-    // 快捷操作直接打开活动选择面板，底层仍是首页。
-    expect(find.text('Start activity'), findsOneWidget);
-    expect(find.text('Search 140 activities'), findsOneWidget);
-    expect(find.text('RECENT'), findsOneWidget);
-    expect(find.text('Running'), findsWidgets);
-    expect(find.text('Strength training'), findsWidgets);
+    final selector = find.byType(ActivitySelectionSheet);
+    expect(selector, findsOneWidget);
+    expect(
+      find.descendant(of: selector, matching: find.text('Start activity')),
+      findsOneWidget,
+    );
+    for (final label in [
+      'Search 140 activities',
+      'RECENT',
+      'Running',
+      'Strength training',
+    ]) {
+      expect(
+        find.descendant(of: selector, matching: find.text(label)),
+        findsWidgets,
+      );
+    }
   });
 }
