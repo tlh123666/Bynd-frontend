@@ -159,6 +159,11 @@ class _HeartRecordingPageState extends State<HeartRecordingPage>
         record: c!.record!,
       );
     }
+    final contactInstruction = heartText(
+      context,
+      'Mantenha o dedo no contato metálico e o pulso parado por cerca de 30 segundos.',
+      'Keep your finger on the metal contact and your wrist still for about 30 seconds.',
+    );
     return PopScope(
       canPop: c?.busy != true && status != HeartRecordingStatus.saveFailed,
       onPopInvokedWithResult: (didPop, result) {
@@ -229,14 +234,7 @@ class _HeartRecordingPageState extends State<HeartRecordingPage>
                       style: AppHeartStyle.title,
                     ),
                     const SizedBox(height: 14),
-                    Text(
-                      heartText(
-                        context,
-                        'Mantenha a palma firme no eletrodo e o pulso parado. Sem falar, durante os 30 segundos.',
-                        'Keep your palm firmly on the electrode and your wrist still. No talking, for the whole 30 seconds.',
-                      ),
-                      style: AppHeartStyle.body,
-                    ),
+                    Text(contactInstruction, style: AppHeartStyle.body),
                     const SizedBox(height: 24),
                     HeartRecordingTrace(
                       samples: c?.samples ?? [],
@@ -310,21 +308,17 @@ class _HeartRecordingPageState extends State<HeartRecordingPage>
                         ),
                         heartText(
                           context,
-                          'Use a pulseira firme, sem apertar, por 30 segundos.',
-                          'Wear the band securely, without overtightening, for 30 seconds.',
+                          'Use a pulseira firme, sem apertar.',
+                          'Wear the band securely, without overtightening.',
                         ),
                       ),
                       (
                         heartText(
                           context,
-                          'Palma direita no eletrodo',
-                          'Right palm on the electrode',
+                          'Dedo no contato metálico',
+                          'Finger on the metal contact',
                         ),
-                        heartText(
-                          context,
-                          'Pulseira no pulso esquerdo. Pressione a palma da mão direita sobre o eletrodo da pulseira durante toda a leitura; sem esse contato a pulseira não inicia a medição.',
-                          'Band on your left wrist. Press your right palm against the band electrode for the whole reading; without that contact the band does not start measuring.',
-                        ),
+                        contactInstruction,
                       ),
                       (
                         heartText(
@@ -354,11 +348,7 @@ class _HeartRecordingPageState extends State<HeartRecordingPage>
                       const SizedBox(height: 18),
                       Text(
                         c!.errorCode == 'weak_signal'
-                            ? heartText(
-                                context,
-                                'Sinal fraco, tente novamente. Mantenha a palma da mão firme no eletrodo e o pulso parado durante toda a leitura.',
-                                'Weak signal, try again. Keep your palm firmly on the electrode and your wrist still for the whole reading.',
-                              )
+                            ? '${heartText(context, 'Sinal fraco, tente novamente.', 'Weak signal, try again.')} $contactInstruction'
                             : heartText(
                                 context,
                                 'Não recebemos uma leitura completa. Verifique a conexão e o contato com o sensor e tente novamente.',

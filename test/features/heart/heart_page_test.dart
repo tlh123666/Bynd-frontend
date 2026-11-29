@@ -23,6 +23,7 @@ Future<void> mountHeart(
   Size size = const Size(390, 844),
   double scale = 1,
   Widget? child,
+  Locale locale = const Locale('en'),
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
@@ -31,7 +32,7 @@ Future<void> mountHeart(
   await t.pumpWidget(
     MaterialApp(
       theme: AppTheme.dark,
-      locale: const Locale('en'),
+      locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       builder: (c, w) => MediaQuery(
@@ -56,7 +57,61 @@ Future<void> mountHeart(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
-  testWidgets('heart quick action opens activity sheet over current page', (t) async {
+  for (final (locale, startLabel, instruction, weakLabel) in const [
+    (
+      Locale('en'),
+      'Start',
+      'Keep your finger on the metal contact and your wrist still for about 30 seconds.',
+      'Weak signal, try again.',
+    ),
+    (
+      Locale('pt', 'BR'),
+      'Começar',
+      'Mantenha o dedo no contato metálico e o pulso parado por cerca de 30 segundos.',
+      'Sinal fraco, tente novamente.',
+    ),
+  ]) {
+    testWidgets(
+      'PPG shows the same contact instruction in all states ($locale)',
+      (t) async {
+        final repo = MemoryHeartRepository(), gateway = FakeHeartGateway();
+        await mountHeart(
+          t,
+          repo,
+          locale: locale,
+          child: Scaffold(
+            body: HeartRecordingPage(
+              repository: repo,
+              demo: true,
+              gateway: gateway,
+            ),
+          ),
+        );
+        expect(find.text(instruction), findsOneWidget);
+        await t.tap(find.text(startLabel));
+        await t.pump();
+        expect(find.text(instruction), findsOneWidget);
+        gateway.emit({
+          'event': 'ecg_waveform',
+          'waveformKind': 'ppg',
+          'samples': List<int>.filled(3000, 2048),
+        });
+        gateway.emit({
+          'event': 'ecg_metrics',
+          'hrv': 55,
+          'systolicBloodPressure': 120,
+          'diastolicBloodPressure': 80,
+        });
+        gateway.emit({'event': 'ecg_completed', 'durationMillis': 30000});
+        await t.pumpAndSettle();
+        expect(find.text('$weakLabel $instruction'), findsOneWidget);
+        expect(repo.payloads, isEmpty);
+      },
+    );
+  }
+  testWidgets('heart quick action opens activity sheet over current page', (
+    t,
+  ) async {
     await mountHeart(t, MemoryHeartRepository());
     await t.tap(find.bySemanticsLabel('Quick actions'));
     await t.pumpAndSettle();
