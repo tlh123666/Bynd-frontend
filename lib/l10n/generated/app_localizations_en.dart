@@ -6585,4 +6585,88 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get activityDemoLoad => 'Example load';
+
+  @override
+  String get liveHeart => 'Heart rate';
+
+  @override
+  String get liveLoad => 'Activity load';
+
+  @override
+  String get liveMap => 'Map';
+
+  @override
+  String get liveOverview => 'Overview';
+
+  @override
+  String get liveRounds => 'Rounds';
+
+  @override
+  String get liveNow => 'LIVE';
+
+  @override
+  String get livePaused => 'PAUSED';
+
+  @override
+  String get liveAverage => 'AVERAGE';
+
+  @override
+  String get liveMaximum => 'MAXIMUM';
+
+  @override
+  String get liveCalories => 'Calories';
+
+  @override
+  String get liveTime => 'Time';
+
+  @override
+  String get livePace => 'Pace';
+
+  @override
+  String get liveUnavailable => 'Not available';
+
+  @override
+  String get liveNoSensor => 'Heart rate is unavailable';
+
+  @override
+  String get liveNoLoad => 'Activity load is unavailable';
+
+  @override
+  String get liveNoChart => 'Heart rate history is unavailable';
+
+  @override
+  String get liveEnd => 'End';
+
+  @override
+  String get liveRound => 'Round';
+
+  @override
+  String liveRoundOf(int current, int total) {
+    return 'Round $current of $total';
+  }
+
+  @override
+  String get liveRest => 'Rest';
+
+  @override
+  String get liveRoundDemo => 'Example rounds · timing is illustrative';
+
+  @override
+  String get liveRemaining => 'Remaining';
+
+  @override
+  String get liveExerciseUnavailable =>
+      'Workout exercise tracking is not yet available';
+
+  @override
+  String get liveLocalOnly => 'Local session · not saved';
+
+  @override
+  String get liveZone => 'ZONE';
+
+  @override
+  String get liveMinutes => 'min';
+
+  @override
+  String get liveGpsRetry => 'Retry GPS';
 }
