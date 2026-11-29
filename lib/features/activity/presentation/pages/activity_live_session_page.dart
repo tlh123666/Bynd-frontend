@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../application/activity_location_controller.dart';
 import '../../domain/services/activity_elapsed_clock.dart';
-import '../widgets/activity_route_map.dart';
+import '../widgets/activity_live_dashboard.dart';
+import '../../domain/models/activity_type.dart';
 import '../localization/activity_gps_localizations.dart';
 
 /// 倒计时完成后开始本地会话；目前没有服务端保存接口。
@@ -14,11 +15,13 @@ class ActivityLiveSessionPage extends StatefulWidget {
     required this.location,
     required this.recordRoute,
     required this.activityName,
+    this.activity,
     super.key,
   });
   final ActivityLocationController location;
   final bool recordRoute;
   final String activityName;
+  final ActivityType? activity;
 
   @override
   State<ActivityLiveSessionPage> createState() =>
@@ -149,115 +152,33 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         ),
       );
     }
-    final seconds = _clock.elapsed.inSeconds;
-    final elapsed =
-        '${(seconds ~/ 3600).toString().padLeft(2, '0')}:${(seconds ~/ 60 % 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _finish();
       },
-      child: Scaffold(
-        backgroundColor: const Color(0xff111a20),
-        body: Stack(
-          children: [
-            if (widget.recordRoute)
-              Positioned.fill(
-                child: ActivityRouteMap(location: widget.location),
-              ),
-            SafeArea(
-              child: Column(
-                children: [
-                  ListTile(
-                    title: Text(
-                      widget.activityName,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white),
-                    ),
-                    leading: IconButton(
-                      onPressed: _finish,
-                      icon: const Icon(Icons.close, color: Colors.white),
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    elapsed,
-                    style: const TextStyle(color: Colors.white, fontSize: 56),
-                  ),
-                  if (widget.recordRoute)
-                    ListenableBuilder(
-                      listenable: widget.location,
-                      builder: (context, _) => Text(
-                        '${s.activityDistance}: ${(widget.location.distanceMeters / 1000).toStringAsFixed(2)} km',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 22,
-                        ),
-                      ),
-                    ),
-                  if (_pausedInBackground)
-                    Text(
-                      s.activityPausedInBackground,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white70),
-                    ),
-                  if (widget.recordRoute)
-                    ListenableBuilder(
-                      listenable: widget.location,
-                      builder: (context, _) {
-                        final status = widget.location.status;
-                        final canRetry =
-                            status != ActivityGpsStatus.ready &&
-                            status != ActivityGpsStatus.locating;
-                        return TextButton(
-                          onPressed: canRetry ? widget.location.enable : null,
-                          child: Text(
-                            '${activityGpsLabel(s, status)}${canRetry ? ' · ${s.activityRetryGps}' : ''}',
-                          ),
-                        );
-                      },
-                    ),
-                  Text(
-                    s.activitySessionLocal,
-                    style: const TextStyle(color: Colors.white70),
-                  ),
-                  const Spacer(),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      FilledButton(
-                        onPressed: () {
-                          setState(() {
-                            if (_running) {
-                              _clock.pause();
-                              widget.location.pauseRecording();
-                            } else {
-                              _pausedInBackground = false;
-                              _clock.resume();
-                              if (widget.recordRoute) {
-                                widget.location.resumeRecording();
-                              }
-                            }
-                            _running = !_running;
-                          });
-                        },
-                        child: Text(
-                          _running ? s.activityPause : s.activityResume,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      OutlinedButton(
-                        onPressed: _finish,
-                        child: Text(s.activityFinish),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 32),
-                ],
-              ),
-            ),
-          ],
-        ),
+      child: ActivityLiveDashboard(
+        activityName: widget.activityName,
+        activity: widget.activity,
+        location: widget.location,
+        recordRoute: widget.recordRoute,
+        elapsed: _clock.elapsed,
+        running: _running,
+        pausedInBackground: _pausedInBackground,
+        onFinish: _finish,
+        onPause: () {
+          setState(() {
+            if (_running) {
+              _clock.pause();
+              widget.location.pauseRecording();
+            } else {
+              _pausedInBackground = false;
+              _clock.resume();
+              if (widget.recordRoute) widget.location.resumeRecording();
+            }
+            _running = !_running;
+          });
+        },
       ),
     );
   }

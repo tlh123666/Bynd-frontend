@@ -12397,6 +12397,168 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Carga de demonstração'**
   String get activityDemoLoad;
+
+  /// No description provided for @liveHeart.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Frequência cardíaca'**
+  String get liveHeart;
+
+  /// No description provided for @liveLoad.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carga da atividade'**
+  String get liveLoad;
+
+  /// No description provided for @liveMap.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mapa'**
+  String get liveMap;
+
+  /// No description provided for @liveOverview.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Visão geral'**
+  String get liveOverview;
+
+  /// No description provided for @liveRounds.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Rounds'**
+  String get liveRounds;
+
+  /// No description provided for @liveNow.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'AO VIVO'**
+  String get liveNow;
+
+  /// No description provided for @livePaused.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'PAUSA'**
+  String get livePaused;
+
+  /// No description provided for @liveAverage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'MÉDIA'**
+  String get liveAverage;
+
+  /// No description provided for @liveMaximum.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'MÁXIMA'**
+  String get liveMaximum;
+
+  /// No description provided for @liveCalories.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Calorias'**
+  String get liveCalories;
+
+  /// No description provided for @liveTime.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tempo'**
+  String get liveTime;
+
+  /// No description provided for @livePace.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ritmo'**
+  String get livePace;
+
+  /// No description provided for @liveUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Indisponível'**
+  String get liveUnavailable;
+
+  /// No description provided for @liveNoSensor.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Frequência cardíaca indisponível'**
+  String get liveNoSensor;
+
+  /// No description provided for @liveNoLoad.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carga da atividade indisponível'**
+  String get liveNoLoad;
+
+  /// No description provided for @liveNoChart.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Histórico cardíaco indisponível'**
+  String get liveNoChart;
+
+  /// No description provided for @liveEnd.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Encerrar'**
+  String get liveEnd;
+
+  /// No description provided for @liveRound.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Round'**
+  String get liveRound;
+
+  /// No description provided for @liveRoundOf.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Round {current} de {total}'**
+  String liveRoundOf(int current, int total);
+
+  /// No description provided for @liveRest.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Descanso'**
+  String get liveRest;
+
+  /// No description provided for @liveRoundDemo.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Demonstração · os tempos são ilustrativos'**
+  String get liveRoundDemo;
+
+  /// No description provided for @liveRemaining.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Falta'**
+  String get liveRemaining;
+
+  /// No description provided for @liveExerciseUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registro dos exercícios ainda indisponível'**
+  String get liveExerciseUnavailable;
+
+  /// No description provided for @liveLocalOnly.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sessão local · não salva'**
+  String get liveLocalOnly;
+
+  /// No description provided for @liveZone.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'ZONA'**
+  String get liveZone;
+
+  /// No description provided for @liveMinutes.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'min'**
+  String get liveMinutes;
+
+  /// No description provided for @liveGpsRetry.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tentar GPS novamente'**
+  String get liveGpsRetry;
 }
 
 class _AppLocalizationsDelegate

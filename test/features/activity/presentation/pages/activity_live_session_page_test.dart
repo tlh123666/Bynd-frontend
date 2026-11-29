@@ -26,7 +26,7 @@ void main() {
     await tester.tap(find.text('Pausar'));
     await tester.pump();
     expect(find.text('Continuar'), findsOneWidget);
-    await tester.tap(find.text('Finalizar'));
+    await tester.tap(find.text('Encerrar'));
     await tester.pumpAndSettle();
     expect(
       find.text('A sessão e o percurso serão descartados.'),

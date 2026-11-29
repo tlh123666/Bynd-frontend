@@ -6473,6 +6473,90 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get activityDemoLoad => 'Carga de demonstração';
+
+  @override
+  String get liveHeart => 'Frequência cardíaca';
+
+  @override
+  String get liveLoad => 'Carga da atividade';
+
+  @override
+  String get liveMap => 'Mapa';
+
+  @override
+  String get liveOverview => 'Visão geral';
+
+  @override
+  String get liveRounds => 'Rounds';
+
+  @override
+  String get liveNow => 'AO VIVO';
+
+  @override
+  String get livePaused => 'PAUSA';
+
+  @override
+  String get liveAverage => 'MÉDIA';
+
+  @override
+  String get liveMaximum => 'MÁXIMA';
+
+  @override
+  String get liveCalories => 'Calorias';
+
+  @override
+  String get liveTime => 'Tempo';
+
+  @override
+  String get livePace => 'Ritmo';
+
+  @override
+  String get liveUnavailable => 'Indisponível';
+
+  @override
+  String get liveNoSensor => 'Frequência cardíaca indisponível';
+
+  @override
+  String get liveNoLoad => 'Carga da atividade indisponível';
+
+  @override
+  String get liveNoChart => 'Histórico cardíaco indisponível';
+
+  @override
+  String get liveEnd => 'Encerrar';
+
+  @override
+  String get liveRound => 'Round';
+
+  @override
+  String liveRoundOf(int current, int total) {
+    return 'Round $current de $total';
+  }
+
+  @override
+  String get liveRest => 'Descanso';
+
+  @override
+  String get liveRoundDemo => 'Demonstração · os tempos são ilustrativos';
+
+  @override
+  String get liveRemaining => 'Falta';
+
+  @override
+  String get liveExerciseUnavailable =>
+      'Registro dos exercícios ainda indisponível';
+
+  @override
+  String get liveLocalOnly => 'Sessão local · não salva';
+
+  @override
+  String get liveZone => 'ZONA';
+
+  @override
+  String get liveMinutes => 'min';
+
+  @override
+  String get liveGpsRetry => 'Tentar GPS novamente';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -12944,4 +13028,88 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get activityDemoLoad => 'Carga de demonstração';
+
+  @override
+  String get liveHeart => 'Frequência cardíaca';
+
+  @override
+  String get liveLoad => 'Carga da atividade';
+
+  @override
+  String get liveMap => 'Mapa';
+
+  @override
+  String get liveOverview => 'Visão geral';
+
+  @override
+  String get liveRounds => 'Rounds';
+
+  @override
+  String get liveNow => 'AO VIVO';
+
+  @override
+  String get livePaused => 'PAUSA';
+
+  @override
+  String get liveAverage => 'MÉDIA';
+
+  @override
+  String get liveMaximum => 'MÁXIMA';
+
+  @override
+  String get liveCalories => 'Calorias';
+
+  @override
+  String get liveTime => 'Tempo';
+
+  @override
+  String get livePace => 'Ritmo';
+
+  @override
+  String get liveUnavailable => 'Indisponível';
+
+  @override
+  String get liveNoSensor => 'Frequência cardíaca indisponível';
+
+  @override
+  String get liveNoLoad => 'Carga da atividade indisponível';
+
+  @override
+  String get liveNoChart => 'Histórico cardíaco indisponível';
+
+  @override
+  String get liveEnd => 'Encerrar';
+
+  @override
+  String get liveRound => 'Round';
+
+  @override
+  String liveRoundOf(int current, int total) {
+    return 'Round $current de $total';
+  }
+
+  @override
+  String get liveRest => 'Descanso';
+
+  @override
+  String get liveRoundDemo => 'Demonstração · os tempos são ilustrativos';
+
+  @override
+  String get liveRemaining => 'Falta';
+
+  @override
+  String get liveExerciseUnavailable =>
+      'Registro dos exercícios ainda indisponível';
+
+  @override
+  String get liveLocalOnly => 'Sessão local · não salva';
+
+  @override
+  String get liveZone => 'ZONA';
+
+  @override
+  String get liveMinutes => 'min';
+
+  @override
+  String get liveGpsRetry => 'Tentar GPS novamente';
 }
