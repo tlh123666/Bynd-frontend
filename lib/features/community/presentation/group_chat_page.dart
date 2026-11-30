@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/network/api_client.dart';
@@ -177,12 +178,15 @@ class _GroupChatPageState extends State<GroupChatPage> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      barrierColor: const Color(0x59080A0E), // app.css --folha-veu
       builder: (sheetContext) => _GroupDetailsSheet(
         groupId: widget.groupId,
         groupName: widget.groupName,
         description: _groupDescription,
         avatarUrl: _groupAvatarUrl,
         memberCount: _members.length,
+        members: _members,
+        goals: _goals,
         canEditAvatar: _canEditGroup,
         uploadingAvatar: _uploadingAvatar,
         onChangeAvatar: () {
@@ -287,8 +291,10 @@ class _GroupChatPageState extends State<GroupChatPage> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      barrierColor: const Color(0x59080A0E), // app.css --folha-veu
       builder: (sheetContext) => _GroupRankingSheet(
         groupId: widget.groupId,
+        groupName: widget.groupName,
         goals: _goals,
         repository: _repo,
       ),
@@ -297,108 +303,147 @@ class _GroupChatPageState extends State<GroupChatPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      resizeToAvoidBottomInset: true,
-      body: SafeArea(
-        bottom: false,
-        child: Stack(
-          children: [
-            Column(
-              children: [
-                _header(),
-                if (_goals.isNotEmpty) _goalStrip(_goals.first),
-                Expanded(child: _conversation()),
-              ],
-            ),
-            Align(alignment: Alignment.bottomCenter, child: _composer()),
-            if (_awayFromBottom && !_loading)
-              Positioned(right: 18, bottom: 148, child: _scrollButton()),
-          ],
+    // 源码里状态栏（时间/电量）与标题栏是同一条背景渐变，没有分界线。
+    // Android 默认状态栏是一块不透明纯色，必须设成透明并让内容绘制到
+    // 状态栏后面，渐变才能从屏幕最顶端连续开始。
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: Colors.transparent,
+      ),
+      child: Scaffold(
+        backgroundColor: CommunityStyle.chatBase,
+        resizeToAvoidBottomInset: true,
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: Stack(
+            children: [
+              const _ChatBackdrop(),
+              // 源码 `.cmm-chat` 是整页滚动，`.sn-cab` 是 sticky 浮层、
+              // `.cmm-comp` 是 position:absolute 浮层。列表必须铺满整屏
+              // （靠 padding 给上下浮层留位），消息才会从半透明玻璃后面滑过。
+              Positioned.fill(child: _conversation()),
+              // 状态栏（时间/电量）与标题栏**本来就是同一块玻璃**：
+              // BackdropFilter 提层到整个顶部浮层，模糊从屏幕第 0 像素
+              // 连续贯穿到目标条；底色也只用一个 painter、一条连续 alpha
+              // 曲线，不再分「状态栏挡板」和「标题栏玻璃」两种材质。
+              // 滚动时消息从时间/电量和群名后面一起被糊过去，两部分
+              // 质感完全相同，天生一体，也不会有任何接缝或亮度台阶。
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: ClipRect(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                    child: CustomPaint(
+                      painter: _TopGlassPainter(
+                        screenHeight: MediaQuery.sizeOf(context).height,
+                        gradient: CommunityStyle.chatBaseGradient,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          IgnorePointer(
+                            child: SizedBox(
+                              height: MediaQuery.paddingOf(context).top,
+                            ),
+                          ),
+                          _headerBar(),
+                          if (_goals.isNotEmpty) _goalStrip(_goals.first),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Align(alignment: Alignment.bottomCenter, child: _composer()),
+              if (_awayFromBottom && !_loading)
+                Positioned(right: 18, bottom: 148, child: _scrollButton()),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _header() {
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          height: 58,
-          color: const Color(0x82121418),
-          padding: const EdgeInsets.only(right: 10),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(
-                  Icons.arrow_back_rounded,
-                  size: 22,
-                  color: CommunityStyle.textBright,
-                ),
-              ),
-              Expanded(
-                child: InkWell(
-                  onTap: _openGroupDetails,
-                  borderRadius: BorderRadius.circular(18),
-                  child: Row(
-                    children: [
-                      CommunityAvatar(
-                        name: widget.groupName,
-                        avatarUrl: _groupAvatarUrl,
-                        size: 36,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.groupName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: CommunityStyle.textBright,
-                                fontFamily: 'Urbanist',
-                                fontSize: 17,
-                                fontWeight: FontWeight.w500,
-                                height: 21 / 17,
-                              ),
-                            ),
-                            Text(
-                              context.l10n.communityMemberCount(
-                                _members.length,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: CommunityStyle.text50,
-                                fontFamily: 'Urbanist',
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Mais opções',
-                onPressed: _openMoreMenu,
-                icon: const Icon(
-                  Icons.more_vert_rounded,
-                  color: CommunityStyle.text72,
-                  size: 23,
-                ),
-              ),
-            ],
+  Widget _headerBar() {
+    // 模糊与底色都由外层那块统一玻璃提供，这里只放内容；若再单独叠一层
+    // 玻璃，标题栏和时间/电量那一栏就会变成两种不同的材质。
+    return Container(
+      height: 58,
+      padding: const EdgeInsets.only(right: 10),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(
+              Icons.arrow_back_rounded,
+              size: 22,
+              color: CommunityStyle.textBright,
+            ),
           ),
-        ),
+          Expanded(
+            child: InkWell(
+              onTap: _openGroupDetails,
+              borderRadius: BorderRadius.circular(18),
+              child: Row(
+                children: [
+                  CommunityAvatar(
+                    name: widget.groupName,
+                    avatarUrl: _groupAvatarUrl,
+                    size: 36,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.groupName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: CommunityStyle.textBright,
+                            fontFamily: 'Urbanist',
+                            fontSize: 17,
+                            fontWeight: FontWeight.w500,
+                            height: 21 / 17,
+                          ),
+                        ),
+                        Text(
+                          context.l10n.communityMemberCount(_members.length),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: CommunityStyle.text50,
+                            fontFamily: 'Urbanist',
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Mais opções',
+            onPressed: _openMoreMenu,
+            icon: const Icon(
+              Icons.more_vert_rounded,
+              color: CommunityStyle.text72,
+              size: 23,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -412,77 +457,79 @@ class _GroupChatPageState extends State<GroupChatPage> {
         child: InkWell(
           onTap: _openRanking,
           borderRadius: BorderRadius.circular(16),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-              child: Container(
-                height: 52,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: CommunityStyle.glass,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: CommunityStyle.stroke),
+          // `.cmm-fixo` = var(--vidro) rgba(20,24,30,.34) 的玻璃卡片。
+          // 模糊已由外层那块统一玻璃提供，这里不再嵌套 BackdropFilter：
+          // 否则会重复模糊，卡片和顶部玻璃会显得是两种材质。
+          child: Container(
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: CommunityStyle.chatGlass,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: CommunityStyle.chatGlassEdge),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.track_changes_rounded,
+                  color: CommunityStyle.text72,
+                  size: 20,
                 ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.track_changes_rounded,
-                      color: CommunityStyle.text72,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            goal.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: CommunityStyle.textBright,
-                              fontFamily: 'Urbanist',
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${progress.toStringAsFixed(0)}% ${goal.unit}',
-                            style: const TextStyle(
-                              color: CommunityStyle.text50,
-                              fontFamily: 'Urbanist',
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        goal.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: CommunityStyle.textBright,
+                          fontFamily: 'Urbanist',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                    ),
-                    Text(
-                      '${goal.participatingCount}',
-                      style: const TextStyle(
-                        color: CommunityStyle.textBright,
-                        fontFamily: 'Urbanist',
-                        fontSize: 17,
-                        fontWeight: FontWeight.w300,
+                      const SizedBox(height: 2),
+                      Text(
+                        '${progress.toStringAsFixed(0)}% ${goal.unit}',
+                        style: const TextStyle(
+                          color: CommunityStyle.text50,
+                          fontFamily: 'Urbanist',
+                          fontSize: 11,
+                        ),
                       ),
-                    ),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      color: CommunityStyle.text50,
-                      size: 17,
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+                Text(
+                  '${goal.participatingCount}',
+                  style: const TextStyle(
+                    color: CommunityStyle.textBright,
+                    fontFamily: 'Urbanist',
+                    fontSize: 17,
+                    fontWeight: FontWeight.w300,
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: CommunityStyle.text50,
+                  size: 17,
+                ),
+              ],
             ),
           ),
         ),
       ),
     );
   }
+
+  // 浮层占位：状态栏高度 + 标题栏 58 + 目标条（52 高 + 12 外边距）；
+  // 底部 124 对应源码 `.cmm-chat { padding-bottom: 110px }`。
+  double get _contentTopInset =>
+      MediaQuery.paddingOf(context).top + (_goals.isNotEmpty ? 122 : 66);
 
   Widget _conversation() {
     if (_loading) return const Center(child: AppLoadingIndicator());
@@ -505,7 +552,7 @@ class _GroupChatPageState extends State<GroupChatPage> {
         onRefresh: _reload,
         child: ListView(
           controller: _scroll,
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 124),
+          padding: EdgeInsets.fromLTRB(16, _contentTopInset + 16, 16, 124),
           children: [
             const _DatePill(label: 'TODAY'),
             const SizedBox(height: 28),
@@ -526,7 +573,7 @@ class _GroupChatPageState extends State<GroupChatPage> {
       onRefresh: _reload,
       child: ListView.builder(
         controller: _scroll,
-        padding: const EdgeInsets.fromLTRB(12, 2, 12, 124),
+        padding: EdgeInsets.fromLTRB(12, _contentTopInset + 2, 12, 124),
         itemCount: _messages.length,
         itemBuilder: (context, index) {
           final message = _messages[index];
@@ -579,89 +626,90 @@ class _GroupChatPageState extends State<GroupChatPage> {
 
   Widget _composer() {
     return Container(
+      width: double.infinity,
       padding: EdgeInsets.fromLTRB(
         12,
         22,
         12,
         14 + MediaQuery.paddingOf(context).bottom,
       ),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0x00121418), Color(0xF0121418)],
-          stops: [0, 0.38],
-        ),
-      ),
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(26)),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 11, 10, 10),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1E222A),
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: CommunityStyle.strokeStrong),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x4D000000),
-                blurRadius: 30,
-                offset: Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: _draft,
-                focusNode: _draftFocus,
-                minLines: 1,
-                maxLines: 4,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _send(),
-                style: const TextStyle(
-                  color: CommunityStyle.textBright,
-                  fontFamily: 'Urbanist',
-                  fontSize: 16,
+      // `.cmm-comp`：linear-gradient(rgba(15,19,24,0),
+      // rgba(15,19,24,.94) 38%)。滚动到最底的消息在这层里淡出，
+      // 而不是被一条突兀的硬边切掉。
+      decoration: const BoxDecoration(gradient: CommunityStyle.composerFade),
+      // 线上生效的是 `.cmm-comp .cmt-cx`（不是旧的 `.in`）：
+      // rgba(40,44,52,.55) + blur(24px) saturate(1.5) + 1px 白边。
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(26),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 11, 10, 10),
+            decoration: BoxDecoration(
+              color: CommunityStyle.chatField,
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: CommunityStyle.chatFieldEdge),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x4D000000),
+                  blurRadius: 30,
+                  offset: Offset(0, 10),
                 ),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: context.l10n.communitySendHint,
-                  hintStyle: const TextStyle(
-                    color: CommunityStyle.text50,
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: _draft,
+                  focusNode: _draftFocus,
+                  minLines: 1,
+                  maxLines: 4,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _send(),
+                  style: const TextStyle(
+                    color: CommunityStyle.textBright,
                     fontFamily: 'Urbanist',
                     fontSize: 16,
                   ),
-                  border: InputBorder.none,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: context.l10n.communitySendHint,
+                    hintStyle: const TextStyle(
+                      color: CommunityStyle.text50,
+                      fontFamily: 'Urbanist',
+                      fontSize: 16,
+                    ),
+                    border: InputBorder.none,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  _ComposerAction(
-                    tooltip: 'Check in',
-                    icon: Icons.add_rounded,
-                    onPressed: _checkin,
-                  ),
-                  const Spacer(),
-                  ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: _draft,
-                    builder: (context, value, _) {
-                      final hasText = value.text.trim().isNotEmpty;
-                      return _ComposerAction(
-                        tooltip: hasText ? 'Send message' : 'Voice message',
-                        icon: hasText
-                            ? Icons.arrow_upward_rounded
-                            : Icons.mic_none_rounded,
-                        filled: true,
-                        onPressed: hasText ? _send : _draftFocus.requestFocus,
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ],
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    _ComposerAction(
+                      tooltip: 'Check in',
+                      icon: Icons.add_rounded,
+                      onPressed: _checkin,
+                    ),
+                    const Spacer(),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _draft,
+                      builder: (context, value, _) {
+                        final hasText = value.text.trim().isNotEmpty;
+                        return _ComposerAction(
+                          tooltip: hasText ? 'Send message' : 'Voice message',
+                          icon: hasText
+                              ? Icons.arrow_upward_rounded
+                              : Icons.mic_none_rounded,
+                          filled: true,
+                          onPressed: hasText ? _send : _draftFocus.requestFocus,
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -691,6 +739,242 @@ class _GroupChatPageState extends State<GroupChatPage> {
       ),
     );
   }
+}
+
+/// 状态栏段（时间/电量那一行）的填充层。
+///
+/// 关键：shader 按**整屏**高度创建，而不是按这段 widget 自己的高度。
+/// 这样它在同一 y 处的颜色与 `_ChatBackdrop` 的渐变逐像素相同——既把
+/// 铺满整屏、滚动到状态栏后面的消息完全挡住，又不会补出任何色带或
+/// 分界线。它不吃手势（外层 IgnorePointer），不影响列表滚动。
+/// 顶部**统一玻璃**的底色：状态栏、标题栏、目标条共用同一层。
+///
+/// 颜色取自整屏背景渐变 shader（按整屏高度创建），任意 y 处都与背景逐像素
+/// 相同；再叠一条连续 alpha 曲线，让这块玻璃从屏幕第 0 像素到浮层底部
+/// 都是同一种材质。因为底色与背景同色，静止时不改变亮度，滚动时只会把
+/// 玻璃后面掠过的消息亮色按 (1-alpha) 衰减——时间/电量和群名后面看到
+/// 的是同一层模糊，不会一块实色、一块玻璃。
+class _TopGlassPainter extends CustomPainter {
+  const _TopGlassPainter({required this.screenHeight, required this.gradient});
+
+  final double screenHeight;
+  final LinearGradient gradient;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.saveLayer(rect, Paint());
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = gradient.createShader(
+          Rect.fromLTWH(0, 0, size.width, screenHeight),
+        ),
+    );
+    // 上段（状态栏 + 标题栏）保持完全相同的透明度，两块质感天生一体；
+    // 只在浮层最下方渐隐到 0，避免在目标条下缘补出一条硬边。
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: [0, 0.62, 1],
+          colors: [Color(0x99FFFFFF), Color(0x99FFFFFF), Color(0x00FFFFFF)],
+        ).createShader(rect),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _TopGlassPainter old) =>
+      old.screenHeight != screenHeight || old.gradient != gradient;
+}
+
+class _ChatBackdrop extends StatelessWidget {
+  const _ChatBackdrop();
+
+  @override
+  Widget build(BuildContext context) {
+    // 线上实测：从屏幕最顶端（含状态栏）到内容区是一条平滑的上深下亮
+    // 灰渐变，没有任何色块或分界；线稿固定不随消息滚动。
+    return const Positioned.fill(
+      child: DecoratedBox(
+        decoration: BoxDecoration(gradient: CommunityStyle.chatBaseGradient),
+        child: CustomPaint(painter: _ChatDoodlePainter()),
+      ),
+    );
+  }
+}
+
+/// 线上聊天页背景上的运动线稿：哑铃、星光、心、球、鞋印、水壶、
+/// 闪电、秒表……约 8% 白、1 px 描边、交错平铺并各自轻微旋转。
+class _ChatDoodlePainter extends CustomPainter {
+  const _ChatDoodlePainter();
+
+  static const double _step = 96;
+
+  static final List<void Function(Canvas, Paint)> _glyphs = [
+    _dumbbell,
+    _sparkle,
+    _heart,
+    _ball,
+    _shoe,
+    _bottle,
+    _bolt,
+    _stopwatch,
+    _racket,
+  ];
+
+  static void _dumbbell(Canvas c, Paint p) {
+    c.drawLine(const Offset(-13, 0), const Offset(13, 0), p);
+    for (final s in [-1.0, 1.0]) {
+      c.drawLine(Offset(s * 9, -6), Offset(s * 9, 6), p);
+      c.drawLine(Offset(s * 13, -4), Offset(s * 13, 4), p);
+      c.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset(s * 11, 0), width: 4, height: 12),
+          const Radius.circular(1.5),
+        ),
+        p,
+      );
+    }
+  }
+
+  static void _sparkle(Canvas c, Paint p) {
+    final path = Path()
+      ..moveTo(0, -13)
+      ..quadraticBezierTo(1.8, -1.8, 13, 0)
+      ..quadraticBezierTo(1.8, 1.8, 0, 13)
+      ..quadraticBezierTo(-1.8, 1.8, -13, 0)
+      ..quadraticBezierTo(-1.8, -1.8, 0, -13)
+      ..close();
+    c.drawPath(path, p);
+    c.drawLine(const Offset(-8, -8), const Offset(-5, -5), p);
+    c.drawLine(const Offset(8, 8), const Offset(5, 5), p);
+  }
+
+  static void _heart(Canvas c, Paint p) {
+    final path = Path()
+      ..moveTo(0, 11)
+      ..cubicTo(-18, 1, -12, -12, -4, -8)
+      ..cubicTo(-1, -6.5, 0, -4, 0, -4)
+      ..cubicTo(0, -4, 1, -6.5, 4, -8)
+      ..cubicTo(12, -12, 18, 1, 0, 11)
+      ..close();
+    c.drawPath(path, p);
+  }
+
+  static void _ball(Canvas c, Paint p) {
+    c.drawCircle(Offset.zero, 12, p);
+    c.drawArc(
+      Rect.fromCircle(center: Offset.zero, radius: 12),
+      -1.1,
+      2.2,
+      false,
+      p,
+    );
+    c.drawLine(const Offset(0, -12), const Offset(0, 12), p);
+    c.drawLine(const Offset(-12, 0), const Offset(12, 0), p);
+  }
+
+  static void _shoe(Canvas c, Paint p) {
+    final path = Path()
+      ..moveTo(-8, -10)
+      ..lineTo(1, -10)
+      ..quadraticBezierTo(3, -2, 10, 1)
+      ..quadraticBezierTo(13, 4, 12, 8)
+      ..lineTo(-8, 8)
+      ..quadraticBezierTo(-11, 4, -8, -10)
+      ..close();
+    c.drawPath(path, p);
+    c.drawLine(const Offset(-8, 3), const Offset(6, 3), p);
+    c.drawLine(const Offset(-4, -5), const Offset(1, -2), p);
+  }
+
+  static void _bottle(Canvas c, Paint p) {
+    c.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: const Offset(0, 2), width: 13, height: 20),
+        const Radius.circular(4),
+      ),
+      p,
+    );
+    c.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: const Offset(0, -10), width: 7, height: 5),
+        const Radius.circular(1.5),
+      ),
+      p,
+    );
+    c.drawLine(const Offset(-6, 1), const Offset(6, 1), p);
+  }
+
+  static void _bolt(Canvas c, Paint p) {
+    final path = Path()
+      ..moveTo(3, -13)
+      ..lineTo(-7, 1)
+      ..lineTo(-1, 1)
+      ..lineTo(-4, 13)
+      ..lineTo(8, -2)
+      ..lineTo(2, -2)
+      ..close();
+    c.drawPath(path, p);
+  }
+
+  static void _stopwatch(Canvas c, Paint p) {
+    c.drawCircle(const Offset(0, 2), 11, p);
+    c.drawLine(const Offset(0, 2), const Offset(0, -5), p);
+    c.drawLine(const Offset(0, 2), const Offset(6, 5), p);
+    c.drawLine(const Offset(-4, -10), const Offset(4, -10), p);
+    c.drawLine(const Offset(0, -9), const Offset(0, -12), p);
+  }
+
+  static void _racket(Canvas c, Paint p) {
+    c.drawOval(
+      Rect.fromCenter(center: const Offset(0, -4), width: 19, height: 23),
+      p,
+    );
+    c.drawLine(const Offset(-4, 8), const Offset(-4, 14), p);
+    c.drawLine(const Offset(4, 8), const Offset(4, 14), p);
+    c.drawLine(const Offset(-4, 14), const Offset(4, 14), p);
+    c.drawLine(const Offset(-7, -4), const Offset(7, -4), p);
+    c.drawLine(const Offset(0, -15), const Offset(0, 7), p);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = CommunityStyle.chatDoodle
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    var row = 0;
+    for (var y = 46.0; y < size.height + _step; y += _step) {
+      var col = 0;
+      for (
+        var x = 30.0 + (row.isOdd ? _step / 2 : 0);
+        x < size.width + _step;
+        x += _step
+      ) {
+        final index = (row * 5 + col * 3) % _glyphs.length;
+        final tilt = ((row * 7 + col * 11) % 9 - 4) * 0.05;
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.rotate(tilt);
+        canvas.scale(0.82);
+        _glyphs[index](canvas, paint);
+        canvas.restore();
+        col++;
+      }
+      row++;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ChatDoodlePainter oldDelegate) => false;
 }
 
 class _ChatMoreSheet extends StatelessWidget {
@@ -729,6 +1013,8 @@ class _GroupDetailsSheet extends StatelessWidget {
     required this.description,
     required this.avatarUrl,
     required this.memberCount,
+    required this.members,
+    required this.goals,
     required this.canEditAvatar,
     required this.uploadingAvatar,
     required this.onChangeAvatar,
@@ -741,6 +1027,8 @@ class _GroupDetailsSheet extends StatelessWidget {
   final String description;
   final String? avatarUrl;
   final int memberCount;
+  final List<CommunityMember> members;
+  final List<CommunityGoal> goals;
   final bool canEditAvatar;
   final bool uploadingAvatar;
   final VoidCallback onChangeAvatar;
@@ -750,7 +1038,8 @@ class _GroupDetailsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _ChatSheetFrame(
-      maxHeight: 0.78,
+      folha: true,
+      title: 'Dados do time',
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -761,7 +1050,7 @@ class _GroupDetailsSheet extends StatelessWidget {
                 CommunityAvatar(
                   name: groupName,
                   avatarUrl: avatarUrl,
-                  size: 86,
+                  size: 110,
                 ),
                 if (canEditAvatar)
                   Material(
@@ -805,27 +1094,76 @@ class _GroupDetailsSheet extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '$memberCount ${memberCount == 1 ? 'membro' : 'membros'}',
+              'Time · $memberCount ${memberCount == 1 ? 'pessoa' : 'pessoas'}',
               style: const TextStyle(
                 color: CommunityStyle.text50,
                 fontFamily: 'Urbanist',
                 fontSize: 13,
               ),
             ),
-            if (description.trim().isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Text(
-                description,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: CommunityStyle.text72,
-                  fontFamily: 'Urbanist',
-                  fontSize: 14,
-                  height: 1.35,
+            const SizedBox(height: 18),
+            if (description.trim().isNotEmpty)
+              _InfoSurface(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      description,
+                      style: const TextStyle(
+                        color: CommunityStyle.textBright,
+                        fontFamily: 'Urbanist',
+                        fontSize: 15,
+                        height: 1.45,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Dados do grupo',
+                      style: TextStyle(
+                        color: CommunityStyle.text50,
+                        fontFamily: 'Urbanist',
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-            const SizedBox(height: 22),
+            const SizedBox(height: 16),
+            _SheetSectionTitle(
+              icon: Icons.photo_outlined,
+              title: 'Mídia e fotos dos check-ins',
+              trailing: const Text('0  ›'),
+            ),
+            const SizedBox(height: 11),
+            const _EmptyMediaStrip(),
+            const SizedBox(height: 20),
+            _SheetSectionTitle(
+              icon: Icons.emoji_events_outlined,
+              title: 'Desafio do time',
+            ),
+            if (goals.isNotEmpty)
+              _SheetAction(
+                icon: Icons.flag_outlined,
+                label: goals.first.title,
+                subtitle:
+                    '${goals.first.participatingCount} participantes · ${goals.first.teamProgressPercent.toStringAsFixed(0)}% concluído',
+                onTap: onViewRanking,
+              )
+            else
+              const _EmptyDetailRow(
+                icon: Icons.flag_outlined,
+                label: 'Criar desafio do time',
+                subtitle: 'Defina o que, quanto e por quanto tempo',
+              ),
+            const Divider(height: 1, color: CommunityStyle.stroke),
+            const SizedBox(height: 16),
+            _SheetSectionTitle(
+              icon: Icons.group_outlined,
+              title: '$memberCount ${memberCount == 1 ? 'pessoa' : 'pessoas'}',
+            ),
+            const SizedBox(height: 6),
+            ...members.map((member) => _MemberDetailRow(member: member)),
+            const SizedBox(height: 14),
             _SheetAction(
               icon: Icons.leaderboard_rounded,
               label: 'Ver ranking',
@@ -855,11 +1193,13 @@ class _GroupDetailsSheet extends StatelessWidget {
 class _GroupRankingSheet extends StatefulWidget {
   const _GroupRankingSheet({
     required this.groupId,
+    required this.groupName,
     required this.goals,
     required this.repository,
   });
 
   final String groupId;
+  final String groupName;
   final List<CommunityGoal> goals;
   final RemoteCommunityRepository repository;
 
@@ -897,27 +1237,146 @@ class _GroupRankingSheetState extends State<_GroupRankingSheet> {
     }
   }
 
+  Widget _rankingBody(CommunityGoal goal, {required bool scrollable}) {
+    if (_loading) return const Center(child: AppLoadingIndicator());
+    if (_error != null) {
+      return Center(
+        child: Text(
+          _error!,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: CommunityStyle.text72),
+        ),
+      );
+    }
+    if (_entries.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 28),
+        child: Center(
+          child: Text(
+            'Ainda não há participantes neste ranking.',
+            style: TextStyle(color: CommunityStyle.text72),
+          ),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      shrinkWrap: !scrollable,
+      physics: scrollable ? null : const NeverScrollableScrollPhysics(),
+      itemCount: _entries.length,
+      separatorBuilder: (_, _) =>
+          const Divider(height: 1, color: CommunityStyle.stroke),
+      itemBuilder: (_, index) {
+        final entry = _entries[index];
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 28,
+                child: Text(
+                  '${entry.rank}',
+                  style: const TextStyle(
+                    color: CommunityStyle.text50,
+                    fontFamily: 'Urbanist',
+                  ),
+                ),
+              ),
+              CommunityAvatar(name: entry.displayName, size: 34),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  entry.displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: entry.isMe
+                        ? CommunityStyle.accentText
+                        : CommunityStyle.textBright,
+                    fontFamily: 'Urbanist',
+                    fontWeight: entry.isMe ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
+              ),
+              Text(
+                '${entry.currentValue.toStringAsFixed(1)} ${goal.unit}',
+                style: const TextStyle(
+                  color: CommunityStyle.text72,
+                  fontFamily: 'Urbanist',
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _averageRow(CommunityGoal goal) {
+    final average =
+        _entries.fold<double>(0, (sum, e) => sum + e.currentValue) /
+        _entries.length;
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: CommunityStyle.stroke)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.group_outlined,
+            size: 16,
+            color: CommunityStyle.text50,
+          ),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Text(
+              'Média',
+              style: TextStyle(
+                color: CommunityStyle.text72,
+                fontFamily: 'Urbanist',
+                fontSize: 14,
+              ),
+            ),
+          ),
+          Text(
+            '${average.toStringAsFixed(1)} ${goal.unit}',
+            style: const TextStyle(
+              color: CommunityStyle.textBright,
+              fontFamily: 'Urbanist',
+              fontSize: 14,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final goal = widget.goals[_selectedGoal];
+    // In the source the ranking is a full "folha" headed by the group name,
+    // with a short explanation, a column header, the rows and a real average
+    // row at the bottom — not a short card sized to its content.
     return _ChatSheetFrame(
-      maxHeight: 0.82,
-      expand: true,
+      folha: true,
+      title: widget.groupName,
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Ranking',
-            style: TextStyle(
-              color: CommunityStyle.textBright,
+          Text(
+            'Ranking do desafio ${goal.title}. '
+            '${_entries.length} ${_entries.length == 1 ? 'participante' : 'participantes'}.',
+            style: const TextStyle(
+              color: CommunityStyle.text72,
               fontFamily: 'Urbanist',
-              fontSize: 21,
-              fontWeight: FontWeight.w600,
+              fontSize: 15,
+              height: 1.45,
             ),
           ),
-          const SizedBox(height: 14),
-          if (widget.goals.length > 1)
+          if (widget.goals.length > 1) ...[
+            const SizedBox(height: 14),
             SizedBox(
               height: 36,
               child: ListView.separated(
@@ -935,87 +1394,13 @@ class _GroupRankingSheetState extends State<_GroupRankingSheet> {
                 ),
               ),
             ),
-          if (widget.goals.length > 1) const SizedBox(height: 14),
-          Text(
-            goal.title,
-            style: const TextStyle(
-              color: CommunityStyle.text72,
-              fontFamily: 'Urbanist',
-              fontSize: 14,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Flexible(
-            child: _loading
-                ? const Center(child: AppLoadingIndicator())
-                : _error != null
-                ? Center(
-                    child: Text(
-                      _error!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: CommunityStyle.text72),
-                    ),
-                  )
-                : _entries.isEmpty
-                ? const Center(
-                    child: Text(
-                      'Ainda não há participantes neste ranking.',
-                      style: TextStyle(color: CommunityStyle.text72),
-                    ),
-                  )
-                : ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: _entries.length,
-                    separatorBuilder: (_, _) =>
-                        const Divider(height: 1, color: CommunityStyle.stroke),
-                    itemBuilder: (_, index) {
-                      final entry = _entries[index];
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 28,
-                              child: Text(
-                                '${entry.rank}',
-                                style: const TextStyle(
-                                  color: CommunityStyle.text50,
-                                  fontFamily: 'Urbanist',
-                                ),
-                              ),
-                            ),
-                            CommunityAvatar(name: entry.displayName, size: 34),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                entry.displayName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: entry.isMe
-                                      ? CommunityStyle.accentText
-                                      : CommunityStyle.textBright,
-                                  fontFamily: 'Urbanist',
-                                  fontWeight: entry.isMe
-                                      ? FontWeight.w600
-                                      : FontWeight.w400,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              '${entry.currentValue.toStringAsFixed(1)} ${goal.unit}',
-                              style: const TextStyle(
-                                color: CommunityStyle.text72,
-                                fontFamily: 'Urbanist',
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-          ),
+          ],
+          const SizedBox(height: 22),
+          const _RankingColumns(),
+          const SizedBox(height: 4),
+          Expanded(child: _rankingBody(goal, scrollable: true)),
+          if (!_loading && _error == null && _entries.isNotEmpty)
+            _averageRow(goal),
         ],
       ),
     );
@@ -1070,53 +1455,383 @@ class _InviteMemberSheet extends StatelessWidget {
 }
 
 class _ChatSheetFrame extends StatelessWidget {
-  const _ChatSheetFrame({
-    required this.child,
-    this.maxHeight = 0.5,
-    this.expand = false,
-  });
+  const _ChatSheetFrame({required this.child, this.title, this.folha = false});
 
   final Widget child;
-  final double maxHeight;
-  final bool expand;
+  final String? title;
+  final bool folha;
 
   @override
   Widget build(BuildContext context) {
+    return folha ? _folha(context) : _compact(context);
+  }
+
+  /// The 22-11 source's standard bottom sheet ("folha"), used by the group
+  /// details and ranking cards: app.css `--folha-*` tokens — starts ~84px
+  /// below the safe top (≈90% of the screen), edge-to-edge, 28px top corners,
+  /// `#222c38 → #1a2029 (190px) → #121418 (420px)` gradient, a 38×5 handle
+  /// 8px from the top, a 14px blurred veil and a centred 17/500 title with a
+  /// close button on the left.
+  Widget _folha(BuildContext context) {
+    return SafeArea(
+      top: false,
+      bottom: false,
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final height = constraints.maxHeight * 0.9;
+            return Container(
+              height: height,
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0x80000000),
+                    blurRadius: 40,
+                    offset: Offset(0, -10),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(28),
+                ),
+                child: DecoratedBox(
+                  // --folha-fundo 是实色渐变；模糊只在 véu 上。
+                  decoration: const BoxDecoration(
+                    gradient: CommunityStyle.folhaBackground,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 8),
+                      Center(
+                        child: Container(
+                          width: 38,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: const Color(0x47FFFFFF),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                      ),
+                      if (title != null) _folhaHeader(context, title!),
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            18,
+                            4,
+                            18,
+                            18 + MediaQuery.paddingOf(context).bottom,
+                          ),
+                          child: child,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _folhaHeader(BuildContext context, String text) {
+    return SizedBox(
+      height: 52,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Text(
+            text,
+            style: const TextStyle(
+              color: CommunityStyle.textBright,
+              fontFamily: 'Urbanist',
+              fontSize: 17,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          Positioned(
+            left: 0,
+            child: IconButton(
+              tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(
+                Icons.close_rounded,
+                size: 22,
+                color: CommunityStyle.textBright,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Small floating cards (the ⋯ menu and the invite prompt) keep the compact
+  /// card treatment; they are not folhas in the source.
+  Widget _compact(BuildContext context) {
     return SafeArea(
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * maxHeight,
-          ),
-          child: Container(
-            height: expand
-                ? MediaQuery.sizeOf(context).height * maxHeight
-                : null,
-            padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1B2028),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: CommunityStyle.strokeStrong),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 34,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 18),
-                  decoration: BoxDecoration(
-                    color: CommunityStyle.text50,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: constraints.maxHeight * 0.5,
+              ),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1B2028),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: CommunityStyle.strokeStrong),
                 ),
-                if (expand) Flexible(child: child) else child,
-              ],
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 18),
+                      decoration: BoxDecoration(
+                        color: CommunityStyle.text50,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                    child,
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoSurface extends StatelessWidget {
+  const _InfoSurface({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: CommunityStyle.card,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _SheetSectionTitle extends StatelessWidget {
+  const _SheetSectionTitle({
+    required this.icon,
+    required this.title,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, color: CommunityStyle.text72, size: 18),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              color: CommunityStyle.textBright,
+              fontFamily: 'Urbanist',
+              fontSize: 18,
+              fontWeight: FontWeight.w400,
             ),
           ),
         ),
+        if (trailing != null)
+          DefaultTextStyle.merge(
+            style: const TextStyle(
+              color: CommunityStyle.text50,
+              fontFamily: 'Urbanist',
+              fontSize: 13,
+            ),
+            child: trailing!,
+          ),
+      ],
+    );
+  }
+}
+
+class _EmptyMediaStrip extends StatelessWidget {
+  const _EmptyMediaStrip();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 76,
+      child: Row(
+        children: List.generate(
+          4,
+          (index) => Expanded(
+            child: Container(
+              margin: EdgeInsets.only(right: index == 3 ? 0 : 8),
+              decoration: BoxDecoration(
+                color: const Color(0x10FFFFFF),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: CommunityStyle.stroke),
+              ),
+              child: const Icon(
+                Icons.image_outlined,
+                size: 19,
+                color: CommunityStyle.text50,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyDetailRow extends StatelessWidget {
+  const _EmptyDetailRow({
+    required this.icon,
+    required this.label,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final String label;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+      child: Row(
+        children: [
+          Icon(icon, size: 21, color: CommunityStyle.text72),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: CommunityStyle.textBright,
+                    fontFamily: 'Urbanist',
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    color: CommunityStyle.text50,
+                    fontFamily: 'Urbanist',
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded, color: CommunityStyle.text50),
+        ],
+      ),
+    );
+  }
+}
+
+class _MemberDetailRow extends StatelessWidget {
+  const _MemberDetailRow({required this.member});
+
+  final CommunityMember member;
+
+  @override
+  Widget build(BuildContext context) {
+    final role = member.isMe
+        ? 'Você'
+        : member.role == 'owner' || member.role == 'admin'
+        ? 'Admin'
+        : 'Membro';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        children: [
+          CommunityAvatar(
+            name: member.displayName,
+            avatarUrl: member.avatarUrl,
+            size: 36,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              member.isMe ? 'Você' : member.displayName,
+              style: const TextStyle(
+                color: CommunityStyle.textBright,
+                fontFamily: 'Urbanist',
+                fontSize: 15,
+              ),
+            ),
+          ),
+          if (role == 'Admin')
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: CommunityStyle.chip,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Text(
+                'Admin',
+                style: TextStyle(
+                  color: CommunityStyle.text72,
+                  fontFamily: 'Urbanist',
+                  fontSize: 11,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RankingColumns extends StatelessWidget {
+  const _RankingColumns();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.only(left: 38, right: 2),
+      child: Row(
+        children: [
+          Expanded(child: SizedBox()),
+          Text(
+            'PROGRESSO',
+            style: TextStyle(
+              color: CommunityStyle.text50,
+              fontFamily: 'Urbanist',
+              fontSize: 10,
+              letterSpacing: 0.9,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1127,10 +1842,12 @@ class _SheetAction extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.subtitle,
   });
 
   final IconData icon;
   final String label;
+  final String? subtitle;
   final VoidCallback onTap;
 
   @override
@@ -1145,13 +1862,32 @@ class _SheetAction extends StatelessWidget {
             Icon(icon, color: CommunityStyle.text72, size: 21),
             const SizedBox(width: 14),
             Expanded(
-              child: Text(
-                label,
-                style: const TextStyle(
-                  color: CommunityStyle.textBright,
-                  fontFamily: 'Urbanist',
-                  fontSize: 16,
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      color: CommunityStyle.textBright,
+                      fontFamily: 'Urbanist',
+                      fontSize: 16,
+                    ),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: CommunityStyle.text50,
+                        fontFamily: 'Urbanist',
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
             const Icon(
