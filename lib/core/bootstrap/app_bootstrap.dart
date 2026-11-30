@@ -1,10 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'dart:async';
+
 import '../auth/auth_session.dart';
 import '../config/app_config.dart';
 import '../config/app_config_loader.dart';
 import '../localization/app_locale_controller.dart';
+import '../push/push_service.dart';
 import '../utils/local_timezone.dart';
 
 abstract final class AppBootstrap {
@@ -28,6 +31,9 @@ abstract final class AppBootstrap {
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
     ]);
+    // 远程推送接线：不阻塞启动，内部全部失败软着陆（Firebase 未配置、
+    // 权限被拒、token 上报失败都只打日志）。
+    unawaited(PushService().initialize());
     if (kDebugMode) {
       debugPrint(
         'BYND ${config.environment.name}: ${config.apiV1BaseUrl} (device demo: ${config.deviceDemo})',
