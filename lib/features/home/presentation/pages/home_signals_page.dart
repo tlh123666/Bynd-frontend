@@ -1,3 +1,4 @@
+import '../../../atlas/presentation/pages/mapa_page.dart';
 import '../../../vitality/presentation/widgets/vitality_entries.dart';
 import '../home_signal_destination.dart';
 import 'package:flutter/material.dart';
@@ -83,6 +84,8 @@ class HomeSignalsPage extends StatelessWidget {
                       : ListView(
                           padding: const EdgeInsets.only(bottom: 130),
                           children: [
+                            // 原型 Painel de saúde 的 Mapa 入口摘要卡。
+                            const MapaEntryCard(),
                             VitalityEntries(
                               date: controller.date,
                               demo: controller.demoData,

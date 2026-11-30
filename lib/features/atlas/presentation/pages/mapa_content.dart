@@ -1,0 +1,665 @@
+import 'package:flutter/material.dart';
+
+/// Mapa 页的纯 UI 数据层。
+///
+/// 当前默认使用设计原型（bynd-app.vercel.app · MapaNovo，Clara 演示场景）
+/// 的演示数据，页面 1:1 还原原型运行效果。接真实后端时只需新增一个
+/// `MapaContent.fromOverview(MapaOverview)` 构造函数并替换 `MapaPage.content`，
+/// 页面与组件不需要改动。
+///
+/// 文案全部走 [MapaCopy] 的模板 key + 参数，服务端/数据层不下发整句，
+/// 便于 pt-BR / en / zh 三语一致。
+
+// ── 数据模型 ────────────────────────────────────────────────────────────────
+
+class MapaContent {
+  const MapaContent({
+    required this.heroScore,
+    required this.heroTime,
+    required this.heroMatching,
+    required this.heroTotal,
+    required this.heroThreshold,
+    required this.reminderTime,
+    required this.confirmedCount,
+    required this.patterns,
+    required this.testing,
+    required this.forecasts,
+    required this.earlySignal,
+    required this.previewPoints,
+  });
+
+  /// 0-10 的当日主导模式评分（原型「7 em 10」）。
+  final int heroScore;
+  final String heroTime;
+  final int heroMatching;
+  final int heroTotal;
+  final int heroThreshold;
+
+  /// 「Lembrar às 22h30」的建议提醒时间。
+  final String reminderTime;
+  final int confirmedCount;
+
+  final List<MapaPattern> patterns;
+  final List<MapaTesting> testing;
+  final List<MapaForecast> forecasts;
+  final MapaEarlySignal? earlySignal;
+
+  /// 健康面板摘要卡里的散点预览点（x=入睡时刻, y=恢复分）。
+  final List<Offset> previewPoints;
+}
+
+class MapaPattern {
+  const MapaPattern({
+    required this.titleKey,
+    required this.icon,
+    required this.metricKey,
+    required this.value,
+    required this.unit,
+    required this.matching,
+    required this.total,
+    required this.since,
+  });
+
+  final String titleKey;
+  final String icon;
+  final String metricKey;
+  final String value;
+  final String unit;
+  final int matching;
+  final int total;
+  final String since;
+}
+
+class MapaTesting {
+  const MapaTesting({
+    required this.titleKey,
+    required this.icon,
+    required this.metricKey,
+    required this.value,
+    required this.matching,
+    required this.total,
+    required this.statusKey,
+    required this.helpKey,
+  });
+
+  final String titleKey;
+  final String icon;
+  final String metricKey;
+  final String value;
+  final int matching;
+  final int total;
+  final String statusKey;
+  final String helpKey;
+}
+
+class MapaForecast {
+  const MapaForecast({
+    required this.whenKey,
+    required this.titleKey,
+    required this.value,
+    required this.unit,
+    required this.conditionKey,
+    required this.basisKey,
+    required this.icon,
+    this.positive = false,
+  });
+
+  final String whenKey;
+  final String titleKey;
+  final String value;
+  final String unit;
+  final String conditionKey;
+  final String basisKey;
+  final String icon;
+  final bool positive;
+}
+
+class MapaSignalPoint {
+  const MapaSignalPoint({
+    required this.day,
+    required this.respiration,
+    required this.skinTemp,
+    required this.phase,
+  });
+
+  final String day;
+  final double respiration;
+  final double skinTemp;
+
+  /// normal | before | symptom
+  final String phase;
+}
+
+class MapaEarlySignal {
+  const MapaEarlySignal({
+    required this.leadDays,
+    required this.points,
+    required this.respirationRange,
+    required this.skinTempRange,
+    required this.onsetIndex,
+    required this.symptomIndex,
+  });
+
+  final int leadDays;
+  final List<MapaSignalPoint> points;
+  final (double, double) respirationRange;
+  final (double, double) skinTempRange;
+  final int onsetIndex;
+  final int symptomIndex;
+}
+
+// ── 演示场景（Clara，取自原型 JS 的可见数字与文案） ──────────────────────────
+
+abstract final class MapaDemoContent {
+  static final MapaContent instance = MapaContent(
+    heroScore: 7,
+    heroTime: '23h15',
+    heroMatching: 26,
+    heroTotal: 37,
+    heroThreshold: 70,
+    reminderTime: '22h30',
+    confirmedCount: 5,
+    previewPoints: const [
+      Offset(0.08, 0.72),
+      Offset(0.17, 0.56),
+      Offset(0.26, 0.81),
+      Offset(0.35, 0.42),
+      Offset(0.44, 0.66),
+      Offset(0.53, 0.3),
+      Offset(0.62, 0.58),
+      Offset(0.71, 0.24),
+      Offset(0.8, 0.47),
+      Offset(0.9, 0.18),
+      Offset(0.96, 0.36),
+    ],
+    patterns: const [
+      MapaPattern(
+        titleKey: 'patternWine',
+        icon: 'taca',
+        metricKey: 'metricRecovery',
+        value: '−21',
+        unit: '',
+        matching: 7,
+        total: 9,
+        since: '12 out',
+      ),
+      MapaPattern(
+        titleKey: 'patternCaffeine',
+        icon: 'cafe',
+        metricKey: 'metricDeepSleep',
+        value: '−28',
+        unit: 'min',
+        matching: 12,
+        total: 15,
+        since: '03 nov',
+      ),
+      MapaPattern(
+        titleKey: 'patternFriday',
+        icon: 'relo',
+        metricKey: 'metricStress',
+        value: '+18',
+        unit: '',
+        matching: 5,
+        total: 7,
+        since: '20 out',
+      ),
+      MapaPattern(
+        titleKey: 'patternBedtime',
+        icon: 'lua',
+        metricKey: 'metricSleepScore',
+        value: '+6',
+        unit: '',
+        matching: 26,
+        total: 37,
+        since: '08 set',
+      ),
+      MapaPattern(
+        titleKey: 'patternLuteal',
+        icon: 'ciclo',
+        metricKey: 'metricRecovery',
+        value: '−9',
+        unit: '',
+        matching: 3,
+        total: 4,
+        since: '16 set',
+      ),
+    ],
+    testing: const [
+      MapaTesting(
+        titleKey: 'testFocus',
+        icon: 'cafe',
+        metricKey: 'metricFocus',
+        value: '−10',
+        matching: 8,
+        total: 12,
+        statusKey: 'testAlmost',
+        helpKey: 'testHelpCaffeine',
+      ),
+      MapaTesting(
+        titleKey: 'testWalk',
+        icon: 'pes',
+        metricKey: 'metricStressPeak',
+        value: '−5',
+        matching: 15,
+        total: 18,
+        statusKey: 'testGrowing',
+        helpKey: 'testHelpWalk',
+      ),
+      MapaTesting(
+        titleKey: 'testSteps',
+        icon: 'corre',
+        metricKey: 'metricStressPeak',
+        value: '−13',
+        matching: 21,
+        total: 21,
+        statusKey: 'testAlmost',
+        helpKey: 'testHelpSteps',
+      ),
+    ],
+    forecasts: const [
+      MapaForecast(
+        whenKey: 'forecastWhenTomorrow',
+        titleKey: 'forecastRecoveryLikely',
+        value: '74',
+        unit: '',
+        conditionKey: 'forecastCondBedtime',
+        basisKey: 'forecastBasisNights',
+        icon: 'sol',
+        positive: true,
+      ),
+      MapaForecast(
+        whenKey: 'forecastUntilDec',
+        titleKey: 'forecastRecoveryLower',
+        value: '−9',
+        unit: '',
+        conditionKey: 'forecastCondLuteal',
+        basisKey: 'forecastBasisCycles',
+        icon: 'ciclo',
+      ),
+      MapaForecast(
+        whenKey: 'forecastFriday',
+        titleKey: 'forecastStressPeak',
+        value: '',
+        unit: '',
+        conditionKey: 'forecastCondFridays',
+        basisKey: 'forecastBasisFridays',
+        icon: 'relo',
+      ),
+      MapaForecast(
+        whenKey: 'forecastMonday',
+        titleKey: 'forecastRecoveryBelow',
+        value: '',
+        unit: '',
+        conditionKey: 'forecastCondWine',
+        basisKey: 'forecastBasisMondays',
+        icon: 'taca',
+      ),
+    ],
+    earlySignal: MapaEarlySignal(
+      leadDays: 3,
+      respirationRange: const (13.5, 16.0),
+      skinTempRange: const (33.6, 34.6),
+      onsetIndex: 7,
+      symptomIndex: 10,
+      points: const [
+        MapaSignalPoint(day: '06', respiration: 14.6, skinTemp: 33.9, phase: 'normal'),
+        MapaSignalPoint(day: '07', respiration: 14.9, skinTemp: 34.0, phase: 'normal'),
+        MapaSignalPoint(day: '08', respiration: 14.7, skinTemp: 34.1, phase: 'normal'),
+        MapaSignalPoint(day: '09', respiration: 15.1, skinTemp: 34.0, phase: 'normal'),
+        MapaSignalPoint(day: '10', respiration: 14.8, skinTemp: 34.2, phase: 'normal'),
+        MapaSignalPoint(day: '11', respiration: 15.3, skinTemp: 34.3, phase: 'normal'),
+        MapaSignalPoint(day: '12', respiration: 16.2, skinTemp: 34.5, phase: 'before'),
+        MapaSignalPoint(day: '13', respiration: 17.2, skinTemp: 34.9, phase: 'before'),
+        MapaSignalPoint(day: '14', respiration: 17.6, skinTemp: 35.1, phase: 'before'),
+        MapaSignalPoint(day: '15', respiration: 17.1, skinTemp: 35.0, phase: 'before'),
+        MapaSignalPoint(day: '16', respiration: 16.9, skinTemp: 35.2, phase: 'symptom'),
+        MapaSignalPoint(day: '17', respiration: 16.4, skinTemp: 34.8, phase: 'symptom'),
+        MapaSignalPoint(day: '18', respiration: 15.6, skinTemp: 34.4, phase: 'normal'),
+        MapaSignalPoint(day: '19', respiration: 14.9, skinTemp: 34.1, phase: 'normal'),
+      ],
+    ),
+  );
+}
+
+// ── 文案（pt-BR / en / zh） ─────────────────────────────────────────────────
+
+class MapaCopy {
+  const MapaCopy._(this.lang);
+
+  final String lang;
+
+  static MapaCopy of(BuildContext context) {
+    final code =
+        Localizations.maybeLocaleOf(context)?.languageCode.toLowerCase() ?? 'pt';
+    return MapaCopy._(switch (code) {
+      'zh' => 'zh',
+      'en' => 'en',
+      _ => 'pt',
+    });
+  }
+
+  String t(String key, [Map<String, String> params = const {}]) {
+    final table = _strings[key];
+    var text = table?[lang] ?? table?['pt'] ?? key;
+    params.forEach((name, value) {
+      text = text.replaceAll('{$name}', value);
+    });
+    return text;
+  }
+}
+
+const Map<String, Map<String, String>> _strings = {
+  'pageTitle': {'pt': 'Mapa', 'en': 'Mapa', 'zh': 'Mapa'},
+  'heroBadge': {
+    'pt': 'Confirmado',
+    'en': 'Confirmed',
+    'zh': '已确认',
+  },
+  'heroOutOf': {'pt': 'em 10', 'en': 'out of 10', 'zh': '/ 10'},
+  'heroHeadline': {
+    'pt': 'Deitando até {time}, você acorda melhor.',
+    'en': 'Going to bed by {time}, you wake up feeling better.',
+    'zh': '在 {time} 前入睡，你醒来状态更好。',
+  },
+  'heroEvidence': {
+    'pt': 'Em {matching} das {total} noites em que você deitou até {time}, a recuperação do dia seguinte passou de {threshold}.',
+    'en': 'On {matching} of the {total} nights you went to bed by {time}, next-day recovery went above {threshold}.',
+    'zh': '在 {total} 个于 {time} 前入睡的夜晚里，有 {matching} 晚次日恢复分超过 {threshold}。',
+  },
+  'tonight': {'pt': 'Hoje à noite', 'en': 'Tonight', 'zh': '今晚'},
+  'remind': {
+    'pt': 'Lembrar às {time}',
+    'en': 'Remind me at {time}',
+    'zh': '{time} 提醒我',
+  },
+  'reminderSet': {
+    'pt': 'Lembrete às {time}',
+    'en': 'Reminder set for {time}',
+    'zh': '已设置 {time} 提醒',
+  },
+  'reminderSaved': {
+    'pt': 'Combinado: hoje às {time} eu te aviso.',
+    'en': 'Done: I will remind you today at {time}.',
+    'zh': '好的，今天 {time} 我会提醒你。',
+  },
+  'why': {'pt': 'Por que {time}?', 'en': 'Why {time}?', 'zh': '为什么是 {time}？'},
+  'diaryTitle': {
+    'pt': 'Marcar no Diário',
+    'en': 'Log in Diary',
+    'zh': '记入日记',
+  },
+  'diarySub': {
+    'pt': 'Café da tarde e como foi o dia',
+    'en': 'Afternoon coffee and how your day went',
+    'zh': '下午的咖啡，以及今天过得如何',
+  },
+  'patterns': {'pt': 'Seus padrões', 'en': 'Your patterns', 'zh': '你的模式'},
+  'testing': {'pt': 'Em teste', 'en': 'In testing', 'zh': '验证中'},
+  'forecasts': {'pt': 'O que vem aí', 'en': 'What is coming', 'zh': '接下来'},
+  'earlyTitle': {
+    'pt': 'Só a pulseira vê',
+    'en': 'Only the band sees',
+    'zh': '只有手环看得到',
+  },
+  'earlyHeadline': {
+    'pt': 'Sua respiração subiu {n} dias antes da garganta arranhar.',
+    'en': 'Your breathing rose {n} days before your throat got sore.',
+    'zh': '你的呼吸率在喉咙不适前 {n} 天就升高了。',
+  },
+  'verTodos': {
+    'pt': 'Ver todos ({n})',
+    'en': 'See all ({n})',
+    'zh': '查看全部（{n}）',
+  },
+  'verMenos': {'pt': 'Ver menos', 'en': 'See less', 'zh': '收起'},
+  'confirmed': {'pt': 'confirmado', 'en': 'confirmed', 'zh': '已确认'},
+  'testingState': {
+    'pt': 'testando {a} de {b}',
+    'en': 'testing {a} of {b}',
+    'zh': '已验证 {a}/{b}',
+  },
+  'since': {'pt': 'desde {d}', 'en': 'since {d}', 'zh': '自 {d}'},
+  'evidenceLine': {
+    'pt': '{a} de {b} ocorrências apoiaram este padrão',
+    'en': '{a} of {b} occurrences supported this pattern',
+    'zh': '{b} 次中有 {a} 次支持该模式',
+  },
+  // 模式标题
+  'patternWine': {
+    'pt': 'Vinho no domingo',
+    'en': 'Wine on Sunday',
+    'zh': '周日喝酒',
+  },
+  'patternCaffeine': {
+    'pt': 'Café depois das 15h',
+    'en': 'Coffee after 3pm',
+    'zh': '15 点后喝咖啡',
+  },
+  'patternFriday': {
+    'pt': 'Sexta às 14h é o seu pico de estresse',
+    'en': 'Friday 2pm is your stress peak',
+    'zh': '周五 14 点是压力峰值',
+  },
+  'patternBedtime': {
+    'pt': 'Deitar entre 22h45 e 23h15',
+    'en': 'Bedtime between 22:45 and 23:15',
+    'zh': '22:45–23:15 之间入睡',
+  },
+  'patternLuteal': {
+    'pt': 'Na fase lútea, a recuperação cai',
+    'en': 'Recovery dips in the luteal phase',
+    'zh': '黄体期恢复分下降',
+  },
+  // 影响维度
+  'metricRecovery': {
+    'pt': 'na recuperação',
+    'en': 'in recovery',
+    'zh': '恢复分',
+  },
+  'metricDeepSleep': {
+    'pt': 'no sono profundo',
+    'en': 'in deep sleep',
+    'zh': '深睡时长',
+  },
+  'metricStress': {'pt': 'no estresse', 'en': 'in stress', 'zh': '压力'},
+  'metricStressPeak': {
+    'pt': 'no pico de estresse',
+    'en': 'in peak stress',
+    'zh': '压力峰值',
+  },
+  'metricSleepScore': {
+    'pt': 'na nota do sono',
+    'en': 'in sleep score',
+    'zh': '睡眠评分',
+  },
+  'metricFocus': {'pt': 'no foco', 'en': 'in focus', 'zh': '专注度'},
+  // 试验
+  'testFocus': {
+    'pt': 'Café à tarde tira o foco?',
+    'en': 'Does afternoon coffee hurt focus?',
+    'zh': '下午咖啡影响专注吗？',
+  },
+  'testWalk': {
+    'pt': 'Caminhar após o almoço acalma?',
+    'en': 'Does a post-lunch walk calm you down?',
+    'zh': '午饭后散步能放松吗？',
+  },
+  'testSteps': {
+    'pt': '8 mil passos baixam o estresse?',
+    'en': 'Do 8k steps lower stress?',
+    'zh': '8000 步能降压力吗？',
+  },
+  'testAlmost': {
+    'pt': 'Quase confirmado',
+    'en': 'Almost confirmed',
+    'zh': '接近确认',
+  },
+  'testGrowing': {
+    'pt': 'Ganhando força',
+    'en': 'Gaining strength',
+    'zh': '证据增强',
+  },
+  'testHelpCaffeine': {
+    'pt': 'Quando tomar café depois das 15h, marque no Diário.',
+    'en': 'Log it in your Diary whenever you have coffee after 3pm.',
+    'zh': '15 点后喝咖啡时，记到日记里。',
+  },
+  'testHelpWalk': {
+    'pt': 'Caminhe 10 minutos depois do almoço.',
+    'en': 'Walk for 10 minutes after lunch.',
+    'zh': '午饭后走 10 分钟。',
+  },
+  'testHelpSteps': {
+    'pt': 'Nos dias de escritório, tente chegar a 8 mil passos.',
+    'en': 'On office days, try to reach 8k steps.',
+    'zh': '坐办公室的日子，试着走到 8000 步。',
+  },
+  // 预测
+  'forecastWhenTomorrow': {
+    'pt': 'Amanhã, terça',
+    'en': 'Tomorrow, Tuesday',
+    'zh': '明天，周二',
+  },
+  'forecastUntilDec': {
+    'pt': 'Até 12 dez',
+    'en': 'Until 12 Dec',
+    'zh': '至 12 月 12 日',
+  },
+  'forecastFriday': {
+    'pt': 'Sexta, 04/12 · 14h',
+    'en': 'Friday, 04/12 · 2pm',
+    'zh': '周五 04/12 · 14 点',
+  },
+  'forecastMonday': {
+    'pt': 'Segunda, 07/12',
+    'en': 'Monday, 07/12',
+    'zh': '周一 07/12',
+  },
+  'forecastRecoveryLikely': {
+    'pt': 'Recuperação provável',
+    'en': 'Likely recovery',
+    'zh': '预计恢复分',
+  },
+  'forecastRecoveryLower': {
+    'pt': 'Recuperação mais baixa',
+    'en': 'Lower recovery',
+    'zh': '恢复分偏低',
+  },
+  'forecastStressPeak': {
+    'pt': 'Pico de estresse provável',
+    'en': 'Likely stress peak',
+    'zh': '预计压力峰值',
+  },
+  'forecastRecoveryBelow': {
+    'pt': 'Recuperação abaixo do normal',
+    'en': 'Recovery below normal',
+    'zh': '恢复分低于平常',
+  },
+  'forecastCondBedtime': {
+    'pt': 'se você deitar até as 23h15 hoje',
+    'en': 'if you go to bed by 23:15 tonight',
+    'zh': '若今晚 23:15 前入睡',
+  },
+  'forecastCondLuteal': {
+    'pt': 'fase lútea',
+    'en': 'luteal phase',
+    'zh': '黄体期',
+  },
+  'forecastCondFridays': {
+    'pt': 'aconteceu em 4 de 6 sextas',
+    'en': 'happened on 4 of 6 Fridays',
+    'zh': '6 个周五中 4 次出现',
+  },
+  'forecastCondWine': {
+    'pt': 'se houver vinho no domingo',
+    'en': 'if there is wine on Sunday',
+    'zh': '若周日喝酒',
+  },
+  'forecastBasisNights': {
+    'pt': '26 de 37 noites',
+    'en': '26 of 37 nights',
+    'zh': '37 晚中 26 晚',
+  },
+  'forecastBasisCycles': {
+    'pt': '3 de 4 ciclos',
+    'en': '3 of 4 cycles',
+    'zh': '4 个周期中 3 次',
+  },
+  'forecastBasisFridays': {
+    'pt': '4 de 6 sextas',
+    'en': '4 of 6 Fridays',
+    'zh': '6 个周五中 4 次',
+  },
+  'forecastBasisMondays': {
+    'pt': '5 de 7 segundas',
+    'en': '5 of 7 Mondays',
+    'zh': '7 个周一中 5 次',
+  },
+  // Atlas 解释对话（原型 u 对象）
+  'explainTitle': {
+    'pt': 'Por que 23h15?',
+    'en': 'Why 23:15?',
+    'zh': '为什么是 23:15？',
+  },
+  'explainAnswer': {
+    'pt': 'É a hora de largar as telas e baixar a luz, para deitar até {time}. Deitando nesse horário, a recuperação do dia seguinte passou de {threshold} em {matching} de {total} noites.',
+    'en': 'It is time to put screens away and dim the lights so you can be in bed by {time}. On {matching} of {total} nights with that bedtime, next-day recovery went above {threshold}.',
+    'zh': '这是放下屏幕、调暗灯光的时间，好让你在 {time} 前躺下。在 {total} 晚按这个时间入睡的记录里，有 {matching} 晚次日恢复分超过 {threshold}。',
+  },
+  'explainFollowup1': {
+    'pt': 'Como desacelerar antes de deitar?',
+    'en': 'How do I wind down before bed?',
+    'zh': '睡前怎么放松下来？',
+  },
+  'explainFollowup1Answer': {
+    'pt': 'Às 22h30, telas longe e luz baixa. Cinco minutos de respiração lenta (4 s para entrar, 6 para sair) ajudam o corpo a desacelerar.',
+    'en': 'At 22:30, put screens away and dim the lights. Five minutes of slow breathing (4s in, 6s out) helps your body wind down.',
+    'zh': '22:30 放下屏幕、调暗灯光。5 分钟慢呼吸（吸气 4 秒、呼气 6 秒）能帮助身体放松。',
+  },
+  'explainFollowup2': {
+    'pt': 'Me guia numa pausa de 2 min',
+    'en': 'Guide me through a 2-minute pause',
+    'zh': '带我做 2 分钟放松',
+  },
+  'openAtlas': {
+    'pt': 'Perguntar ao Atlas',
+    'en': 'Ask Atlas',
+    'zh': '问问 Atlas',
+  },
+  // 健康面板入口卡
+  'panelTitle': {
+    'pt': 'O que se repete',
+    'en': 'What keeps repeating',
+    'zh': '反复出现的规律',
+  },
+  'panelSubtitle': {
+    'pt': 'Corpo cansado · mente estável',
+    'en': 'Tired body · steady mind',
+    'zh': '身体疲惫 · 头脑稳定',
+  },
+  'panelCount': {
+    'pt': '{n} padrões confirmados',
+    'en': '{n} confirmed patterns',
+    'zh': '{n} 条已确认模式',
+  },
+  'panelHint': {
+    'pt': 'Toque para ver as provas',
+    'en': 'Tap to see the evidence',
+    'zh': '点击查看证据',
+  },
+  'earlyLegendResp': {
+    'pt': 'respiração',
+    'en': 'breathing',
+    'zh': '呼吸率',
+  },
+  'earlyLegendTemp': {
+    'pt': 'temp. da pele',
+    'en': 'skin temp',
+    'zh': '皮温',
+  },
+  'earlySymptom': {
+    'pt': 'garganta',
+    'en': 'sore throat',
+    'zh': '喉咙不适',
+  },
+};
