@@ -95,7 +95,11 @@ class PushService {
       return;
     }
     try {
+      // register() 触发注册，onRegistered 监听后续轮换；token 已缓存且
+      // 未变化时 onRegistered 不会再发，所以完成后再显式读一次当前值。
       await FirebaseMessaging.instance.register();
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null) await _registerToken(token);
     } catch (e) {
       debugPrint('BYND push: registration failed ($e).');
     }
