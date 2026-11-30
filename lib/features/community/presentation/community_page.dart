@@ -8,6 +8,7 @@ import '../../../l10n/app_localizations_context.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/remote_community_repository.dart';
 import '../domain/community_models.dart';
+import 'community_avatar.dart';
 import 'community_new_page.dart';
 import 'community_style.dart';
 import 'group_chat_page.dart';
@@ -202,9 +203,19 @@ class _CommunityPageState extends State<CommunityPage> {
         .where((c) => (c.today?.dayNumber ?? 0) < c.durationDays)
         .toList(growable: false);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: CommunityStyle.neutralBase,
       body: Stack(
         children: [
+          // app.css 02/11 `.screen:has(> .page.cm)`：中性渐变是固定铺满整屏
+          // 的背景层，页面内容（含头图）浮在上面。数据不足一屏时下半部
+          // 仍是 #121418，不会露出纯黑空白；头图渐隐后也落回这层渐变。
+          const Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: CommunityStyle.neutralBackground,
+              ),
+            ),
+          ),
           _loading
               ? const Center(child: AppLoadingIndicator())
               : _error != null
@@ -228,69 +239,80 @@ class _CommunityPageState extends State<CommunityPage> {
                     controller: _scroll,
                     padding: EdgeInsets.zero,
                     children: [
-                      // 照片层 + 内容同栈：照片随内容一起滚动（原型里
-                      // .cmb-foto 是滚动内容内的 absolute 层）。
-                      Stack(
-                        children: [
-                          _heroBackdrop(),
-                          SafeArea(
-                            bottom: false,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const SizedBox(height: 54),
-                                  if (_invitations.isNotEmpty) ...[
-                                    const SizedBox(height: 12),
-                                    _invitesRow(strings),
-                                  ],
-                                  _sectionTitle(
-                                    strings,
-                                    icon: Icons.groups_rounded,
-                                    title: strings.communityMyTeams,
-                                    marginTop: _invitations.isNotEmpty
-                                        ? 24
-                                        : 36,
-                                  ),
-                                  if (joined.isEmpty)
-                                    Padding(
-                                      padding: EdgeInsets.zero,
-                                      child: _EmptyText(
-                                        strings.communityTeamsEmpty,
-                                      ),
-                                    )
-                                  else
-                                    ...joined.map((g) => _teamRow(strings, g)),
-                                  _sectionTitle(
-                                    strings,
-                                    icon: Icons.emoji_events_outlined,
-                                    title: strings.communityMyChallenges,
-                                    marginTop: 36,
-                                  ),
-                                  if (active.isEmpty && concluded.isEmpty)
-                                    Padding(
-                                      padding: EdgeInsets.zero,
-                                      child: _EmptyText(
-                                        strings.communityChallengesEmpty,
-                                      ),
-                                    )
-                                  else ...[
-                                    ...active.map(
-                                      (c) => _challengeRow(strings, c),
+                      // 源码 `.cm` 有 min-height:100%：内容不足一屏时，照片层
+                      // 仍有完整一屏的高度可以渐隐，不会被 Stack 硬裁出一条
+                      // 水平边，下面也不会剩一整块黑色空白。
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: MediaQuery.sizeOf(context).height,
+                        ),
+                        child: Stack(
+                          children: [
+                            _heroBackdrop(),
+                            SafeArea(
+                              bottom: false,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const SizedBox(height: 54),
+                                    if (_invitations.isNotEmpty) ...[
+                                      const SizedBox(height: 12),
+                                      _invitesRow(strings),
+                                    ],
+                                    _sectionTitle(
+                                      strings,
+                                      icon: Icons.groups_rounded,
+                                      title: strings.communityMyTeams,
+                                      marginTop: _invitations.isNotEmpty
+                                          ? 24
+                                          : 36,
                                     ),
-                                    if (concluded.isNotEmpty)
-                                      _concludedRow(strings, concluded.length),
+                                    if (joined.isEmpty)
+                                      Padding(
+                                        padding: EdgeInsets.zero,
+                                        child: _EmptyText(
+                                          strings.communityTeamsEmpty,
+                                        ),
+                                      )
+                                    else
+                                      ...joined.map(
+                                        (g) => _teamRow(strings, g),
+                                      ),
+                                    _sectionTitle(
+                                      strings,
+                                      icon: Icons.emoji_events_outlined,
+                                      title: strings.communityMyChallenges,
+                                      marginTop: 36,
+                                    ),
+                                    if (active.isEmpty && concluded.isEmpty)
+                                      Padding(
+                                        padding: EdgeInsets.zero,
+                                        child: _EmptyText(
+                                          strings.communityChallengesEmpty,
+                                        ),
+                                      )
+                                    else ...[
+                                      ...active.map(
+                                        (c) => _challengeRow(strings, c),
+                                      ),
+                                      if (concluded.isNotEmpty)
+                                        _concludedRow(
+                                          strings,
+                                          concluded.length,
+                                        ),
+                                    ],
+                                    _bottomButtons(strings),
+                                    const SizedBox(height: 72),
                                   ],
-                                  _bottomButtons(strings),
-                                  const SizedBox(height: 72),
-                                ],
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 24),
                     ],
@@ -475,28 +497,10 @@ class _CommunityPageState extends State<CommunityPage> {
         : members;
     return _cmbRow(
       onTap: () => _openChat(group),
-      leading: ClipOval(
-        child: Image.asset(
-          'assets/images/comunidade-maos.webp',
-          width: 32,
-          height: 32,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => Container(
-            width: 32,
-            height: 32,
-            color: CommunityStyle.chip,
-            alignment: Alignment.center,
-            child: Text(
-              group.name.isEmpty ? '' : group.name[0].toUpperCase(),
-              style: const TextStyle(
-                color: CommunityStyle.textBright,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                fontFamily: 'Urbanist',
-              ),
-            ),
-          ),
-        ),
+      leading: CommunityAvatar(
+        name: group.name,
+        avatarUrl: group.avatarUrl,
+        size: 32,
       ),
       title: group.name,
       subtitle: subtitle,
