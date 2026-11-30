@@ -6,14 +6,20 @@ import 'package:intl/intl.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../application/activity_location_controller.dart';
+import '../../data/local_workout_store.dart';
+import 'exercise_anatomy.dart';
+import 'exercise_selection_sheet.dart';
+import '../models/workout_draft_exercise.dart';
 import '../../domain/models/activity_type.dart';
 import '../localization/activity_gps_localizations.dart';
 import 'activity_preparation_heart_rate.dart';
+import 'activity_heart_rate_chart.dart';
 import 'activity_route_map.dart';
 
 part 'activity_live_heart_page.dart';
 part 'activity_live_load_page.dart';
 part 'activity_live_third_page.dart';
+part 'activity_live_strength_page.dart';
 
 /// 活动时长统一显示：一小时内为分秒，超过一小时保留小时。
 String _formatActivityTime(Duration value) {
@@ -35,6 +41,7 @@ class ActivityLiveDashboard extends StatefulWidget {
   const ActivityLiveDashboard({
     required this.activityName,
     required this.activity,
+    this.workout,
     required this.location,
     required this.recordRoute,
     required this.elapsed,
@@ -46,6 +53,7 @@ class ActivityLiveDashboard extends StatefulWidget {
   });
   final String activityName;
   final ActivityType? activity;
+  final LocalWorkoutPlan? workout;
   final ActivityLocationController location;
   final bool recordRoute;
   final Duration elapsed;
@@ -60,7 +68,50 @@ class ActivityLiveDashboard extends StatefulWidget {
 
 class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
   final PageController _pages = PageController();
+  late LocalWorkoutPlan? _liveWorkout = widget.workout?.copy();
   int _page = 0;
+  int _strengthExercise = 0;
+  int _strengthSet = 0;
+  int _completedSets = 0;
+
+  bool get _hasStrengthPlan =>
+      widget.activity?.usesStrengthSets == true &&
+      _liveWorkout != null &&
+      _liveWorkout!.exercises.isNotEmpty &&
+      _liveWorkout!.exercises.every((item) => item.sets.isNotEmpty);
+
+  void _completeStrengthSet() {
+    final plan = _liveWorkout;
+    if (plan == null || _strengthExercise >= plan.exercises.length) return;
+    setState(() {
+      _completedSets++;
+      _strengthSet++;
+      if (_strengthSet >= plan.exercises[_strengthExercise].sets.length) {
+        _strengthExercise++;
+        _strengthSet = 0;
+      }
+    });
+  }
+
+  bool get _freeStrength =>
+      widget.activity?.id == 'musculacao' && !_hasStrengthPlan;
+
+  Future<void> _addStrengthExercises() async {
+    final selected = await ExerciseSelectionSheet.show(context);
+    if (!mounted || selected == null || selected.isEmpty) return;
+    setState(() {
+      _liveWorkout = LocalWorkoutPlan(
+        name: widget.activityName,
+        exercises: [
+          for (final exercise in selected) WorkoutDraftExercise(exercise),
+        ],
+      );
+      _strengthExercise = 0;
+      _strengthSet = 0;
+      _completedSets = 0;
+    });
+  }
+
   static const _roundActivities = {
     'muay-thai',
     'mma',
@@ -97,6 +148,8 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
       s.liveLoad,
       _map
           ? s.liveMap
+          : _hasStrengthPlan || _freeStrength
+          ? s.liveStrengthSets
           : _rounds
           ? s.liveRounds
           : s.liveOverview,
@@ -108,66 +161,32 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xff22313b), Color(0xff10171b)],
-            stops: [0, .55],
+            colors: [Color(0xff25343f), Color(0xff171e23), Color(0xff12171b)],
+            stops: [0, .48, 1],
           ),
         ),
         child: SafeArea(
           child: Column(
             children: [
-              SizedBox(
+              AppPageHeader(
                 height: 58,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 100),
-                      child: Text(
-                        widget.activityName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.title.copyWith(fontSize: 17),
-                      ),
-                    ),
-                    Positioned(
-                      left: 8,
-                      child: IconButton(
-                        tooltip: s.preparationClose,
-                        onPressed: widget.onFinish,
-                        icon: const Icon(
-                          Icons.close,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      right: 16,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: widget.running
-                                  ? const Color(0xffed8881)
-                                  : AppColors.textMuted,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            widget.running ? s.liveNow : s.livePaused,
-                            style: AppTypography.kicker.copyWith(
-                              fontSize: 10,
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                actionWidth: 74,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                title: Text(
+                  widget.activityName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.title.copyWith(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w400,
+                  ),
                 ),
+                leading: IconButton(
+                  tooltip: s.preparationClose,
+                  onPressed: widget.onFinish,
+                  icon: const Icon(Icons.close, color: AppColors.textPrimary),
+                ),
+                trailing: _LiveStatus(running: widget.running),
               ),
               Expanded(
                 child: PageView(
@@ -180,15 +199,25 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                       location: widget.location,
                     ),
                     _LoadPage(time: time),
-                    _ThirdPage(
-                      activity: widget.activity,
-                      name: widget.activityName,
-                      rounds: _rounds,
-                      showMap: _map,
-                      time: time,
-                      elapsed: widget.elapsed,
-                      location: widget.location,
-                    ),
+                    if (_hasStrengthPlan)
+                      _StrengthPage(
+                        plan: _liveWorkout!,
+                        exerciseIndex: _strengthExercise,
+                        setIndex: _strengthSet,
+                        completedSets: _completedSets,
+                      )
+                    else if (_freeStrength)
+                      const _FreeStrengthPage()
+                    else
+                      _ThirdPage(
+                        activity: widget.activity,
+                        name: widget.activityName,
+                        rounds: _rounds,
+                        showMap: _map,
+                        time: time,
+                        elapsed: widget.elapsed,
+                        location: widget.location,
+                      ),
                   ],
                 ),
               ),
@@ -244,26 +273,58 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
               const SizedBox(height: 8),
               Padding(
                 padding: const EdgeInsets.fromLTRB(36, 0, 36, 24),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: AppButton(
-                        label: s.liveEnd,
-                        variant: AppButtonVariant.secondary,
-                        onPressed: widget.onFinish,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: AppButton(
+                child: _freeStrength && _page == 2
+                    ? AppButton(
                         label: widget.running
-                            ? s.activityPause
+                            ? s.exerciseAddMore
                             : s.activityResume,
-                        onPressed: widget.onPause,
+                        expanded: true,
+                        onPressed: widget.running
+                            ? _addStrengthExercises
+                            : widget.onPause,
+                      )
+                    : _hasStrengthPlan && _page == 2
+                    ? AppButton(
+                        label: widget.running
+                            ? s.liveCompleteSet
+                            : s.activityResume,
+                        expanded: true,
+                        onPressed: !widget.running
+                            ? widget.onPause
+                            : _strengthExercise < _liveWorkout!.exercises.length
+                            ? _completeStrengthSet
+                            : null,
+                      )
+                    : Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: math.min(
+                              328,
+                              MediaQuery.sizeOf(context).width * .75,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: AppButton(
+                                  label: s.liveEnd,
+                                  variant: AppButtonVariant.secondary,
+                                  onPressed: widget.onFinish,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: AppButton(
+                                  label: widget.running
+                                      ? s.activityPause
+                                      : s.activityResume,
+                                  onPressed: widget.onPause,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
               ),
             ],
           ),
@@ -271,6 +332,39 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
       ),
     );
   }
+}
+
+/// 状态与标题共享公共头部布局，颜色只表示会话运行状态。
+class _LiveStatus extends StatelessWidget {
+  const _LiveStatus({required this.running});
+  final bool running;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 6,
+        height: 6,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: running ? const Color(0xffed8881) : AppColors.textMuted,
+        ),
+      ),
+      const SizedBox(width: 6),
+      Flexible(
+        child: Text(
+          running ? context.l10n.liveNow : context.l10n.livePaused,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTypography.kicker.copyWith(
+            fontSize: 10,
+            color: AppColors.textMuted,
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 class _CaptionValue extends StatelessWidget {
@@ -292,7 +386,14 @@ class _CaptionValue extends StatelessWidget {
           fontSize: 10,
         ),
       ),
-      Text(value, style: AppTypography.page.copyWith(fontSize: 24)),
+      const SizedBox(height: 4),
+      Text(
+        value,
+        style: AppTypography.page.copyWith(
+          fontSize: 25,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
     ],
   );
 }
@@ -301,17 +402,27 @@ class _Metrics extends StatelessWidget {
   const _Metrics({required this.items});
   final List<(String, String)> items;
   @override
-  Widget build(BuildContext context) => Row(
-    children: items
-        .map(
-          (item) => Expanded(
+  Widget build(BuildContext context) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0)
+            const VerticalDivider(
+              width: 1,
+              thickness: 1,
+              color: Colors.white12,
+            ),
+          Expanded(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  item.$1,
+                  items[i].$1,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.caption.copyWith(
+                    fontSize: 13,
                     color: AppColors.textMuted,
                   ),
                 ),
@@ -319,31 +430,17 @@ class _Metrics extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    item.$2,
-                    style: AppTypography.page.copyWith(fontSize: 20),
+                    items[i].$2,
+                    style: AppTypography.page.copyWith(
+                      fontSize: 24,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-        )
-        .toList(),
-  );
-}
-
-class _InfoRow extends StatelessWidget {
-  const _InfoRow(this.label, this.value);
-  final String label, value;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 14),
-    decoration: const BoxDecoration(
-      border: Border(bottom: BorderSide(color: Colors.white12)),
-    ),
-    child: Row(
-      children: [
-        Expanded(child: Text(label, style: AppTypography.body)),
-        Text(value, style: AppTypography.body),
+        ],
       ],
     ),
   );

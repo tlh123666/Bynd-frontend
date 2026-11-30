@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations_context.dart';
 import '../../application/activity_location_controller.dart';
+import '../../data/local_workout_store.dart';
 import '../../domain/services/activity_elapsed_clock.dart';
 import '../widgets/activity_live_dashboard.dart';
+import '../widgets/activity_countdown_view.dart';
 import '../../domain/models/activity_type.dart';
-import '../localization/activity_gps_localizations.dart';
 
 /// 倒计时完成后开始本地会话；目前没有服务端保存接口。
 class ActivityLiveSessionPage extends StatefulWidget {
@@ -16,12 +17,14 @@ class ActivityLiveSessionPage extends StatefulWidget {
     required this.recordRoute,
     required this.activityName,
     this.activity,
+    this.workout,
     super.key,
   });
   final ActivityLocationController location;
   final bool recordRoute;
   final String activityName;
   final ActivityType? activity;
+  final LocalWorkoutPlan? workout;
 
   @override
   State<ActivityLiveSessionPage> createState() =>
@@ -32,7 +35,9 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
     with WidgetsBindingObserver {
   final _clock = ActivityElapsedClock();
   Timer? _timer;
+  Timer? _goTimer;
   int _count = 3;
+  bool _showGo = false;
   bool _running = false;
   bool _foreground = true;
   bool _pausedInBackground = false;
@@ -41,7 +46,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+    _timer = Timer.periodic(const Duration(milliseconds: 900), (_) {
       if (!mounted || !_foreground) return;
       if (_count > 1) {
         setState(() => _count--);
@@ -54,10 +59,18 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         if (widget.recordRoute) widget.location.startRecording();
         setState(() {
           _count = 0;
+          _showGo = true;
           _running = true;
         });
-      } else {
-        setState(() {});
+        // 会话在提示开始时计时；提示只覆盖界面，不延迟轨迹记录。
+        _goTimer = Timer(const Duration(milliseconds: 750), () {
+          if (mounted) setState(() => _showGo = false);
+        });
+        // 会话页面维持原有的一秒刷新频率。
+        _timer?.cancel();
+        _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+          if (mounted && _foreground) setState(() {});
+        });
       }
     });
   }
@@ -79,6 +92,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
+    _goTimer?.cancel();
     widget.location.pauseRecording();
     super.dispose();
   }
@@ -114,42 +128,12 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
   @override
   Widget build(BuildContext context) {
     final s = context.l10n;
-    if (_count > 0) {
-      return Scaffold(
-        backgroundColor: const Color(0xff111a20),
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '$_count',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 96,
-                  fontWeight: FontWeight.w200,
-                ),
-              ),
-              if (widget.recordRoute)
-                ListenableBuilder(
-                  listenable: widget.location,
-                  builder: (context, _) => widget.location.hasFreshPosition
-                      ? const SizedBox.shrink()
-                      : Column(
-                          children: [
-                            Text(
-                              activityGpsLabel(s, widget.location.status),
-                              style: const TextStyle(color: Colors.white70),
-                            ),
-                            TextButton(
-                              onPressed: _finish,
-                              child: Text(s.activityCancel),
-                            ),
-                          ],
-                        ),
-                ),
-            ],
-          ),
-        ),
+    if (_count > 0 || _showGo) {
+      return ActivityCountdownView(
+        count: _count,
+        goLabel: s.activityCountdownGo,
+        location: widget.recordRoute && _count > 0 ? widget.location : null,
+        onCancel: _finish,
       );
     }
     return PopScope(
@@ -160,6 +144,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       child: ActivityLiveDashboard(
         activityName: widget.activityName,
         activity: widget.activity,
+        workout: widget.workout,
         location: widget.location,
         recordRoute: widget.recordRoute,
         elapsed: _clock.elapsed,

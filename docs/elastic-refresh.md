@@ -37,3 +37,5 @@ ElasticRefreshContainer(
 固定导航栏由页面放在容器外；容器内可选的 `footer` 与内容一起移动。通过 `ElasticRefreshController.refresh()` 主动刷新。一个控制器同时只能绑定一个容器；刷新期间重复调用不会重复执行任务。与地图、拖动面板等交互重叠时，应由页面划分滚动触发区域，避免截获地图和面板手势。
 
 运动准备页目前只刷新真实设备控制器的数据；没有真实设备刷新源或刷新失败时显示失败，不伪造天气、负荷或心率更新。
+
+成功请求按“圆弧加载 → 品牌图标 → 成功提示”过渡，品牌默认复用 `AppLoadingIndicator`，也可以传入 `brandIcon`。`completionDuration` 控制品牌过渡展示时长；`indicatorColor`、`successColor`、`successBuilder`、`errorBuilder` 和 `showSuccessIndicator` 可按页面需要配置。完成时间在真实异步回调成功时记录，动画不会伪造刷新成功。开启系统减少动画时跳过品牌等待。

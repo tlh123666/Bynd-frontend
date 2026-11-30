@@ -344,6 +344,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
     expect(controller.initialized, isTrue);
+    await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('Atualizado'), findsOneWidget);
     expect(find.text('Demonstração atualizada'), findsNothing);
     await tester.pump(const Duration(milliseconds: 1201));

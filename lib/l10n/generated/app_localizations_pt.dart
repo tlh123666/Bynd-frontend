@@ -6452,6 +6452,9 @@ class AppLocalizationsPt extends AppLocalizations {
       'A sessão e o percurso serão descartados.';
 
   @override
+  String get activityCountdownGo => 'Vai!';
+
+  @override
   String get activityCancel => 'Cancelar';
 
   @override
@@ -6478,10 +6481,52 @@ class AppLocalizationsPt extends AppLocalizations {
   String get liveHeart => 'Frequência cardíaca';
 
   @override
+  String get liveLoadShort => 'Carga';
+
+  @override
   String get liveLoad => 'Carga da atividade';
 
   @override
   String get liveMap => 'Mapa';
+
+  @override
+  String get liveViewExercises => 'Ver exercícios';
+
+  @override
+  String get liveDayLoad => 'Carga do dia';
+
+  @override
+  String get liveDayTarget => 'Dia contra o alvo';
+
+  @override
+  String get liveFreeWorkout => 'TREINO LIVRE';
+
+  @override
+  String get liveFreeQuestion => 'Qual exercício agora?';
+
+  @override
+  String get liveFreeHint =>
+      'Escolha o exercício e marque as séries conforme fizer.';
+
+  @override
+  String get liveStrengthSets => 'Séries';
+
+  @override
+  String get liveCompleteSet => 'Concluir série';
+
+  @override
+  String liveStrengthProgress(int current, int total) {
+    return 'Exercício $current de $total';
+  }
+
+  @override
+  String get liveStrengthComplete => 'Treino concluído';
+
+  @override
+  String get liveStrengthNext => 'Próximo';
+
+  @override
+  String get liveStrengthNoNext => 'Sem mais exercícios';
 
   @override
   String get liveOverview => 'Visão geral';
@@ -6518,6 +6563,21 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get liveNoLoad => 'Carga da atividade indisponível';
+
+  @override
+  String get liveTenMinutesAgo => '−10 min';
+
+  @override
+  String get liveChartNow => 'agora';
+
+  @override
+  String get liveWithWorkout => 'com este treino';
+
+  @override
+  String get liveTargetUnavailable => 'Alvo indisponível';
+
+  @override
+  String get liveWorkoutDuration => 'de treino';
 
   @override
   String get liveNoChart => 'Histórico cardíaco indisponível';
@@ -13007,6 +13067,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'A sessão e o percurso serão descartados.';
 
   @override
+  String get activityCountdownGo => 'Vai!';
+
+  @override
   String get activityCancel => 'Cancelar';
 
   @override
@@ -13033,10 +13096,52 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get liveHeart => 'Frequência cardíaca';
 
   @override
+  String get liveLoadShort => 'Carga';
+
+  @override
   String get liveLoad => 'Carga da atividade';
 
   @override
   String get liveMap => 'Mapa';
+
+  @override
+  String get liveViewExercises => 'Ver exercícios';
+
+  @override
+  String get liveDayLoad => 'Carga do dia';
+
+  @override
+  String get liveDayTarget => 'Dia contra o alvo';
+
+  @override
+  String get liveFreeWorkout => 'TREINO LIVRE';
+
+  @override
+  String get liveFreeQuestion => 'Qual exercício agora?';
+
+  @override
+  String get liveFreeHint =>
+      'Escolha o exercício e marque as séries conforme fizer.';
+
+  @override
+  String get liveStrengthSets => 'Séries';
+
+  @override
+  String get liveCompleteSet => 'Concluir série';
+
+  @override
+  String liveStrengthProgress(int current, int total) {
+    return 'Exercício $current de $total';
+  }
+
+  @override
+  String get liveStrengthComplete => 'Treino concluído';
+
+  @override
+  String get liveStrengthNext => 'Próximo';
+
+  @override
+  String get liveStrengthNoNext => 'Sem mais exercícios';
 
   @override
   String get liveOverview => 'Visão geral';
@@ -13073,6 +13178,21 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get liveNoLoad => 'Carga da atividade indisponível';
+
+  @override
+  String get liveTenMinutesAgo => '−10 min';
+
+  @override
+  String get liveChartNow => 'agora';
+
+  @override
+  String get liveWithWorkout => 'com este treino';
+
+  @override
+  String get liveTargetUnavailable => 'Alvo indisponível';
+
+  @override
+  String get liveWorkoutDuration => 'de treino';
 
   @override
   String get liveNoChart => 'Histórico cardíaco indisponível';

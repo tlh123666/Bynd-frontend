@@ -3,6 +3,7 @@ part of 'activity_live_dashboard.dart';
 class _LoadPage extends StatelessWidget {
   const _LoadPage({required this.time});
   final String time;
+
   @override
   Widget build(BuildContext context) {
     final s = context.l10n;
@@ -10,47 +11,82 @@ class _LoadPage extends StatelessWidget {
       builder: (context, constraints) => SingleChildScrollView(
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: constraints.maxHeight),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  s.liveLoad.toUpperCase(),
-                  style: AppTypography.kicker.copyWith(
-                    color: AppColors.textMuted,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text('—', style: AppTypography.page.copyWith(fontSize: 42)),
-                Text(
-                  s.liveNoLoad,
-                  style: AppTypography.caption.copyWith(
-                    color: AppColors.textMuted,
-                  ),
-                ),
-                const SizedBox(height: 36),
-                SizedBox(
-                  height: 170,
-                  width: double.infinity,
-                  child: CustomPaint(
-                    painter: const _GridPainter(),
-                    child: Center(
-                      child: Text(
-                        s.liveNoChart,
-                        textAlign: TextAlign.center,
-                        style: AppTypography.caption.copyWith(
-                          color: AppColors.textMuted,
-                        ),
-                      ),
+          child: IntrinsicHeight(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    s.liveLoad.toUpperCase(),
+                    style: AppTypography.kicker.copyWith(
+                      color: AppColors.textMuted,
                     ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                _InfoRow(s.liveLoad, '—'),
-                _InfoRow(s.liveHeart, '—'),
-                _InfoRow(s.liveTime, time),
-              ],
+                  const SizedBox(height: 10),
+                  Text('—', style: AppTypography.page.copyWith(fontSize: 48)),
+                  Text(
+                    s.liveNoLoad,
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  const Spacer(),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '0',
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          '—',
+                          textAlign: TextAlign.center,
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          '100',
+                          textAlign: TextAlign.right,
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  // 实时采样尚未接入；空列表只绘制网格与缺失提示。
+                  ActivityHeartRateChart(
+                    samples: const [],
+                    now: DateTime.now(),
+                  ),
+                  const Spacer(),
+                  _ActivityMetricRow(
+                    label: s.liveDayLoad,
+                    subtitle: s.liveWithWorkout,
+                    value: '—',
+                  ),
+                  _ActivityMetricRow(
+                    label: s.liveDayTarget,
+                    subtitle: s.liveTargetUnavailable,
+                    value: '—',
+                  ),
+                  _ActivityMetricRow(
+                    label: s.liveTime,
+                    subtitle: s.liveWorkoutDuration,
+                    value: time,
+                    showDivider: false,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -59,27 +95,54 @@ class _LoadPage extends StatelessWidget {
   }
 }
 
-class _GridPainter extends CustomPainter {
-  const _GridPainter();
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = const Color(0x18ffffff)
-      ..strokeWidth = 1;
-    for (var i = 0; i <= 5; i++) {
-      canvas.drawLine(
-        Offset(0, size.height * i / 5),
-        Offset(size.width, size.height * i / 5),
-        p,
-      );
-      canvas.drawLine(
-        Offset(size.width * i / 5, 0),
-        Offset(size.width * i / 5, size.height),
-        p,
-      );
-    }
-  }
+/// 统计行的副标题和缺失值与页面所需的业务数据保持独立。
+class _ActivityMetricRow extends StatelessWidget {
+  const _ActivityMetricRow({
+    required this.label,
+    required this.subtitle,
+    required this.value,
+    this.showDivider = true,
+  });
+  final String label, subtitle, value;
+  final bool showDivider;
 
   @override
-  bool shouldRepaint(covariant _GridPainter oldDelegate) => false;
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minHeight: 70),
+    padding: const EdgeInsets.symmetric(vertical: 10),
+    decoration: BoxDecoration(
+      border: showDivider
+          ? const Border(bottom: BorderSide(color: Colors.white12))
+          : null,
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(label, style: AppTypography.body.copyWith(fontSize: 15)),
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                style: AppTypography.caption.copyWith(
+                  fontSize: 13,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          value,
+          style: AppTypography.page.copyWith(
+            fontSize: 18,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    ),
+  );
 }
