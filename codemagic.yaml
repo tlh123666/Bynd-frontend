@@ -1,0 +1,67 @@
+# Codemagic CI — BYND Health iOS 构建
+# 用法（app.revenuecat 无关；见 docs）：
+#   1. codemagic.io 注册/登录（建议用团队 Apple ID）
+#   2. Add application from repository: tlh123666/Bynd-frontend，选本文件作为配置来源
+#   3. 在 Codemagic「Teams → App settings → Variables」加环境变量组 `bynd_ios`：
+#        APP_STORE_CONNECT_ISSUER_ID   (ASC API Issuer ID，需账户持有人在
+#                                       Users and Access → Integrations 生成
+#                                       App Store Connect API key 并提供 .p8)
+#        APP_STORE_CONNECT_KEY_IDENTIFIER
+#        APP_STORE_CONNECT_PRIVATE_KEY  (AuthKey_XXXXXXXXXX.p8 内容)
+#        BUNDLE_ID = com.byndhealth.app
+#      若拿不到 ASC API key，可改用 Apple ID 登录方式（Codemagic
+#      automatic signing 的默认路径，2FA 时填验证码即可），则无需上述变量。
+#   4. Start build → 产物自动签名并上传 TestFlight。
+#
+# 注意：订阅（subscription group）必须随首个 App 版本一起提交审核；
+# 每个订阅的审查信息截图在提审前要补齐。
+
+workflows:
+  ios-testflight:
+    name: BYND Health iOS → TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      # Flutter 3.47.2（与本地一致）
+      flutter: 3.47.2
+      xcode: latest
+      cocoapods: default
+      groups:
+        - bynd_ios           # 上表 4 个变量放这个组里
+      vars:
+        BUNDLE_ID: com.byndhealth.app
+      node: default
+    scripts:
+      - name: Bootstrap
+        script: |
+          set -e
+          flutter --version
+          flutter doctor
+          flutter pub get
+          cd ios && pod install && cd ..
+      # 预编译+测试（fail fast）
+      - name: Tests
+        script: flutter test
+      - name: Build ipa
+        script: |
+          set -e
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --create
+          xcode-project use-profiles
+          flutter build ipa --release \
+            --export-options-plist=$FCI_EXPORT_OPTIONS_PATH
+      - name: Upload to TestFlight
+        script: |
+          set -e
+          app-store-connect publish \
+            --api-key-path "$APP_STORE_CONNECT_PRIVATE_KEY_PATH" \
+            build/ios/ipa/*.ipa
+    publishing:
+      email:
+        recipients:
+          - dev@byndhealth.com.br
+        notify:
+          success: true
+          failure: true
