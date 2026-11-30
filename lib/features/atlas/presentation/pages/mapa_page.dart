@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,10 +34,28 @@ class _MapaPageState extends State<MapaPage> {
   final Set<String> _expanded = <String>{};
   final Set<String> _openItems = <String>{};
 
+  // 原型的 .ax-foto 是 .page 内的 absolute 层，随内容一起向上滚动；
+  // .sn-cab 是 sticky 顶栏，滚动后叠加一层深色渐变 + 模糊。
+  // 这里用同一个滚动位置驱动两者，保证顶栏颜色变化与山图位移同步。
+  final ScrollController _scrollController = ScrollController();
+  final ValueNotifier<double> _scrollOffset = ValueNotifier<double>(0);
+
   @override
   void initState() {
     super.initState();
     unawaited(_loadReminder());
+    _scrollController.addListener(() {
+      _scrollOffset.value = _scrollController.hasClients
+          ? _scrollController.offset.clamp(0.0, 4000.0)
+          : 0.0;
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    _scrollOffset.dispose();
+    super.dispose();
   }
 
   Future<void> _loadReminder() async {
@@ -70,48 +89,54 @@ class _MapaPageState extends State<MapaPage> {
   Widget build(BuildContext context) {
     final copy = MapaCopy.of(context);
     final data = widget.content ?? MapaDemoContent.instance;
+    final media = MediaQuery.of(context);
+    final topInset = media.padding.top;
+    final screenHeight = media.size.height;
+
+    // 原型：.page padding-top = safe-top，.sn-cab ≈ 100px，.ax-hero margin-top 56px。
+    const headerHeight = 100.0;
+    final topBarHeight = topInset + 56.0;
+    final heroTop = topInset + headerHeight + 56.0;
+    // .ax-hero 的 min-height: calc(100svh - safe-top - 385px)，撑出首屏留白。
+    final heroMinHeight = (screenHeight - topInset - 385.0).clamp(280.0, 520.0);
+    // .ax-foto 的 height: calc(100svh * .9)。
+    final photoHeight = screenHeight * 0.9;
+
     return Scaffold(
-      backgroundColor: AppColors.canvas,
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        foregroundColor: AppColors.textPrimary,
-        elevation: 0,
-        centerTitle: false,
-        title: Text(copy.t('pageTitle'), style: AppTypography.title),
-      ),
+      backgroundColor: const Color(0xFF121418),
       body: Stack(
         children: [
-          // .ax-foto：山景铺底 + 渐隐到画布色。
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 620,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: [0, 0.22, 0.5, 0.76, 0.94],
-                    colors: [
-                      Color(0x590C0E12),
-                      Color(0x1F0C0E12),
-                      Color(0x470C0E12),
-                      Color(0xD9121418),
-                      AppColors.canvas,
-                    ],
-                  ),
-                ),
-                child: Image.asset(
-                  'assets/images/mapa-montanha.webp',
-                  fit: BoxFit.cover,
-                  alignment: const Alignment(0, -0.32),
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          // .sn:before —— 视口固定的中性渐变底，山图滚走后顶栏露出的就是它。
+          const Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [0, 0.22, 0.5, 1],
+                  colors: [
+                    Color(0xFF222C38),
+                    Color(0xFF1A2029),
+                    Color(0xFF121418),
+                    Color(0xFF121418),
+                  ],
                 ),
               ),
             ),
+          ),
+          // .ax-foto —— absolute 定位在 .page 内，随内容 1:1 上移，65% 起渐隐。
+          ValueListenableBuilder<double>(
+            valueListenable: _scrollOffset,
+            builder: (context, offset, _) {
+              if (offset >= photoHeight) return const SizedBox.shrink();
+              return Positioned(
+                top: -offset,
+                left: 0,
+                right: 0,
+                height: photoHeight,
+                child: IgnorePointer(child: _MapaPhoto(height: photoHeight)),
+              );
+            },
           ),
           RefreshIndicator(
             color: AppColors.action,
@@ -121,68 +146,94 @@ class _MapaPageState extends State<MapaPage> {
               if (mounted) setState(() {});
             },
             child: SingleChildScrollView(
+              controller: _scrollController,
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(
+              padding: EdgeInsets.fromLTRB(
                 AppSpacing.md,
-                104,
+                heroTop,
                 AppSpacing.md,
-                120,
+                150,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _Hero(copy: copy, data: data),
-                const SizedBox(height: AppSpacing.xl),
-                _Tonight(
-                  copy: copy,
-                  data: data,
-                  reminderSet: _reminderSet,
-                  onReminder: () => _toggleReminder(copy, data),
-                  onExplain: () => _showExplain(context, copy, data),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                _DiaryEntry(copy: copy),
-                _ListSection(
-                  sectionKey: 'pad',
-                  title: copy.t('patterns'),
-                  icon: 'grafo',
-                  copy: copy,
-                  expanded: _expanded,
-                  openItems: _openItems,
-                  items: [
-                    for (var i = 0; i < data.patterns.length; i++)
-                      _patternItem(copy, data.patterns[i], i),
-                  ],
-                ),
-                _ListSection(
-                  sectionKey: 'tst',
-                  title: copy.t('testing'),
-                  icon: 'raio',
-                  copy: copy,
-                  expanded: _expanded,
-                  openItems: _openItems,
-                  items: [
-                    for (var i = 0; i < data.testing.length; i++)
-                      _testingItem(copy, data.testing[i], i),
-                  ],
-                ),
-                _ListSection(
-                  sectionKey: 'prx',
-                  title: copy.t('forecasts'),
-                  icon: 'sol',
-                  copy: copy,
-                  expanded: _expanded,
-                  openItems: _openItems,
-                  items: [
-                    for (var i = 0; i < data.forecasts.length; i++)
-                      _forecastItem(copy, data.forecasts[i], i),
-                  ],
-                ),
-                if (data.earlySignal != null)
-                  _EarlySignal(copy: copy, signal: data.earlySignal!),
-                const SizedBox(height: 40),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: heroMinHeight),
+                    child: _Hero(copy: copy, data: data),
+                  ),
+                  _Tonight(
+                    copy: copy,
+                    data: data,
+                    reminderSet: _reminderSet,
+                    onReminder: () => _toggleReminder(copy, data),
+                    onExplain: () => _showExplain(context, copy, data),
+                  ),
+                  const SizedBox(height: 18),
+                  _DiaryEntry(copy: copy),
+                  _ListSection(
+                    sectionKey: 'pad',
+                    title: copy.t('patterns'),
+                    icon: 'grafo',
+                    copy: copy,
+                    expanded: _expanded,
+                    openItems: _openItems,
+                    items: [
+                      for (var i = 0; i < data.patterns.length; i++)
+                        _patternItem(copy, data.patterns[i], i),
+                    ],
+                  ),
+                  _ListSection(
+                    sectionKey: 'tst',
+                    title: copy.t('testing'),
+                    icon: 'raio',
+                    copy: copy,
+                    expanded: _expanded,
+                    openItems: _openItems,
+                    items: [
+                      for (var i = 0; i < data.testing.length; i++)
+                        _testingItem(copy, data.testing[i], i),
+                    ],
+                  ),
+                  _ListSection(
+                    sectionKey: 'prx',
+                    title: copy.t('forecasts'),
+                    icon: 'sol',
+                    copy: copy,
+                    expanded: _expanded,
+                    openItems: _openItems,
+                    items: [
+                      for (var i = 0; i < data.forecasts.length; i++)
+                        _forecastItem(copy, data.forecasts[i], i),
+                    ],
+                  ),
+                  if (data.earlySignal != null)
+                    _EarlySignal(copy: copy, signal: data.earlySignal!),
+                  const SizedBox(height: 40),
                 ],
               ),
+            ),
+          ),
+          // .sn-cab —— sticky 固定顶栏，滚动时叠加渐变遮罩（.rolou:before）。
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: _MapaTopBar(
+              title: copy.t('pageTitle'),
+              topInset: topInset,
+              height: topBarHeight,
+              scroll: _scrollOffset,
+            ),
+          ),
+          // 原型的全局浮动 dock，推入式页面不选中任何主标签。
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: AppBottomNav(
+              selectedIndex: null,
+              onDestinationSelected: (_) => Navigator.maybePop(context),
+              onMorePressed: () => Navigator.maybePop(context),
             ),
           ),
         ],
@@ -197,9 +248,8 @@ class _MapaPageState extends State<MapaPage> {
     status: c.t('confirmed'),
     detail: c.t(p.metricKey),
     value: p.unit.isEmpty ? p.value : '${p.value} ${p.unit}',
-    valueColor: p.value.startsWith('−')
-        ? AppColors.rose
-        : AppColors.sage,
+    valueColor: AppColors.textPrimary,
+    statusColor: AppColors.sage,
     evidence:
         '${c.t('evidenceLine', {'a': '${p.matching}', 'b': '${p.total}'})} · '
         '${c.t('since', {'d': p.since})}',
@@ -212,10 +262,9 @@ class _MapaPageState extends State<MapaPage> {
     status: c.t('testingState', {'a': '${t.matching}', 'b': '${t.total}'}),
     detail: c.t(t.metricKey),
     value: t.value,
-    valueColor: AppColors.rose,
+    valueColor: AppColors.textPrimary,
     statusColor: AppColors.sky,
-    evidence:
-        '${c.t(t.statusKey)} · ${c.t(t.helpKey)}',
+    evidence: '${c.t(t.statusKey)} · ${c.t(t.helpKey)}',
   );
 
   _RowItem _forecastItem(MapaCopy c, MapaForecast f, int i) => _RowItem(
@@ -225,7 +274,7 @@ class _MapaPageState extends State<MapaPage> {
     status: c.t(f.whenKey),
     detail: '${c.t(f.conditionKey)} · ${c.t(f.basisKey)}',
     value: f.value,
-    valueColor: f.positive ? AppColors.sage : AppColors.rose,
+    valueColor: AppColors.textPrimary,
     statusColor: f.positive ? AppColors.sage : AppColors.signalAttention,
   );
 
@@ -242,6 +291,136 @@ class _MapaPageState extends State<MapaPage> {
   }
 }
 
+// ── 顶栏与山图（滚动联动） ──────────────────────────────────────────────────
+
+/// .sn-cab：未滚动时完全透明（直接透出山图），滚动后叠加
+/// linear-gradient(#00000080,#00000052 60%,#0000) + blur(22px)。
+/// 遮罩透明度随滚动连续插值，山图同时向上移出，顶栏最终稳定在深色底上。
+class _MapaTopBar extends StatelessWidget {
+  const _MapaTopBar({
+    required this.title,
+    required this.topInset,
+    required this.height,
+    required this.scroll,
+  });
+
+  final String title;
+  final double topInset;
+  final double height;
+  final ValueNotifier<double> scroll;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<double>(
+    valueListenable: scroll,
+    builder: (context, offset, _) {
+      final t = (offset / 80.0).clamp(0.0, 1.0);
+      return SizedBox(
+        height: height + 20,
+        child: Stack(
+          children: [
+            if (t > 0.01)
+              Positioned.fill(
+                key: const Key('mapa-topbar-scrim'),
+                child: ClipRect(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: const [0, 0.6, 1],
+                          colors: [
+                            Color.fromRGBO(0, 0, 0, 0.50 * t),
+                            Color.fromRGBO(0, 0, 0, 0.32 * t),
+                            Color.fromRGBO(0, 0, 0, 0.0),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            Positioned(
+              top: topInset,
+              left: 0,
+              right: 0,
+              height: height - topInset,
+              child: Stack(
+                children: [
+                  Center(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: IconButton(
+                      onPressed: () => Navigator.maybePop(context),
+                      icon: const Icon(Icons.chevron_left, size: 24),
+                      color: AppColors.textPrimary,
+                      padding: const EdgeInsets.only(left: 12),
+                      constraints: const BoxConstraints(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+/// .ax-foto：夜色山景 + 顶部压暗渐变 + 65% 后 mask 渐隐。
+class _MapaPhoto extends StatelessWidget {
+  const _MapaPhoto({required this.height});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => ShaderMask(
+    key: const Key('mapa-photo'),
+    blendMode: BlendMode.dstIn,
+    shaderCallback: (rect) => const LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      stops: [0, 0.65, 1],
+      colors: [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
+    ).createShader(rect),
+    child: Container(
+      foregroundDecoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: [0, 0.20, 0.45, 0.65, 1],
+          colors: [
+            Color(0x610E1118),
+            Color(0x1A0E1118),
+            Color(0x4010141E),
+            Color(0xCC121620),
+            Color(0xFF121620),
+          ],
+        ),
+      ),
+      child: Image.asset(
+        'assets/images/mapa-noite-azul.webp',
+        width: double.infinity,
+        height: height,
+        fit: BoxFit.cover,
+        alignment: Alignment.topCenter,
+        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      ),
+    ),
+  );
+}
+
 // ── 1. Hero ─────────────────────────────────────────────────────────────────
 
 class _Hero extends StatelessWidget {
@@ -252,69 +431,67 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      // .ax-hero-n：64px Urbanist 300 + smaller "em 10"。
-      Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
+      // .ax-hero-l：68px 数字 + "em 10" + 绿色 selo 同行，全部左对齐。
+      // 用 Wrap 而不是 Row：大字号/窄屏时 selo 自动换到下一行，不溢出。
+      Wrap(
+        crossAxisAlignment: WrapCrossAlignment.end,
+        spacing: 6,
+        runSpacing: 2,
         children: [
           Text(
             '${data.heroScore}',
             style: const TextStyle(
               fontFamily: AppFontFamilies.urbanist,
-              fontSize: 64,
+              fontSize: 68,
               fontWeight: FontWeight.w300,
               height: 1,
               color: AppColors.textPrimary,
               shadows: [Shadow(blurRadius: 24, color: Color(0x4D000000))],
             ),
           ),
-          const SizedBox(width: 6),
-          Text(
-            copy.t('heroOutOf'),
-            style: const TextStyle(
-              fontFamily: AppFontFamilies.urbanist,
-              fontSize: 20,
-              fontWeight: FontWeight.w300,
-              color: AppColors.textHalf,
+          Padding(
+            padding: const EdgeInsets.only(bottom: 11),
+            child: Text(
+              copy.t('heroOutOf'),
+              style: const TextStyle(
+                fontFamily: AppFontFamilies.urbanist,
+                fontSize: 20,
+                fontWeight: FontWeight.w300,
+                color: AppColors.textHalf,
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 6, bottom: 13),
+            child: Text(
+              copy.t('heroBadge').toUpperCase(),
+              style: const TextStyle(
+                fontFamily: AppFontFamilies.urbanist,
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 1.5,
+                color: Color(0xFF8FD6AB),
+              ),
             ),
           ),
         ],
       ),
-      const SizedBox(height: AppSpacing.xs),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-        decoration: BoxDecoration(
-          color: AppColors.sage.withValues(alpha: 0.16),
-          borderRadius: AppRadii.pillBorder,
-          border: Border.all(color: AppColors.sage.withValues(alpha: 0.45)),
-        ),
-        child: Text(
-          copy.t('heroBadge').toUpperCase(),
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 1.6,
-            color: AppColors.sage,
-          ),
-        ),
-      ),
-      const SizedBox(height: 18),
+      const SizedBox(height: 16),
       Text(
         copy.t('heroHeadline', {'time': data.heroTime}),
-        textAlign: TextAlign.center,
         style: const TextStyle(
           fontFamily: AppFontFamilies.urbanist,
           fontSize: 30,
           fontWeight: FontWeight.w300,
-          height: 1.18,
+          height: 1.2,
           letterSpacing: -0.3,
           color: AppColors.textPrimary,
           shadows: [Shadow(blurRadius: 24, color: Color(0x59000000))],
         ),
       ),
-      const SizedBox(height: AppSpacing.sm),
+      const SizedBox(height: 12),
       Text(
         copy.t('heroEvidence', {
           'matching': '${data.heroMatching}',
@@ -322,12 +499,9 @@ class _Hero extends StatelessWidget {
           'time': data.heroTime,
           'threshold': '${data.heroThreshold}',
         }),
-        textAlign: TextAlign.center,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
         style: const TextStyle(
-          fontSize: 15,
-          height: 1.5,
+          fontSize: 17,
+          height: 1.55,
           color: AppColors.textSecondary,
         ),
       ),
@@ -356,33 +530,32 @@ class _Tonight extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      _SectionIconLabel(
-        icon: 'lua',
-        label: copy.t('tonight'),
-        onPhoto: true,
-      ),
+      _SectionIconLabel(icon: 'lua', label: copy.t('tonight'), onPhoto: true),
       const SizedBox(height: AppSpacing.sm),
-      Row(
-        children: [
-          Expanded(
-            child: _ActionPill(
-              label: copy.t(
-                reminderSet ? 'reminderSet' : 'remind',
-                {'time': data.reminderTime},
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final maxPill = (constraints.maxWidth - 10) / 2;
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _ActionPill(
+                label: copy.t('why', {'time': data.heroTime}),
+                primary: false,
+                maxWidth: maxPill,
+                onPressed: onExplain,
               ),
-              primary: true,
-              onPressed: onReminder,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Expanded(
-            child: _ActionPill(
-              label: copy.t('why', {'time': data.heroTime}),
-              primary: false,
-              onPressed: onExplain,
-            ),
-          ),
-        ],
+              const SizedBox(width: 10),
+              _ActionPill(
+                label: copy.t(reminderSet ? 'reminderSet' : 'remind', {
+                  'time': data.reminderTime,
+                }),
+                primary: true,
+                maxWidth: maxPill,
+                onPressed: onReminder,
+              ),
+            ],
+          );
+        },
       ),
     ],
   );
@@ -392,37 +565,43 @@ class _ActionPill extends StatelessWidget {
   const _ActionPill({
     required this.label,
     required this.primary,
+    required this.maxWidth,
     required this.onPressed,
   });
 
   final String label;
   final bool primary;
+  final double maxWidth;
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 54,
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(maxWidth: maxWidth),
     child: Material(
-      color: primary
-          ? AppColors.brandLight
-          : AppColors.surfaceDock.withValues(alpha: 0.78),
+      color: primary ? AppColors.brandLight : const Color(0x5714181E),
       borderRadius: AppRadii.pillBorder,
       child: InkWell(
         onTap: onPressed,
         borderRadius: AppRadii.pillBorder,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: primary ? const Color(0xFF121418) : AppColors.textPrimary,
-              ),
+        child: Container(
+          height: 48,
+          padding: EdgeInsets.symmetric(horizontal: primary ? 26 : 22),
+          alignment: Alignment.center,
+          decoration: primary
+              ? null
+              : BoxDecoration(
+                  borderRadius: AppRadii.pillBorder,
+                  border: Border.all(color: const Color(0x1AFFFFFF)),
+                ),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: primary ? FontWeight.w500 : FontWeight.w400,
+              color: primary ? const Color(0xFF121418) : AppColors.textPrimary,
             ),
           ),
         ),
@@ -440,26 +619,27 @@ class _DiaryEntry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+    padding: const EdgeInsets.only(bottom: 36),
     child: Material(
-      color: AppColors.glass,
-      borderRadius: AppRadii.controlBorder,
+      color: const Color(0x0BFFFFFF),
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
-        borderRadius: AppRadii.controlBorder,
+        borderRadius: BorderRadius.circular(18),
         onTap: () => Navigator.of(context).push<void>(
           MaterialPageRoute<void>(
             builder: (_) => const DiaryPage(openRecord: true),
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.md,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
           child: Row(
             children: [
-              _CircleIcon(icon: 'diary'),
-              const SizedBox(width: AppSpacing.sm),
+              AppSvgIcon(
+                _MapaIcons.of('diary'),
+                size: 20,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -477,7 +657,7 @@ class _DiaryEntry extends StatelessWidget {
                       copy.t('diarySub'),
                       style: const TextStyle(
                         fontSize: 13,
-                        color: AppColors.textMuted,
+                        color: Color(0x99F4F5F7),
                       ),
                     ),
                   ],
@@ -547,7 +727,7 @@ class _ListSection extends StatelessWidget {
     final isExpanded = expanded.contains(sectionKey);
     final visible = isExpanded ? items : items.take(3).toList();
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+      padding: const EdgeInsets.only(bottom: 36),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -559,50 +739,48 @@ class _ListSection extends StatelessWidget {
               if (items.length > 3)
                 Flexible(
                   child: TextButton(
-                  onPressed: () => _toggleSection(context, sectionKey),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          isExpanded
-                              ? copy.t('verMenos')
-                              : copy.t('verTodos', {'n': '${items.length}'}),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textMuted,
+                    onPressed: () => _toggleSection(context, sectionKey),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            isExpanded
+                                ? copy.t('verMenos')
+                                : copy.t('verTodos', {'n': '${items.length}'}),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textMuted,
+                            ),
                           ),
                         ),
-                      ),
-                      Icon(
-                        isExpanded
-                            ? Icons.keyboard_arrow_up
-                            : Icons.chevron_right,
-                        size: 14,
-                        color: AppColors.textMuted,
-                      ),
-                    ],
+                        Icon(
+                          isExpanded
+                              ? Icons.keyboard_arrow_up
+                              : Icons.chevron_right,
+                          size: 14,
+                          color: AppColors.textMuted,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
-          for (final item in visible) ...[
+          const SizedBox(height: 14),
+          for (final item in visible)
             _RowCard(
               item: item,
               open: openItems.contains(item.id),
               onToggle: () => _toggleItem(context, item.id),
             ),
-            const SizedBox(height: 6),
-          ],
         ],
       ),
     );
@@ -645,8 +823,8 @@ class _SectionIconLabel extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontFamily: AppFontFamilies.urbanist,
-            fontSize: 21,
-            fontWeight: FontWeight.w400,
+            fontSize: 22,
+            fontWeight: FontWeight.w300,
             color: AppColors.textPrimary,
           ),
         ),
@@ -668,16 +846,14 @@ class _RowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: AppColors.glass,
-    borderRadius: AppRadii.controlBorder,
+    color: Colors.transparent,
     child: InkWell(
       onTap: item.evidence == null ? null : onToggle,
-      borderRadius: AppRadii.controlBorder,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 72),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
+        constraints: const BoxConstraints(minHeight: 74),
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -685,7 +861,7 @@ class _RowCard extends StatelessWidget {
             Row(
               children: [
                 _CircleIcon(icon: item.icon),
-                const SizedBox(width: AppSpacing.sm),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -708,8 +884,7 @@ class _RowCard extends StatelessWidget {
                               text: item.status,
                               style: TextStyle(
                                 fontSize: 13,
-                                color:
-                                    item.statusColor ?? AppColors.textMuted,
+                                color: item.statusColor ?? AppColors.textMuted,
                               ),
                             ),
                             if (item.detail.isNotEmpty)
@@ -729,30 +904,21 @@ class _RowCard extends StatelessWidget {
                   ),
                 ),
                 if (item.value.isNotEmpty) ...[
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.glass,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      item.value,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: item.valueColor,
-                      ),
+                  const SizedBox(width: 8),
+                  Text(
+                    item.value,
+                    style: TextStyle(
+                      fontFamily: AppFontFamilies.urbanist,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w300,
+                      color: item.valueColor,
                     ),
                   ),
                 ],
               ],
             ),
             if (open && item.evidence != null) ...[
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: 10),
               Text(
                 item.evidence!,
                 style: const TextStyle(
@@ -908,8 +1074,9 @@ class _ExplainSheetState extends State<_ExplainSheet> {
                   label: c.t(i == 0 ? 'explainFollowup1' : 'explainFollowup2'),
                   answer: i == 0 ? c.t('explainFollowup1Answer') : '',
                   open: _openQuestion == i,
-                  onTap: () =>
-                      setState(() => _openQuestion = _openQuestion == i ? -1 : i),
+                  onTap: () => setState(
+                    () => _openQuestion = _openQuestion == i ? -1 : i,
+                  ),
                 ),
               ],
               const SizedBox(height: AppSpacing.md),

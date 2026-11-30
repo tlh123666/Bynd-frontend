@@ -81,6 +81,27 @@ void main() {
     expect(find.text('Perguntar ao Atlas'), findsOneWidget);
   });
 
+  testWidgets('滚动时山图随内容上移，顶栏叠加渐变遮罩', (tester) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(wrap());
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('mapa-topbar-scrim')), findsNothing);
+    final photoBefore = tester.getTopLeft(find.byKey(const Key('mapa-photo')));
+
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('mapa-topbar-scrim')), findsOneWidget);
+    final photoAfter = tester.getTopLeft(find.byKey(const Key('mapa-photo')));
+    expect(photoAfter.dy, lessThan(photoBefore.dy - 150));
+  });
+
   testWidgets('窄屏大字号下不出现渲染溢出', (tester) async {
     tester.view.physicalSize = const Size(720, 1440);
     tester.view.devicePixelRatio = 2;
