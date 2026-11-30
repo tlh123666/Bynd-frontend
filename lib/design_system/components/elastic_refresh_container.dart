@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../l10n/app_localizations_context.dart';
 import '../tokens/app_motion.dart';
 import '../tokens/app_typography.dart';
+import 'app_loading.dart';
 
 /// 下拉刷新状态；刷新结果与回弹是独立阶段。
 enum ElasticRefreshState {
@@ -15,6 +16,7 @@ enum ElasticRefreshState {
   pulling,
   armed,
   refreshing,
+  completing,
   success,
   failure,
   settling,
@@ -75,6 +77,13 @@ class ElasticRefreshContainer extends StatefulWidget {
     this.reboundDuration = const Duration(milliseconds: 350),
     this.successDuration = const Duration(milliseconds: 1200),
     this.failureDuration = const Duration(milliseconds: 1500),
+    this.completionDuration = const Duration(milliseconds: 350),
+    this.indicatorColor,
+    this.successColor,
+    this.brandIcon,
+    this.successBuilder,
+    this.errorBuilder,
+    this.showSuccessIndicator = true,
     this.enableHapticFeedback = true,
     this.showUpdateTime = true,
     this.successLabel,
@@ -98,6 +107,13 @@ class ElasticRefreshContainer extends StatefulWidget {
       refreshHoldDistance,
       dragFactor;
   final Duration reboundDuration, successDuration, failureDuration;
+  final Duration completionDuration;
+  final Color? indicatorColor, successColor;
+  final Widget? brandIcon;
+  final Widget Function(BuildContext context, DateTime updatedAt)?
+  successBuilder;
+  final WidgetBuilder? errorBuilder;
+  final bool showSuccessIndicator;
   final bool enableHapticFeedback, showUpdateTime;
   final String? successLabel;
   final ElasticRefreshIndicatorBuilder? indicatorBuilder;
@@ -244,7 +260,8 @@ class _ElasticRefreshContainerState extends State<ElasticRefreshContainer>
   Future<void> _refresh() {
     if (!widget.enabled) return Future.value();
     if (_running != null) return _running!;
-    if (_state == ElasticRefreshState.success ||
+    if (_state == ElasticRefreshState.completing ||
+        _state == ElasticRefreshState.success ||
         _state == ElasticRefreshState.failure ||
         _state == ElasticRefreshState.settling) {
       return Future.value();
@@ -268,15 +285,28 @@ class _ElasticRefreshContainerState extends State<ElasticRefreshContainer>
       widget.refreshHoldDistance,
     ).then((_) => true, onError: (Object error) => false);
     Object? failure;
+    DateTime? completedAt;
     try {
       await widget.onRefresh();
+      completedAt = DateTime.now();
     } catch (error) {
       failure = error;
     }
     final animationFinished = await settle;
     if (!animationFinished || !mounted || generation != _generation) return;
     if (failure == null) {
-      _lastUpdated = DateTime.now();
+      _lastUpdated = completedAt;
+      _change(ElasticRefreshState.completing);
+      // 品牌过渡只在真实请求成功后展示，页面销毁后不再更新状态。
+      final duration = AppMotion.enabled(context)
+          ? widget.completionDuration
+          : Duration.zero;
+      if (duration > Duration.zero) await Future<void>.delayed(duration);
+      if (!mounted || generation != _generation) return;
+      if (!widget.showSuccessIndicator) {
+        await _settle();
+        return;
+      }
       _change(ElasticRefreshState.success);
     } else {
       _change(ElasticRefreshState.failure);
@@ -338,20 +368,19 @@ class _ElasticRefreshContainerState extends State<ElasticRefreshContainer>
                   animation: _offset,
                   child: scrollable,
                   builder: (context, child) {
-                    // 为标题下方的指示器留出空间，避免覆盖第一行内容。
+                    // 位移本身即刷新区域高度，避免叠加额外偏移。
                     final displacement = _offset.value;
-                    final indicatorSpace = math.min(displacement, 40.0);
                     return Column(
                       children: [
                         Expanded(
                           child: Transform.translate(
-                            offset: Offset(0, displacement + indicatorSpace),
+                            offset: Offset(0, displacement),
                             child: child,
                           ),
                         ),
                         if (widget.footer != null)
                           Transform.translate(
-                            offset: Offset(0, displacement + indicatorSpace),
+                            offset: Offset(0, displacement),
                             child: widget.footer!,
                           ),
                       ],
@@ -391,9 +420,14 @@ class _ElasticRefreshContainerState extends State<ElasticRefreshContainer>
                           updatedAt: _lastUpdated,
                           showTime: widget.showUpdateTime,
                           successLabel: widget.successLabel,
+                          indicatorColor: widget.indicatorColor,
+                          successColor: widget.successColor,
+                          brandIcon: widget.brandIcon,
+                          successBuilder: widget.successBuilder,
+                          errorBuilder: widget.errorBuilder,
                         );
                     return Positioned(
-                      top: _offset.value,
+                      top: math.max(0, (_offset.value - 34) / 2),
                       left: 0,
                       right: 0,
                       child: IgnorePointer(
@@ -416,7 +450,14 @@ class _ElasticRefreshContainerState extends State<ElasticRefreshContainer>
                                     ),
                                   ),
                               child: KeyedSubtree(
-                                key: ValueKey(visualState),
+                                // 下拉与触发阈值共用节点，箭头才能连续旋转。
+                                key: ValueKey(
+                                  visualState == ElasticRefreshState.armed ||
+                                          visualState ==
+                                              ElasticRefreshState.pulling
+                                      ? ElasticRefreshState.pulling
+                                      : visualState,
+                                ),
                                 child: indicator,
                               ),
                             ),
@@ -441,11 +482,20 @@ class _DefaultIndicator extends StatelessWidget {
     required this.updatedAt,
     required this.showTime,
     this.successLabel,
+    this.indicatorColor,
+    this.successColor,
+    this.brandIcon,
+    this.successBuilder,
+    this.errorBuilder,
   });
   final ElasticRefreshState state;
   final DateTime? updatedAt;
   final bool showTime;
   final String? successLabel;
+  final Color? indicatorColor, successColor;
+  final Widget? brandIcon;
+  final Widget Function(BuildContext, DateTime)? successBuilder;
+  final WidgetBuilder? errorBuilder;
   @override
   Widget build(BuildContext context) {
     final s = context.l10n;
@@ -455,6 +505,10 @@ class _DefaultIndicator extends StatelessWidget {
         state == ElasticRefreshState.failure;
     if (result) {
       final failed = state == ElasticRefreshState.failure;
+      if (failed && errorBuilder != null) return errorBuilder!(context);
+      if (!failed && successBuilder != null && updatedAt != null) {
+        return successBuilder!(context, updatedAt!);
+      }
       final time = updatedAt == null
           ? ''
           : DateFormat.Hm(
@@ -474,13 +528,28 @@ class _DefaultIndicator extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                failed ? Icons.error_outline : Icons.check_circle,
-                size: 18,
-                color: failed
-                    ? colors.onSurfaceVariant
-                    : const Color(0xff86d4a3),
-              ),
+              if (failed)
+                Icon(
+                  Icons.error_outline,
+                  size: 18,
+                  color: colors.onSurfaceVariant,
+                )
+              else
+                Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: (successColor ?? const Color(0xff86d4a3)).withValues(
+                      alpha: .16,
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.check,
+                    size: 13,
+                    color: successColor ?? const Color(0xff86d4a3),
+                  ),
+                ),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
@@ -506,13 +575,31 @@ class _DefaultIndicator extends StatelessWidget {
         ),
       );
     }
+    if (state == ElasticRefreshState.completing) {
+      final color = indicatorColor ?? colors.onSurfaceVariant;
+      return SizedBox(
+        width: 30,
+        height: 30,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: color, width: 1.3),
+          ),
+          child: Center(
+            child:
+                brandIcon ??
+                AppLoadingIndicator(size: 14, showLabel: false, color: color),
+          ),
+        ),
+      );
+    }
     if (state == ElasticRefreshState.refreshing) {
       return SizedBox(
         width: 20,
         height: 20,
         child: CircularProgressIndicator(
           strokeWidth: 1.5,
-          color: colors.onSurfaceVariant,
+          color: indicatorColor ?? colors.onSurfaceVariant,
         ),
       );
     }
@@ -520,8 +607,8 @@ class _DefaultIndicator extends StatelessWidget {
       turns: state == ElasticRefreshState.armed ? .5 : 0,
       duration: const Duration(milliseconds: 180),
       child: Icon(
-        Icons.arrow_downward,
-        color: colors.onSurfaceVariant,
+        Icons.arrow_upward,
+        color: indicatorColor ?? colors.onSurfaceVariant,
         size: 20,
       ),
     );

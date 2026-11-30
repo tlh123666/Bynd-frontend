@@ -17,11 +17,13 @@ void main() {
       ),
     );
     expect(find.text('3'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 900));
     expect(find.text('2'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 900));
     expect(find.text('1'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.text('Vai!'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 750));
     expect(find.text('Sessão local · não salva'), findsOneWidget);
     await tester.tap(find.text('Pausar'));
     await tester.pump();
@@ -37,6 +39,29 @@ void main() {
     expect(find.text('Sessão local · não salva'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
+  testWidgets('定位未就绪时停在最后一秒，不开始会话', (tester) async {
+    final location = ActivityLocationController();
+    addTearDown(location.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityLiveSessionPage(
+          location: location,
+          recordRoute: true,
+          activityName: 'Corrida',
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Vai!'), findsNothing);
+    expect(find.text('Cancelar'), findsOneWidget);
+    expect(find.text('Sessão local · não salva'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('后台暂停后回到前台提示并允许手动恢复', (tester) async {
     final location = ActivityLocationController();
     addTearDown(location.dispose);
@@ -49,9 +74,10 @@ void main() {
         ),
       ),
     );
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(const Duration(milliseconds: 750));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();

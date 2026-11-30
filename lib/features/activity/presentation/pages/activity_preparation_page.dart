@@ -97,6 +97,7 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
           recordRoute: recordRoute,
           activityName: activityTypeLocalizedName(_activity, context.l10n),
           activity: _activity,
+          workout: _workout?.copy(),
         ),
       ),
     );

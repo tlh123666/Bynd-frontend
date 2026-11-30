@@ -7,9 +7,14 @@ import '../../../../l10n/app_localizations_context.dart';
 
 /// 非 GPS 运动的示例心率环；示例数值不代表设备测量或个人分区。
 class ActivityPreparationHeartRate extends StatelessWidget {
-  const ActivityPreparationHeartRate({this.demo = false, super.key});
+  const ActivityPreparationHeartRate({
+    this.demo = false,
+    this.compactUnavailable = false,
+    super.key,
+  });
 
   final bool demo;
+  final bool compactUnavailable;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +27,7 @@ class ActivityPreparationHeartRate extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final width = math.min(
-              290.0,
+              compactUnavailable ? 340.0 : 290.0,
               math.min(constraints.maxWidth, constraints.maxHeight * 320 / 300),
             );
             return Center(
@@ -48,22 +53,24 @@ class ActivityPreparationHeartRate extends StatelessWidget {
                                 size: 14,
                                 color: AppColors.textSecondary,
                               ),
-                              const SizedBox(width: 6),
-                              Text(
-                                demo
-                                    ? s.preparationHeartRateZone
-                                    : s.activityHeartUnavailable,
-                                style: AppTypography.kicker.copyWith(
-                                  fontSize: 11,
-                                  color: AppColors.textSecondary,
+                              if (demo || !compactUnavailable)
+                                const SizedBox(width: 6),
+                              if (demo || !compactUnavailable)
+                                Text(
+                                  demo
+                                      ? s.preparationHeartRateZone
+                                      : s.activityHeartUnavailable,
+                                  style: AppTypography.kicker.copyWith(
+                                    fontSize: 11,
+                                    color: AppColors.textSecondary,
+                                  ),
                                 ),
-                              ),
                             ],
                           ),
                           Text(
                             demo ? '74' : '—',
                             style: AppTypography.signalValue.copyWith(
-                              fontSize: 104,
+                              fontSize: !demo && compactUnavailable ? 72 : 104,
                               letterSpacing: -3.1,
                             ),
                           ),

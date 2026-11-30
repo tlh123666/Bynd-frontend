@@ -12356,6 +12356,12 @@ abstract class AppLocalizations {
   /// **'A sessão e o percurso serão descartados.'**
   String get activityDiscardMessage;
 
+  /// No description provided for @activityCountdownGo.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Vai!'**
+  String get activityCountdownGo;
+
   /// No description provided for @activityCancel.
   ///
   /// In pt_BR, this message translates to:
@@ -12404,6 +12410,12 @@ abstract class AppLocalizations {
   /// **'Frequência cardíaca'**
   String get liveHeart;
 
+  /// No description provided for @liveLoadShort.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carga'**
+  String get liveLoadShort;
+
   /// No description provided for @liveLoad.
   ///
   /// In pt_BR, this message translates to:
@@ -12415,6 +12427,78 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Mapa'**
   String get liveMap;
+
+  /// No description provided for @liveViewExercises.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ver exercícios'**
+  String get liveViewExercises;
+
+  /// No description provided for @liveDayLoad.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carga do dia'**
+  String get liveDayLoad;
+
+  /// No description provided for @liveDayTarget.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dia contra o alvo'**
+  String get liveDayTarget;
+
+  /// No description provided for @liveFreeWorkout.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'TREINO LIVRE'**
+  String get liveFreeWorkout;
+
+  /// No description provided for @liveFreeQuestion.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Qual exercício agora?'**
+  String get liveFreeQuestion;
+
+  /// No description provided for @liveFreeHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Escolha o exercício e marque as séries conforme fizer.'**
+  String get liveFreeHint;
+
+  /// No description provided for @liveStrengthSets.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Séries'**
+  String get liveStrengthSets;
+
+  /// No description provided for @liveCompleteSet.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Concluir série'**
+  String get liveCompleteSet;
+
+  /// No description provided for @liveStrengthProgress.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Exercício {current} de {total}'**
+  String liveStrengthProgress(int current, int total);
+
+  /// No description provided for @liveStrengthComplete.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Treino concluído'**
+  String get liveStrengthComplete;
+
+  /// No description provided for @liveStrengthNext.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Próximo'**
+  String get liveStrengthNext;
+
+  /// No description provided for @liveStrengthNoNext.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sem mais exercícios'**
+  String get liveStrengthNoNext;
 
   /// No description provided for @liveOverview.
   ///
@@ -12487,6 +12571,36 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Carga da atividade indisponível'**
   String get liveNoLoad;
+
+  /// No description provided for @liveTenMinutesAgo.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'−10 min'**
+  String get liveTenMinutesAgo;
+
+  /// No description provided for @liveChartNow.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'agora'**
+  String get liveChartNow;
+
+  /// No description provided for @liveWithWorkout.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'com este treino'**
+  String get liveWithWorkout;
+
+  /// No description provided for @liveTargetUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Alvo indisponível'**
+  String get liveTargetUnavailable;
+
+  /// No description provided for @liveWorkoutDuration.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'de treino'**
+  String get liveWorkoutDuration;
 
   /// No description provided for @liveNoChart.
   ///

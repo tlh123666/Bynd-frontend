@@ -6564,6 +6564,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'The session and route will be discarded.';
 
   @override
+  String get activityCountdownGo => 'Go!';
+
+  @override
   String get activityCancel => 'Cancel';
 
   @override
@@ -6590,10 +6593,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String get liveHeart => 'Heart rate';
 
   @override
+  String get liveLoadShort => 'Load';
+
+  @override
   String get liveLoad => 'Activity load';
 
   @override
   String get liveMap => 'Map';
+
+  @override
+  String get liveViewExercises => 'View exercises';
+
+  @override
+  String get liveDayLoad => 'Daily load';
+
+  @override
+  String get liveDayTarget => 'Day versus target';
+
+  @override
+  String get liveFreeWorkout => 'FREE WORKOUT';
+
+  @override
+  String get liveFreeQuestion => 'Which exercise now?';
+
+  @override
+  String get liveFreeHint =>
+      'Choose an exercise and mark each set as you complete it.';
+
+  @override
+  String get liveStrengthSets => 'Sets';
+
+  @override
+  String get liveCompleteSet => 'Complete set';
+
+  @override
+  String liveStrengthProgress(int current, int total) {
+    return 'Exercise $current of $total';
+  }
+
+  @override
+  String get liveStrengthComplete => 'Workout complete';
+
+  @override
+  String get liveStrengthNext => 'Next';
+
+  @override
+  String get liveStrengthNoNext => 'No more exercises';
 
   @override
   String get liveOverview => 'Overview';
@@ -6630,6 +6675,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get liveNoLoad => 'Activity load is unavailable';
+
+  @override
+  String get liveTenMinutesAgo => '−10 min';
+
+  @override
+  String get liveChartNow => 'now';
+
+  @override
+  String get liveWithWorkout => 'with this workout';
+
+  @override
+  String get liveTargetUnavailable => 'Target unavailable';
+
+  @override
+  String get liveWorkoutDuration => 'of exercise';
 
   @override
   String get liveNoChart => 'Heart rate history is unavailable';
