@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../design_system/design_system.dart';
 import '../../l10n/app_localizations_context.dart';
+import '../membership/presentation/pages/subscription_page.dart';
+import '../membership/presentation/subscription_copy.dart';
 
 /// Profile page reached from the side menu's Ajustes entry.
 class ProfilePage extends StatefulWidget {
@@ -175,6 +177,17 @@ class _ProfilePageState extends State<ProfilePage> {
                     '',
                     subtitle: strings.wristbandConnectedSince,
                     onTap: () => _showComingSoon(strings.wristband),
+                  ),
+                  _InfoRow(
+                    SubscriptionCopy.of(context).t('entryTitle'),
+                    '',
+                    subtitle: SubscriptionCopy.of(context).t('entrySubtitle'),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const SubscriptionPage(),
+                      ),
+                    ),
                   ),
                 ],
               ),
