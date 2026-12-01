@@ -255,11 +255,16 @@ class _ExerciseSelectionSheetState extends State<ExerciseSelectionSheet> {
                                         ? null
                                         : () => Navigator.pop(
                                             context,
-                                            items
-                                                .where(
-                                                  (e) =>
-                                                      _selected.contains(e.id),
+                                            // 按用户选择顺序加入训练，与原型一致。
+                                            _selected
+                                                .map(
+                                                  (id) => items
+                                                      .where((e) => e.id == id)
+                                                      .firstOrNull,
                                                 )
+                                                .whereType<
+                                                  ExerciseCatalogItem
+                                                >()
                                                 .toList(growable: false),
                                           ),
                                     style: FilledButton.styleFrom(
@@ -347,19 +352,10 @@ class _ExerciseRow extends StatelessWidget {
       child: Container(
         height: 72,
         decoration: BoxDecoration(
-          color: selected ? const Color(0x0affffff) : null,
           border: const Border(bottom: BorderSide(color: Color(0x14ffffff))),
         ),
         child: Row(
           children: [
-            if (!replaceMode) ...[
-              Icon(
-                selected ? Icons.check_circle : Icons.circle_outlined,
-                size: 22,
-                color: selected ? AppColors.textPrimary : AppColors.textMuted,
-              ),
-              const SizedBox(width: 12),
-            ],
             Semantics(
               label: replaceMode
                   ? context.l10n.workoutReplaceExercise
@@ -401,6 +397,14 @@ class _ExerciseRow extends StatelessWidget {
                 ],
               ),
             ),
+            if (!replaceMode) ...[
+              const SizedBox(width: 12),
+              Icon(
+                selected ? Icons.check_circle : Icons.circle_outlined,
+                size: 22,
+                color: selected ? AppColors.textPrimary : AppColors.textMuted,
+              ),
+            ],
           ],
         ),
       ),

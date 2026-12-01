@@ -13,6 +13,7 @@ class AppFrostedModalSheet extends StatelessWidget {
     required this.child,
     this.showHandle = true,
     this.useSafeArea = true,
+    this.constrainContentHeight = false,
     this.surfaceTint = AppColors.sheetGlassTint,
     super.key,
   });
@@ -20,6 +21,7 @@ class AppFrostedModalSheet extends StatelessWidget {
   final Widget child;
   final bool showHandle;
   final bool useSafeArea;
+  final bool constrainContentHeight;
   final Color surfaceTint;
 
   /// 展示从底部升起的磨砂弹窗，并统一处理背景遮罩和关闭手势。
@@ -29,7 +31,9 @@ class AppFrostedModalSheet extends StatelessWidget {
     bool isScrollControlled = true,
     bool useSafeArea = true,
     bool showHandle = true,
+    bool constrainContentHeight = false,
     bool enableDrag = true,
+    bool barrierDismissible = true,
     double maxHeightFraction = .84,
     double? topInset,
     Color barrierColor = AppColors.menuVeil,
@@ -45,6 +49,7 @@ class AppFrostedModalSheet extends StatelessWidget {
 
     final route = _FrostedModalRoute<T>(
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierDismissible: barrierDismissible,
       transitionDuration: duration,
       reverseTransitionDuration: motionEnabled
           ? const Duration(milliseconds: 220)
@@ -71,6 +76,7 @@ class AppFrostedModalSheet extends StatelessWidget {
                 child: AppFrostedModalSheet(
                   showHandle: showHandle,
                   useSafeArea: useSafeArea,
+                  constrainContentHeight: constrainContentHeight,
                   surfaceTint: surfaceTint,
                   child: builder(sheetContext),
                 ),
@@ -99,7 +105,9 @@ class AppFrostedModalSheet extends StatelessWidget {
                 opacity: backdropAnimation,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => Navigator.of(dialogContext).pop(),
+                  onTap: barrierDismissible
+                      ? () => Navigator.of(dialogContext).pop()
+                      : null,
                   child: BackdropFilter(
                     filter: ImageFilter.blur(
                       sigmaX: barrierBlurSigma,
@@ -161,7 +169,8 @@ class AppFrostedModalSheet extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.lg),
               ],
-              child,
+              // 长内容页按弹窗实际可用高度布局，其他弹窗保持原有自适应行为。
+              if (constrainContentHeight) Flexible(child: child) else child,
             ],
           ),
         ),
@@ -177,8 +186,9 @@ class _FrostedModalRoute<T> extends RawDialogRoute<T> {
     required super.transitionBuilder,
     required super.barrierLabel,
     required super.transitionDuration,
+    required super.barrierDismissible,
     required this.reverseTransitionDuration,
-  }) : super(barrierDismissible: true, barrierColor: Colors.transparent);
+  }) : super(barrierColor: Colors.transparent);
 
   @override
   final Duration reverseTransitionDuration;

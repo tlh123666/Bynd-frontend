@@ -8,6 +8,9 @@ import '../../../../l10n/app_localizations_context.dart';
 import '../../../diary/presentation/diary_page.dart';
 import '../models/demo_history_activity.dart';
 import '../widgets/activity_detail_sheet.dart';
+import '../widgets/activity_saved_session_sheet.dart';
+import '../../data/local_activity_session_store.dart';
+import '../../../../core/auth/auth_scope.dart';
 
 /// 活动历史页面。当前数据仅用于演示页面，尚未连接历史记录接口。
 class ActivityHistoryPage extends StatefulWidget {
@@ -37,8 +40,7 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
   void _onQuickAction(AppQuickAction action) {
     setState(() => _menuOpen = false);
     if (AppQuickActionNavigation.open(context, action)) return;
-    if (action == AppQuickAction.dayReview ||
-        action == AppQuickAction.meal) {
+    if (action == AppQuickAction.dayReview || action == AppQuickAction.meal) {
       Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => DiaryPage(
@@ -196,6 +198,55 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
                             ],
                           ),
                           const SizedBox(height: 20),
+                          FutureBuilder<List<Map<String, dynamic>>>(
+                            future: LocalActivitySessionStore(
+                              AuthScope.maybeOf(context)?.userId,
+                            ).load(),
+                            builder: (context, snapshot) {
+                              final sessions =
+                                  snapshot.data ??
+                                  const <Map<String, dynamic>>[];
+                              if (sessions.isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    strings.activitySavedLocal,
+                                    style: AppTypography.caption.copyWith(
+                                      color: AppColors.textMuted,
+                                    ),
+                                  ),
+                                  for (final session in sessions)
+                                    ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      title: Text(
+                                        session['activityName'] as String? ??
+                                            '',
+                                        style: AppTypography.body,
+                                      ),
+                                      subtitle: Text(
+                                        session['endedAt'] as String? ?? '',
+                                        style: AppTypography.caption.copyWith(
+                                          color: AppColors.textMuted,
+                                        ),
+                                      ),
+                                      trailing: const Icon(
+                                        Icons.chevron_right,
+                                        color: AppColors.textMuted,
+                                      ),
+                                      onTap: () =>
+                                          ActivitySavedSessionSheet.show(
+                                            context,
+                                            session,
+                                          ),
+                                    ),
+                                  const SizedBox(height: 12),
+                                ],
+                              );
+                            },
+                          ),
                           for (var i = 0; i < _activities.length; i++) ...[
                             _HistoryDemoRow(
                               activity: _activities[i],

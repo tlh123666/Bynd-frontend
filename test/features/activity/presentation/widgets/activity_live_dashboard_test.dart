@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:new_jcvital/design_system/components/app_number_wheel.dart';
+import 'package:new_jcvital/features/activity/presentation/widgets/workout_set_picker_sheet.dart';
 import 'package:flutter_map/flutter_map.dart';
 import '../../application/activity_location_controller_test.dart'
     show FakeLocationSource, point;
@@ -93,6 +95,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(first.name), findsOneWidget);
     expect(find.text('0/2'), findsOneWidget);
+    expect(find.textContaining('1 × 12'), findsOneWidget);
     expect(find.text('Sessão local · não salva'), findsOneWidget);
     await tester.tap(find.text('Ver exercícios'));
     await tester.pumpAndSettle();
@@ -100,15 +103,89 @@ void main() {
     Navigator.of(tester.element(find.text(second.name).last)).pop();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Concluir série'));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.text(second.name), findsOneWidget);
     expect(find.text('1/2'), findsOneWidget);
     expect(find.text('240 kg'), findsOneWidget);
     expect(plan.exercises.first.sets.single.amount, 8);
+    expect(find.text('01:30'), findsOneWidget);
+    expect(find.text('Concluir série'), findsNothing);
+    await tester.tap(find.text('+15 s'));
+    await tester.pump();
+    expect(find.text('01:45'), findsOneWidget);
+    await tester.tap(find.text('Pular descanso'));
+    await tester.pump(const Duration(milliseconds: 350));
     await tester.tap(find.text('Concluir série'));
     await tester.pumpAndSettle();
     expect(find.text('TREINO CONCLUÍDO'), findsOneWidget);
     expect(find.text('2/2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('实时训练组滚轮更新会话副本并保留模板', (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final location = ActivityLocationController();
+    addTearDown(location.dispose);
+    final catalog = await ExerciseCatalogItem.load();
+    final exercise = catalog.firstWhere(
+      (item) => item.unit == 'reps' && !item.bodyweight,
+    );
+    final plan = LocalWorkoutPlan(
+      name: 'Local',
+      exercises: [
+        WorkoutDraftExercise.withSets(exercise, [
+          WorkoutDraftSet(amount: 8, weight: 30),
+          WorkoutDraftSet(amount: 10, weight: 10),
+        ]),
+      ],
+    );
+    LocalWorkoutPlan? snapshot;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityLiveDashboard(
+          activityName: 'Musculação',
+          activity: ActivityTypeCatalog.findById('musculacao'),
+          workout: plan,
+          location: location,
+          recordRoute: false,
+          elapsed: Duration.zero,
+          running: true,
+          pausedInBackground: false,
+          onFinish: () {},
+          onPause: () {},
+          onTrainingChanged: (value, _) => snapshot = value,
+        ),
+      ),
+    );
+    await tester.tap(find.bySemanticsLabel('Séries').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('live-current-set')));
+    await tester.pumpAndSettle();
+    expect(find.byType(WorkoutSetPickerSheet), findsOneWidget);
+    expect(find.byIcon(Icons.delete_outline), findsNothing);
+    final wheels = find.byType(AppNumberWheel);
+    expect(wheels, findsNWidgets(2));
+    await tester.drag(wheels.first, const Offset(0, -40));
+    await tester.pumpAndSettle();
+    expect(snapshot!.exercises.first.sets.first.amount, greaterThan(8));
+    tester.widget<AppNumberWheel>(wheels.first).onChanged(12);
+    tester.widget<AppNumberWheel>(wheels.last).onChanged(35);
+    await tester.pump();
+    expect(snapshot!.exercises.first.sets.first.amount, 12);
+    expect(snapshot!.exercises.first.sets.first.weight, 35);
+    expect(plan.exercises.first.sets.first.amount, 8);
+    expect(plan.exercises.first.sets.first.weight, 30);
+    await tester.tap(find.byIcon(Icons.check).last);
+    await tester.pumpAndSettle();
+    expect(find.text('12 × 35 kg'), findsOneWidget);
+    await tester.tap(find.text('Concluir série'));
+    await tester.pump();
+    expect(find.text('420 kg'), findsOneWidget);
+    expect(find.text('1/2'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -150,7 +227,11 @@ void main() {
     await tester.tap(find.text('Concluir série'));
     await tester.pumpAndSettle();
     expect(find.text('1/3'), findsOneWidget);
-    await tester.tap(find.byTooltip('Adicionar exercício'));
+    await tester.tap(find.text('Pular descanso'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver exercícios'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar exercício').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Supino reto com barra').last);
     await tester.pumpAndSettle();
@@ -158,6 +239,219 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1/6'), findsOneWidget);
     expect(find.text('Sessão local · não salva'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('自由训练完成所有组后保留累计数据并允许追加动作', (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final location = ActivityLocationController();
+    addTearDown(location.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityLiveDashboard(
+          activityName: 'Musculação',
+          activity: ActivityTypeCatalog.findById('musculacao'),
+          location: location,
+          recordRoute: false,
+          elapsed: Duration.zero,
+          running: true,
+          pausedInBackground: false,
+          onFinish: () {},
+          onPause: () {},
+        ),
+      ),
+    );
+    await tester.tap(find.bySemanticsLabel('Séries').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar exercício'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Supino reto com barra'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar (1)'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.text('Concluir série'));
+      await tester.pump(const Duration(milliseconds: 400));
+      if (i < 2) {
+        await tester.tap(find.text('Pular descanso'));
+        await tester.pumpAndSettle();
+      }
+    }
+    expect(find.text('Qual exercício agora?'), findsOneWidget);
+    expect(find.text('3/3'), findsOneWidget);
+    expect(find.text('300 kg'), findsOneWidget);
+    expect(find.text('Adicionar exercício'), findsOneWidget);
+    expect(find.text('Sessão local · não salva'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Carga da atividade').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Séries').last);
+    await tester.pumpAndSettle();
+    expect(find.text('3/3'), findsOneWidget);
+    await tester.tap(find.text('Adicionar exercício'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Supino inclinado com barra'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Supino inclinado com barra'), findsOneWidget);
+    expect(find.text('3/6'), findsOneWidget);
+    expect(find.text('300 kg'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('网页添加三个动作后展示首个动作及全部组数', (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final location = ActivityLocationController();
+    addTearDown(location.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityLiveDashboard(
+          activityName: 'Musculação',
+          activity: ActivityTypeCatalog.findById('musculacao'),
+          location: location,
+          recordRoute: false,
+          elapsed: Duration.zero,
+          running: true,
+          pausedInBackground: false,
+          onFinish: () {},
+          onPause: () {},
+        ),
+      ),
+    );
+    await tester.tap(find.bySemanticsLabel('Séries').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar exercício'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Supino reto com barra'));
+    await tester.tap(find.text('Supino inclinado com barra'));
+    await tester.tap(find.text('Supino declinado com barra'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar (3)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Supino reto com barra'), findsOneWidget);
+    expect(find.text('0/9'), findsOneWidget);
+    expect(find.textContaining('Supino inclinado com barra'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('计时动作使用 45 秒组间休息', (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final location = ActivityLocationController();
+    addTearDown(location.dispose);
+    final catalog = await ExerciseCatalogItem.load();
+    final exercise = catalog.firstWhere((item) => item.unit == 'seg');
+    final plan = LocalWorkoutPlan(
+      name: 'Local',
+      exercises: [
+        WorkoutDraftExercise.withSets(exercise, [
+          WorkoutDraftSet(amount: 30, weight: 0),
+          WorkoutDraftSet(amount: 30, weight: 0),
+        ]),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityLiveDashboard(
+          activityName: 'Musculação',
+          activity: ActivityTypeCatalog.findById('musculacao'),
+          workout: plan,
+          location: location,
+          recordRoute: false,
+          elapsed: Duration.zero,
+          running: true,
+          pausedInBackground: false,
+          onFinish: () {},
+          onPause: () {},
+        ),
+      ),
+    );
+    await tester.tap(find.bySemanticsLabel('Séries').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Concluir série'));
+    await tester.pump();
+    expect(find.text('00:45'), findsOneWidget);
+    expect(find.text('1/2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('组间休息使用会话时钟并在暂停、切页后保持', (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final location = ActivityLocationController();
+    addTearDown(location.dispose);
+    final catalog = await ExerciseCatalogItem.load();
+    final exercise = catalog.firstWhere((item) => item.unit == 'reps');
+    final plan = LocalWorkoutPlan(
+      name: 'Local',
+      exercises: [
+        WorkoutDraftExercise.withSets(exercise, [
+          WorkoutDraftSet(amount: 10, weight: 10),
+          WorkoutDraftSet(amount: 10, weight: 10),
+        ]),
+      ],
+    );
+    var elapsed = Duration.zero;
+    var running = true;
+    late StateSetter update;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            update = setState;
+            return ActivityLiveDashboard(
+              activityName: 'Musculação',
+              activity: ActivityTypeCatalog.findById('musculacao'),
+              workout: plan,
+              location: location,
+              recordRoute: false,
+              elapsed: elapsed,
+              running: running,
+              pausedInBackground: false,
+              onFinish: () {},
+              onPause: () => setState(() => running = !running),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.bySemanticsLabel('Séries').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Concluir série'));
+    await tester.pump();
+    expect(find.text('01:30'), findsOneWidget);
+    update(() => elapsed = const Duration(seconds: 30));
+    await tester.pump();
+    expect(find.text('01:00'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Carga da atividade').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pausar'));
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Séries').last);
+    await tester.pumpAndSettle();
+    expect(find.text('01:00'), findsOneWidget);
+    expect(find.text('Continuar'), findsOneWidget);
+    await tester.tap(find.text('Continuar'));
+    await tester.pump();
+    update(() => elapsed = const Duration(seconds: 90));
+    await tester.pump();
+    expect(find.text('DESCANSO'), findsNothing);
+    expect(find.text('1/2'), findsOneWidget);
+    expect(find.text('Concluir série'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -384,6 +678,88 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     location.dispose();
     await source.stream.close();
+  });
+
+  testWidgets('跑步地图覆盖页面并在切页及暂停后保留实例', (tester) async {
+    tester.view.physicalSize = const Size(320, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final source = FakeLocationSource();
+    final location = ActivityLocationController(source: source);
+    await location.enable();
+    source.stream.add(point(0, 0, timestamp: DateTime.now().toUtc()));
+    var pauses = 0;
+    Widget dashboard(bool running) => MaterialApp(
+      home: ActivityLiveDashboard(
+        activityName: 'Corrida',
+        activity: ActivityTypeCatalog.findById('corrida'),
+        location: location,
+        recordRoute: true,
+        elapsed: const Duration(seconds: 47),
+        running: running,
+        pausedInBackground: false,
+        onFinish: () {},
+        onPause: () => pauses++,
+      ),
+    );
+    await tester.pumpWidget(dashboard(true));
+    await tester.tap(find.bySemanticsLabel('Mapa').last);
+    await tester.pumpAndSettle();
+    final map = find.byType(FlutterMap);
+    expect(tester.getSize(map).height, 600);
+    final mapState = tester.state(map);
+    expect(find.text('00:47'), findsOneWidget);
+    await tester.tap(find.text('Pausar'));
+    expect(pauses, 1);
+    await tester.pumpWidget(dashboard(false));
+    await tester.pumpAndSettle();
+    expect(find.text('Continuar'), findsOneWidget);
+    expect(tester.state(map), same(mapState));
+    await tester.tap(find.bySemanticsLabel('Frequência cardíaca').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Mapa').last);
+    await tester.pumpAndSettle();
+    expect(tester.state(map), same(mapState));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    location.dispose();
+    await source.stream.close();
+  });
+
+  testWidgets('跑步页在小屏大字体和定位不可用时不溢出', (tester) async {
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final location = ActivityLocationController();
+    addTearDown(location.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: ActivityLiveDashboard(
+          activityName: 'Corrida',
+          activity: ActivityTypeCatalog.findById('corrida'),
+          location: location,
+          recordRoute: true,
+          elapsed: Duration.zero,
+          running: false,
+          pausedInBackground: true,
+          onFinish: () {},
+          onPause: () {},
+        ),
+      ),
+    );
+    await tester.tap(find.bySemanticsLabel('Mapa').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Continuar'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('小屏大字体下第三屏不发生布局异常', (tester) async {

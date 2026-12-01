@@ -40,11 +40,13 @@ class _StrengthPage extends StatelessWidget {
     required this.setIndex,
     required this.completedSets,
     required this.onAdd,
+    required this.onEditSet,
   });
 
   final LocalWorkoutPlan plan;
   final int exerciseIndex, setIndex, completedSets;
   final VoidCallback? onAdd;
+  final VoidCallback onEditSet;
 
   @override
   Widget build(BuildContext context) {
@@ -84,37 +86,69 @@ class _StrengthPage extends StatelessWidget {
                               ),
                             ),
                           ),
-                          IconButton(
-                            tooltip: s.exerciseAddMore,
-                            onPressed: onAdd,
-                            icon: const Icon(Icons.add, size: 20),
-                          ),
                           Flexible(
                             child: TextButton(
-                              onPressed: () => AppFrostedModalSheet.show<void>(
-                                context,
-                                builder: (context) => SafeArea(
-                                  child: ListView.builder(
-                                    shrinkWrap: true,
-                                    itemCount: plan.exercises.length,
-                                    itemBuilder: (context, index) => ListTile(
-                                      leading: ExerciseAnatomy(
-                                        exercise:
-                                            plan.exercises[index].exercise,
-                                        size: 40,
+                              onPressed: () async {
+                                final add =
+                                    await AppFrostedModalSheet.show<bool>(
+                                      context,
+                                      builder: (sheetContext) => SafeArea(
+                                        child: ListView.builder(
+                                          shrinkWrap: true,
+                                          itemCount:
+                                              plan.exercises.length +
+                                              (onAdd == null ? 0 : 1),
+                                          itemBuilder: (context, index) {
+                                            if (index ==
+                                                plan.exercises.length) {
+                                              return TextButton.icon(
+                                                onPressed: () => Navigator.pop(
+                                                  sheetContext,
+                                                  true,
+                                                ),
+                                                icon: const Icon(Icons.add),
+                                                label: Text(s.exerciseAddMore),
+                                              );
+                                            }
+                                            return ListTile(
+                                              leading: ExerciseAnatomy(
+                                                exercise: plan
+                                                    .exercises[index]
+                                                    .exercise,
+                                                size: 40,
+                                              ),
+                                              title: Text(
+                                                plan
+                                                    .exercises[index]
+                                                    .exercise
+                                                    .name,
+                                                style: AppTypography.body,
+                                              ),
+                                            );
+                                          },
+                                        ),
                                       ),
-                                      title: Text(
-                                        plan.exercises[index].exercise.name,
-                                        style: AppTypography.body,
-                                      ),
+                                    );
+                                if (add == true && context.mounted) {
+                                  onAdd?.call();
+                                }
+                              },
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      s.liveViewExercises,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
-                                ),
-                              ),
-                              child: Text(
-                                s.liveViewExercises,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                  const SizedBox(width: 4),
+                                  const Icon(Icons.chevron_right, size: 16),
+                                ],
                               ),
                             ),
                           ),
@@ -136,6 +170,8 @@ class _StrengthPage extends StatelessWidget {
                                 children: [
                                   Text(
                                     item.exercise.name,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
                                     style: AppTypography.page.copyWith(
                                       fontSize: 26,
                                     ),
@@ -166,7 +202,9 @@ class _StrengthPage extends StatelessWidget {
                                       Container(
                                         height: 4,
                                         decoration: BoxDecoration(
-                                          color: i <= setIndex
+                                          color: i < setIndex
+                                              ? AppColors.textPrimary
+                                              : i == setIndex
                                               ? AppColors.textSecondary
                                               : Colors.white12,
                                           borderRadius: BorderRadius.circular(
@@ -200,31 +238,35 @@ class _StrengthPage extends StatelessWidget {
                             style: AppTypography.caption,
                           ),
                         ],
-                        const SizedBox(height: 28),
-                        Container(
-                          padding: const EdgeInsets.symmetric(vertical: 18),
-                          decoration: const BoxDecoration(
-                            border: Border.symmetric(
-                              horizontal: BorderSide(color: Colors.white12),
+                        const SizedBox(height: 48),
+                        InkWell(
+                          key: const ValueKey('live-current-set'),
+                          onTap: onEditSet,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 18),
+                            decoration: const BoxDecoration(
+                              border: Border.symmetric(
+                                horizontal: BorderSide(color: Colors.white12),
+                              ),
                             ),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  '${s.workoutSet} ${setIndex + 1}',
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${s.workoutSet} ${setIndex + 1}',
+                                    style: AppTypography.body,
+                                  ),
+                                ),
+                                Text(
+                                  item.exercise.unit == 'reps'
+                                      ? (item.exercise.bodyweight
+                                            ? '${item.sets[setIndex].amount}'
+                                            : '${item.sets[setIndex].amount} × ${number.format(item.sets[setIndex].weight)} kg')
+                                      : '${item.sets[setIndex].amount} ${item.exercise.unit == 'seg' ? 's' : s.liveMinutes}',
                                   style: AppTypography.body,
                                 ),
-                              ),
-                              Text(
-                                item.exercise.unit == 'reps'
-                                    ? (item.exercise.bodyweight
-                                          ? '${item.sets[setIndex].amount}'
-                                          : '${item.sets[setIndex].amount} × ${number.format(item.sets[setIndex].weight)} kg')
-                                    : '${item.sets[setIndex].amount} ${item.exercise.unit == 'seg' ? 's' : s.liveMinutes}',
-                                style: AppTypography.body,
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ],
@@ -373,11 +415,20 @@ class _TrainingSummaryCard extends StatelessWidget {
     final next = plan != null && nextIndex < plan!.exercises.length
         ? plan!.exercises[nextIndex]
         : null;
+    // 原型用下一动作的首组概览；实际训练记录仍以每组数据为准。
+    String? nextSummary;
+    if (next != null && next.sets.isNotEmpty) {
+      final first = next.sets.first;
+      final amount = next.exercise.unit == 'reps'
+          ? '${first.amount}${next.exercise.bodyweight ? '' : ' · ${number.format(first.weight)} kg'}'
+          : '${first.amount} ${next.exercise.unit == 'seg' ? 's' : s.liveMinutes}';
+      nextSummary = '${next.sets.length} × $amount';
+    }
     return Container(
       key: const ValueKey('training-summary'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xff20262d),
+        color: const Color(0xff23282f),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -439,13 +490,19 @@ class _TrainingSummaryCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  '${s.liveAverage} — · ${s.liveMaximum} —',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.caption.copyWith(
-                    color: AppColors.textMuted,
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * .38,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    nextSummary ?? '${s.liveAverage} — · ${s.liveMaximum} —',
+                    maxLines: 1,
+                    textAlign: TextAlign.end,
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.textMuted,
+                    ),
                   ),
                 ),
               ),
@@ -458,6 +515,103 @@ class _TrainingSummaryCard extends StatelessWidget {
               (s.weight, '${number.format(totalWeight)} kg'),
               (s.liveCalories, '—'),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 组间休息复用会话时钟和当前训练草稿，不额外创建计时器。
+class _StrengthRestPage extends StatelessWidget {
+  const _StrengthRestPage({
+    required this.remaining,
+    required this.plan,
+    required this.exerciseIndex,
+    required this.setIndex,
+    required this.completedSet,
+    required this.completedTotal,
+  });
+  final Duration remaining;
+  final LocalWorkoutPlan plan;
+  final int exerciseIndex, setIndex, completedSet, completedTotal;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.l10n;
+    final item = plan.exercises[exerciseIndex];
+    final set = item.sets[setIndex];
+    final number = NumberFormat.decimalPattern(
+      Localizations.localeOf(context).toString(),
+    );
+    final value = item.exercise.unit == 'reps'
+        ? '${set.amount}${item.exercise.bodyweight ? '' : ' × ${number.format(set.weight)} kg'}'
+        : '${set.amount} ${item.exercise.unit == 'seg' ? 's' : s.liveMinutes}';
+    // 倒计时向上取整，避免开始瞬间提前少显示一秒。
+    final milliseconds = math.max(0, remaining.inMilliseconds);
+    final time = _formatActivityTime(
+      Duration(seconds: (milliseconds + 999) ~/ 1000),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  s.liveRest.toUpperCase(),
+                  style: AppTypography.kicker.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ),
+              Flexible(
+                child: Text(
+                  s.liveRestCompleted(completedSet, completedTotal),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Expanded(
+            child: Center(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      time,
+                      style: AppTypography.signalValue.copyWith(
+                        fontSize: 48,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      item.exercise.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: AppTypography.page.copyWith(fontSize: 22),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${s.liveRestNextSet(setIndex + 1, item.sets.length)} · $value',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.caption.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),

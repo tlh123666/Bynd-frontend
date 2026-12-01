@@ -1,7 +1,13 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/features/activity/application/activity_location_controller.dart';
+import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_live_session_page.dart';
+import 'package:new_jcvital/features/activity/presentation/widgets/activity_effort_scale.dart';
+import 'package:new_jcvital/features/activity/presentation/widgets/activity_end_session_sheet.dart';
+import 'package:new_jcvital/design_system/design_system.dart';
 
 void main() {
   testWidgets('倒计时结束后进入本地会话，结束前需要确认', (tester) async {
@@ -30,15 +36,244 @@ void main() {
     expect(find.text('Continuar'), findsOneWidget);
     await tester.tap(find.text('Encerrar'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('A sessão e o percurso serão descartados.'),
-      findsOneWidget,
+    expect(find.text('Encerrar o treino?'), findsOneWidget);
+    expect(find.text('Salvar treino'), findsOneWidget);
+    final saveButton = tester.widget<AppButton>(
+      find.widgetWithText(AppButton, 'Salvar treino'),
     );
-    await tester.tap(find.text('Cancelar'));
+    expect(saveButton.onPressed, isNotNull);
+    final scale = find.byType(ActivityEffortScale);
+    final rect = tester.getRect(scale);
+    await tester.tapAt(Offset(rect.left + rect.width * .75, rect.center.dy));
+    await tester.pump();
+    expect(find.text('8'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Sessão local · não salva'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
+  testWidgets('保存训练后持久化真实时长与主观努力并显示本地保存结果', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final location = ActivityLocationController();
+    addTearDown(location.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ActivityLiveSessionPage(
+                    location: location,
+                    recordRoute: false,
+                    activityName: 'Corrida',
+                  ),
+                ),
+              ),
+              child: const Text('Abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 900));
+    }
+    await tester.pump(const Duration(milliseconds: 750));
+    await tester.tap(find.text('Encerrar'));
+    await tester.pumpAndSettle();
+    final rect = tester.getRect(find.byType(ActivityEffortScale));
+    await tester.tapAt(Offset(rect.left + rect.width * .75, rect.center.dy));
+    await tester.pump();
+    await tester.tap(find.text('Salvar treino'));
+    await tester.pumpAndSettle();
+    expect(find.text('Treino salvo neste dispositivo'), findsOneWidget);
+    // 结果弹层展示期间，底层会话必须已经停止计时和记录。
+    expect(find.text('Continuar', skipOffstage: false), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    final key = prefs.getKeys().singleWhere(
+      (key) => key.startsWith('activity.sessions.v1.'),
+    );
+    final saved = (jsonDecode(prefs.getString(key)!) as List).single as Map;
+    expect(saved['activityName'], 'Corrida');
+    expect(saved['effort'], 8);
+    expect(saved['durationMilliseconds'], isA<int>());
+    expect(saved.containsKey('calories'), isFalse);
+    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.pumpAndSettle();
+    expect(find.text('Abrir'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('会话保存失败后恢复原有运行状态', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'activity.sessions.v1.Z3Vlc3Q6': '{invalid',
+    });
+    final location = ActivityLocationController();
+    addTearDown(location.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityLiveSessionPage(
+          location: location,
+          recordRoute: false,
+          activityName: 'Corrida',
+        ),
+      ),
+    );
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 900));
+    }
+    await tester.pump(const Duration(milliseconds: 750));
+    await tester.tap(find.text('Encerrar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Salvar treino'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Não foi possível salvar. Tente novamente.'),
+      findsOneWidget,
+    );
+    expect(find.text('Pausar', skipOffstage: false), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('完成的训练组和动作随会话保存', (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    final location = ActivityLocationController();
+    addTearDown(location.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityLiveSessionPage(
+          location: location,
+          recordRoute: false,
+          activityName: 'Musculação',
+          activity: ActivityTypeCatalog.findById('musculacao'),
+        ),
+      ),
+    );
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 900));
+    }
+    await tester.pump(const Duration(milliseconds: 750));
+    await tester.tap(find.bySemanticsLabel('Séries').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar exercício'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Supino reto com barra'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('live-current-set')));
+    await tester.pumpAndSettle();
+    tester
+        .widget<AppNumberWheel>(find.byType(AppNumberWheel).first)
+        .onChanged(12);
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.check).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Concluir série'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Frequência cardíaca').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Encerrar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Salvar treino'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Não foi possível salvar. Tente novamente.'),
+      findsNothing,
+    );
+    expect(find.text('Treino salvo neste dispositivo'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    final key = prefs.getKeys().singleWhere(
+      (key) => key.startsWith('activity.sessions.v1.'),
+    );
+    final saved = (jsonDecode(prefs.getString(key)!) as List).single as Map;
+    expect(saved['completedSets'], 1);
+    expect(
+      ((saved['workout'] as Map)['exercises'] as List).single['id'],
+      'supino',
+    );
+    final exercise =
+        ((saved['workout'] as Map)['exercises'] as List).single as Map;
+    expect((exercise['sets'] as List).first['amount'], 12);
+    expect(find.text('Treino salvo neste dispositivo'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('结束弹层丢弃会话后返回上级页面', (tester) async {
+    final location = ActivityLocationController();
+    addTearDown(location.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ActivityLiveSessionPage(
+                    location: location,
+                    recordRoute: false,
+                    activityName: 'Corrida',
+                  ),
+                ),
+              ),
+              child: const Text('Abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(const Duration(milliseconds: 750));
+    await tester.tap(find.text('Encerrar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Descartar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Abrir'), findsOneWidget);
+    expect(find.byType(ActivityLiveSessionPage), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('保存失败时保留弹层并允许重试', (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ActivityEndSessionSheet(
+            onSave: (effort) async {
+              calls++;
+              throw StateError('disk failure');
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Salvar treino'));
+    await tester.pump();
+    expect(
+      find.text('Não foi possível salvar. Tente novamente.'),
+      findsOneWidget,
+    );
+    expect(find.text('Encerrar o treino?'), findsOneWidget);
+    await tester.tap(find.text('Salvar treino'));
+    await tester.pump();
+    expect(calls, 2);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('定位未就绪时停在最后一秒，不开始会话', (tester) async {
     final location = ActivityLocationController();
     addTearDown(location.dispose);

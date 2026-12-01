@@ -6557,6 +6557,59 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityFinish => 'Finish';
 
   @override
+  String get activityEndTitle => 'End workout?';
+
+  @override
+  String get activityDiscardAction => 'Discard';
+
+  @override
+  String get activitySaveWorkout => 'Save workout';
+
+  @override
+  String get activitySavedAnalysisUnavailable =>
+      'Not enough data for a training comparison.';
+
+  @override
+  String get activitySavedZonesUnavailable => 'Heart rate zones unavailable';
+
+  @override
+  String get activitySavedTraining => 'Completed training';
+
+  @override
+  String get activitySavedHalves => 'Both halves';
+
+  @override
+  String get activitySavedFirstHalf => 'First half';
+
+  @override
+  String get activitySavedSecondHalf => 'Second half';
+
+  @override
+  String get activitySavedRecovery => 'Recovery';
+
+  @override
+  String get activitySavedRecoveryUnavailable => 'Recovery data unavailable';
+
+  @override
+  String get activitySavedRecent => 'Recent workouts';
+
+  @override
+  String get activitySavedRecentEmpty => 'No saved workouts of this type yet.';
+
+  @override
+  String get activitySavedRecentError => 'Unable to load saved workouts.';
+
+  @override
+  String get activitySavedLocal => 'Workout saved on this device';
+
+  @override
+  String get activitySaveError => 'Unable to save. Please try again.';
+
+  @override
+  String get activitySaveUnavailable =>
+      'Saving is not yet available; this session is not saved.';
+
+  @override
   String get activityDiscardTitle => 'Finish this local session?';
 
   @override
@@ -6703,6 +6756,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String liveRoundOf(int current, int total) {
     return 'Round $current of $total';
+  }
+
+  @override
+  String liveRestNextSet(int current, int total) {
+    return 'set $current of $total';
+  }
+
+  @override
+  String get liveSkipRest => 'Skip rest';
+
+  @override
+  String liveRestCompleted(int current, int total) {
+    return 'set $current of $total completed';
   }
 
   @override

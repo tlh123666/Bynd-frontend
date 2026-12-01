@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import '../../application/activity_location_controller.dart';
 import '../../data/local_workout_store.dart';
 import 'exercise_anatomy.dart';
 import 'exercise_selection_sheet.dart';
+import 'workout_set_picker_sheet.dart';
 import '../models/workout_draft_exercise.dart';
 import '../../domain/models/activity_type.dart';
 import '../localization/activity_gps_localizations.dart';
@@ -20,6 +22,7 @@ part 'activity_live_heart_page.dart';
 part 'activity_live_load_page.dart';
 part 'activity_live_third_page.dart';
 part 'activity_live_strength_page.dart';
+part 'activity_live_running_page.dart';
 
 /// 活动时长统一显示：一小时内为分秒，超过一小时保留小时。
 String _formatActivityTime(Duration value) {
@@ -49,6 +52,7 @@ class ActivityLiveDashboard extends StatefulWidget {
     required this.pausedInBackground,
     required this.onFinish,
     required this.onPause,
+    this.onTrainingChanged,
     super.key,
   });
   final String activityName;
@@ -61,6 +65,7 @@ class ActivityLiveDashboard extends StatefulWidget {
   final bool pausedInBackground;
   final VoidCallback onFinish;
   final VoidCallback onPause;
+  final void Function(LocalWorkoutPlan?, int)? onTrainingChanged;
 
   @override
   State<ActivityLiveDashboard> createState() => _ActivityLiveDashboardState();
@@ -69,10 +74,28 @@ class ActivityLiveDashboard extends StatefulWidget {
 class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
   final PageController _pages = PageController();
   late LocalWorkoutPlan? _liveWorkout = widget.workout?.copy();
+  // 自由训练追加动作后仍属于自由训练，不能以当前计划是否为空判断。
+  late final bool _startedAsFreeStrength =
+      widget.activity?.id == 'musculacao' && widget.workout == null;
   int _page = 0;
+  final GlobalKey _runningFooterKey = GlobalKey();
+  double _runningFooterHeight = 200;
   int _strengthExercise = 0;
   int _strengthSet = 0;
   int _completedSets = 0;
+  Timer? _setTapCooldown;
+  bool _setTapLocked = false;
+  Duration? _restDeadline;
+  int _restSetNumber = 0;
+  int _restSetTotal = 0;
+
+  @override
+  void didUpdateWidget(covariant ActivityLiveDashboard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_restDeadline != null && widget.elapsed >= _restDeadline!) {
+      _restDeadline = null;
+    }
+  }
 
   bool get _hasStrengthPlan =>
       widget.activity?.usesStrengthSets == true &&
@@ -82,19 +105,71 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
 
   void _completeStrengthSet() {
     final plan = _liveWorkout;
-    if (plan == null || _strengthExercise >= plan.exercises.length) return;
+    if (_setTapLocked ||
+        plan == null ||
+        _strengthExercise >= plan.exercises.length) {
+      return;
+    }
     setState(() {
+      _setTapLocked = true;
+      final item = plan.exercises[_strengthExercise];
+      _restSetNumber = _strengthSet + 1;
+      _restSetTotal = item.sets.length;
+      final restSeconds = item.exercise.unit == 'reps' ? 90 : 45;
       _completedSets++;
       _strengthSet++;
       if (_strengthSet >= plan.exercises[_strengthExercise].sets.length) {
         _strengthExercise++;
         _strengthSet = 0;
       }
+      // 会话时钟在暂停时冻结，组间休息也随之暂停。
+      if (_strengthExercise < plan.exercises.length) {
+        _restDeadline = widget.elapsed + Duration(seconds: restSeconds);
+      }
+    });
+    widget.onTrainingChanged?.call(_liveWorkout?.copy(), _completedSets);
+    // 短暂锁定按钮，防止双击误完成下一组。
+    _setTapCooldown?.cancel();
+    _setTapCooldown = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) setState(() => _setTapLocked = false);
     });
   }
 
+  /// 编辑仅作用于会话副本；完成组及原始训练模板保持不变。
+  Future<void> _editStrengthSet() async {
+    final plan = _liveWorkout;
+    if (plan == null ||
+        _strengthExercise >= plan.exercises.length ||
+        _restDeadline != null) {
+      return;
+    }
+    final item = plan.exercises[_strengthExercise];
+    final set = item.sets[_strengthSet];
+    await AppFrostedModalSheet.show<bool>(
+      context,
+      barrierColor: const Color(0x4d080a0e),
+      barrierBlurSigma: 0,
+      surfaceTint: const Color(0xe614181e),
+      waitForExit: true,
+      builder: (_) => WorkoutSetPickerSheet(
+        item: item,
+        set: set,
+        number: _strengthSet + 1,
+        allowRemoval: false,
+        onChanged: () {
+          if (!mounted) return;
+          setState(() {});
+          widget.onTrainingChanged?.call(_liveWorkout?.copy(), _completedSets);
+        },
+      ),
+    );
+  }
+
   bool get _freeStrength =>
-      widget.activity?.id == 'musculacao' && !_hasStrengthPlan;
+      widget.activity?.id == 'musculacao' &&
+      (!_hasStrengthPlan ||
+          (_startedAsFreeStrength &&
+              _strengthExercise >= _liveWorkout!.exercises.length));
 
   Future<void> _addStrengthExercises() async {
     final selected = await ExerciseSelectionSheet.show(context);
@@ -110,6 +185,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
         ],
       );
     });
+    widget.onTrainingChanged?.call(_liveWorkout?.copy(), _completedSets);
   }
 
   static const _roundActivities = {
@@ -135,12 +211,234 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
 
   @override
   void dispose() {
+    _setTapCooldown?.cancel();
     _pages.dispose();
     super.dispose();
   }
 
+  void _measureRunningFooter() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final box = _runningFooterKey.currentContext?.findRenderObject();
+      if (box is RenderBox &&
+          box.hasSize &&
+          (box.size.height - _runningFooterHeight).abs() > .5) {
+        setState(() => _runningFooterHeight = box.size.height);
+      }
+    });
+  }
+
+  Widget _buildRunningDashboard(BuildContext context) {
+    final s = context.l10n;
+    final time = _formatActivityTime(widget.elapsed);
+    final insets = MediaQuery.paddingOf(context);
+    final titles = [s.liveHeart, s.liveLoad, s.liveMap];
+    _measureRunningFooter();
+    return Scaffold(
+      backgroundColor: const Color(0xff171b1f),
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xff25343f), Color(0xff171e23), Color(0xff12171b)],
+          ),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final top = insets.top + 58;
+            final bottom = math.min(
+              _runningFooterHeight,
+              constraints.maxHeight * .7,
+            );
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: PageView(
+                    controller: _pages,
+                    onPageChanged: (index) => setState(() => _page = index),
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.only(top: top, bottom: bottom),
+                        child: _HeartPage(
+                          time: time,
+                          recordRoute: true,
+                          location: widget.location,
+                        ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.only(top: top, bottom: bottom),
+                        child: _LoadPage(time: time),
+                      ),
+                      _RunningMapPage(
+                        location: widget.location,
+                        time: time,
+                        footerHeight: bottom,
+                      ),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  top: insets.top,
+                  left: 0,
+                  right: 0,
+                  child: AppPageHeader(
+                    height: 58,
+                    actionWidth: 74,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    title: Text(
+                      widget.activityName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.title.copyWith(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                    leading: IconButton(
+                      tooltip: s.preparationClose,
+                      onPressed: widget.onFinish,
+                      icon: const Icon(
+                        Icons.close,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    trailing: _LiveStatus(running: widget.running),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    key: _runningFooterKey,
+                    decoration: _page == 2
+                        ? BoxDecoration(
+                            color: const Color(0xff14191f),
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(28),
+                            ),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: .08),
+                            ),
+                          )
+                        : null,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: constraints.maxHeight * .7,
+                      ),
+                      child: SingleChildScrollView(
+                        child: Padding(
+                          padding: EdgeInsets.only(bottom: insets.bottom + 16),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_page == 2)
+                                _RunningSummary(
+                                  location: widget.location,
+                                  elapsed: widget.elapsed,
+                                ),
+                              if (widget.pausedInBackground)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                  ),
+                                  child: Text(
+                                    s.activityPausedInBackground,
+                                    textAlign: TextAlign.center,
+                                    style: AppTypography.caption.copyWith(
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              Text(
+                                s.liveLocalOnly,
+                                style: AppTypography.caption.copyWith(
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: List.generate(
+                                  3,
+                                  (index) => Semantics(
+                                    label: titles[index],
+                                    selected: index == _page,
+                                    button: true,
+                                    child: InkWell(
+                                      onTap: () => _pages.animateToPage(
+                                        index,
+                                        duration: const Duration(
+                                          milliseconds: 250,
+                                        ),
+                                        curve: Curves.easeOut,
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(7),
+                                        child: Container(
+                                          width: 6,
+                                          height: 6,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: index == _page
+                                                ? AppColors.textPrimary
+                                                : AppColors.textMuted
+                                                      .withValues(alpha: .45),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: math.min(
+                                    328,
+                                    constraints.maxWidth * .75,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: AppButton(
+                                        label: s.liveEnd,
+                                        variant: AppButtonVariant.secondary,
+                                        onPressed: widget.onFinish,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: AppButton(
+                                        label: widget.running
+                                            ? s.activityPause
+                                            : s.activityResume,
+                                        onPressed: widget.onPause,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_map) return _buildRunningDashboard(context);
     final s = context.l10n;
     final time = _formatActivityTime(widget.elapsed);
     final titles = [
@@ -199,16 +497,26 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                       location: widget.location,
                     ),
                     _LoadPage(time: time),
-                    if (_hasStrengthPlan)
+                    if (_hasStrengthPlan && _restDeadline != null)
+                      _StrengthRestPage(
+                        remaining: _restDeadline! - widget.elapsed,
+                        plan: _liveWorkout!,
+                        exerciseIndex: _strengthExercise,
+                        setIndex: _strengthSet,
+                        completedSet: _restSetNumber,
+                        completedTotal: _restSetTotal,
+                      )
+                    else if (_freeStrength)
+                      const _FreeStrengthPage()
+                    else if (_hasStrengthPlan)
                       _StrengthPage(
                         plan: _liveWorkout!,
                         exerciseIndex: _strengthExercise,
                         setIndex: _strengthSet,
                         completedSets: _completedSets,
+                        onEditSet: _editStrengthSet,
                         onAdd: widget.running ? _addStrengthExercises : null,
                       )
-                    else if (_freeStrength)
-                      const _FreeStrengthPage()
                     else
                       _ThirdPage(
                         activity: widget.activity,
@@ -305,7 +613,35 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                               MediaQuery.sizeOf(context).width * .75,
                             ),
                           ),
-                          child: _freeStrength && _page == 2
+                          child:
+                              _restDeadline != null &&
+                                  _page == 2 &&
+                                  widget.running
+                              ? Row(
+                                  children: [
+                                    Expanded(
+                                      child: AppButton(
+                                        label: '+15 s',
+                                        variant: AppButtonVariant.secondary,
+                                        onPressed: () => setState(
+                                          () => _restDeadline =
+                                              _restDeadline! +
+                                              const Duration(seconds: 15),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: AppButton(
+                                        label: s.liveSkipRest,
+                                        onPressed: () => setState(
+                                          () => _restDeadline = null,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : _freeStrength && _page == 2
                               ? AppButton(
                                   label: widget.running
                                       ? s.exerciseAddMore
@@ -323,8 +659,9 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                                   expanded: true,
                                   onPressed: !widget.running
                                       ? widget.onPause
-                                      : _strengthExercise <
-                                            _liveWorkout!.exercises.length
+                                      : !_setTapLocked &&
+                                            _strengthExercise <
+                                                _liveWorkout!.exercises.length
                                       ? _completeStrengthSet
                                       : null,
                                 )
@@ -467,13 +804,7 @@ class _Metrics extends StatelessWidget {
                 const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(
-                    items[i].$2,
-                    style: AppTypography.page.copyWith(
-                      fontSize: 24,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
+                  child: _MetricValue(value: items[i].$2),
                 ),
               ],
             ),
@@ -482,4 +813,44 @@ class _Metrics extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// 统计数字与单位保持同一基线，未知值仍按原样展示。
+class _MetricValue extends StatelessWidget {
+  const _MetricValue({required this.value});
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = value.endsWith(' kg')
+        ? ' kg'
+        : value.endsWith(' kcal')
+        ? ' kcal'
+        : value.endsWith(' km')
+        ? ' km'
+        : value.endsWith(' /km')
+        ? ' /km'
+        : '';
+    return Text.rich(
+      TextSpan(
+        text: unit.isEmpty
+            ? value
+            : value.substring(0, value.length - unit.length),
+        children: [
+          if (unit.isNotEmpty)
+            TextSpan(
+              text: unit,
+              style: AppTypography.caption.copyWith(
+                color: AppColors.textMuted,
+                fontSize: 13,
+              ),
+            ),
+        ],
+      ),
+      style: AppTypography.page.copyWith(
+        fontSize: 24,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+  }
 }

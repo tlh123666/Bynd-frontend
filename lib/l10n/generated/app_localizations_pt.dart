@@ -6445,6 +6445,63 @@ class AppLocalizationsPt extends AppLocalizations {
   String get activityFinish => 'Finalizar';
 
   @override
+  String get activityEndTitle => 'Encerrar o treino?';
+
+  @override
+  String get activityDiscardAction => 'Descartar';
+
+  @override
+  String get activitySaveWorkout => 'Salvar treino';
+
+  @override
+  String get activitySavedAnalysisUnavailable =>
+      'Dados insuficientes para comparar este treino.';
+
+  @override
+  String get activitySavedZonesUnavailable =>
+      'Zonas de frequência cardíaca indisponíveis';
+
+  @override
+  String get activitySavedTraining => 'Treino realizado';
+
+  @override
+  String get activitySavedHalves => 'As duas metades';
+
+  @override
+  String get activitySavedFirstHalf => '1a metade';
+
+  @override
+  String get activitySavedSecondHalf => '2a metade';
+
+  @override
+  String get activitySavedRecovery => 'Recuperação';
+
+  @override
+  String get activitySavedRecoveryUnavailable =>
+      'Dados de recuperação indisponíveis';
+
+  @override
+  String get activitySavedRecent => 'Seus últimos treinos';
+
+  @override
+  String get activitySavedRecentEmpty =>
+      'Nenhum treino deste tipo salvo ainda.';
+
+  @override
+  String get activitySavedRecentError =>
+      'Não foi possível carregar os treinos salvos.';
+
+  @override
+  String get activitySavedLocal => 'Treino salvo neste dispositivo';
+
+  @override
+  String get activitySaveError => 'Não foi possível salvar. Tente novamente.';
+
+  @override
+  String get activitySaveUnavailable =>
+      'Salvar ainda não está disponível; esta sessão não foi salva.';
+
+  @override
   String get activityDiscardTitle => 'Finalizar esta sessão local?';
 
   @override
@@ -6591,6 +6648,19 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String liveRoundOf(int current, int total) {
     return 'Round $current de $total';
+  }
+
+  @override
+  String liveRestNextSet(int current, int total) {
+    return 'série $current de $total';
+  }
+
+  @override
+  String get liveSkipRest => 'Pular descanso';
+
+  @override
+  String liveRestCompleted(int current, int total) {
+    return 'série $current de $total feita';
   }
 
   @override
@@ -13060,6 +13130,63 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get activityFinish => 'Finalizar';
 
   @override
+  String get activityEndTitle => 'Encerrar o treino?';
+
+  @override
+  String get activityDiscardAction => 'Descartar';
+
+  @override
+  String get activitySaveWorkout => 'Salvar treino';
+
+  @override
+  String get activitySavedAnalysisUnavailable =>
+      'Dados insuficientes para comparar este treino.';
+
+  @override
+  String get activitySavedZonesUnavailable =>
+      'Zonas de frequência cardíaca indisponíveis';
+
+  @override
+  String get activitySavedTraining => 'Treino realizado';
+
+  @override
+  String get activitySavedHalves => 'As duas metades';
+
+  @override
+  String get activitySavedFirstHalf => '1a metade';
+
+  @override
+  String get activitySavedSecondHalf => '2a metade';
+
+  @override
+  String get activitySavedRecovery => 'Recuperação';
+
+  @override
+  String get activitySavedRecoveryUnavailable =>
+      'Dados de recuperação indisponíveis';
+
+  @override
+  String get activitySavedRecent => 'Seus últimos treinos';
+
+  @override
+  String get activitySavedRecentEmpty =>
+      'Nenhum treino deste tipo salvo ainda.';
+
+  @override
+  String get activitySavedRecentError =>
+      'Não foi possível carregar os treinos salvos.';
+
+  @override
+  String get activitySavedLocal => 'Treino salvo neste dispositivo';
+
+  @override
+  String get activitySaveError => 'Não foi possível salvar. Tente novamente.';
+
+  @override
+  String get activitySaveUnavailable =>
+      'Salvar ainda não está disponível; esta sessão não foi salva.';
+
+  @override
   String get activityDiscardTitle => 'Finalizar esta sessão local?';
 
   @override
@@ -13206,6 +13333,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String liveRoundOf(int current, int total) {
     return 'Round $current de $total';
+  }
+
+  @override
+  String liveRestNextSet(int current, int total) {
+    return 'série $current de $total';
+  }
+
+  @override
+  String get liveSkipRest => 'Pular descanso';
+
+  @override
+  String liveRestCompleted(int current, int total) {
+    return 'série $current de $total feita';
   }
 
   @override

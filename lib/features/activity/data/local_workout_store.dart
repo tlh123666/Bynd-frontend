@@ -11,8 +11,16 @@ import '../presentation/models/workout_draft_exercise.dart';
 class LocalWorkoutPlan {
   LocalWorkoutPlan({String? id, required this.name, required this.exercises})
     : id = id ?? _newId();
-  static String _newId() =>
-      'local:${DateTime.now().microsecondsSinceEpoch}:${Random.secure().nextInt(1 << 32)}';
+  static String _newId() {
+    // Web 的位移按 32 位处理，不能用 1 << 32 作为随机数上界。
+    final random = Random.secure();
+    final suffix = List.generate(
+      12,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+    return 'local:${DateTime.now().microsecondsSinceEpoch}:$suffix';
+  }
+
   final String id;
   final String name;
   final List<WorkoutDraftExercise> exercises;
