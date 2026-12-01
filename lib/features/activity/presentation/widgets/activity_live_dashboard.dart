@@ -100,15 +100,15 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
     final selected = await ExerciseSelectionSheet.show(context);
     if (!mounted || selected == null || selected.isEmpty) return;
     setState(() {
+      final previous = _hasStrengthPlan ? _liveWorkout : null;
       _liveWorkout = LocalWorkoutPlan(
-        name: widget.activityName,
+        id: previous?.id,
+        name: previous?.name ?? widget.activityName,
         exercises: [
+          ...?previous?.exercises,
           for (final exercise in selected) WorkoutDraftExercise(exercise),
         ],
       );
-      _strengthExercise = 0;
-      _strengthSet = 0;
-      _completedSets = 0;
     });
   }
 
@@ -205,6 +205,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                         exerciseIndex: _strengthExercise,
                         setIndex: _strengthSet,
                         completedSets: _completedSets,
+                        onAdd: widget.running ? _addStrengthExercises : null,
                       )
                     else if (_freeStrength)
                       const _FreeStrengthPage()
@@ -221,81 +222,82 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                   ],
                 ),
               ),
-              if (widget.pausedInBackground)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    s.activityPausedInBackground,
-                    textAlign: TextAlign.center,
-                    style: AppTypography.caption.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-              Text(
-                s.liveLocalOnly,
-                style: AppTypography.caption.copyWith(
-                  color: AppColors.textMuted,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(
-                  3,
-                  (index) => Semantics(
-                    label: titles[index],
-                    selected: index == _page,
-                    button: true,
-                    child: InkWell(
-                      onTap: () => _pages.animateToPage(
-                        index,
-                        duration: const Duration(milliseconds: 250),
-                        curve: Curves.easeOut,
+              Container(
+                decoration: _page == 2 && (_freeStrength || _hasStrengthPlan)
+                    ? BoxDecoration(
+                        color: const Color(0xff12181e),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(28),
+                        ),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: .08),
+                        ),
+                      )
+                    : null,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_page == 2 && (_freeStrength || _hasStrengthPlan))
+                      _TrainingPanelBody(
+                        plan: _hasStrengthPlan ? _liveWorkout : null,
+                        completedSets: _completedSets,
+                        exerciseIndex: _strengthExercise,
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(7),
-                        child: Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: index == _page
-                                ? AppColors.textPrimary
-                                : AppColors.textMuted.withValues(alpha: .45),
+                    if (widget.pausedInBackground)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Text(
+                          s.activityPausedInBackground,
+                          textAlign: TextAlign.center,
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    Text(
+                      s.liveLocalOnly,
+                      style: AppTypography.caption.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: List.generate(
+                        3,
+                        (index) => Semantics(
+                          label: titles[index],
+                          selected: index == _page,
+                          button: true,
+                          child: InkWell(
+                            onTap: () => _pages.animateToPage(
+                              index,
+                              duration: const Duration(milliseconds: 250),
+                              curve: Curves.easeOut,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(7),
+                              child: Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: index == _page
+                                      ? AppColors.textPrimary
+                                      : AppColors.textMuted.withValues(
+                                          alpha: .45,
+                                        ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(36, 0, 36, 24),
-                child: _freeStrength && _page == 2
-                    ? AppButton(
-                        label: widget.running
-                            ? s.exerciseAddMore
-                            : s.activityResume,
-                        expanded: true,
-                        onPressed: widget.running
-                            ? _addStrengthExercises
-                            : widget.onPause,
-                      )
-                    : _hasStrengthPlan && _page == 2
-                    ? AppButton(
-                        label: widget.running
-                            ? s.liveCompleteSet
-                            : s.activityResume,
-                        expanded: true,
-                        onPressed: !widget.running
-                            ? widget.onPause
-                            : _strengthExercise < _liveWorkout!.exercises.length
-                            ? _completeStrengthSet
-                            : null,
-                      )
-                    : Center(
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(36, 0, 36, 24),
+                      child: Center(
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
                             maxWidth: math.min(
@@ -303,28 +305,64 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                               MediaQuery.sizeOf(context).width * .75,
                             ),
                           ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: AppButton(
-                                  label: s.liveEnd,
-                                  variant: AppButtonVariant.secondary,
-                                  onPressed: widget.onFinish,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: AppButton(
+                          child: _freeStrength && _page == 2
+                              ? AppButton(
                                   label: widget.running
-                                      ? s.activityPause
+                                      ? s.exerciseAddMore
                                       : s.activityResume,
-                                  onPressed: widget.onPause,
+                                  expanded: true,
+                                  onPressed: widget.running
+                                      ? _addStrengthExercises
+                                      : widget.onPause,
+                                )
+                              : _hasStrengthPlan && _page == 2
+                              ? AppButton(
+                                  label: widget.running
+                                      ? s.liveCompleteSet
+                                      : s.activityResume,
+                                  expanded: true,
+                                  onPressed: !widget.running
+                                      ? widget.onPause
+                                      : _strengthExercise <
+                                            _liveWorkout!.exercises.length
+                                      ? _completeStrengthSet
+                                      : null,
+                                )
+                              : Center(
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxWidth: math.min(
+                                        328,
+                                        MediaQuery.sizeOf(context).width * .75,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: AppButton(
+                                            label: s.liveEnd,
+                                            variant: AppButtonVariant.secondary,
+                                            onPressed: widget.onFinish,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: AppButton(
+                                            label: widget.running
+                                                ? s.activityPause
+                                                : s.activityResume,
+                                            onPressed: widget.onPause,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
                         ),
                       ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

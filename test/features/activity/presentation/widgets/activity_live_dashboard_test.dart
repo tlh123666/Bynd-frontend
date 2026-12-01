@@ -147,9 +147,70 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Supino reto com barra'), findsOneWidget);
     expect(find.text('0/3'), findsOneWidget);
+    await tester.tap(find.text('Concluir série'));
+    await tester.pumpAndSettle();
+    expect(find.text('1/3'), findsOneWidget);
+    await tester.tap(find.byTooltip('Adicionar exercício'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Supino reto com barra').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('1/6'), findsOneWidget);
     expect(find.text('Sessão local · não salva'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('自由训练面板可收起、展开并在暂停和切页后保留', (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final location = ActivityLocationController();
+    addTearDown(location.dispose);
+    var running = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatefulBuilder(
+          builder: (context, setState) => ActivityLiveDashboard(
+            activityName: 'Musculação',
+            activity: ActivityTypeCatalog.findById('musculacao'),
+            location: location,
+            recordRoute: false,
+            elapsed: const Duration(seconds: 8),
+            running: running,
+            pausedInBackground: false,
+            onFinish: () {},
+            onPause: () => setState(() => running = !running),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.bySemanticsLabel('Séries').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('training-summary')), findsOneWidget);
+    expect(find.text('0/0'), findsOneWidget);
+    expect(find.text('— bpm'), findsOneWidget);
+    final handle = find.byKey(const ValueKey('training-panel-handle'));
+    final initialTop = tester.getTopLeft(handle).dy;
+    await tester.drag(handle, const Offset(0, 160));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(handle).dy, greaterThan(initialTop));
+    expect(find.text('Adicionar exercício'), findsOneWidget);
+    await tester.drag(handle, const Offset(0, -160));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(handle).dy, closeTo(initialTop, 1));
+    await tester.tap(find.bySemanticsLabel('Carga da atividade').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pausar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Séries').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Continuar'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-summary')), findsOneWidget);
+    expect(find.text('Sessão local · não salva'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('小屏大字体下力量训练页可滚动且不溢出', (tester) async {
