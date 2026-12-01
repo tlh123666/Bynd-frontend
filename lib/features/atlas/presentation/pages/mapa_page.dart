@@ -33,7 +33,14 @@ class MapaPage extends StatefulWidget {
 }
 
 class _MapaPageState extends State<MapaPage> {
-  static const _reminderKey = 'mapa_reminder_2230';
+  // 演示数据没有关系 ID，沿用旧 key；真实数据按关系隔离，避免 A 关系的
+  // 提醒开关被 B 关系复用。
+  static const _legacyReminderKey = 'mapa_reminder_2230';
+
+  static String _reminderKeyFor(String? relationshipId) =>
+      (relationshipId == null || relationshipId.isEmpty)
+      ? _legacyReminderKey
+      : 'mapa_reminder_$relationshipId';
 
   bool _reminderSet = false;
   final Set<String> _expanded = <String>{};
@@ -52,17 +59,20 @@ class _MapaPageState extends State<MapaPage> {
   @override
   void initState() {
     super.initState();
-    final offline = widget.content != null || widget.useDemoData;
-    if (offline) unawaited(_loadReminder());
+    // 只有纯演示预览才完全离线。入口卡即使传了 content，也要拉一次
+    // overview 读后端 reminder_set，否则两个入口的开关状态会不一致。
+    final pureDemo = widget.useDemoData;
+    if (pureDemo) {
+      unawaited(_loadReminder());
+    } else {
+      _loading = widget.content == null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_load()));
+    }
     _scrollController.addListener(() {
       _scrollOffset.value = _scrollController.hasClients
           ? _scrollController.offset.clamp(0.0, 4000.0)
           : 0.0;
     });
-    if (!offline) {
-      _loading = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_load()));
-    }
   }
 
   /// AtlasScope 在 widget 测试里不存在，读不到时降级为「加载失败」而不是抛异常。
@@ -79,10 +89,12 @@ class _MapaPageState extends State<MapaPage> {
   Future<void> _load() async {
     final repository = _repo;
     if (repository == null) {
+      // widget 测试 / 预览没有 AtlasScope：有本地内容就照常显示，
+      // 只有完全依赖网络时才降级成失败页。
       if (mounted) {
         setState(() {
           _loading = false;
-          _loadFailed = true;
+          _loadFailed = widget.content == null && !widget.useDemoData;
         });
       }
       return;
@@ -113,19 +125,25 @@ class _MapaPageState extends State<MapaPage> {
     super.dispose();
   }
 
-  Future<void> _loadReminder() async {
+  Future<void> _loadReminder([String? relationshipId]) async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
-    setState(() => _reminderSet = prefs.getBool(_reminderKey) ?? false);
+    setState(
+      () => _reminderSet =
+          prefs.getBool(_reminderKeyFor(relationshipId)) ?? false,
+    );
   }
 
   Future<void> _toggleReminder(MapaCopy copy, MapaContent data) async {
     final next = !_reminderSet;
     setState(() => _reminderSet = next);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_reminderKey, next);
+    final key = _reminderKeyFor(data.focusRelationshipId);
+    final previous = prefs.getBool(key) ?? false;
+    await prefs.setBool(key, next);
 
     // 真实数据：把开关同步到后端（原型只写 localStorage）。
+    // 同步失败时连本地缓存一起回滚，避免界面显示「已开启」但服务端没记录。
     final relationshipId = data.focusRelationshipId;
     if (relationshipId != null && relationshipId.isNotEmpty) {
       final repository = _repo;
@@ -137,6 +155,7 @@ class _MapaPageState extends State<MapaPage> {
             enabled: next,
           );
         } catch (_) {
+          await prefs.setBool(key, previous);
           if (mounted) setState(() => _reminderSet = !next);
           return;
         }
@@ -249,17 +268,25 @@ class _MapaPageState extends State<MapaPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: heroMinHeight),
-                    child: _Hero(copy: copy, data: data),
-                  ),
-                  _Tonight(
-                    copy: copy,
-                    data: data,
-                    reminderSet: _reminderSet,
-                    onReminder: () => _toggleReminder(copy, data),
-                    onExplain: () => _showExplain(context, copy, data),
-                  ),
+                  // 样本不足时 Hero 只给 forming 说明，不显示「0 em 10 /
+                  // CONFIRMADO」和带空时间的提醒按钮。下面的模式列表仍照常展示。
+                  if (data.hasFocusPattern) ...[
+                    ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: heroMinHeight),
+                      child: _Hero(copy: copy, data: data),
+                    ),
+                    _Tonight(
+                      copy: copy,
+                      data: data,
+                      reminderSet: _reminderSet,
+                      onReminder: () => _toggleReminder(copy, data),
+                      onExplain: () => _showExplain(context, copy, data),
+                    ),
+                  ] else
+                    ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: heroMinHeight),
+                      child: _FormingHero(copy: copy),
+                    ),
                   const SizedBox(height: 18),
                   _DiaryEntry(copy: copy, subtitle: data.diarySubText),
                   _ListSection(
@@ -333,6 +360,11 @@ class _MapaPageState extends State<MapaPage> {
     );
   }
 
+  /// 拼接副标题时丢掉空段，避免出现孤立的「 · 」
+  /// （AI 关系没有 effect / 首次同步没有 since 时很容易触发）。
+  static String _joinParts(Iterable<String> parts) =>
+      parts.where((part) => part.trim().isNotEmpty).join(' · ');
+
   _RowItem _patternItem(MapaCopy c, MapaPattern p, int i) => _RowItem(
     id: 'pad$i',
     icon: p.icon,
@@ -342,9 +374,10 @@ class _MapaPageState extends State<MapaPage> {
     value: p.unit.isEmpty ? p.value : '${p.value} ${p.unit}',
     valueColor: AppColors.textPrimary,
     statusColor: AppColors.sage,
-    evidence:
-        '${c.t('evidenceLine', {'a': '${p.matching}', 'b': '${p.total}'})} · '
-        '${c.t('since', {'d': p.since})}',
+    evidence: _joinParts([
+      c.t('evidenceLine', {'a': '${p.matching}', 'b': '${p.total}'}),
+      p.since.isEmpty ? '' : c.t('since', {'d': p.since}),
+    ]),
   );
 
   _RowItem _testingItem(MapaCopy c, MapaTesting t, int i) => _RowItem(
@@ -356,7 +389,10 @@ class _MapaPageState extends State<MapaPage> {
     value: t.value,
     valueColor: AppColors.textPrimary,
     statusColor: AppColors.sky,
-    evidence: '${c.t(t.statusKey)} · ${c.t(t.helpKey)}',
+    evidence: _joinParts([
+      t.statusKey.isEmpty ? '' : c.t(t.statusKey),
+      t.helpKey.isEmpty ? '' : c.t(t.helpKey),
+    ]),
   );
 
   _RowItem _forecastItem(MapaCopy c, MapaForecast f, int i) => _RowItem(
@@ -364,7 +400,10 @@ class _MapaPageState extends State<MapaPage> {
     icon: f.icon,
     title: c.t(f.titleKey),
     status: c.t(f.whenKey),
-    detail: '${c.t(f.conditionKey)} · ${c.t(f.basisKey)}',
+    detail: _joinParts([
+      f.conditionKey.isEmpty ? '' : c.t(f.conditionKey),
+      f.basisKey.isEmpty ? '' : c.t(f.basisKey),
+    ]),
     value: f.value,
     valueColor: AppColors.textPrimary,
     statusColor: f.positive ? AppColors.sage : AppColors.signalAttention,
@@ -633,6 +672,42 @@ class _MapaPhoto extends StatelessWidget {
 }
 
 // ── 1. Hero ─────────────────────────────────────────────────────────────────
+
+/// 样本不足但已有关系列表时的 Hero 替代：保留山景留白，
+/// 只说明 Mapa 还在积累证据，不显示「0 em 10」和带空时间的提醒按钮。
+class _FormingHero extends StatelessWidget {
+  const _FormingHero({required this.copy});
+
+  final MapaCopy copy;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisAlignment: MainAxisAlignment.end,
+    children: [
+      Text(
+        copy.t('mapaEmptyTitle'),
+        style: const TextStyle(
+          fontFamily: AppFontFamilies.urbanist,
+          fontSize: 30,
+          fontWeight: FontWeight.w300,
+          height: 1.2,
+          color: AppColors.textPrimary,
+          shadows: [Shadow(blurRadius: 24, color: Color(0x59000000))],
+        ),
+      ),
+      const SizedBox(height: 12),
+      Text(
+        copy.t('mapaEmptyBody'),
+        style: const TextStyle(
+          fontSize: 17,
+          height: 1.55,
+          color: AppColors.textSecondary,
+        ),
+      ),
+    ],
+  );
+}
 
 class _Hero extends StatelessWidget {
   const _Hero({required this.copy, required this.data});
@@ -1475,7 +1550,12 @@ class _MapaEntryCardState extends State<MapaEntryCard> {
         child: InkWell(
           borderRadius: AppRadii.cardBorder,
           onTap: () => Navigator.of(context).push<void>(
-            MaterialPageRoute<void>(builder: (_) => MapaPage(content: data)),
+            MaterialPageRoute<void>(
+              builder: (_) => MapaPage(
+                content: widget.useDemoData ? null : data,
+                useDemoData: widget.useDemoData,
+              ),
+            ),
           ),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),

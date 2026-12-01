@@ -68,12 +68,17 @@ class MapaContent {
   final List<String> explainFollowups;
   final bool reminderSet;
 
+  /// 只有后端给出达到样本门槛的主导模式时，才展示「N em 10 / CONFIRMADO」
+  /// 和「Hoje à noite」行动区。数据不足时 Hero 换成 forming 说明，
+  /// 但下面已经有的模式/测试列表仍可展示。
+  bool get hasFocusPattern => heroTime.isNotEmpty && heroTotal > 0;
+
   bool get isEmpty =>
+      !hasFocusPattern &&
       patterns.isEmpty &&
       testing.isEmpty &&
       forecasts.isEmpty &&
-      earlySignal == null &&
-      heroScore == 0;
+      earlySignal == null;
 
   /// 把 `/mapa/overview` 的响应映射成页面数据。
   ///
@@ -206,6 +211,10 @@ class MapaContent {
   static String _metricKey(String? metric) => switch (metric) {
     'recovery' => 'metricRecovery',
     'sleep' || 'deep_sleep_minutes' => 'metricDeepSleep',
+    'sleep_minutes' ||
+    'sleep_latency_minutes' ||
+    'sleep_debt_minutes' => 'metricSleep',
+    'hrv' => 'metricHrv',
     'stress' => 'metricStress',
     'energy' => 'metricFocus',
     _ => '',
@@ -698,6 +707,8 @@ const Map<String, Map<String, String>> _strings = {
     'en': 'in deep sleep',
     'zh': '深睡时长',
   },
+  'metricSleep': {'pt': 'no sono', 'en': 'in sleep', 'zh': '睡眠时长'},
+  'metricHrv': {'pt': 'na VFC', 'en': 'in HRV', 'zh': 'HRV'},
   'metricStress': {'pt': 'no estresse', 'en': 'in stress', 'zh': '压力'},
   'metricStressPeak': {
     'pt': 'no pico de estresse',

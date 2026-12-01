@@ -279,4 +279,129 @@ void main() {
     expect(find.text('O Mapa ainda está aprendendo'), findsOneWidget);
     expect(find.text('7'), findsNothing);
   });
+
+  test('focus 缺失但已有关系时不算全空，也不算有主导模式', () {
+    final content = MapaContent.fromOverview(
+      MapaOverview.fromJson(<String, dynamic>{
+        'relationships': <dynamic>[
+          <String, dynamic>{
+            'id': 'rel_1',
+            'state': 'established',
+            'title': 'Café depois das 15h',
+            'evidence': <String, dynamic>{
+              'occurrences': 12,
+              'matching_occurrences': 9,
+            },
+          },
+        ],
+      }),
+    );
+    expect(content.hasFocusPattern, isFalse);
+    expect(content.isEmpty, isFalse);
+    expect(content.patterns, hasLength(1));
+    expect(content.heroScore, 0);
+  });
+
+  test('fromOverview 把 hrv 关系映射到 HRV 指标文案', () {
+    final content = MapaContent.fromOverview(
+      MapaOverview.fromJson(<String, dynamic>{
+        'relationships': <dynamic>[
+          <String, dynamic>{
+            'id': 'rel_hrv',
+            'state': 'established',
+            'title': 'Álcool e VFC',
+            'effect': <String, dynamic>{
+              'value': -8,
+              'unit': 'ms',
+              'metric': 'hrv',
+              'quality': 'high',
+              'threshold': 55,
+            },
+            'evidence': <String, dynamic>{
+              'occurrences': 8,
+              'matching_occurrences': 7,
+            },
+          },
+        ],
+      }),
+    );
+    expect(content.patterns.single.metricKey, 'metricHrv');
+  });
+
+  testWidgets('样本不足但有模式时只显示 forming Hero', (tester) async {
+    final content = MapaContent.fromOverview(
+      MapaOverview.fromJson(<String, dynamic>{
+        'relationships': <dynamic>[
+          <String, dynamic>{
+            'id': 'rel_1',
+            'state': 'established',
+            'title': 'Café depois das 15h',
+            'evidence': <String, dynamic>{
+              'occurrences': 12,
+              'matching_occurrences': 9,
+            },
+          },
+        ],
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: const <Locale>[Locale('pt', 'BR')],
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: MapaPage(content: content),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('O Mapa ainda está aprendendo'), findsOneWidget);
+    expect(find.text('0'), findsNothing);
+    expect(find.text('CONFIRMADO'), findsNothing);
+    expect(find.text('Lembrar'), findsNothing);
+    expect(find.text('Café depois das 15h'), findsOneWidget);
+    expect(find.text('Seus padrões'), findsOneWidget);
+  });
+
+  testWidgets('真实关系的提醒状态按关系 ID 隔离', (tester) async {
+    final content = MapaContent.fromOverview(
+      MapaOverview.fromJson(<String, dynamic>{
+        'focus_pattern': <String, dynamic>{
+          'relationship_id': 'rel_1',
+          'score': 8,
+          'state': 'confirmed',
+          'evidence': <String, dynamic>{
+            'matching': 9,
+            'total': 12,
+            'threshold': 70,
+            'line': 'Em 9 de 12 noites',
+          },
+          'action': <String, dynamic>{
+            'suggested_reminder_time': '22h30',
+            'hero_time': '23h15',
+            'reminder_set': false,
+            'explain_prompt': <String, dynamic>{
+              'question': 'Por que 23h15?',
+              'answer': 'Porque …',
+              'followups': <String>['Como desacelerar?'],
+            },
+          },
+        },
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: const <Locale>[Locale('pt', 'BR')],
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: MapaPage(content: content),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Lembrar às 22h30'));
+    await tester.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('mapa_reminder_rel_1'), isTrue);
+    expect(prefs.getBool('mapa_reminder_2230'), isNull);
+  });
 }
