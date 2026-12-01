@@ -23,6 +23,7 @@ void main() {
     );
     await tester.pump();
     expect(find.byIcon(Icons.my_location), findsOneWidget);
+    final mapState = tester.state(find.byType(FlutterMap));
     await tester.drag(find.byType(FlutterMap), const Offset(100, 0));
     await tester.pump();
     expect(find.byIcon(Icons.location_searching), findsOneWidget);
@@ -35,12 +36,43 @@ void main() {
     expect(source.stream.hasListener, isTrue);
     source.stream.addError(StateError('GPS unavailable'));
     await tester.pump();
-    expect(find.byType(FlutterMap), findsNothing);
+    expect(location.status, ActivityGpsStatus.unavailable);
+    expect(location.hasFreshPosition, isFalse);
+    expect(find.byType(FlutterMap), findsOneWidget);
+    expect(tester.state(find.byType(FlutterMap)), same(mapState));
+    expect(find.byType(MarkerLayer), findsNothing);
     source.stream.add(point(.0002, 12));
     await tester.pump();
     await tester.pump();
     expect(find.byType(FlutterMap), findsOneWidget);
+    expect(tester.state(find.byType(FlutterMap)), same(mapState));
+    expect(find.byType(MarkerLayer), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    location.dispose();
+    await source.stream.close();
+  });
+
+  testWidgets('首次无定位不显示虚构坐标，失效后继续使用真实地图', (tester) async {
+    final source = FakeLocationSource();
+    final location = ActivityLocationController(
+      source: source,
+      now: () => DateTime.utc(2026).add(const Duration(seconds: 10)),
+    );
+    await location.enable();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ActivityRouteMap(location: location)),
+      ),
+    );
+    expect(find.byType(FlutterMap), findsNothing);
+    source.stream.add(point(0, 10));
+    await tester.pump();
+    expect(find.byType(FlutterMap), findsOneWidget);
+    source.stream.addError(StateError('GPS unavailable'));
+    await tester.pump();
+    expect(find.byType(FlutterMap), findsOneWidget);
+    expect(find.byType(MarkerLayer), findsNothing);
     await tester.pumpWidget(const SizedBox());
     location.dispose();
     await source.stream.close();

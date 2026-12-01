@@ -2,13 +2,19 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../core/auth/auth_scope.dart';
 import '../../data/local_activity_session_store.dart';
+import '../../domain/services/activity_route_splits.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../models/exercise_catalog_item.dart';
 import 'activity_frosted_sheet_header.dart';
+import 'activity_route_map.dart';
+import 'activity_share_sheet.dart';
+import 'activity_detail_options.dart';
 
 /// 真实本地会话的总结；未采集的健康数据保持不可用状态。
 class ActivitySavedSessionSheet extends StatelessWidget {
@@ -58,6 +64,35 @@ class ActivitySavedSessionSheet extends StatelessWidget {
     );
     final completed = session['completedSets'];
     final count = completed is int && completed >= 0 ? completed : null;
+    final hasRoute = session['routeSegments'] is List;
+    final splitData = hasRoute
+        ? calculateActivityRouteSplits(session['routeSegments'] as List)
+        : const <ActivityRouteSplit>[];
+    final distanceValue = session['distanceMeters'];
+    final distance =
+        distanceValue is num && distanceValue.isFinite && distanceValue >= 0
+        ? distanceValue.toDouble()
+        : null;
+    final formatter = NumberFormat.decimalPatternDigits(
+      locale: Localizations.localeOf(context).toString(),
+      decimalDigits: 2,
+    );
+    final distanceText = distance == null
+        ? '—'
+        : '${formatter.format(distance / 1000)} km';
+    final paceSeconds = distance != null && distance > 50 && seconds != null
+        ? (seconds / (distance / 1000)).round()
+        : 0;
+    final pace = paceSeconds > 0
+        ? '${paceSeconds ~/ 60}:${(paceSeconds % 60).toString().padLeft(2, '0')} /km'
+        : '—';
+    final summaryTime = seconds == null
+        ? '—'
+        : seconds >= 3600
+        ? s.activityDurationHours('${seconds ~/ 3600}', '${seconds ~/ 60 % 60}')
+        : seconds >= 60
+        ? s.activityDurationMinutes('${seconds ~/ 60}')
+        : s.activityDurationSeconds('$seconds');
     return LayoutBuilder(
       builder: (context, constraints) {
         final availableHeight = constraints.hasBoundedHeight
@@ -65,177 +100,512 @@ class ActivitySavedSessionSheet extends StatelessWidget {
             : height;
         return SizedBox(
           height: availableHeight,
-          child: Column(
+          child: Stack(
             children: [
-              ActivityFrostedSheetHeader(
-                title: '',
-                height: math.min(62, availableHeight),
-              ),
-              Expanded(
-                child: SingleChildScrollView(
-                  key: const ValueKey('saved-session-scroll'),
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+              const Positioned.fill(child: _SummaryAmbientBackground()),
+              Column(
+                children: [
+                  ActivityFrostedSheetHeader(
+                    title: '',
+                    height: math.min(62, availableHeight),
+                    trailing: ActivityDetailOptions(
+                      actions: const {ActivityDetailAction.share},
+                      onSelected: (_) => ActivityShareSheet.show(
+                        context,
+                        ActivityShareData.fromSession(context, session),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      key: const ValueKey('saved-session-scroll'),
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Icon(
-                            Icons.check,
-                            size: 16,
-                            color: AppColors.textSecondary,
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              s.activitySavedLocal,
-                              textAlign: TextAlign.center,
-                              style: AppTypography.caption.copyWith(
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(
+                                Icons.check,
+                                size: 16,
                                 color: AppColors.textSecondary,
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  s.activitySavedLocal,
+                                  textAlign: TextAlign.center,
+                                  style: AppTypography.caption.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 30),
+                          Text(
+                            session['activityName'] is String
+                                ? session['activityName'] as String
+                                : '',
+                            style: AppTypography.page.copyWith(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w300,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            s.activitySavedAnalysisUnavailable,
+                            style: AppTypography.body.copyWith(
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 30),
+                          _SavedMetricRow(
+                            leftLabel: s.activityDetailDuration,
+                            leftValue: hasRoute ? summaryTime : time,
+                            rightLabel: hasRoute
+                                ? s.activityDistance
+                                : s.activityDetailCalories,
+                            rightValue: hasRoute ? distanceText : '—',
+                          ),
+                          const SizedBox(height: 24),
+                          _SavedMetricRow(
+                            leftLabel: hasRoute
+                                ? s.activitySavedAveragePace
+                                : s.activityDetailAverageHeartRate,
+                            leftValue: hasRoute ? pace : '—',
+                            rightLabel: hasRoute
+                                ? s.activityDetailCalories
+                                : s.activityDetailMaximumHeartRate,
+                            rightValue: '—',
+                          ),
+                          const SizedBox(height: 24),
+                          _SavedMetricRow(
+                            leftLabel: hasRoute
+                                ? s.activitySavedElevationGain
+                                : s.activityDetailHighIntensity,
+                            leftValue: '—',
+                            rightLabel: hasRoute
+                                ? s.activitySavedCadence
+                                : s.activityDetailEffortPeaks,
+                            rightValue: '—',
+                          ),
+                          const SizedBox(height: 30),
+                          SizedBox(
+                            height: hasRoute ? 60 : 145,
+                            child: Center(
+                              child: Text(
+                                s.liveNoChart,
+                                textAlign: TextAlign.center,
+                                style: AppTypography.caption.copyWith(
+                                  color: AppColors.textMuted,
+                                ),
                               ),
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 30),
-                      Text(
-                        session['activityName'] is String
-                            ? session['activityName'] as String
-                            : '',
-                        style: AppTypography.page.copyWith(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w300,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        s.activitySavedAnalysisUnavailable,
-                        style: AppTypography.body.copyWith(
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 30),
-                      _SavedMetricRow(
-                        leftLabel: s.activityDetailDuration,
-                        leftValue: time,
-                        rightLabel: s.activityDetailCalories,
-                        rightValue: '—',
-                      ),
-                      const SizedBox(height: 24),
-                      _SavedMetricRow(
-                        leftLabel: s.activityDetailAverageHeartRate,
-                        leftValue: '—',
-                        rightLabel: s.activityDetailMaximumHeartRate,
-                        rightValue: '—',
-                      ),
-                      const SizedBox(height: 24),
-                      _SavedMetricRow(
-                        leftLabel: s.activityDetailHighIntensity,
-                        leftValue: '—',
-                        rightLabel: s.activityDetailEffortPeaks,
-                        rightValue: '—',
-                      ),
-                      const SizedBox(height: 30),
-                      SizedBox(
-                        height: 145,
-                        child: Center(
-                          child: Text(
-                            s.liveNoChart,
-                            textAlign: TextAlign.center,
+                          const SizedBox(height: 24),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.favorite_border,
+                                color: AppColors.textSecondary,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  s.activityDetailHeartZones,
+                                  style: AppTypography.section,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            s.activitySavedZonesUnavailable,
                             style: AppTypography.caption.copyWith(
                               color: AppColors.textMuted,
                             ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.favorite_border,
-                            color: AppColors.textSecondary,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              s.activityDetailHeartZones,
+                          const SizedBox(height: 8),
+                          for (final entry in [
+                            s.activityDetailZoneRest,
+                            s.activityDetailZoneVeryLight,
+                            s.activityDetailZoneLight,
+                            s.activityDetailZoneModerate,
+                            s.activityDetailZoneHard,
+                            s.activityDetailZoneMaximum,
+                          ].asMap().entries)
+                            _SavedZoneRow(
+                              index: entry.key,
+                              description: entry.value,
+                            ),
+                          const SizedBox(height: 32),
+                          if (hasRoute) ...[
+                            _SavedRouteSection(
+                              rawSegments: session['routeSegments'] as List,
+                              distance: distanceText,
+                            ),
+                            const SizedBox(height: 32),
+                            _SavedSplits(splits: splitData),
+                            const SizedBox(height: 32),
+                            _SavedUnavailableSection(
+                              icon: Icons.landscape_outlined,
+                              title: s.activitySavedElevation,
+                              rows: [(s.activitySavedElevationUnavailable, '')],
+                            ),
+                            const SizedBox(height: 32),
+                          ] else ...[
+                            _SavedUnavailableSection(
+                              icon: Icons.history,
+                              title: s.activitySavedHalves,
+                              rows: [
+                                (s.activitySavedFirstHalf, s.liveNoSensor),
+                                (s.activitySavedSecondHalf, s.liveNoSensor),
+                              ],
+                            ),
+                            const SizedBox(height: 28),
+                            Text(
+                              s.activitySavedTraining,
                               style: AppTypography.section,
                             ),
+                            const SizedBox(height: 18),
+                            _SavedMetricRow(
+                              leftLabel: s.liveStrengthSets,
+                              leftValue: count == null
+                                  ? '—'
+                                  : (total > 0 ? '$count/$total' : '$count'),
+                              rightLabel: s.registrationEffort,
+                              rightValue: session['effort'] is int
+                                  ? '${session['effort']} / 10'
+                                  : '—',
+                            ),
+                            if (exercises.isNotEmpty &&
+                                count != null &&
+                                count > 0) ...[
+                              const SizedBox(height: 20),
+                              _CompletedExerciseList(
+                                exercises: exercises,
+                                completed: count,
+                              ),
+                            ],
+                            const SizedBox(height: 32),
+                          ],
+                          _SavedUnavailableSection(
+                            icon: Icons.timer_outlined,
+                            title: s.activitySavedRecovery,
+                            rows: [(s.activitySavedRecoveryUnavailable, '')],
                           ),
+                          const SizedBox(height: 32),
+                          _SavedRecentSessions(session: session),
                         ],
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        s.activitySavedZonesUnavailable,
-                        style: AppTypography.caption.copyWith(
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      for (final entry in [
-                        s.activityDetailZoneRest,
-                        s.activityDetailZoneVeryLight,
-                        s.activityDetailZoneLight,
-                        s.activityDetailZoneModerate,
-                        s.activityDetailZoneHard,
-                        s.activityDetailZoneMaximum,
-                      ].asMap().entries)
-                        _SavedZoneRow(
-                          index: entry.key,
-                          description: entry.value,
-                        ),
-                      const SizedBox(height: 32),
-                      _SavedUnavailableSection(
-                        icon: Icons.history,
-                        title: s.activitySavedHalves,
-                        rows: [
-                          (s.activitySavedFirstHalf, s.liveNoSensor),
-                          (s.activitySavedSecondHalf, s.liveNoSensor),
-                        ],
-                      ),
-                      const SizedBox(height: 28),
-                      Text(
-                        s.activitySavedTraining,
-                        style: AppTypography.section,
-                      ),
-                      const SizedBox(height: 18),
-                      _SavedMetricRow(
-                        leftLabel: s.liveStrengthSets,
-                        leftValue: count == null
-                            ? '—'
-                            : (total > 0 ? '$count/$total' : '$count'),
-                        rightLabel: s.registrationEffort,
-                        rightValue: session['effort'] is int
-                            ? '${session['effort']} / 10'
-                            : '—',
-                      ),
-                      if (exercises.isNotEmpty &&
-                          count != null &&
-                          count > 0) ...[
-                        const SizedBox(height: 20),
-                        _CompletedExerciseList(
-                          exercises: exercises,
-                          completed: count,
-                        ),
-                      ],
-                      const SizedBox(height: 32),
-                      _SavedUnavailableSection(
-                        icon: Icons.timer_outlined,
-                        title: s.activitySavedRecovery,
-                        rows: [(s.activitySavedRecoveryUnavailable, '')],
-                      ),
-                      const SizedBox(height: 32),
-                      _SavedRecentSessions(session: session),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+/// 环境光固定于内容后方，避免滚动时重复模糊前景。
+class _SummaryAmbientBackground extends StatelessWidget {
+  const _SummaryAmbientBackground();
+  @override
+  Widget build(BuildContext context) => const RepaintBoundary(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xff24181b), Color(0xff192835), Color(0xff11151c)],
+          stops: [0, .38, .8],
+        ),
+      ),
+    ),
+  );
+}
+
+/// 根据真实轨迹的采样时间计算分公里配速，不把缺失数据当作零。
+class _SavedSplits extends StatelessWidget {
+  const _SavedSplits({required this.splits});
+  final List<ActivityRouteSplit> splits;
+  @override
+  Widget build(BuildContext context) {
+    final s = context.l10n;
+    final formatter = NumberFormat.decimalPatternDigits(
+      locale: Localizations.localeOf(context).toString(),
+      decimalDigits: 2,
+    );
+    final complete = splits
+        .where((value) => value.distanceMeters >= 999.99)
+        .toList();
+    final best = complete.isEmpty
+        ? null
+        : complete.map((value) => value.paceSecondsPerKm).reduce(math.min);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(
+              Icons.timer_outlined,
+              size: 18,
+              color: AppColors.textSecondary,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(s.activitySavedSplits, style: AppTypography.section),
+            ),
+            Text(
+              s.activitySplitPace,
+              style: AppTypography.caption.copyWith(color: AppColors.textMuted),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (splits.isEmpty)
+          Text(
+            s.activitySavedSplitsUnavailable,
+            style: AppTypography.caption.copyWith(color: AppColors.textMuted),
+          ),
+        for (var index = 0; index < splits.length; index++)
+          Builder(
+            builder: (context) {
+              final split = splits[index];
+              final cumulative = splits
+                  .take(index + 1)
+                  .fold<double>(0, (sum, item) => sum + item.distanceMeters);
+              final whole = split.distanceMeters >= 999.99;
+              final pace = split.paceSecondsPerKm.round();
+              final fastest =
+                  whole &&
+                  best != null &&
+                  (split.paceSecondsPerKm - best).abs() < .001;
+              return Container(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: Colors.white12)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              whole
+                                  ? s.activitySplitKm('${index + 1}')
+                                  : s.activitySplitUntil(
+                                      formatter.format(cumulative / 1000),
+                                    ),
+                              style: AppTypography.body,
+                            ),
+                          ),
+                          if (fastest)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 6),
+                              child: Text(
+                                s.activitySplitBest,
+                                style: AppTypography.caption.copyWith(
+                                  color: const Color(0xffdbbe7c),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: FractionallySizedBox(
+                        widthFactor: best == null
+                            ? .5
+                            : (best / split.paceSecondsPerKm).clamp(.1, 1),
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: Colors.white38,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      '${pace ~/ 60}:${(pace % 60).toString().padLeft(2, '0')} /km',
+                      style: AppTypography.caption,
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+      ],
+    );
+  }
+}
+
+/// 路线按原始分段绘制，暂停期间不连接两段轨迹。
+class _SavedRouteSection extends StatelessWidget {
+  const _SavedRouteSection({required this.rawSegments, required this.distance});
+  final List rawSegments;
+  final String distance;
+
+  @override
+  Widget build(BuildContext context) {
+    final segments = <List<LatLng>>[];
+    for (final raw in rawSegments) {
+      if (raw is! List) continue;
+      final segment = <LatLng>[];
+      for (final item in raw) {
+        if (item is! Map) continue;
+        final lat = item['latitude'];
+        final lon = item['longitude'];
+        if (lat is num &&
+            lon is num &&
+            lat.isFinite &&
+            lon.isFinite &&
+            lat.abs() <= 90 &&
+            lon.abs() <= 180) {
+          segment.add(LatLng(lat.toDouble(), lon.toDouble()));
+        }
+      }
+      if (segment.isNotEmpty) segments.add(segment);
+    }
+    final points = segments.expand((segment) => segment).toList();
+    final distinct = points.any((point) => point != points.first);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(
+              Icons.location_on_outlined,
+              size: 18,
+              color: AppColors.textSecondary,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                context.l10n.activitySavedRoute,
+                style: AppTypography.section,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (points.isEmpty)
+          Text(
+            context.l10n.activitySavedRouteUnavailable,
+            style: AppTypography.caption.copyWith(color: AppColors.textMuted),
+          )
+        else
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: AspectRatio(
+              aspectRatio: 1.45,
+              child: Stack(
+                children: [
+                  FlutterMap(
+                    key: const ValueKey('saved-route-map'),
+                    options: MapOptions(
+                      initialCenter: points.first,
+                      initialZoom: 15,
+                      initialCameraFit: distinct
+                          ? CameraFit.coordinates(
+                              coordinates: points,
+                              padding: const EdgeInsets.all(32),
+                              maxZoom: 16,
+                            )
+                          : null,
+                      interactionOptions: const InteractionOptions(
+                        flags: InteractiveFlag.none,
+                      ),
+                    ),
+                    children: [
+                      TileLayer(
+                        urlTemplate: activityDarkMapTiles,
+                        userAgentPackageName: 'com.byndhealth.app',
+                      ),
+                      PolylineLayer(
+                        polylines: [
+                          for (final segment in segments)
+                            if (segment.length > 1)
+                              Polyline(
+                                points: segment,
+                                color: const Color(0xffff8d49),
+                                strokeWidth: 4,
+                              ),
+                        ],
+                      ),
+                      MarkerLayer(
+                        markers: [
+                          if (distinct)
+                            Marker(
+                              point: points.first,
+                              width: 10,
+                              height: 10,
+                              child: Container(
+                                decoration: const BoxDecoration(
+                                  color: Color(0xffa8aeb6),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                          Marker(
+                            point: points.last,
+                            width: 16,
+                            height: 16,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: const Color(0xffff8d49),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  Positioned(
+                    left: 10,
+                    bottom: 10,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xdd14191f),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        child: Text(distance, style: AppTypography.caption),
+                      ),
+                    ),
+                  ),
+                  const Positioned(
+                    right: 6,
+                    bottom: 4,
+                    child: Text(
+                      '© Esri',
+                      style: TextStyle(fontSize: 10, color: Colors.white70),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

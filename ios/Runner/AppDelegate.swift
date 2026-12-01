@@ -1,8 +1,10 @@
 import Flutter
 import UIKit
+import Photos
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private var activityShareChannel: FlutterMethodChannel?
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -12,5 +14,39 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let channel = FlutterMethodChannel(name: "com.bynd.activity/share_image", binaryMessenger: engineBridge.applicationRegistrar.messenger())
+    activityShareChannel = channel
+    channel.setMethodCallHandler { call, result in
+      guard let args = call.arguments as? [String: Any],
+            let png = args["png"] as? FlutterStandardTypedData, !png.data.isEmpty else {
+        result(FlutterError(code: "invalid_image", message: "Missing PNG", details: nil)); return
+      }
+      switch call.method {
+      case "whatsapp", "instagram":
+        let scheme = call.method == "whatsapp" ? "whatsapp://app" : "instagram://app"
+        guard let url = URL(string: scheme), UIApplication.shared.canOpenURL(url) else {
+          result(FlutterError(code: "target_missing", message: "Target app unavailable", details: nil)); return
+        }
+        // 使用系统分享面板，由用户选择已安装应用的分享扩展。
+        result("system_share")
+      case "copy":
+        UIPasteboard.general.setData(png.data, forPasteboardType: "public.png")
+        result(nil)
+      case "save":
+        let save: (PHAuthorizationStatus) -> Void = { status in
+          guard status == .authorized || status == .limited else {
+            DispatchQueue.main.async { result(FlutterError(code: "permission_denied", message: "Photo access denied", details: nil)) }; return
+          }
+          PHPhotoLibrary.shared().performChanges({
+            PHAssetCreationRequest.forAsset().addResource(with: .photo, data: png.data, options: nil)
+          }) { success, error in
+            DispatchQueue.main.async { result(success ? nil : FlutterError(code: "operation_failed", message: error?.localizedDescription, details: nil)) }
+          }
+        }
+        if #available(iOS 14, *) { PHPhotoLibrary.requestAuthorization(for: .addOnly, handler: save) }
+        else { PHPhotoLibrary.requestAuthorization(save) }
+      default: result(FlutterMethodNotImplemented)
+      }
+    }
   }
 }

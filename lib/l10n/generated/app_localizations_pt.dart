@@ -6492,6 +6492,119 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível carregar os treinos salvos.';
 
   @override
+  String get activitySavedRoute => 'Percurso';
+
+  @override
+  String get activitySavedSplits => 'Parciais';
+
+  @override
+  String get activitySavedElevation => 'Elevação';
+
+  @override
+  String get activitySavedAveragePace => 'Ritmo médio';
+
+  @override
+  String get activitySavedElevationGain => 'Ganho de elevação';
+
+  @override
+  String get activitySavedCadence => 'Cadência';
+
+  @override
+  String get activitySavedRouteUnavailable => 'Percurso indisponível';
+
+  @override
+  String get activitySavedSplitsUnavailable => 'Parciais indisponíveis';
+
+  @override
+  String get activitySavedElevationUnavailable =>
+      'Dados de elevação indisponíveis';
+
+  @override
+  String get activitySplitPace => 'ritmo por km';
+
+  @override
+  String activitySplitKm(String number) {
+    return 'Km $number';
+  }
+
+  @override
+  String activitySplitUntil(String distance) {
+    return 'Até $distance km';
+  }
+
+  @override
+  String get activitySplitBest => 'melhor';
+
+  @override
+  String activityDurationHours(String hours, String minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String activityDurationMinutes(String minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String activityDurationSeconds(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get activityShareRemoveBackground => 'Remover o fundo da imagem';
+
+  @override
+  String get activityShareRemoveDescription =>
+      'para colocar por cima de uma foto sua';
+
+  @override
+  String get activityShareVia => 'COMPARTILHAR POR';
+
+  @override
+  String get activityShareSave => 'Salvar';
+
+  @override
+  String get activityShareOther => 'Outros';
+
+  @override
+  String get activityShareCopyImage => 'Copiar imagem';
+
+  @override
+  String get activityShareMoreApps => 'Mais apps';
+
+  @override
+  String get activityShareFailed => 'Não foi possível compartilhar a imagem.';
+
+  @override
+  String get activityShareUnavailable => 'Ação indisponível neste dispositivo.';
+
+  @override
+  String get activityShareDemo => 'Dados de exemplo';
+
+  @override
+  String get activityShareImageFailed => 'Não foi possível gerar a imagem.';
+
+  @override
+  String get activityShareSaved => 'Imagem salva no dispositivo.';
+
+  @override
+  String get activityShareCopied => 'Imagem copiada.';
+
+  @override
+  String get activityShareTargetMissing =>
+      'Aplicativo não encontrado ou não aceita imagens.';
+
+  @override
+  String get activityShareSaveFailed => 'Não foi possível salvar a imagem.';
+
+  @override
+  String get activityShareCopyFailed => 'Não foi possível copiar a imagem.';
+
+  @override
+  String get activitySharePermissionDenied =>
+      'Permissão negada. Autorize o acesso às fotos nas configurações.';
+
+  @override
   String get activitySavedLocal => 'Treino salvo neste dispositivo';
 
   @override
@@ -13175,6 +13288,119 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get activitySavedRecentError =>
       'Não foi possível carregar os treinos salvos.';
+
+  @override
+  String get activitySavedRoute => 'Percurso';
+
+  @override
+  String get activitySavedSplits => 'Parciais';
+
+  @override
+  String get activitySavedElevation => 'Elevação';
+
+  @override
+  String get activitySavedAveragePace => 'Ritmo médio';
+
+  @override
+  String get activitySavedElevationGain => 'Ganho de elevação';
+
+  @override
+  String get activitySavedCadence => 'Cadência';
+
+  @override
+  String get activitySavedRouteUnavailable => 'Percurso indisponível';
+
+  @override
+  String get activitySavedSplitsUnavailable => 'Parciais indisponíveis';
+
+  @override
+  String get activitySavedElevationUnavailable =>
+      'Dados de elevação indisponíveis';
+
+  @override
+  String get activitySplitPace => 'ritmo por km';
+
+  @override
+  String activitySplitKm(String number) {
+    return 'Km $number';
+  }
+
+  @override
+  String activitySplitUntil(String distance) {
+    return 'Até $distance km';
+  }
+
+  @override
+  String get activitySplitBest => 'melhor';
+
+  @override
+  String activityDurationHours(String hours, String minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String activityDurationMinutes(String minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String activityDurationSeconds(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get activityShareRemoveBackground => 'Remover o fundo da imagem';
+
+  @override
+  String get activityShareRemoveDescription =>
+      'para colocar por cima de uma foto sua';
+
+  @override
+  String get activityShareVia => 'COMPARTILHAR POR';
+
+  @override
+  String get activityShareSave => 'Salvar';
+
+  @override
+  String get activityShareOther => 'Outros';
+
+  @override
+  String get activityShareCopyImage => 'Copiar imagem';
+
+  @override
+  String get activityShareMoreApps => 'Mais apps';
+
+  @override
+  String get activityShareFailed => 'Não foi possível compartilhar a imagem.';
+
+  @override
+  String get activityShareUnavailable => 'Ação indisponível neste dispositivo.';
+
+  @override
+  String get activityShareDemo => 'Dados de exemplo';
+
+  @override
+  String get activityShareImageFailed => 'Não foi possível gerar a imagem.';
+
+  @override
+  String get activityShareSaved => 'Imagem salva no dispositivo.';
+
+  @override
+  String get activityShareCopied => 'Imagem copiada.';
+
+  @override
+  String get activityShareTargetMissing =>
+      'Aplicativo não encontrado ou não aceita imagens.';
+
+  @override
+  String get activityShareSaveFailed => 'Não foi possível salvar a imagem.';
+
+  @override
+  String get activityShareCopyFailed => 'Não foi possível copiar a imagem.';
+
+  @override
+  String get activitySharePermissionDenied =>
+      'Permissão negada. Autorize o acesso às fotos nas configurações.';
 
   @override
   String get activitySavedLocal => 'Treino salvo neste dispositivo';

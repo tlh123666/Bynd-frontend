@@ -6600,6 +6600,118 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activitySavedRecentError => 'Unable to load saved workouts.';
 
   @override
+  String get activitySavedRoute => 'Route';
+
+  @override
+  String get activitySavedSplits => 'Splits';
+
+  @override
+  String get activitySavedElevation => 'Elevation';
+
+  @override
+  String get activitySavedAveragePace => 'Average pace';
+
+  @override
+  String get activitySavedElevationGain => 'Elevation gain';
+
+  @override
+  String get activitySavedCadence => 'Cadence';
+
+  @override
+  String get activitySavedRouteUnavailable => 'Route unavailable';
+
+  @override
+  String get activitySavedSplitsUnavailable => 'Splits unavailable';
+
+  @override
+  String get activitySavedElevationUnavailable => 'Elevation data unavailable';
+
+  @override
+  String get activitySplitPace => 'pace per km';
+
+  @override
+  String activitySplitKm(String number) {
+    return 'Km $number';
+  }
+
+  @override
+  String activitySplitUntil(String distance) {
+    return 'Up to $distance km';
+  }
+
+  @override
+  String get activitySplitBest => 'best';
+
+  @override
+  String activityDurationHours(String hours, String minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String activityDurationMinutes(String minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String activityDurationSeconds(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get activityShareRemoveBackground => 'Remove image background';
+
+  @override
+  String get activityShareRemoveDescription =>
+      'to place it over your own photo';
+
+  @override
+  String get activityShareVia => 'SHARE VIA';
+
+  @override
+  String get activityShareSave => 'Save';
+
+  @override
+  String get activityShareOther => 'Other';
+
+  @override
+  String get activityShareCopyImage => 'Copy image';
+
+  @override
+  String get activityShareMoreApps => 'More apps';
+
+  @override
+  String get activityShareFailed => 'Could not share the image.';
+
+  @override
+  String get activityShareUnavailable => 'Action unavailable on this device.';
+
+  @override
+  String get activityShareDemo => 'Sample data';
+
+  @override
+  String get activityShareImageFailed => 'Could not generate the image.';
+
+  @override
+  String get activityShareSaved => 'Image saved to your device.';
+
+  @override
+  String get activityShareCopied => 'Image copied.';
+
+  @override
+  String get activityShareTargetMissing =>
+      'App not found or does not accept images.';
+
+  @override
+  String get activityShareSaveFailed => 'Could not save the image.';
+
+  @override
+  String get activityShareCopyFailed => 'Could not copy the image.';
+
+  @override
+  String get activitySharePermissionDenied =>
+      'Permission denied. Allow photo access in settings.';
+
+  @override
   String get activitySavedLocal => 'Workout saved on this device';
 
   @override
