@@ -180,4 +180,131 @@ const _strings = <String, Map<String, String>>{
     'en': 'Not available in this store',
     'zh': '此商店暂不支持',
   },
+
+  // ---- 三层付费墙（宣传页 → 功能详情 → 套餐选择）----
+  // 客户合同要求：免费边界必须写清楚；不得做虚假限时/倒计时营销；
+  // Pix / boleto / 12x 目前没有支付渠道，必须如实说明而不是画个按钮。
+  'stepIntro': {
+    'pt': 'Assinatura',
+    'en': 'Subscription',
+    'zh': '订阅',
+  },
+  'stepDetails': {
+    'pt': 'O que muda',
+    'en': 'What changes',
+    'zh': '权益详情',
+  },
+  'stepPlans': {
+    'pt': 'Planos',
+    'en': 'Plans',
+    'zh': '套餐',
+  },
+  'heroEyebrow': {
+    'pt': 'BYND PREMIUM',
+    'en': 'BYND PREMIUM',
+    'zh': 'BYND 会员',
+  },
+  'heroTitle': {
+    'pt': 'Entenda o porquê, não só o que aconteceu.',
+    'en': 'Understand why, not just what happened.',
+    'zh': '不只看到发生了什么，更看懂为什么。',
+  },
+  'heroBody': {
+    'pt':
+        'O grátis mostra o que o seu corpo registrou. O Premium cruza esses sinais, explica as relações e sugere o que fazer amanhã.',
+    'en':
+        'Free shows what your body recorded. Premium connects those signals, explains the relationships and suggests what to do tomorrow.',
+    'zh':
+        '免费版展示身体记录到的数据；会员版把这些信号关联起来，解释彼此关系，并给出明天的建议。',
+  },
+  'introBullet1': {
+    'pt': 'Relações entre sono, recuperação e treino',
+    'en': 'Relationships between sleep, recovery and training',
+    'zh': '睡眠、恢复与训练之间的关联',
+  },
+  'introBullet2': {
+    'pt': 'Explicações com as evidências usadas',
+    'en': 'Explanations with the evidence behind them',
+    'zh': '附带所用证据的解释',
+  },
+  'introBullet3': {
+    'pt': 'Relatórios de longo prazo e orientações para amanhã',
+    'en': 'Long-term reports and guidance for tomorrow',
+    'zh': '长期报告与次日建议',
+  },
+  'introCta': {
+    'pt': 'Ver o que muda',
+    'en': 'See what changes',
+    'zh': '查看权益详情',
+  },
+  'alreadySubscribed': {
+    'pt': 'Já sou assinante · restaurar compras',
+    'en': 'I already subscribed · restore purchases',
+    'zh': '我已订阅 · 恢复购买',
+  },
+  'freeTitle': {
+    'pt': 'O que continua grátis',
+    'en': 'What stays free',
+    'zh': '保持免费的部分',
+  },
+  'freeNote': {
+    'pt':
+        'Todas as medições da pulseira, o resumo do dia, os gráficos de 7 e 30 dias, o Diário, a Comunidade e os desafios da BYND. Nada do que você já mediu some se você sair do Premium.',
+    'en':
+        'Every band measurement, the daily summary, 7- and 30-day charts, the Diary, the Community and BYND challenges. Nothing you already measured disappears if you leave Premium.',
+    'zh':
+        '手环的全部读数、每日摘要、7 天与 30 天图表、日记、社区和 BYND 挑战都保持免费。退出会员后，已经记录的数据也不会消失。',
+  },
+  'freeEmpty': {
+    'pt': 'Nenhum benefício gratuito foi configurado no CMS ainda.',
+    'en': 'No free benefit has been configured in the CMS yet.',
+    'zh': 'CMS 尚未配置免费权益。',
+  },
+  'howTitle': {
+    'pt': 'Como funciona',
+    'en': 'How it works',
+    'zh': '订阅说明',
+  },
+  'renewalNote': {
+    'pt':
+        'A assinatura renova automaticamente. Você pode cancelar quando quiser nas configurações da loja.',
+    'en':
+        'The subscription renews automatically. You can cancel any time in your store settings.',
+    'zh': '订阅会自动续期，可随时在商店设置中取消。',
+  },
+  'renewsOn': {
+    'pt': 'Próxima renovação: {date}',
+    'en': 'Next renewal: {date}',
+    'zh': '下次续期：{date}',
+  },
+  'manageNote': {
+    'pt':
+        'Para trocar de plano, cancelar ou consultar a renovação, abra «Gerenciar na loja». O BYND não guarda dados de cartão.',
+    'en':
+        'To change plan, cancel or check renewal, open "Manage in the store". BYND does not store card details.',
+    'zh': '更换套餐、取消订阅或查询续期，请打开「在商店管理」。BYND 不保存银行卡信息。',
+  },
+  'paymentTitle': {
+    'pt': 'Formas de pagamento',
+    'en': 'Payment methods',
+    'zh': '支付方式',
+  },
+  'paymentNote': {
+    'pt':
+        'Nesta versão, a assinatura é cobrada pela App Store ou pelo Google Play. Pix, boleto e parcelamento em 12x ainda não estão disponíveis.',
+    'en':
+        'In this version, the subscription is billed through the App Store or Google Play. Pix, boleto and 12-installment card payments are not available yet.',
+    'zh':
+        '当前版本通过 App Store 或 Google Play 扣款，暂不支持 Pix、boleto 和信用卡 12 期分期。',
+  },
+  'noUrgency': {
+    'pt': 'Sem contagem regressiva e sem preço por tempo limitado.',
+    'en': 'No countdown and no limited-time pricing.',
+    'zh': '没有倒计时，也没有限时价格。',
+  },
+  'detailsCta': {
+    'pt': 'Ver planos',
+    'en': 'See plans',
+    'zh': '查看套餐',
+  },
 };
