@@ -4,9 +4,39 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_jcvital/features/activity/data/local_activity_session_store.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_saved_session_sheet.dart';
+import 'package:new_jcvital/features/activity/presentation/widgets/activity_share_sheet.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets('已保存会话通过玻璃菜单打开真实数据分享面板', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => ActivitySavedSessionSheet.show(context, {
+                'activityName': 'Corrida',
+                'durationMilliseconds': 300000,
+                'startedAt': '2026-12-01T10:00:00Z',
+                'endedAt': '2026-12-01T10:05:00Z',
+              }),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Opções'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Compartilhar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ActivityShareSheet), findsOneWidget);
+    expect(find.text('5 min'), findsWidgets);
+    expect(find.text('Dados de exemplo'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('跑步结果展示真实完整公里和不足一公里的尾段', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

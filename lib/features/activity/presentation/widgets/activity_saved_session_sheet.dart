@@ -13,6 +13,8 @@ import '../../../../l10n/app_localizations_context.dart';
 import '../models/exercise_catalog_item.dart';
 import 'activity_frosted_sheet_header.dart';
 import 'activity_route_map.dart';
+import 'activity_share_sheet.dart';
+import 'activity_detail_options.dart';
 
 /// 真实本地会话的总结；未采集的健康数据保持不可用状态。
 class ActivitySavedSessionSheet extends StatelessWidget {
@@ -106,6 +108,13 @@ class ActivitySavedSessionSheet extends StatelessWidget {
                   ActivityFrostedSheetHeader(
                     title: '',
                     height: math.min(62, availableHeight),
+                    trailing: ActivityDetailOptions(
+                      actions: const {ActivityDetailAction.share},
+                      onSelected: (_) => ActivityShareSheet.show(
+                        context,
+                        ActivityShareData.fromSession(context, session),
+                      ),
+                    ),
                   ),
                   Expanded(
                     child: SingleChildScrollView(

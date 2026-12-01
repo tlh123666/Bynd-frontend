@@ -12524,6 +12524,108 @@ abstract class AppLocalizations {
   /// **'{seconds} s'**
   String activityDurationSeconds(String seconds);
 
+  /// No description provided for @activityShareRemoveBackground.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Remover o fundo da imagem'**
+  String get activityShareRemoveBackground;
+
+  /// No description provided for @activityShareRemoveDescription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'para colocar por cima de uma foto sua'**
+  String get activityShareRemoveDescription;
+
+  /// No description provided for @activityShareVia.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'COMPARTILHAR POR'**
+  String get activityShareVia;
+
+  /// No description provided for @activityShareSave.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Salvar'**
+  String get activityShareSave;
+
+  /// No description provided for @activityShareOther.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Outros'**
+  String get activityShareOther;
+
+  /// No description provided for @activityShareCopyImage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Copiar imagem'**
+  String get activityShareCopyImage;
+
+  /// No description provided for @activityShareMoreApps.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mais apps'**
+  String get activityShareMoreApps;
+
+  /// No description provided for @activityShareFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível compartilhar a imagem.'**
+  String get activityShareFailed;
+
+  /// No description provided for @activityShareUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ação indisponível neste dispositivo.'**
+  String get activityShareUnavailable;
+
+  /// No description provided for @activityShareDemo.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dados de exemplo'**
+  String get activityShareDemo;
+
+  /// No description provided for @activityShareImageFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível gerar a imagem.'**
+  String get activityShareImageFailed;
+
+  /// No description provided for @activityShareSaved.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Imagem salva no dispositivo.'**
+  String get activityShareSaved;
+
+  /// No description provided for @activityShareCopied.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Imagem copiada.'**
+  String get activityShareCopied;
+
+  /// No description provided for @activityShareTargetMissing.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Aplicativo não encontrado ou não aceita imagens.'**
+  String get activityShareTargetMissing;
+
+  /// No description provided for @activityShareSaveFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível salvar a imagem.'**
+  String get activityShareSaveFailed;
+
+  /// No description provided for @activityShareCopyFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível copiar a imagem.'**
+  String get activityShareCopyFailed;
+
+  /// No description provided for @activitySharePermissionDenied.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Permissão negada. Autorize o acesso às fotos nas configurações.'**
+  String get activitySharePermissionDenied;
+
   /// No description provided for @activitySavedLocal.
   ///
   /// In pt_BR, this message translates to:

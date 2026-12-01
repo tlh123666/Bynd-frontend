@@ -6551,6 +6551,60 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get activityShareRemoveBackground => 'Remover o fundo da imagem';
+
+  @override
+  String get activityShareRemoveDescription =>
+      'para colocar por cima de uma foto sua';
+
+  @override
+  String get activityShareVia => 'COMPARTILHAR POR';
+
+  @override
+  String get activityShareSave => 'Salvar';
+
+  @override
+  String get activityShareOther => 'Outros';
+
+  @override
+  String get activityShareCopyImage => 'Copiar imagem';
+
+  @override
+  String get activityShareMoreApps => 'Mais apps';
+
+  @override
+  String get activityShareFailed => 'Não foi possível compartilhar a imagem.';
+
+  @override
+  String get activityShareUnavailable => 'Ação indisponível neste dispositivo.';
+
+  @override
+  String get activityShareDemo => 'Dados de exemplo';
+
+  @override
+  String get activityShareImageFailed => 'Não foi possível gerar a imagem.';
+
+  @override
+  String get activityShareSaved => 'Imagem salva no dispositivo.';
+
+  @override
+  String get activityShareCopied => 'Imagem copiada.';
+
+  @override
+  String get activityShareTargetMissing =>
+      'Aplicativo não encontrado ou não aceita imagens.';
+
+  @override
+  String get activityShareSaveFailed => 'Não foi possível salvar a imagem.';
+
+  @override
+  String get activityShareCopyFailed => 'Não foi possível copiar a imagem.';
+
+  @override
+  String get activitySharePermissionDenied =>
+      'Permissão negada. Autorize o acesso às fotos nas configurações.';
+
+  @override
   String get activitySavedLocal => 'Treino salvo neste dispositivo';
 
   @override
@@ -13293,6 +13347,60 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String activityDurationSeconds(String seconds) {
     return '$seconds s';
   }
+
+  @override
+  String get activityShareRemoveBackground => 'Remover o fundo da imagem';
+
+  @override
+  String get activityShareRemoveDescription =>
+      'para colocar por cima de uma foto sua';
+
+  @override
+  String get activityShareVia => 'COMPARTILHAR POR';
+
+  @override
+  String get activityShareSave => 'Salvar';
+
+  @override
+  String get activityShareOther => 'Outros';
+
+  @override
+  String get activityShareCopyImage => 'Copiar imagem';
+
+  @override
+  String get activityShareMoreApps => 'Mais apps';
+
+  @override
+  String get activityShareFailed => 'Não foi possível compartilhar a imagem.';
+
+  @override
+  String get activityShareUnavailable => 'Ação indisponível neste dispositivo.';
+
+  @override
+  String get activityShareDemo => 'Dados de exemplo';
+
+  @override
+  String get activityShareImageFailed => 'Não foi possível gerar a imagem.';
+
+  @override
+  String get activityShareSaved => 'Imagem salva no dispositivo.';
+
+  @override
+  String get activityShareCopied => 'Imagem copiada.';
+
+  @override
+  String get activityShareTargetMissing =>
+      'Aplicativo não encontrado ou não aceita imagens.';
+
+  @override
+  String get activityShareSaveFailed => 'Não foi possível salvar a imagem.';
+
+  @override
+  String get activityShareCopyFailed => 'Não foi possível copiar a imagem.';
+
+  @override
+  String get activitySharePermissionDenied =>
+      'Permissão negada. Autorize o acesso às fotos nas configurações.';
 
   @override
   String get activitySavedLocal => 'Treino salvo neste dispositivo';

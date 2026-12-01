@@ -6658,6 +6658,60 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get activityShareRemoveBackground => 'Remove image background';
+
+  @override
+  String get activityShareRemoveDescription =>
+      'to place it over your own photo';
+
+  @override
+  String get activityShareVia => 'SHARE VIA';
+
+  @override
+  String get activityShareSave => 'Save';
+
+  @override
+  String get activityShareOther => 'Other';
+
+  @override
+  String get activityShareCopyImage => 'Copy image';
+
+  @override
+  String get activityShareMoreApps => 'More apps';
+
+  @override
+  String get activityShareFailed => 'Could not share the image.';
+
+  @override
+  String get activityShareUnavailable => 'Action unavailable on this device.';
+
+  @override
+  String get activityShareDemo => 'Sample data';
+
+  @override
+  String get activityShareImageFailed => 'Could not generate the image.';
+
+  @override
+  String get activityShareSaved => 'Image saved to your device.';
+
+  @override
+  String get activityShareCopied => 'Image copied.';
+
+  @override
+  String get activityShareTargetMissing =>
+      'App not found or does not accept images.';
+
+  @override
+  String get activityShareSaveFailed => 'Could not save the image.';
+
+  @override
+  String get activityShareCopyFailed => 'Could not copy the image.';
+
+  @override
+  String get activitySharePermissionDenied =>
+      'Permission denied. Allow photo access in settings.';
+
+  @override
   String get activitySavedLocal => 'Workout saved on this device';
 
   @override
