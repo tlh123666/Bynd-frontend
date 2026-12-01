@@ -128,6 +128,7 @@ void main() {
       MapaOverview.fromJson(<String, dynamic>{}),
     );
     expect(content.isEmpty, isTrue);
+    expect(content.isPreliminary, isTrue);
     expect(content.heroScore, 0);
     expect(content.patterns, isEmpty);
     expect(content.testing, isEmpty);
@@ -239,6 +240,7 @@ void main() {
     );
 
     expect(content.isEmpty, isFalse);
+    expect(content.isPreliminary, isFalse);
     expect(content.heroScore, 8);
     expect(content.heroTime, '23h15');
     expect(content.reminderTime, '22h30');
@@ -257,6 +259,7 @@ void main() {
     expect(content.patterns.first.unit, 'min');
     expect(content.testing, hasLength(1));
     expect(content.forecasts, hasLength(1));
+    expect(content.forecasts.first.preliminary, isFalse);
     expect(content.forecasts.first.value, '+74');
     expect(content.confirmedCount, 2);
     expect(content.previewPoints, hasLength(2));
@@ -298,6 +301,7 @@ void main() {
     );
     expect(content.hasFocusPattern, isFalse);
     expect(content.isEmpty, isFalse);
+    expect(content.isPreliminary, isTrue);
     expect(content.patterns, hasLength(1));
     expect(content.heroScore, 0);
   });
@@ -328,7 +332,7 @@ void main() {
     expect(content.patterns.single.metricKey, 'metricHrv');
   });
 
-  testWidgets('样本不足但有模式时只显示 forming Hero', (tester) async {
+  testWidgets('样本不足但有模式时显示 PRELIMINAR Hero 与行动区', (tester) async {
     final content = MapaContent.fromOverview(
       MapaOverview.fromJson(<String, dynamic>{
         'relationships': <dynamic>[
@@ -354,12 +358,99 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('O Mapa ainda está aprendendo'), findsOneWidget);
-    expect(find.text('0'), findsNothing);
+    expect(find.text('PRELIMINAR'), findsWidgets);
     expect(find.text('CONFIRMADO'), findsNothing);
-    expect(find.text('Lembrar'), findsNothing);
+    expect(find.text('—'), findsOneWidget);
+    expect(find.text('0'), findsNothing);
+    expect(find.text('Lembrar'), findsOneWidget);
+    expect(find.text('Entenda esse padrão'), findsOneWidget);
+    expect(find.textContaining('Leitura preliminar'), findsWidgets);
+    expect(find.text('O Mapa ainda está aprendendo'), findsNothing);
     expect(find.text('Café depois das 15h'), findsOneWidget);
     expect(find.text('Seus padrões'), findsOneWidget);
+  });
+
+  testWidgets('后端 state=preliminary 时显示真实分数并标注样本量', (tester) async {
+    final content = MapaContent.fromOverview(
+      MapaOverview.fromJson(<String, dynamic>{
+        'focus_pattern': <String, dynamic>{
+          'relationship_id': 'rel_1',
+          'score': 10,
+          'state': 'preliminary',
+          'headline': 'Your Mapa is starting to take shape.',
+          'evidence': <String, dynamic>{
+            'matching': 1,
+            'total': 1,
+            'threshold': 70,
+            'line': 'There are not enough records yet to pin down a time.',
+          },
+          'action': <String, dynamic>{
+            'suggested_reminder_time': '',
+            'hero_time': '',
+            'reminder_set': false,
+            'explain_prompt': <String, dynamic>{
+              'question': 'Why is this reading preliminary?',
+              'answer': 'Not enough observations yet.',
+              'followups': <String>[],
+            },
+          },
+        },
+        'relationships': <dynamic>[
+          <String, dynamic>{
+            'id': 'rel_1',
+            'state': 'emerging',
+            'title': 'Café depois das 15h',
+            'evidence': <String, dynamic>{
+              'occurrences': 1,
+              'matching_occurrences': 1,
+            },
+          },
+        ],
+        'forecasts': <dynamic>[
+          <String, dynamic>{
+            'id': 'fc_1',
+            'when': 'If this pattern repeats',
+            'title': 'Expected recovery',
+            'predicted_value': 42,
+            'unit': 'point',
+            'condition': 'Café depois das 15h',
+            'state': 'preliminary',
+            'basis': <String, dynamic>{
+              'matching': 1,
+              'total': 1,
+              'text': 'Preliminary reading from 1 observations.',
+            },
+            'relationship_id': 'rel_1',
+            'positive': false,
+          },
+        ],
+      }),
+    );
+    expect(content.isPreliminary, isTrue);
+    expect(content.heroTotal, 1);
+    expect(content.forecasts.single.preliminary, isTrue);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: const <Locale>[Locale('pt', 'BR')],
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: MapaPage(content: content),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('10'), findsOneWidget);
+    expect(find.text('PRELIMINAR'), findsWidgets);
+    expect(find.text('CONFIRMADO'), findsNothing);
+    expect(find.text('Lembrar'), findsOneWidget);
+    expect(
+      find.text(
+        'Sugestão preliminar: o horário pode mudar com mais registros.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('1 observações'), findsWidgets);
   });
 
   testWidgets('真实关系的提醒状态按关系 ID 隔离', (tester) async {

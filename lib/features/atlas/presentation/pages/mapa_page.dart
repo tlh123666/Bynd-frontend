@@ -21,7 +21,8 @@ import 'mapa_content.dart';
 /// 数据层与页面解耦：[content] 不为空时直接渲染（widget 测试用），
 /// [useDemoData] 为 true 时用 [MapaDemoContent] 预览原型效果；
 /// 两者都不设时从 `GET /mapa/overview` 加载真实数据，经
-/// `MapaContent.fromOverview` 转换，并处理加载、失败与 forming 空态。
+/// `MapaContent.fromOverview` 转换，并处理加载、失败与全空态；
+/// 样本不足时页面照常显示，但统一标注 PRELIMINAR。
 class MapaPage extends StatefulWidget {
   const MapaPage({super.key, this.content, this.useDemoData = false});
 
@@ -268,25 +269,19 @@ class _MapaPageState extends State<MapaPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 样本不足时 Hero 只给 forming 说明，不显示「0 em 10 /
-                  // CONFIRMADO」和带空时间的提醒按钮。下面的模式列表仍照常展示。
-                  if (data.hasFocusPattern) ...[
-                    ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: heroMinHeight),
-                      child: _Hero(copy: copy, data: data),
-                    ),
-                    _Tonight(
-                      copy: copy,
-                      data: data,
-                      reminderSet: _reminderSet,
-                      onReminder: () => _toggleReminder(copy, data),
-                      onExplain: () => _showExplain(context, copy, data),
-                    ),
-                  ] else
-                    ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: heroMinHeight),
-                      child: _FormingHero(copy: copy),
-                    ),
+                  // Hero 与行动区始终显示：数据不足时不隐藏，而是把徽章、
+                  // 说明行与建议统一标成 PRELIMINAR（见 _Hero / _Tonight）。
+                  ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: heroMinHeight),
+                    child: _Hero(copy: copy, data: data),
+                  ),
+                  _Tonight(
+                    copy: copy,
+                    data: data,
+                    reminderSet: _reminderSet,
+                    onReminder: () => _toggleReminder(copy, data),
+                    onExplain: () => _showExplain(context, copy, data),
+                  ),
                   const SizedBox(height: 18),
                   _DiaryEntry(copy: copy, subtitle: data.diarySubText),
                   _ListSection(
@@ -399,7 +394,10 @@ class _MapaPageState extends State<MapaPage> {
     id: 'prx$i',
     icon: f.icon,
     title: c.t(f.titleKey),
-    status: c.t(f.whenKey),
+    status: _joinParts([
+      f.preliminary ? c.t('preliminaryTag') : '',
+      c.t(f.whenKey),
+    ]),
     detail: _joinParts([
       f.conditionKey.isEmpty ? '' : c.t(f.conditionKey),
       f.basisKey.isEmpty ? '' : c.t(f.basisKey),
@@ -422,7 +420,7 @@ class _MapaPageState extends State<MapaPage> {
   }
 }
 
-// ── 加载 / 失败 / forming 空态 ─────────────────────────────────────────────
+// ── 加载 / 失败 / 全空态 ───────────────────────────────────────────────────
 
 class _MapaStatusPage extends StatelessWidget {
   const _MapaStatusPage({
@@ -476,7 +474,8 @@ class _MapaStatusPage extends StatelessWidget {
   );
 }
 
-/// forming / 样本不足：按「不做假数据」的契约显示真实空态，不填 Clara 数字。
+/// 只有完全没有任何关系与读数时才显示空态；有数据但样本不足时
+/// 走带 PRELIMINAR 标记的 Hero，不填 Clara 演示数字。
 class _MapaEmptyPage extends StatelessWidget {
   const _MapaEmptyPage({required this.copy, required this.onRefresh});
 
@@ -673,42 +672,9 @@ class _MapaPhoto extends StatelessWidget {
 
 // ── 1. Hero ─────────────────────────────────────────────────────────────────
 
-/// 样本不足但已有关系列表时的 Hero 替代：保留山景留白，
-/// 只说明 Mapa 还在积累证据，不显示「0 em 10」和带空时间的提醒按钮。
-class _FormingHero extends StatelessWidget {
-  const _FormingHero({required this.copy});
-
-  final MapaCopy copy;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    mainAxisAlignment: MainAxisAlignment.end,
-    children: [
-      Text(
-        copy.t('mapaEmptyTitle'),
-        style: const TextStyle(
-          fontFamily: AppFontFamilies.urbanist,
-          fontSize: 30,
-          fontWeight: FontWeight.w300,
-          height: 1.2,
-          color: AppColors.textPrimary,
-          shadows: [Shadow(blurRadius: 24, color: Color(0x59000000))],
-        ),
-      ),
-      const SizedBox(height: 12),
-      Text(
-        copy.t('mapaEmptyBody'),
-        style: const TextStyle(
-          fontSize: 17,
-          height: 1.55,
-          color: AppColors.textSecondary,
-        ),
-      ),
-    ],
-  );
-}
-
+/// 原型的 68px 分数 + "em 10" + 状态徽章。
+/// preliminary 时读数照常显示，但徽章换成琥珀色 PRELIMINAR、补一行带
+/// 样本量的说明；没有样本时数字位用破折号，不显示虚构的「0 em 10」。
 class _Hero extends StatelessWidget {
   const _Hero({required this.copy, required this.data});
 
@@ -716,87 +682,141 @@ class _Hero extends StatelessWidget {
   final MapaContent data;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      // .ax-hero-l：68px 数字 + "em 10" + 绿色 selo 同行，全部左对齐。
-      // 用 Wrap 而不是 Row：大字号/窄屏时 selo 自动换到下一行，不溢出。
-      Wrap(
-        crossAxisAlignment: WrapCrossAlignment.end,
-        spacing: 6,
-        runSpacing: 2,
-        children: [
-          Text(
-            '${data.heroScore}',
-            style: const TextStyle(
-              fontFamily: AppFontFamilies.urbanist,
-              fontSize: 68,
-              fontWeight: FontWeight.w300,
-              height: 1,
-              color: AppColors.textPrimary,
-              shadows: [Shadow(blurRadius: 24, color: Color(0x4D000000))],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 11),
-            child: Text(
-              copy.t('heroOutOf'),
+  Widget build(BuildContext context) {
+    final preliminary = data.isPreliminary;
+    final badge =
+        (preliminary ? copy.t('heroBadgePreliminary') : copy.t('heroBadge'))
+            .toUpperCase();
+    final badgeStyle = TextStyle(
+      fontFamily: AppFontFamilies.urbanist,
+      fontSize: 11,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 1.5,
+      color: preliminary ? const Color(0xFFE8C07A) : const Color(0xFF8FD6AB),
+    );
+    final score = data.heroTotal > 0
+        ? '${data.heroScore}'
+        : copy.t('preliminaryNoScore');
+    final headline =
+        (data.headlineText != null && data.headlineText!.isNotEmpty)
+        ? data.headlineText!
+        : preliminary
+        ? copy.t('preliminaryHeadline')
+        : copy.t('heroHeadline', {'time': data.heroTime});
+    final evidence =
+        (data.evidenceText != null && data.evidenceText!.isNotEmpty)
+        ? data.evidenceText!
+        : preliminary
+        ? copy.t('preliminaryEvidence')
+        : copy.t('heroEvidence', {
+            'matching': '${data.heroMatching}',
+            'total': '${data.heroTotal}',
+            'time': data.heroTime,
+            'threshold': '${data.heroThreshold}',
+          });
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // .ax-hero-l：68px 数字 + "em 10" + 绿色 selo 同行，全部左对齐。
+        // 用 Wrap 而不是 Row：大字号/窄屏时 selo 自动换到下一行，不溢出。
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.end,
+          spacing: 6,
+          runSpacing: 2,
+          children: [
+            Text(
+              score,
               style: const TextStyle(
                 fontFamily: AppFontFamilies.urbanist,
-                fontSize: 20,
+                fontSize: 68,
                 fontWeight: FontWeight.w300,
-                color: AppColors.textHalf,
+                height: 1,
+                color: AppColors.textPrimary,
+                shadows: [Shadow(blurRadius: 24, color: Color(0x4D000000))],
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 11),
+              child: Text(
+                copy.t('heroOutOf'),
+                style: const TextStyle(
+                  fontFamily: AppFontFamilies.urbanist,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w300,
+                  color: AppColors.textHalf,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 6, bottom: 13),
+              child: preliminary
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0x1FE8C07A),
+                        border: Border.all(color: const Color(0x80E8C07A)),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(badge, style: badgeStyle),
+                    )
+                  : Text(badge, style: badgeStyle),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text(
+          headline,
+          style: const TextStyle(
+            fontFamily: AppFontFamilies.urbanist,
+            fontSize: 30,
+            fontWeight: FontWeight.w300,
+            height: 1.2,
+            letterSpacing: -0.3,
+            color: AppColors.textPrimary,
+            shadows: [Shadow(blurRadius: 24, color: Color(0x59000000))],
           ),
-          Padding(
-            padding: const EdgeInsets.only(left: 6, bottom: 13),
-            child: Text(
-              copy.t('heroBadge').toUpperCase(),
-              style: const TextStyle(
-                fontFamily: AppFontFamilies.urbanist,
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                letterSpacing: 1.5,
-                color: Color(0xFF8FD6AB),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          evidence,
+          style: const TextStyle(
+            fontSize: 17,
+            height: 1.55,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        if (preliminary) ...[
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.info_outline,
+                size: 15,
+                color: Color(0xFFE8C07A),
               ),
-            ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  data.heroTotal > 0
+                      ? copy.t('preliminaryNote', {'n': '${data.heroTotal}'})
+                      : copy.t('preliminaryNoteNoData'),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    height: 1.45,
+                    color: Color(0xFFE8C07A),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
-      ),
-      const SizedBox(height: 16),
-      Text(
-        (data.headlineText != null && data.headlineText!.isNotEmpty)
-            ? data.headlineText!
-            : copy.t('heroHeadline', {'time': data.heroTime}),
-        style: const TextStyle(
-          fontFamily: AppFontFamilies.urbanist,
-          fontSize: 30,
-          fontWeight: FontWeight.w300,
-          height: 1.2,
-          letterSpacing: -0.3,
-          color: AppColors.textPrimary,
-          shadows: [Shadow(blurRadius: 24, color: Color(0x59000000))],
-        ),
-      ),
-      const SizedBox(height: 12),
-      Text(
-        (data.evidenceText != null && data.evidenceText!.isNotEmpty)
-            ? data.evidenceText!
-            : copy.t('heroEvidence', {
-                'matching': '${data.heroMatching}',
-                'total': '${data.heroTotal}',
-                'time': data.heroTime,
-                'threshold': '${data.heroThreshold}',
-              }),
-        style: const TextStyle(
-          fontSize: 17,
-          height: 1.55,
-          color: AppColors.textSecondary,
-        ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 // ── 2. Hoje à noite ────────────────────────────────────────────────────────
@@ -855,6 +875,18 @@ class _Tonight extends StatelessWidget {
           );
         },
       ),
+      // 建议时间/提醒按钮照常显示，但明确写出「初步建议」。
+      if (data.isPreliminary) ...[
+        const SizedBox(height: 10),
+        Text(
+          copy.t('preliminaryTonight'),
+          style: const TextStyle(
+            fontSize: 13,
+            height: 1.45,
+            color: Color(0xFFE8C07A),
+          ),
+        ),
+      ],
     ],
   );
 }
@@ -1356,7 +1388,9 @@ class _ExplainSheetState extends State<_ExplainSheet> {
                     (d.explainQuestionText != null &&
                             d.explainQuestionText!.isNotEmpty)
                         ? d.explainQuestionText!
-                        : c.t('explainTitle', {'time': d.heroTime}),
+                        : (d.isPreliminary && d.heroTime.isEmpty
+                              ? c.t('preliminaryQuestion')
+                              : c.t('explainTitle', {'time': d.heroTime})),
                     style: AppTypography.title,
                   ),
                 ],
@@ -1365,12 +1399,14 @@ class _ExplainSheetState extends State<_ExplainSheet> {
               Text(
                 (d.explainAnswerText != null && d.explainAnswerText!.isNotEmpty)
                     ? d.explainAnswerText!
-                    : c.t('explainAnswer', {
-                        'time': d.heroTime,
-                        'matching': '${d.heroMatching}',
-                        'total': '${d.heroTotal}',
-                        'threshold': '${d.heroThreshold}',
-                      }),
+                    : (d.isPreliminary && d.heroTime.isEmpty
+                          ? c.t('preliminaryEvidence')
+                          : c.t('explainAnswer', {
+                              'time': d.heroTime,
+                              'matching': '${d.heroMatching}',
+                              'total': '${d.heroTotal}',
+                              'threshold': '${d.heroThreshold}',
+                            })),
                 style: const TextStyle(
                   fontSize: 15.5,
                   height: 1.55,

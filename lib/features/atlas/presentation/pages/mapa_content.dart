@@ -36,6 +36,7 @@ class MapaContent {
     this.explainAnswerText,
     this.explainFollowups = const <String>[],
     this.reminderSet = false,
+    this.isPreliminary = false,
   });
 
   /// 0-10 的当日主导模式评分（原型「7 em 10」）。
@@ -68,9 +69,12 @@ class MapaContent {
   final List<String> explainFollowups;
   final bool reminderSet;
 
-  /// 只有后端给出达到样本门槛的主导模式时，才展示「N em 10 / CONFIRMADO」
-  /// 和「Hoje à noite」行动区。数据不足时 Hero 换成 forming 说明，
-  /// 但下面已经有的模式/测试列表仍可展示。
+  /// 后端 `focus_pattern.state` 不是 confirmed（或整个对象缺失）时为 true：
+  /// Hero / Hoje à noite 照常显示，但徽章、说明行与卡片都要标 PRELIMINAR。
+  final bool isPreliminary;
+
+  /// 是否有一个能算出真实比值的分数（有样本且有可信作息时刻）。
+  /// 只决定数字位显示分数还是破折号，不再控制 Hero 是否显示。
   bool get hasFocusPattern => heroTime.isNotEmpty && heroTotal > 0;
 
   bool get isEmpty =>
@@ -132,6 +136,7 @@ class MapaContent {
           basisKey: f.basisText,
           icon: f.positive ? 'sol' : 'relo',
           positive: f.positive,
+          preliminary: f.isPreliminary,
         ),
     ];
 
@@ -205,6 +210,8 @@ class MapaContent {
       explainAnswerText: focus?.explainAnswer,
       explainFollowups: focus?.explainFollowups ?? const <String>[],
       reminderSet: focus?.reminderSet ?? false,
+      // 没有主导模式时也是「初步」，不能默认成 CONFIRMADO。
+      isPreliminary: focus == null || focus.isPreliminary,
     );
   }
 
@@ -287,6 +294,7 @@ class MapaForecast {
     required this.basisKey,
     required this.icon,
     this.positive = false,
+    this.preliminary = false,
   });
 
   final String whenKey;
@@ -297,6 +305,7 @@ class MapaForecast {
   final String basisKey;
   final String icon;
   final bool positive;
+  final bool preliminary;
 }
 
 class MapaSignalPoint {
@@ -607,6 +616,47 @@ class MapaCopy {
 const Map<String, Map<String, String>> _strings = {
   'pageTitle': {'pt': 'Mapa', 'en': 'Mapa', 'zh': 'Mapa'},
   'heroBadge': {'pt': 'Confirmado', 'en': 'Confirmed', 'zh': '已确认'},
+  // 样本不足时照常显示 Hero，但所有入口都必须显式写「初步」。
+  'heroBadgePreliminary': {
+    'pt': 'Preliminar',
+    'en': 'Preliminary',
+    'zh': '初步读数',
+  },
+  'preliminaryTag': {'pt': 'PRELIMINAR', 'en': 'PRELIMINARY', 'zh': '初步'},
+  'preliminaryNoScore': {'pt': '—', 'en': '—', 'zh': '—'},
+  'preliminaryHeadline': {
+    'pt': 'Seu Mapa está começando a aparecer.',
+    'en': 'Your Mapa is starting to take shape.',
+    'zh': '你的 Mapa 正在成形。',
+  },
+  'preliminaryEvidence': {
+    'pt':
+        'Ainda há poucos registros para cravar um horário. Continue usando a pulseira e marcando no Diário.',
+    'en':
+        'There are not enough records yet to pin down a time. Keep wearing your band and logging in your Diary.',
+    'zh': '目前记录还不足以确定作息时间。继续佩戴手环并记录日记，读数会逐步稳定。',
+  },
+  'preliminaryNote': {
+    'pt': 'Leitura preliminar com {n} observações — pode mudar com mais dados.',
+    'en':
+        'Preliminary reading based on {n} observations — it may change as more data arrives.',
+    'zh': '基于 {n} 次观察的初步读数，数据增多后可能变化。',
+  },
+  'preliminaryNoteNoData': {
+    'pt': 'Leitura preliminar — ainda sem observações suficientes.',
+    'en': 'Preliminary reading — not enough observations yet.',
+    'zh': '初步读数——目前观察样本还不足。',
+  },
+  'preliminaryTonight': {
+    'pt': 'Sugestão preliminar: o horário pode mudar com mais registros.',
+    'en': 'Preliminary suggestion: the time may change as more records arrive.',
+    'zh': '初步建议：随着记录增多，提醒时间可能调整。',
+  },
+  'preliminaryQuestion': {
+    'pt': 'Por que essa leitura é preliminar?',
+    'en': 'Why is this reading preliminary?',
+    'zh': '为什么这是初步读数？',
+  },
   'heroOutOf': {'pt': 'em 10', 'en': 'out of 10', 'zh': '/ 10'},
   'heroHeadline': {
     'pt': 'Deitando até {time}, você acorda melhor.',

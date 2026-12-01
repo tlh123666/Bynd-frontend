@@ -391,6 +391,10 @@ class MapaFocusPattern {
   final String journalHint;
   final List<String> journalFactors;
 
+  /// `preliminary` = 样本不足 / 关系未确认 / 还没有可信作息时刻。
+  /// 页面必须显示 PRELIMINAR 徽标，不能套用「CONFIRMADO」。
+  bool get isPreliminary => state != 'confirmed';
+
   factory MapaFocusPattern.fromJson(Map<String, dynamic> json) {
     final evidence = readMap(json, 'evidence');
     final action = readMap(json, 'action');
@@ -440,6 +444,7 @@ class MapaForecastItem {
     required this.basisText,
     required this.relationshipId,
     required this.positive,
+    this.state = 'confirmed',
   });
 
   final String id;
@@ -451,6 +456,10 @@ class MapaForecastItem {
   final String basisText;
   final String relationshipId;
   final bool positive;
+
+  /// `preliminary` = 只有少量匹配证据；卡片状态行要显式标注。
+  final String state;
+  bool get isPreliminary => state != 'confirmed';
 
   factory MapaForecastItem.fromJson(Map<String, dynamic> json) {
     final basis = readMap(json, 'basis');
@@ -467,6 +476,8 @@ class MapaForecastItem {
       basisText: text.isNotEmpty ? text : (total > 0 ? '$matching/$total' : ''),
       relationshipId: readString(json, 'relationship_id'),
       positive: readBool(json, 'positive'),
+      // 老后端没有 state 字段，且只输出达到确认门槛的条目。
+      state: readString(json, 'state', fallback: 'confirmed'),
     );
   }
 }
