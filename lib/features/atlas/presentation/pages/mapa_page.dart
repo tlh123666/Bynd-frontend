@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../design_system/design_system.dart';
+import '../../application/atlas_scope.dart';
+import '../../data/atlas_repository.dart';
 import '../../../diary/presentation/diary_page.dart';
 import 'atlas_chat_page.dart';
 import 'mapa_charts.dart';
@@ -16,12 +18,15 @@ import 'mapa_content.dart';
 /// 行动区、Marcar no Diário、Seus padrões、Em teste、O que vem aí、
 /// Só a pulseira vê，外加顶栏与列表折叠交互。
 ///
-/// 数据层与页面解耦：默认 [MapaDemoContent]（Clara 演示场景），
-/// 接后端时传入 `MapaPage(content: MapaContent.fromOverview(...))` 即可。
+/// 数据层与页面解耦：[content] 不为空时直接渲染（widget 测试用），
+/// [useDemoData] 为 true 时用 [MapaDemoContent] 预览原型效果；
+/// 两者都不设时从 `GET /mapa/overview` 加载真实数据，经
+/// `MapaContent.fromOverview` 转换，并处理加载、失败与 forming 空态。
 class MapaPage extends StatefulWidget {
-  const MapaPage({super.key, this.content});
+  const MapaPage({super.key, this.content, this.useDemoData = false});
 
   final MapaContent? content;
+  final bool useDemoData;
 
   @override
   State<MapaPage> createState() => _MapaPageState();
@@ -33,6 +38,10 @@ class _MapaPageState extends State<MapaPage> {
   bool _reminderSet = false;
   final Set<String> _expanded = <String>{};
   final Set<String> _openItems = <String>{};
+  MapaContent? _remote;
+  bool _loading = false;
+  bool _loadFailed = false;
+  AtlasRepository? _repository;
 
   // 原型的 .ax-foto 是 .page 内的 absolute 层，随内容一起向上滚动；
   // .sn-cab 是 sticky 顶栏，滚动后叠加一层深色渐变 + 模糊。
@@ -43,12 +52,58 @@ class _MapaPageState extends State<MapaPage> {
   @override
   void initState() {
     super.initState();
-    unawaited(_loadReminder());
+    final offline = widget.content != null || widget.useDemoData;
+    if (offline) unawaited(_loadReminder());
     _scrollController.addListener(() {
       _scrollOffset.value = _scrollController.hasClients
           ? _scrollController.offset.clamp(0.0, 4000.0)
           : 0.0;
     });
+    if (!offline) {
+      _loading = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_load()));
+    }
+  }
+
+  /// AtlasScope 在 widget 测试里不存在，读不到时降级为「加载失败」而不是抛异常。
+  AtlasRepository? get _repo {
+    if (_repository != null) return _repository;
+    try {
+      _repository = AtlasScope.of(context);
+    } catch (_) {
+      return null;
+    }
+    return _repository;
+  }
+
+  Future<void> _load() async {
+    final repository = _repo;
+    if (repository == null) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadFailed = true;
+        });
+      }
+      return;
+    }
+    try {
+      final overview = await repository.fetchMapaOverview();
+      if (!mounted) return;
+      final content = MapaContent.fromOverview(overview);
+      setState(() {
+        _remote = content;
+        _reminderSet = content.reminderSet;
+        _loading = false;
+        _loadFailed = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
   }
 
   @override
@@ -69,6 +124,24 @@ class _MapaPageState extends State<MapaPage> {
     setState(() => _reminderSet = next);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_reminderKey, next);
+
+    // 真实数据：把开关同步到后端（原型只写 localStorage）。
+    final relationshipId = data.focusRelationshipId;
+    if (relationshipId != null && relationshipId.isNotEmpty) {
+      final repository = _repo;
+      if (repository != null) {
+        try {
+          await repository.setMapaReminder(
+            relationshipId,
+            time: data.reminderTime,
+            enabled: next,
+          );
+        } catch (_) {
+          if (mounted) setState(() => _reminderSet = !next);
+          return;
+        }
+      }
+    }
     if (!mounted || !next) return;
     AppNotice.show(
       context,
@@ -88,7 +161,22 @@ class _MapaPageState extends State<MapaPage> {
   @override
   Widget build(BuildContext context) {
     final copy = MapaCopy.of(context);
-    final data = widget.content ?? MapaDemoContent.instance;
+    if (_loading) {
+      return _MapaStatusPage(copy: copy, loading: true, onRetry: _load);
+    }
+    if (_loadFailed) {
+      return _MapaStatusPage(copy: copy, loading: false, onRetry: _load);
+    }
+    final data =
+        _remote ??
+        widget.content ??
+        (widget.useDemoData ? MapaDemoContent.instance : null);
+    if (data == null) {
+      return _MapaStatusPage(copy: copy, loading: true, onRetry: _load);
+    }
+    if (data.isEmpty) {
+      return _MapaEmptyPage(copy: copy, onRefresh: _load);
+    }
     final media = MediaQuery.of(context);
     final topInset = media.padding.top;
     final screenHeight = media.size.height;
@@ -141,10 +229,14 @@ class _MapaPageState extends State<MapaPage> {
           RefreshIndicator(
             color: AppColors.action,
             backgroundColor: AppColors.surface,
-            onRefresh: () async {
-              await Future<void>.delayed(const Duration(milliseconds: 320));
-              if (mounted) setState(() {});
-            },
+            onRefresh: _repo != null
+                ? _load
+                : () async {
+                    await Future<void>.delayed(
+                      const Duration(milliseconds: 320),
+                    );
+                    if (mounted) setState(() {});
+                  },
             child: SingleChildScrollView(
               controller: _scrollController,
               physics: const AlwaysScrollableScrollPhysics(),
@@ -169,7 +261,7 @@ class _MapaPageState extends State<MapaPage> {
                     onExplain: () => _showExplain(context, copy, data),
                   ),
                   const SizedBox(height: 18),
-                  _DiaryEntry(copy: copy),
+                  _DiaryEntry(copy: copy, subtitle: data.diarySubText),
                   _ListSection(
                     sectionKey: 'pad',
                     title: copy.t('patterns'),
@@ -289,6 +381,125 @@ class _MapaPageState extends State<MapaPage> {
       builder: (_) => _ExplainSheet(copy: copy, data: data),
     );
   }
+}
+
+// ── 加载 / 失败 / forming 空态 ─────────────────────────────────────────────
+
+class _MapaStatusPage extends StatelessWidget {
+  const _MapaStatusPage({
+    required this.copy,
+    required this.loading,
+    required this.onRetry,
+  });
+
+  final MapaCopy copy;
+  final bool loading;
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFF121418),
+    appBar: AppBar(
+      backgroundColor: const Color(0xFF222C38),
+      foregroundColor: AppColors.textPrimary,
+      elevation: 0,
+      centerTitle: true,
+      title: Text(
+        copy.t('pageTitle'),
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500),
+      ),
+    ),
+    body: Center(
+      child: loading
+          ? const CircularProgressIndicator()
+          : Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    copy.t('mapaError'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  AppButton(
+                    label: copy.t('mapaRetry'),
+                    onPressed: () => onRetry(),
+                  ),
+                ],
+              ),
+            ),
+    ),
+  );
+}
+
+/// forming / 样本不足：按「不做假数据」的契约显示真实空态，不填 Clara 数字。
+class _MapaEmptyPage extends StatelessWidget {
+  const _MapaEmptyPage({required this.copy, required this.onRefresh});
+
+  final MapaCopy copy;
+  final Future<void> Function() onRefresh;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFF121418),
+    appBar: AppBar(
+      backgroundColor: const Color(0xFF222C38),
+      foregroundColor: AppColors.textPrimary,
+      elevation: 0,
+      centerTitle: true,
+      title: Text(
+        copy.t('pageTitle'),
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500),
+      ),
+    ),
+    body: RefreshIndicator(
+      color: AppColors.action,
+      onRefresh: onRefresh,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.68,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const AppSvgIcon(AppSvgAssets.atlas, size: 40),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    copy.t('mapaEmptyTitle'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontFamily: AppFontFamilies.urbanist,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w300,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    copy.t('mapaEmptyBody'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      height: 1.5,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 // ── 顶栏与山图（滚动联动） ──────────────────────────────────────────────────
@@ -480,7 +691,9 @@ class _Hero extends StatelessWidget {
       ),
       const SizedBox(height: 16),
       Text(
-        copy.t('heroHeadline', {'time': data.heroTime}),
+        (data.headlineText != null && data.headlineText!.isNotEmpty)
+            ? data.headlineText!
+            : copy.t('heroHeadline', {'time': data.heroTime}),
         style: const TextStyle(
           fontFamily: AppFontFamilies.urbanist,
           fontSize: 30,
@@ -493,12 +706,14 @@ class _Hero extends StatelessWidget {
       ),
       const SizedBox(height: 12),
       Text(
-        copy.t('heroEvidence', {
-          'matching': '${data.heroMatching}',
-          'total': '${data.heroTotal}',
-          'time': data.heroTime,
-          'threshold': '${data.heroThreshold}',
-        }),
+        (data.evidenceText != null && data.evidenceText!.isNotEmpty)
+            ? data.evidenceText!
+            : copy.t('heroEvidence', {
+                'matching': '${data.heroMatching}',
+                'total': '${data.heroTotal}',
+                'time': data.heroTime,
+                'threshold': '${data.heroThreshold}',
+              }),
         style: const TextStyle(
           fontSize: 17,
           height: 1.55,
@@ -534,24 +749,32 @@ class _Tonight extends StatelessWidget {
       const SizedBox(height: AppSpacing.sm),
       LayoutBuilder(
         builder: (context, constraints) {
-          final maxPill = (constraints.maxWidth - 10) / 2;
+          // 原型 .ax-bt-b：左 .ax-acao-ini（白色实心的「Lembrar」），
+          // 右 .ax-acao-reg（玻璃次按钮「Por que」），gap 8、b 字号 15。
+          final maxPill = (constraints.maxWidth - 8) / 2;
           return Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               _ActionPill(
-                label: copy.t('why', {'time': data.heroTime}),
-                primary: false,
-                maxWidth: maxPill,
-                onPressed: onExplain,
-              ),
-              const SizedBox(width: 10),
-              _ActionPill(
-                label: copy.t(reminderSet ? 'reminderSet' : 'remind', {
-                  'time': data.reminderTime,
-                }),
+                label: data.reminderTime.isEmpty
+                    ? copy.t(
+                        reminderSet ? 'reminderSetGeneric' : 'remindGeneric',
+                      )
+                    : copy.t(reminderSet ? 'reminderSet' : 'remind', {
+                        'time': data.reminderTime,
+                      }),
                 primary: true,
                 maxWidth: maxPill,
                 onPressed: onReminder,
+              ),
+              const SizedBox(width: 8),
+              _ActionPill(
+                label: data.heroTime.isEmpty
+                    ? copy.t('whyGeneric')
+                    : copy.t('why', {'time': data.heroTime}),
+                primary: false,
+                maxWidth: maxPill,
+                onPressed: onExplain,
               ),
             ],
           );
@@ -599,7 +822,7 @@ class _ActionPill extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 15,
               fontWeight: primary ? FontWeight.w500 : FontWeight.w400,
               color: primary ? const Color(0xFF121418) : AppColors.textPrimary,
             ),
@@ -613,9 +836,10 @@ class _ActionPill extends StatelessWidget {
 // ── 3. Marcar no Diário ────────────────────────────────────────────────────
 
 class _DiaryEntry extends StatelessWidget {
-  const _DiaryEntry({required this.copy});
+  const _DiaryEntry({required this.copy, this.subtitle});
 
   final MapaCopy copy;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -654,7 +878,9 @@ class _DiaryEntry extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      copy.t('diarySub'),
+                      (subtitle != null && subtitle!.isNotEmpty)
+                          ? subtitle!
+                          : copy.t('diarySub'),
                       style: const TextStyle(
                         fontSize: 13,
                         color: Color(0x99F4F5F7),
@@ -1020,6 +1246,9 @@ class _ExplainSheetState extends State<_ExplainSheet> {
   Widget build(BuildContext context) {
     final c = widget.copy;
     final d = widget.data;
+    final remoteFollowups = d.explainFollowups.isNotEmpty
+        ? d.explainFollowups
+        : <String>[c.t('explainFollowup1'), c.t('explainFollowup2')];
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -1049,19 +1278,24 @@ class _ExplainSheetState extends State<_ExplainSheet> {
                   const AppSvgIcon(AppSvgAssets.atlas, size: 20),
                   const SizedBox(width: AppSpacing.xs),
                   Text(
-                    c.t('explainTitle', {'time': d.heroTime}),
+                    (d.explainQuestionText != null &&
+                            d.explainQuestionText!.isNotEmpty)
+                        ? d.explainQuestionText!
+                        : c.t('explainTitle', {'time': d.heroTime}),
                     style: AppTypography.title,
                   ),
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
-                c.t('explainAnswer', {
-                  'time': d.heroTime,
-                  'matching': '${d.heroMatching}',
-                  'total': '${d.heroTotal}',
-                  'threshold': '${d.heroThreshold}',
-                }),
+                (d.explainAnswerText != null && d.explainAnswerText!.isNotEmpty)
+                    ? d.explainAnswerText!
+                    : c.t('explainAnswer', {
+                        'time': d.heroTime,
+                        'matching': '${d.heroMatching}',
+                        'total': '${d.heroTotal}',
+                        'threshold': '${d.heroThreshold}',
+                      }),
                 style: const TextStyle(
                   fontSize: 15.5,
                   height: 1.55,
@@ -1069,10 +1303,12 @@ class _ExplainSheetState extends State<_ExplainSheet> {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              for (var i = 0; i < 2; i++) ...[
+              for (var i = 0; i < remoteFollowups.length; i++) ...[
                 _Followup(
-                  label: c.t(i == 0 ? 'explainFollowup1' : 'explainFollowup2'),
-                  answer: i == 0 ? c.t('explainFollowup1Answer') : '',
+                  label: remoteFollowups[i],
+                  answer: d.explainFollowups.isEmpty && i == 0
+                      ? c.t('explainFollowup1Answer')
+                      : '',
                   open: _openQuestion == i,
                   onTap: () => setState(
                     () => _openQuestion = _openQuestion == i ? -1 : i,
@@ -1181,15 +1417,51 @@ abstract final class _MapaIcons {
 }
 
 /// 健康面板（Saúde tab）的 Mapa 入口摘要卡。
-class MapaEntryCard extends StatelessWidget {
-  const MapaEntryCard({super.key, this.content});
+///
+/// 默认从 `GET /mapa/overview` 取真实数据；传入 [content] 或置
+/// [useDemoData] 时不发请求（widget 测试与原型预览用）。
+class MapaEntryCard extends StatefulWidget {
+  const MapaEntryCard({super.key, this.content, this.useDemoData = false});
 
   final MapaContent? content;
+  final bool useDemoData;
+
+  @override
+  State<MapaEntryCard> createState() => _MapaEntryCardState();
+}
+
+class _MapaEntryCardState extends State<MapaEntryCard> {
+  MapaContent? _remote;
+  bool _requested = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_requested || widget.content != null || widget.useDemoData) return;
+    AtlasRepository? repository;
+    try {
+      repository = AtlasScope.of(context);
+    } catch (_) {
+      return;
+    }
+    _requested = true;
+    repository
+        .fetchMapaOverview()
+        .then((overview) {
+          if (mounted) {
+            setState(() => _remote = MapaContent.fromOverview(overview));
+          }
+        })
+        .catchError((Object _) {});
+  }
 
   @override
   Widget build(BuildContext context) {
     final copy = MapaCopy.of(context);
-    final data = content ?? MapaDemoContent.instance;
+    final data =
+        widget.content ??
+        (widget.useDemoData ? MapaDemoContent.instance : _remote);
+    if (data == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
@@ -1203,7 +1475,7 @@ class MapaEntryCard extends StatelessWidget {
         child: InkWell(
           borderRadius: AppRadii.cardBorder,
           onTap: () => Navigator.of(context).push<void>(
-            MaterialPageRoute<void>(builder: (_) => MapaPage(content: content)),
+            MaterialPageRoute<void>(builder: (_) => MapaPage(content: data)),
           ),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),

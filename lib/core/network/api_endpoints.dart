@@ -14,6 +14,8 @@ class ApiEndpoints {
   static const mapaExperiments = '/api/v1/mapa/experiments';
   static String mapaRelationship(String id) =>
       '$mapaRelationships/${Uri.encodeComponent(id)}';
+  static String mapaReminder(String relationshipId) =>
+      '${mapaRelationship(relationshipId)}/reminder';
   static String mapaDiscovery(String id) =>
       '$mapaDiscoveries/${Uri.encodeComponent(id)}';
   static String mapaExperiment(String id) =>
@@ -288,6 +290,7 @@ class ApiEndpoints {
 
   // 权益、来源状态与记忆管理。这些接口都不计主动互动。
   static const String assistantCapabilities = '/api/v1/me/ai/capabilities';
+
   /// ATLAS 可展示洞察列表（internal/module/aiinsight/route/routes.go）。
   /// 后端已在服务端过滤候选态与过期条目并隐藏读取窗口参数，客户端不要再传
   /// windowDays —— 传了也会被忽略。

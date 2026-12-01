@@ -78,10 +78,30 @@ class AtlasRepository {
     return AiCapabilities.fromJson(data);
   }
 
-  /// 读取 Mapa 总览：当前状态、前 7 条可展示关系、最新发现与成熟度。
+  /// 读取 Mapa 总览：当前状态、前 7 条可展示关系、最新发现与成熟度，
+  /// 以及设计原型所需的 focus_pattern / forecasts / early_signal。
   Future<MapaOverview> fetchMapaOverview() async {
     final data = await _get(ApiEndpoints.mapaOverview);
     return MapaOverview.fromJson(data);
+  }
+
+  /// 「Hoje à noite」的提醒开关。原型写 localStorage，这里按用户落库。
+  /// 前端用 `22h30` 展示，后端契约收 `22:30`。
+  Future<bool> setMapaReminder(
+    String relationshipId, {
+    required String time,
+    required bool enabled,
+  }) async {
+    final match = RegExp(r'^(\d{2})h(\d{2})$').firstMatch(time);
+    final normalized = match == null
+        ? time
+        : '${match.group(1)}:${match.group(2)}';
+    final data = await _client.request(
+      'POST',
+      ApiEndpoints.mapaReminder(relationshipId),
+      body: <String, dynamic>{'time': normalized, 'enabled': enabled},
+    );
+    return data['reminder_set'] == true;
   }
 
   /// 读取关系列表（分页）。[state] 过滤 insufficient / exploring / emerging /
