@@ -3,14 +3,21 @@ import 'package:flutter/material.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../application/atlas_scope.dart';
+import '../../data/atlas_repository.dart';
 import '../../data/models/insight.dart';
 
 /// 洞察列表页：来自规则引擎的当前洞察（后端已按权益/授权/新鲜度过滤）。
 ///
 /// 卡片默认只露标题与摘要；因素、建议与就医提示收在展开区——洞察卡是
 /// 「短表面」（Voice Guidelines §3.2），默认信息密度要克制。
+///
+/// [repository] 可显式注入：`AtlasScope` 挂在认证壳的 home route 内，
+/// `Navigator.push` 出来的新 route 不是它的后代，取不到 InheritedWidget。
+/// 从 Atlas 浮层跳转时把仓储传进来，避免「有接口但页面打不开」。
 class InsightsPage extends StatefulWidget {
-  const InsightsPage({super.key});
+  const InsightsPage({this.repository, super.key});
+
+  final AtlasRepository? repository;
 
   @override
   State<InsightsPage> createState() => _InsightsPageState();
@@ -20,18 +27,21 @@ class _InsightsPageState extends State<InsightsPage> {
   late Future<InsightList> _future;
   bool _loaded = false;
 
+  AtlasRepository get _repository =>
+      widget.repository ?? AtlasScope.of(context);
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     // 取 InheritedWidget 只能在这里，不能在 initState：那时祖先还没挂稳。
     if (!_loaded) {
-      _future = AtlasScope.of(context).fetchInsights(limit: 20);
+      _future = _repository.fetchInsights(limit: 20);
       _loaded = true;
     }
   }
 
   Future<void> _reload() async {
-    setState(() => _future = AtlasScope.of(context).fetchInsights(limit: 20));
+    setState(() => _future = _repository.fetchInsights(limit: 20));
   }
 
   @override

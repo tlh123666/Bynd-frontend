@@ -15,6 +15,7 @@ import '../../application/atlas_scope.dart';
 import '../../data/models/conversation.dart';
 import 'atlas_conversations_sheet.dart';
 import 'atlas_memory_page.dart';
+import 'insights_page.dart';
 import 'system_gesture_zone.dart';
 
 /// ATLAS 对话浮层 —— 按 BYND UI 源码复刻（src/screens/Assistente.jsx +
@@ -23,7 +24,7 @@ import 'system_gesture_zone.dart';
 /// * 底部 Tab 的 Atlas 不切页，而是从底部滑出一张浮层卡片
 ///   （`.page.chat.folha`）：顶部与安全区之间留 34px 间距、圆角 28、
 ///   底后景被 `.atlas-embaca` 毛玻璃遮罩盖住（含首页 tabbar）；
-/// * 头部：X 关闭（左）/ Atlas（中）/ Memória 脑图标（右），可下滑关闭；
+/// * 头部：X 关闭（左）/ Atlas（中）/ Insights + Memória 脑图标（右），可下滑关闭；
 /// * 背景 `.page.chat`：linear-gradient(#222C38 → #1A2029 → #121418)；
 /// * AI 回复无卡片（正文 #F4F5F7 92%、15.5 行高 1.6），流式末尾蓝点光标；
 /// * 用户气泡 `.bubble-me`：#2B2E33、圆角 16/16/5/16；
@@ -549,6 +550,27 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
                         letterSpacing: -0.01,
                       ),
                     ),
+                  ),
+                ),
+                // Insights：11-30 已书面告诉客户「Atlas tab > Insights」。
+                // 显式把仓储传进去——push 出来的 route 不是 AtlasScope 的后代，
+                // 页面里直接 AtlasScope.of(context) 会抛 FlutterError。
+                IconButton(
+                  key: const ValueKey('atlas-insights-button'),
+                  tooltip: strings.insightsTitle,
+                  onPressed: () {
+                    final repository = AtlasScope.of(context);
+                    Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            InsightsPage(repository: repository),
+                      ),
+                    );
+                  },
+                  icon: const Icon(
+                    Icons.insights_outlined,
+                    size: 22,
+                    color: Color(0xD9F4F5F7),
                   ),
                 ),
                 // .at-mem：Memória 子层开关（与源码一致：setTela(['mem'])，
