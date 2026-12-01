@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -11,7 +12,9 @@ import '../domain/community_models.dart';
 import 'community_avatar.dart';
 import 'community_new_page.dart';
 import 'community_style.dart';
+import 'community_summary_copy.dart';
 import 'group_chat_page.dart';
+import 'group_summary_sheet.dart';
 
 /// 社区主页 —— 对齐客户 11-22 设计源码 `src/screens/comunidade/Comunidade.jsx`
 /// （Luiz 11-20/21 的「modelo Whoop Teams com a cara da BYND」清单式改版，
@@ -20,13 +23,14 @@ import 'group_chat_page.dart';
 /// 头图是**全出血背景层**（.cmb > .cmb-foto：absolute top 0，高约 90% 屏高，
 /// cover 50% 30%，65% 处 mask 渐隐；再叠暗化渐变 .25/.05@25%/.55@62%/.85），
 /// 头部与内容行浮在照片上，随内容一起滚动。之后是邀请玻璃条（仅一条 +
-/// 计数徽章）→「Seus times」行（名 + 人数 + 我的名次）→「Seus desafios」行
+/// 计数徽章）→「Seus times」行（名 + 人数 + 集体进度）→「Seus desafios」行
 /// （dia X de Y + 今日 selo 三色）→ 底部「玻璃 + 白」双按钮；邀请/菜单/
 /// 完成列表走底部弹层。
 ///
 /// 版式与颜色逐项对齐 `styles/comunidade.css` 的 `.cmm` 块与 `.cmb-ln`；字体
-/// Urbanist 已在全局。数据逻辑沿用原实现（群 / 邀请 / 精选挑战 / 排名）；
-/// 旧「封面轮播 + Para hoje + 打卡墙」按新设计移除，打卡动作收进挑战行弹层。
+/// Urbanist 已在全局。**按客户 11-24 的零游戏化口径，这里不放名次、排行榜
+/// 或记分板**：小组的第二个数字只取 `/groups/:id/goals` 的集体进度，
+/// 小组摘要与逐指标授权从右上角菜单进入。
 class CommunityPage extends StatefulWidget {
   const CommunityPage({this.repository, super.key});
 
@@ -47,7 +51,9 @@ class _CommunityPageState extends State<CommunityPage> {
   List<CommunityGroup> _groups = const [];
   List<CommunityInvitation> _invitations = const [];
   List<CuratedChallenge> _mine = const [];
-  final Map<String, CommunityRankingEntry?> _myRank = {};
+  // 每个已加入小组的第一个进行中目标，只用于展示**集体**进度。
+  // 绝不再取 goalRanking /「我的名次」——客户书面要求零游戏化。
+  final Map<String, CommunityGoal?> _teamGoals = {};
 
   @override
   void initState() {
@@ -89,21 +95,25 @@ class _CommunityPageState extends State<CommunityPage> {
           mine.add(challenge);
         }
       }
-      // 群列表会连同「可发现的公开群」一起返回；排名挂在第一个已加入的群上。
+      // 群列表会连同「可发现的公开群」一起返回；取每个已加入群的集体目标，
+      // 只缓存 `teamProgressPercent`，不请求任何排名接口。
       final joinedGroups = groups
           .where((g) => g.membershipState == 'joined')
           .toList(growable: false);
+      final teamGoals = <String, CommunityGoal?>{};
       for (final group in joinedGroups) {
         try {
           final goals = await _repo.groupGoals(group.id);
-          for (final goal in goals) {
-            final ranking = await _repo.goalRanking(group.id, goal.id);
-            _myRank[group.id] ??= ranking.where((r) => r.isMe).firstOrNull;
-          }
-        } catch (_) {}
+          teamGoals[group.id] = goals.isEmpty ? null : goals.first;
+        } catch (_) {
+          teamGoals[group.id] = null;
+        }
       }
       if (!mounted) return;
       setState(() {
+        _teamGoals
+          ..clear()
+          ..addAll(teamGoals);
         _groups = groups;
         _invitations = invitations;
         _mine = mine;
@@ -176,6 +186,77 @@ class _CommunityPageState extends State<CommunityPage> {
   void _openNew() {
     Navigator.of(context).push<void>(
       MaterialPageRoute(builder: (_) => CommunityNewPage(repository: _repo)),
+    );
+  }
+
+  /// 小组摘要入口：只有一个已加入的群时直接打开，多个时先选群。
+  void _openGroupSummary() {
+    final joined = _groups
+        .where((g) => g.membershipState == 'joined')
+        .toList(growable: false);
+    if (joined.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(CommunitySummaryCopy.of(context).t('noGroups'))),
+      );
+      return;
+    }
+    if (joined.length == 1) {
+      _showSummary(joined.first);
+      return;
+    }
+    final copy = CommunitySummaryCopy.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: CommunityStyle.sheet,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
+              child: Text(
+                copy.t('chooseGroup'),
+                style: const TextStyle(
+                  color: CommunityStyle.textBright,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w500,
+                  fontFamily: 'Urbanist',
+                ),
+              ),
+            ),
+            for (final group in joined)
+              ListTile(
+                leading: CommunityAvatar(
+                  name: group.name,
+                  avatarUrl: group.avatarUrl,
+                  size: 32,
+                ),
+                title: Text(
+                  group.name,
+                  style: const TextStyle(color: CommunityStyle.textBright),
+                ),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _showSummary(group);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showSummary(CommunityGroup group) {
+    unawaited(
+      GroupSummarySheet.show(
+        context,
+        groupId: group.id,
+        groupName: group.name,
+        repository: _repo,
+      ),
     );
   }
 
@@ -488,13 +569,19 @@ class _CommunityPageState extends State<CommunityPage> {
   }
 
   // .cmb-ln：一行（72 高，底部细线到右缘）：ft 32 + 名/副行 + 徽章 + chevron。
+  // 副行只写人数与集体进度，不写「Xº de N」名次。
   Widget _teamRow(AppLocalizations strings, CommunityGroup group) {
-    final rank = _myRank[group.id];
-    final showRank = rank != null && rank.rank > 0 && group.memberCount > 1;
+    final copy = CommunitySummaryCopy.of(context);
+    final goal = _teamGoals[group.id];
     final members = strings.communityMemberCount(group.memberCount);
-    final subtitle = showRank
-        ? '$members · ${rank.rank}º ${strings.communityRankOf(group.memberCount)}'
-        : members;
+    final collective = goal == null
+        ? null
+        : copy.t('teamProgressShort', {
+            'percent': goal.teamProgressPercent
+                .clamp(0.0, 100.0)
+                .toStringAsFixed(0),
+          });
+    final subtitle = collective == null ? members : '$members · $collective';
     return _cmbRow(
       onTap: () => _openChat(group),
       leading: CommunityAvatar(
@@ -739,6 +826,15 @@ class _CommunityPageState extends State<CommunityPage> {
               onTap: () {
                 Navigator.of(sheetContext).pop();
                 _openNew();
+              },
+            ),
+            _sheetItem(
+              sheetContext,
+              icon: Icons.insights_outlined,
+              label: CommunitySummaryCopy.of(context).t('openSummary'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _openGroupSummary();
               },
             ),
             _sheetItem(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/network/api_client.dart';
@@ -7,10 +9,15 @@ import '../data/remote_community_repository.dart';
 import '../domain/community_models.dart';
 import 'community_style.dart';
 import 'community_avatar.dart';
+import 'community_summary_copy.dart';
+import 'group_summary_sheet.dart';
+import 'team_metric_consent_sheet.dart';
 
-/// 群设置 —— 逐屏复刻原型 GrupoChat.jsx 里的 `Ajustes` 面板：
-/// 成员头像区、+Convidar、挑战排名（Placar）、成员列表、通知开关、退群。
+/// 群设置 —— 对齐原型 GrupoChat.jsx 里的 `Ajustes` 面板：
+/// 成员头像区、+Convidar、集体进度、成员列表、通知开关、退群。
 ///
+/// **按客户 11-24 零游戏化口径移除了「Placar」记分板**：这里不展示逐人
+/// 数值、名次或平均值排名。小组摘要与逐指标授权另有两个入口。
 /// 「Copiar código」依赖后端缺口 G-6（群还没有 code 概念），先不渲染。
 class GroupDetailPage extends StatefulWidget {
   const GroupDetailPage({
@@ -38,7 +45,6 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
   bool _leaving = false;
   List<CommunityMember> _members = const [];
   List<CommunityGoal> _goals = const [];
-  Map<String, List<CommunityRankingEntry>> _rankings = const {};
 
   @override
   void initState() {
@@ -54,17 +60,10 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
     try {
       final members = await _repo.groupMembers(widget.groupId);
       final goals = await _repo.groupGoals(widget.groupId);
-      final rankings = <String, List<CommunityRankingEntry>>{};
-      for (final goal in goals) {
-        try {
-          rankings[goal.id] = await _repo.goalRanking(widget.groupId, goal.id);
-        } catch (_) {}
-      }
       if (!mounted) return;
       setState(() {
         _members = members;
         _goals = goals;
-        _rankings = rankings;
         _loading = false;
       });
     } catch (error) {
@@ -158,6 +157,21 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
     setState(() => _leaving = true);
   }
 
+  void _openSummary() {
+    unawaited(
+      GroupSummarySheet.show(
+        context,
+        groupId: widget.groupId,
+        groupName: widget.groupName,
+        repository: _repo,
+      ),
+    );
+  }
+
+  void _openConsent() {
+    unawaited(TeamMetricConsentSheet.show(context, groupId: widget.groupId));
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = context.l10n;
@@ -245,15 +259,45 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
                       ],
                     ),
                     const SizedBox(height: 20),
-                    if (_goals.isNotEmpty) ...[
-                      _SectionKicker(strings.communityPlacarTitle),
-                      for (final goal in _goals)
-                        _PlacarCard(
-                          goal: goal,
-                          rankings: _rankings[goal.id] ?? const [],
+                    _SectionKicker(
+                      CommunitySummaryCopy.of(context).t('collectiveTitle'),
+                    ),
+                    const SizedBox(height: 6),
+                    if (_goals.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          CommunitySummaryCopy.of(
+                            context,
+                          ).t('collectiveEmpty'),
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.textMuted,
+                          ),
                         ),
-                      const SizedBox(height: 20),
-                    ],
+                      )
+                    else
+                      for (final goal in _goals)
+                        _CollectiveRow(goal: goal),
+                    const SizedBox(height: 16),
+                    _RowCard(
+                      children: [
+                        _DetailAction(
+                          icon: Icons.insights_outlined,
+                          label: CommunitySummaryCopy.of(
+                            context,
+                          ).t('openSummary'),
+                          onTap: _openSummary,
+                        ),
+                        _DetailAction(
+                          icon: Icons.visibility_outlined,
+                          label: CommunitySummaryCopy.of(
+                            context,
+                          ).t('consentTitle'),
+                          onTap: _openConsent,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
                     _SectionKicker(strings.communityMembersTitle(_members.length)),
                     const SizedBox(height: 6),
                     _RowCard(
@@ -455,62 +499,101 @@ class _ToggleRow extends StatelessWidget {
   }
 }
 
-class _PlacarCard extends StatelessWidget {
-  const _PlacarCard({required this.goal, required this.rankings});
+/// 只展示后端算好的集体进度条与参与人数；不渲染任何逐人数值或名次。
+class _CollectiveRow extends StatelessWidget {
+  const _CollectiveRow({required this.goal});
 
   final CommunityGoal goal;
-  final List<CommunityRankingEntry> rankings;
 
   @override
   Widget build(BuildContext context) {
+    final copy = CommunitySummaryCopy.of(context);
+    final percent = goal.teamProgressPercent.clamp(0.0, 100.0);
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Container(
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(CommunityStyle.cardRadius),
         ),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final entry in rankings)
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 18,
-                      child: Text(
-                        '${entry.rank}',
-                        style: AppTypography.listItem.copyWith(
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ),
-                    CommunityAvatar(name: entry.displayName, size: 30),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        entry.displayName,
-                        style: AppTypography.listItem.copyWith(
-                          color: entry.isMe
-                              ? CommunityStyle.accentText
-                              : AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      entry.currentValue.toStringAsFixed(1),
-                      style: AppTypography.listItem.copyWith(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
+            Text(
+              goal.title,
+              style: AppTypography.listItem.copyWith(
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              copy.t('participants', {'count': '${goal.participatingCount}'}),
+              style: AppTypography.caption.copyWith(
+                color: AppColors.textMuted,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: percent / 100,
+                minHeight: 6,
+                backgroundColor: CommunityStyle.chip,
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  CommunityStyle.green,
                 ),
               ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              copy.t('percentDone', {'percent': percent.toStringAsFixed(0)}),
+              style: AppTypography.caption.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
           ],
         ),
       ),
     );
   }
+}
+
+class _DetailAction extends StatelessWidget {
+  const _DetailAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      child: Row(
+        children: [
+          Icon(icon, size: 19, color: AppColors.textMuted),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              label,
+              style: AppTypography.listItem.copyWith(
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+          const Icon(
+            Icons.chevron_right_rounded,
+            size: 18,
+            color: AppColors.textMuted,
+          ),
+        ],
+      ),
+    ),
+  );
 }

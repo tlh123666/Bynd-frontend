@@ -10,17 +10,24 @@ import '../../../design_system/design_system.dart';
 import '../../../l10n/app_localizations_context.dart';
 import '../data/checkin_card.dart';
 import '../data/checkin_metrics_source.dart';
+import '../data/group_metric_consent.dart';
 import '../data/remote_community_repository.dart';
 import '../domain/community_models.dart';
 import 'checkin_sheet.dart';
 import 'community_avatar.dart';
 import 'community_checkin_copy.dart';
 import 'community_style.dart';
+import 'community_summary_copy.dart';
+import 'group_summary_sheet.dart';
+import 'team_metric_consent_sheet.dart';
 
 /// 群聊页面，视觉逐屏对齐对方的 `GrupoChat.jsx`：固定群资料头、
 /// 目标玻璃条、日期分组气泡和双层玻璃输入框。
 /// 后端只提供文本消息；健康卡片用可读文本编码进 `content`，
 /// 由本页解析渲染，不伪造图片、音频消息。
+///
+/// **零游戏化**：`Ver ranking` / 记分板 / 名次已按客户书面口径移除，
+/// 目标条与群资料面板改为「Resumo do time」+「O que o time vê」。
 class GroupChatPage extends StatefulWidget {
   const GroupChatPage({
     required this.groupId,
@@ -28,6 +35,7 @@ class GroupChatPage extends StatefulWidget {
     this.groupAvatarUrl,
     this.repository,
     this.metricsSource,
+    this.consentStore,
     super.key,
   });
 
@@ -38,6 +46,9 @@ class GroupChatPage extends StatefulWidget {
 
   /// 可注入以便测试；默认读取真实每日健康汇总。
   final CheckinMetricsSource? metricsSource;
+
+  /// 可注入以便测试；默认把逐指标偏好保存在本机。
+  final GroupMetricConsentStore? consentStore;
 
   @override
   State<GroupChatPage> createState() => _GroupChatPageState();
@@ -212,9 +223,13 @@ class _GroupChatPageState extends State<GroupChatPage> {
           Navigator.of(sheetContext).pop();
           _inviteMember();
         },
-        onViewRanking: () {
+        onViewSummary: () {
           Navigator.of(sheetContext).pop();
-          _openRanking();
+          _openGroupSummary();
+        },
+        onOpenConsent: () {
+          Navigator.of(sheetContext).pop();
+          _openConsent();
         },
       ),
     );
@@ -278,26 +293,21 @@ class _GroupChatPageState extends State<GroupChatPage> {
     }
   }
 
-  Future<void> _openRanking() async {
-    if (_goals.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Este grupo ainda não tem ranking.')),
-      );
-      return;
-    }
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: const Color(0x59080A0E), // app.css --folha-veu
-      builder: (sheetContext) => _GroupRankingSheet(
-        groupId: widget.groupId,
-        groupName: widget.groupName,
-        goals: _goals,
-        repository: _repo,
-      ),
+  Future<void> _openGroupSummary() async {
+    await GroupSummarySheet.show(
+      context,
+      groupId: widget.groupId,
+      groupName: widget.groupName,
+      repository: _repo,
+      consentStore: widget.consentStore,
     );
   }
+
+  Future<void> _openConsent() => TeamMetricConsentSheet.show(
+    context,
+    groupId: widget.groupId,
+    store: widget.consentStore,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -441,11 +451,11 @@ class _GroupChatPageState extends State<GroupChatPage> {
     final progress = goal.teamProgressPercent.clamp(0.0, 100.0);
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 2, 14, 10),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: _openRanking,
-          borderRadius: BorderRadius.circular(16),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: _openGroupSummary,
+            borderRadius: BorderRadius.circular(16),
           // `.cmm-fixo` = var(--vidro) rgba(20,24,30,.34) 的玻璃卡片。
           // 模糊已由外层那块统一玻璃提供，这里不再嵌套 BackdropFilter：
           // 否则会重复模糊，卡片和顶部玻璃会显得是两种材质。
@@ -1047,7 +1057,8 @@ class _GroupDetailsSheet extends StatelessWidget {
     required this.uploadingAvatar,
     required this.onChangeAvatar,
     required this.onInvite,
-    required this.onViewRanking,
+    required this.onViewSummary,
+    required this.onOpenConsent,
   });
 
   final String groupId;
@@ -1061,7 +1072,8 @@ class _GroupDetailsSheet extends StatelessWidget {
   final bool uploadingAvatar;
   final VoidCallback onChangeAvatar;
   final VoidCallback onInvite;
-  final VoidCallback onViewRanking;
+  final VoidCallback onViewSummary;
+  final VoidCallback onOpenConsent;
 
   @override
   Widget build(BuildContext context) {
@@ -1175,7 +1187,7 @@ class _GroupDetailsSheet extends StatelessWidget {
                 label: goals.first.title,
                 subtitle:
                     '${goals.first.participatingCount} participantes · ${goals.first.teamProgressPercent.toStringAsFixed(0)}% concluído',
-                onTap: onViewRanking,
+                onTap: onViewSummary,
               )
             else
               const _EmptyDetailRow(
@@ -1193,9 +1205,14 @@ class _GroupDetailsSheet extends StatelessWidget {
             ...members.map((member) => _MemberDetailRow(member: member)),
             const SizedBox(height: 14),
             _SheetAction(
-              icon: Icons.leaderboard_rounded,
-              label: 'Ver ranking',
-              onTap: onViewRanking,
+              icon: Icons.insights_outlined,
+              label: CommunitySummaryCopy.of(context).t('openSummary'),
+              onTap: onViewSummary,
+            ),
+            _SheetAction(
+              icon: Icons.visibility_outlined,
+              label: CommunitySummaryCopy.of(context).t('consentTitle'),
+              onTap: onOpenConsent,
             ),
             if (canEditAvatar) ...[
               const Divider(height: 1, color: CommunityStyle.stroke),
@@ -1213,223 +1230,6 @@ class _GroupDetailsSheet extends StatelessWidget {
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _GroupRankingSheet extends StatefulWidget {
-  const _GroupRankingSheet({
-    required this.groupId,
-    required this.groupName,
-    required this.goals,
-    required this.repository,
-  });
-
-  final String groupId;
-  final String groupName;
-  final List<CommunityGoal> goals;
-  final RemoteCommunityRepository repository;
-
-  @override
-  State<_GroupRankingSheet> createState() => _GroupRankingSheetState();
-}
-
-class _GroupRankingSheetState extends State<_GroupRankingSheet> {
-  int _selectedGoal = 0;
-  bool _loading = true;
-  String? _error;
-  List<CommunityRankingEntry> _entries = const [];
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final entries = await widget.repository.goalRanking(
-        widget.groupId,
-        widget.goals[_selectedGoal].id,
-      );
-      if (mounted) setState(() => _entries = entries);
-    } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Widget _rankingBody(CommunityGoal goal, {required bool scrollable}) {
-    if (_loading) return const Center(child: AppLoadingIndicator());
-    if (_error != null) {
-      return Center(
-        child: Text(
-          _error!,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: CommunityStyle.text72),
-        ),
-      );
-    }
-    if (_entries.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 28),
-        child: Center(
-          child: Text(
-            'Ainda não há participantes neste ranking.',
-            style: TextStyle(color: CommunityStyle.text72),
-          ),
-        ),
-      );
-    }
-
-    return ListView.separated(
-      shrinkWrap: !scrollable,
-      physics: scrollable ? null : const NeverScrollableScrollPhysics(),
-      itemCount: _entries.length,
-      separatorBuilder: (_, _) =>
-          const Divider(height: 1, color: CommunityStyle.stroke),
-      itemBuilder: (_, index) {
-        final entry = _entries[index];
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 28,
-                child: Text(
-                  '${entry.rank}',
-                  style: const TextStyle(
-                    color: CommunityStyle.text50,
-                    fontFamily: 'Urbanist',
-                  ),
-                ),
-              ),
-              CommunityAvatar(name: entry.displayName, size: 34),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  entry.displayName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: entry.isMe
-                        ? CommunityStyle.accentText
-                        : CommunityStyle.textBright,
-                    fontFamily: 'Urbanist',
-                    fontWeight: entry.isMe ? FontWeight.w600 : FontWeight.w400,
-                  ),
-                ),
-              ),
-              Text(
-                '${entry.currentValue.toStringAsFixed(1)} ${goal.unit}',
-                style: const TextStyle(
-                  color: CommunityStyle.text72,
-                  fontFamily: 'Urbanist',
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _averageRow(CommunityGoal goal) {
-    final average =
-        _entries.fold<double>(0, (sum, e) => sum + e.currentValue) /
-        _entries.length;
-    return Container(
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: CommunityStyle.stroke)),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.group_outlined,
-            size: 16,
-            color: CommunityStyle.text50,
-          ),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: Text(
-              'Média',
-              style: TextStyle(
-                color: CommunityStyle.text72,
-                fontFamily: 'Urbanist',
-                fontSize: 14,
-              ),
-            ),
-          ),
-          Text(
-            '${average.toStringAsFixed(1)} ${goal.unit}',
-            style: const TextStyle(
-              color: CommunityStyle.textBright,
-              fontFamily: 'Urbanist',
-              fontSize: 14,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final goal = widget.goals[_selectedGoal];
-    // In the source the ranking is a full "folha" headed by the group name,
-    // with a short explanation, a column header, the rows and a real average
-    // row at the bottom — not a short card sized to its content.
-    return _ChatSheetFrame(
-      folha: true,
-      title: widget.groupName,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Ranking do desafio ${goal.title}. '
-            '${_entries.length} ${_entries.length == 1 ? 'participante' : 'participantes'}.',
-            style: const TextStyle(
-              color: CommunityStyle.text72,
-              fontFamily: 'Urbanist',
-              fontSize: 15,
-              height: 1.45,
-            ),
-          ),
-          if (widget.goals.length > 1) ...[
-            const SizedBox(height: 14),
-            SizedBox(
-              height: 36,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: widget.goals.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (_, index) => ChoiceChip(
-                  label: Text(widget.goals[index].title),
-                  selected: index == _selectedGoal,
-                  onSelected: (_) {
-                    if (index == _selectedGoal) return;
-                    setState(() => _selectedGoal = index);
-                    _load();
-                  },
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 22),
-          const _RankingColumns(),
-          const SizedBox(height: 4),
-          Expanded(child: _rankingBody(goal, scrollable: true)),
-          if (!_loading && _error == null && _entries.isNotEmpty)
-            _averageRow(goal),
-        ],
       ),
     );
   }
@@ -1495,7 +1295,7 @@ class _ChatSheetFrame extends StatelessWidget {
   }
 
   /// The 22-11 source's standard bottom sheet ("folha"), used by the group
-  /// details and ranking cards: app.css `--folha-*` tokens — starts ~84px
+  /// details and summary cards: app.css `--folha-*` tokens — starts ~84px
   /// below the safe top (≈90% of the screen), edge-to-edge, 28px top corners,
   /// `#222c38 → #1a2029 (190px) → #121418 (420px)` gradient, a 38×5 handle
   /// 8px from the top, a 14px blurred veil and a centred 17/500 title with a
@@ -1834,31 +1634,6 @@ class _MemberDetailRow extends StatelessWidget {
                 ),
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RankingColumns extends StatelessWidget {
-  const _RankingColumns();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.only(left: 38, right: 2),
-      child: Row(
-        children: [
-          Expanded(child: SizedBox()),
-          Text(
-            'PROGRESSO',
-            style: TextStyle(
-              color: CommunityStyle.text50,
-              fontFamily: 'Urbanist',
-              fontSize: 10,
-              letterSpacing: 0.9,
-            ),
-          ),
         ],
       ),
     );

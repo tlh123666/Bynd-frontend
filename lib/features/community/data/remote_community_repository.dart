@@ -277,6 +277,10 @@ class RemoteCommunityRepository {
   );
 
   // ---- 群 Atlas 与排名 ----
+  //
+  // 排名接口只保留协议封装（后端 42 个用户侧路由之一），**App 里没有任何
+  // UI 调用它**：客户 11-24 书面要求零游戏化，社区页/群资料/群聊都已去掉
+  // 名次、排行榜与记分板，改用 `groupGoals()` 的集体进度。
 
   Future<List<CommunityAtlasInsight>> groupAtlas(String groupId) async {
     final data = await _call('GET', ApiEndpoints.communityGroupAtlas(groupId));

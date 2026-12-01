@@ -12,12 +12,12 @@ import '../../data/purchases_gateway.dart';
 import '../../data/subscription_service.dart';
 import '../subscription_copy.dart';
 
-/// BYND Premium subscription page.
+/// BYND Premium 订阅 —— 客户合同要求的**三层付费墙**：
+/// `宣传页 → 功能详情 → 套餐选择`。
 ///
-/// Prices, names and benefits come from `GET /membership/paywall` (CMS), the
-/// purchase sheet from RevenueCat / StoreKit / Play Billing, and the final
-/// entitlement from the backend. The page is self-contained: it builds its own
-/// repository/service by default, but tests can inject both.
+/// 价格、名称与权益全部来自 `GET /membership/paywall`（CMS），购买走
+/// RevenueCat / StoreKit / Play Billing，最终权益以后端判定为准。
+/// 本页不编造倒计时、限时价或尚未接入的本地支付渠道。
 class SubscriptionPage extends StatefulWidget {
   const SubscriptionPage({super.key, this.repository, this.service});
 
@@ -30,6 +30,7 @@ class SubscriptionPage extends StatefulWidget {
 
 class _SubscriptionPageState extends State<SubscriptionPage> {
   late final SubscriptionController _controller;
+  int _step = 0;
 
   @override
   void initState() {
@@ -50,9 +51,24 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
     super.dispose();
   }
 
+  void _next() => setState(() => _step = (_step + 1).clamp(0, 2));
+
+  void _previous() {
+    if (_step > 0) {
+      setState(() => _step--);
+    } else {
+      Navigator.of(context).maybePop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final copy = SubscriptionCopy.of(context);
+    final titles = <String>[
+      copy.t('stepIntro'),
+      copy.t('stepDetails'),
+      copy.t('stepPlans'),
+    ];
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -66,7 +82,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                 AppPageHeader(
                   height: 48,
                   title: Text(
-                    copy.t('entryTitle'),
+                    titles[_step],
                     style: const TextStyle(
                       fontFamily: AppFontFamilies.geist,
                       fontSize: 17,
@@ -75,10 +91,11 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                     ),
                   ),
                   leading: IconButton(
+                    key: const ValueKey('subscription-back'),
                     tooltip: MaterialLocalizations.of(
                       context,
                     ).backButtonTooltip,
-                    onPressed: () => Navigator.of(context).maybePop(),
+                    onPressed: _previous,
                     icon: const Icon(
                       Icons.arrow_back_ios_new,
                       size: 19,
@@ -86,41 +103,37 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                     ),
                   ),
                 ),
+                _StepIndicator(step: _step),
                 const SizedBox(height: 26),
-                Text(
-                  copy.t('pageTitle'),
-                  style: const TextStyle(
-                    fontFamily: AppFontFamilies.urbanist,
-                    fontSize: 32,
-                    fontWeight: FontWeight.w300,
-                    height: 1.2,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  copy.t('pageSubtitle'),
-                  style: const TextStyle(
-                    fontSize: 15,
-                    height: 1.5,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 28),
                 switch (_controller.state) {
                   SubscriptionViewState.loading => _Loading(copy: copy),
                   SubscriptionViewState.error => _Error(
                     copy: copy,
                     onRetry: () => unawaited(_controller.load()),
                   ),
-                  SubscriptionViewState.ready => _Content(
-                    copy: copy,
-                    controller: _controller,
-                    onBuy: () => _handleOutcome(_controller.buySelected()),
-                    onRestore: () =>
-                        _handleOutcome(_controller.restorePurchases()),
-                    onManage: _openManagement,
-                  ),
+                  SubscriptionViewState.ready => switch (_step) {
+                    0 => _IntroStep(
+                      copy: copy,
+                      onNext: _next,
+                      onRestore: () => _handleOutcome(
+                        _controller.restorePurchases(),
+                      ),
+                    ),
+                    1 => _DetailsStep(
+                      copy: copy,
+                      controller: _controller,
+                      onNext: _next,
+                    ),
+                    _ => _PlansStep(
+                      copy: copy,
+                      controller: _controller,
+                      onBuy: () => _handleOutcome(_controller.buySelected()),
+                      onRestore: () => _handleOutcome(
+                        _controller.restorePurchases(),
+                      ),
+                      onManage: _openManagement,
+                    ),
+                  },
                 },
               ],
             ),
@@ -152,7 +165,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
     if (url == null || url.isEmpty) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(copy.t('terms'))));
+      ).showSnackBar(SnackBar(content: Text(copy.t('manageNote'))));
       return;
     }
     final uri = Uri.tryParse(url);
@@ -161,8 +174,434 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(copy.t('terms'))));
+      ).showSnackBar(SnackBar(content: Text(copy.t('manageNote'))));
     }
+  }
+}
+
+/// 三层的可见进度，不写「1/3 限时」之类的营销文案。
+class _StepIndicator extends StatelessWidget {
+  const _StepIndicator({required this.step});
+
+  final int step;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 14),
+    child: Row(
+      children: [
+        for (var index = 0; index < 3; index++) ...[
+          if (index > 0) const SizedBox(width: 6),
+          Expanded(
+            child: Container(
+              key: ValueKey('subscription-step-$index'),
+              height: 3,
+              decoration: BoxDecoration(
+                color: index <= step ? AppColors.sage : AppColors.glassBorder,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// 第 1 层：宣传页。只讲价值，不出现价格与倒计时。
+class _IntroStep extends StatelessWidget {
+  const _IntroStep({
+    required this.copy,
+    required this.onNext,
+    required this.onRestore,
+  });
+
+  final SubscriptionCopy copy;
+  final VoidCallback onNext;
+  final VoidCallback onRestore;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        copy.t('heroEyebrow'),
+        style: const TextStyle(
+          fontFamily: AppFontFamilies.geist,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 2.2,
+          color: AppColors.sage,
+        ),
+      ),
+      const SizedBox(height: 14),
+      Text(
+        copy.t('heroTitle'),
+        style: const TextStyle(
+          fontFamily: AppFontFamilies.urbanist,
+          fontSize: 32,
+          fontWeight: FontWeight.w300,
+          height: 1.2,
+          color: AppColors.textPrimary,
+        ),
+      ),
+      const SizedBox(height: 14),
+      Text(
+        copy.t('heroBody'),
+        style: const TextStyle(
+          fontSize: 15,
+          height: 1.55,
+          color: AppColors.textSecondary,
+        ),
+      ),
+      const SizedBox(height: 26),
+      for (final key in const [
+        'introBullet1',
+        'introBullet2',
+        'introBullet3',
+      ])
+        _Bullet(text: copy.t(key)),
+      const SizedBox(height: 30),
+      AppButton(
+        key: const ValueKey('subscription-intro-next'),
+        label: copy.t('introCta'),
+        expanded: true,
+        onPressed: onNext,
+      ),
+      const SizedBox(height: 8),
+      Center(
+        child: TextButton(
+          onPressed: onRestore,
+          child: Text(
+            copy.t('alreadySubscribed'),
+            style: const TextStyle(color: AppColors.textSecondary),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+class _Bullet extends StatelessWidget {
+  const _Bullet({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 13),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 2),
+          child: Icon(Icons.check_rounded, size: 16, color: AppColors.sage),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontSize: 14.5,
+              height: 1.4,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// 第 2 层：功能详情。免费边界 + 全部 Premium 权益 + 订阅/支付说明。
+class _DetailsStep extends StatelessWidget {
+  const _DetailsStep({
+    required this.copy,
+    required this.controller,
+    required this.onNext,
+  });
+
+  final SubscriptionCopy copy;
+  final SubscriptionController controller;
+  final VoidCallback onNext;
+
+  String? get _renewal {
+    final expires = controller.entitlement.expiresAt;
+    if (expires != null) return _date(expires);
+    final raw = controller.paywall?.membership.expiresAt ?? '';
+    if (raw.isEmpty) return null;
+    final parsed = DateTime.tryParse(raw);
+    return parsed == null ? raw : _date(parsed);
+  }
+
+  static String _date(DateTime value) =>
+      '${value.day.toString().padLeft(2, '0')}/'
+      '${value.month.toString().padLeft(2, '0')}/'
+      '${value.year}';
+
+  @override
+  Widget build(BuildContext context) {
+    final paywall = controller.paywall;
+    final benefits = paywall?.premiumBenefits ?? const <PaywallBenefit>[];
+    final freeBenefits = paywall?.freeBenefits ?? const <PaywallBenefit>[];
+    final renewal = _renewal;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          copy.t('pageSubtitle'),
+          style: const TextStyle(
+            fontSize: 15,
+            height: 1.5,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 28),
+        _Kicker(copy.t('benefitsTitle')),
+        const SizedBox(height: 14),
+        for (final benefit in benefits) _BenefitRow(benefit: benefit),
+        if (benefits.isEmpty)
+          Text(
+            copy.t('errorTitle'),
+            style: const TextStyle(fontSize: 13, color: AppColors.textDim),
+          ),
+        const SizedBox(height: 28),
+        _Kicker(copy.t('freeTitle')),
+        const SizedBox(height: 12),
+        Text(
+          copy.t('freeNote'),
+          style: const TextStyle(
+            fontSize: 13.5,
+            height: 1.55,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        if (freeBenefits.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          for (final benefit in freeBenefits)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _BenefitRow(benefit: benefit),
+            ),
+        ],
+        const SizedBox(height: 28),
+        _Kicker(copy.t('howTitle')),
+        const SizedBox(height: 12),
+        _NoteBlock(lines: <String>[
+          copy.t('renewalNote'),
+          if (renewal != null)
+            copy.t('renewsOn', {'date': renewal}),
+          copy.t('manageNote'),
+        ]),
+        const SizedBox(height: 18),
+        _Kicker(copy.t('paymentTitle')),
+        const SizedBox(height: 12),
+        _NoteBlock(lines: <String>[
+          copy.t('paymentNote'),
+          copy.t('noUrgency'),
+        ]),
+        const SizedBox(height: 30),
+        AppButton(
+          key: const ValueKey('subscription-details-next'),
+          label: copy.t('detailsCta'),
+          expanded: true,
+          onPressed: onNext,
+        ),
+      ],
+    );
+  }
+}
+
+class _Kicker extends StatelessWidget {
+  const _Kicker(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: const TextStyle(
+      fontFamily: AppFontFamilies.geist,
+      fontSize: 13,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 1.1,
+      color: AppColors.textDim,
+    ),
+  );
+}
+
+class _BenefitRow extends StatelessWidget {
+  const _BenefitRow({required this.benefit});
+
+  final PaywallBenefit benefit;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 2),
+          child: Icon(Icons.check_rounded, size: 16, color: AppColors.sage),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                benefit.title,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              if (benefit.description.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(
+                  benefit.description,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    height: 1.4,
+                    color: AppColors.textDim,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _NoteBlock extends StatelessWidget {
+  const _NoteBlock({required this.lines});
+
+  final List<String> lines;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: AppColors.glassBorder),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < lines.length; i++) ...[
+          if (i > 0) const SizedBox(height: 10),
+          Text(
+            lines[i],
+            style: const TextStyle(
+              fontSize: 12.5,
+              height: 1.5,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// 第 3 层：套餐选择。价格全部来自 CMS，购买能力由商店 product 决定。
+class _PlansStep extends StatelessWidget {
+  const _PlansStep({
+    required this.copy,
+    required this.controller,
+    required this.onBuy,
+    required this.onRestore,
+    required this.onManage,
+  });
+
+  final SubscriptionCopy copy;
+  final SubscriptionController controller;
+  final VoidCallback onBuy;
+  final VoidCallback onRestore;
+  final VoidCallback onManage;
+
+  @override
+  Widget build(BuildContext context) {
+    if (controller.premium) {
+      return _ActiveCard(
+        copy: copy,
+        planName: controller.planKey ?? copy.t('planFallback'),
+        onManage: onManage,
+        onRestore: onRestore,
+        busy: controller.busy,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          copy.t('plansTitle'),
+          style: const TextStyle(
+            fontFamily: AppFontFamilies.geist,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            letterSpacing: 1.1,
+            color: AppColors.textDim,
+          ),
+        ),
+        const SizedBox(height: 14),
+        for (var index = 0; index < controller.plans.length; index++) ...[
+          _PlanCard(
+            copy: copy,
+            plan: controller.plans[index],
+            selected: index == controller.selectedIndex,
+            enabled: controller.canPurchase && !controller.busy,
+            onTap: () => controller.select(index),
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (!controller.canPurchase) _Unavailable(copy: copy),
+        const SizedBox(height: 18),
+        AppButton(
+          label: copy.t('buy'),
+          loading: controller.busy,
+          expanded: true,
+          onPressed: controller.canPurchase && controller.plans.isNotEmpty
+              ? onBuy
+              : null,
+        ),
+        const SizedBox(height: 10),
+        Center(
+          child: TextButton(
+            onPressed: controller.canPurchase && !controller.busy
+                ? onRestore
+                : null,
+            child: Text(
+              copy.t('restore'),
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          copy.t('terms'),
+          style: const TextStyle(
+            fontSize: 11.5,
+            height: 1.5,
+            color: AppColors.textDim,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          copy.t('paymentNote'),
+          style: const TextStyle(
+            fontSize: 11.5,
+            height: 1.5,
+            color: AppColors.textDim,
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -215,154 +654,6 @@ class _Error extends StatelessWidget {
   );
 }
 
-class _Content extends StatelessWidget {
-  const _Content({
-    required this.copy,
-    required this.controller,
-    required this.onBuy,
-    required this.onRestore,
-    required this.onManage,
-  });
-
-  final SubscriptionCopy copy;
-  final SubscriptionController controller;
-  final VoidCallback onBuy;
-  final VoidCallback onRestore;
-  final VoidCallback onManage;
-
-  @override
-  Widget build(BuildContext context) {
-    final paywall = controller.paywall;
-    final benefits = paywall?.premiumBenefits ?? const <PaywallBenefit>[];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (controller.premium) ...[
-          _ActiveCard(
-            copy: copy,
-            planName: controller.planKey ?? copy.t('planFallback'),
-            onManage: onManage,
-            onRestore: onRestore,
-            busy: controller.busy,
-          ),
-          const SizedBox(height: 30),
-        ],
-        if (benefits.isNotEmpty) ...[
-          Text(
-            copy.t('benefitsTitle'),
-            style: const TextStyle(
-              fontFamily: AppFontFamilies.geist,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              letterSpacing: 1.1,
-              color: AppColors.textDim,
-            ),
-          ),
-          const SizedBox(height: 14),
-          for (final benefit in benefits.take(5))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.only(top: 2),
-                    child: Icon(
-                      Icons.check_rounded,
-                      size: 16,
-                      color: AppColors.sage,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          benefit.title,
-                          style: const TextStyle(
-                            fontSize: 14.5,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        if (benefit.description.isNotEmpty) ...[
-                          const SizedBox(height: 3),
-                          Text(
-                            benefit.description,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              height: 1.4,
-                              color: AppColors.textDim,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          const SizedBox(height: 24),
-        ],
-        if (!controller.premium) ...[
-          Text(
-            copy.t('plansTitle'),
-            style: const TextStyle(
-              fontFamily: AppFontFamilies.geist,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              letterSpacing: 1.1,
-              color: AppColors.textDim,
-            ),
-          ),
-          const SizedBox(height: 14),
-          for (var index = 0; index < controller.plans.length; index++) ...[
-            _PlanCard(
-              copy: copy,
-              plan: controller.plans[index],
-              selected: index == controller.selectedIndex,
-              enabled: controller.canPurchase && !controller.busy,
-              onTap: () => controller.select(index),
-            ),
-            const SizedBox(height: 10),
-          ],
-          if (!controller.canPurchase) _Unavailable(copy: copy),
-          const SizedBox(height: 18),
-          AppButton(
-            label: copy.t('buy'),
-            loading: controller.busy,
-            expanded: true,
-            onPressed: controller.canPurchase && controller.plans.isNotEmpty
-                ? onBuy
-                : null,
-          ),
-          const SizedBox(height: 10),
-          Center(
-            child: TextButton(
-              onPressed: controller.canPurchase && !controller.busy
-                  ? onRestore
-                  : null,
-              child: Text(
-                copy.t('restore'),
-                style: const TextStyle(color: AppColors.textSecondary),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
-        Text(
-          copy.t('terms'),
-          style: const TextStyle(
-            fontSize: 11.5,
-            height: 1.5,
-            color: AppColors.textDim,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _ActiveCard extends StatelessWidget {
   const _ActiveCard({
     required this.copy,
@@ -412,6 +703,15 @@ class _ActiveCard extends StatelessWidget {
         Text(
           '${copy.t('currentPlan')}: $planName',
           style: const TextStyle(fontSize: 13.5, color: AppColors.textPrimary),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          copy.t('renewalNote'),
+          style: const TextStyle(
+            fontSize: 12.5,
+            height: 1.45,
+            color: AppColors.textDim,
+          ),
         ),
         const SizedBox(height: 18),
         Row(
