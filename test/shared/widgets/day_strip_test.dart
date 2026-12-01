@@ -79,6 +79,13 @@ void main() {
       greaterThan(tester.getTopLeft(find.text('recuperação boa')).dy),
     );
 
+    // 今天是 1 号时「昨天」属于上个月，日历初始网格不含「今天」；真实用户
+    // 也需要先翻到本月才能点今天，这里同样先翻页再点，保证用例日期无关。
+    if (DateTime.now().day == 1) {
+      await tester.tap(find.byTooltip('Próximo mês'));
+      await tester.pumpAndSettle();
+    }
+
     await tester.tap(find.byKey(const ValueKey('day-calendar-date-0')));
     await tester.pumpAndSettle();
     expect(selectedDay, 0);
