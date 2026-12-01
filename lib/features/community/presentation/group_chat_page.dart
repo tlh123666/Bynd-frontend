@@ -8,20 +8,26 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/network/api_client.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/app_localizations_context.dart';
+import '../data/checkin_card.dart';
+import '../data/checkin_metrics_source.dart';
 import '../data/remote_community_repository.dart';
 import '../domain/community_models.dart';
+import 'checkin_sheet.dart';
 import 'community_avatar.dart';
+import 'community_checkin_copy.dart';
 import 'community_style.dart';
 
 /// 群聊页面，视觉逐屏对齐对方的 `GrupoChat.jsx`：固定群资料头、
 /// 目标玻璃条、日期分组气泡和双层玻璃输入框。
-/// 现有 API 只支持文本消息，因此不会伪造原型中的图片、音频或引用消息。
+/// 后端只提供文本消息；健康卡片用可读文本编码进 `content`，
+/// 由本页解析渲染，不伪造图片、音频消息。
 class GroupChatPage extends StatefulWidget {
   const GroupChatPage({
     required this.groupId,
     required this.groupName,
     this.groupAvatarUrl,
     this.repository,
+    this.metricsSource,
     super.key,
   });
 
@@ -30,6 +36,9 @@ class GroupChatPage extends StatefulWidget {
   final String? groupAvatarUrl;
   final RemoteCommunityRepository? repository;
 
+  /// 可注入以便测试；默认读取真实每日健康汇总。
+  final CheckinMetricsSource? metricsSource;
+
   @override
   State<GroupChatPage> createState() => _GroupChatPageState();
 }
@@ -37,6 +46,8 @@ class GroupChatPage extends StatefulWidget {
 class _GroupChatPageState extends State<GroupChatPage> {
   late final RemoteCommunityRepository _repo =
       widget.repository ?? RemoteCommunityRepository(ApiClient.configured());
+  late final CheckinMetricsSource _metricsSource =
+      widget.metricsSource ?? RemoteCheckinMetricsSource(ApiClient.configured());
   final TextEditingController _draft = TextEditingController();
   final ScrollController _scroll = ScrollController();
   final FocusNode _draftFocus = FocusNode();
@@ -104,7 +115,14 @@ class _GroupChatPageState extends State<GroupChatPage> {
         _groupRole = group.role;
         _loading = false;
       });
-      unawaited(_repo.markMessagesRead(widget.groupId));
+      if (messages.isNotEmpty) {
+        unawaited(
+          _repo.markMessagesRead(
+            widget.groupId,
+            lastMessageId: messages.last.id,
+          ),
+        );
+      }
       _jumpToBottom();
     } catch (error) {
       if (!mounted) return;
@@ -137,36 +155,33 @@ class _GroupChatPageState extends State<GroupChatPage> {
     setState(() => _sending = true);
     _draft.clear();
     try {
+      await _sendContent(text, restoreOnError: text);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  /// 文本与卡片共用一条发送链路，卡片正文也是合法的 `content`。
+  Future<void> _sendContent(String text, {String? restoreOnError}) async {
+    try {
       final message = await _repo.sendMessage(widget.groupId, text);
       if (!mounted) return;
       setState(() => _messages = [..._messages, message]);
       _jumpToBottom(smooth: true);
     } catch (error) {
       if (!mounted) return;
-      _draft.text = text;
+      if (restoreOnError != null) _draft.text = restoreOnError;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(error.toString())));
-    } finally {
-      if (mounted) setState(() => _sending = false);
     }
   }
 
-  Future<void> _checkin() async {
-    try {
-      final message = await _repo.sendMessage(
-        widget.groupId,
-        context.l10n.communityCheckinText,
-      );
-      if (!mounted) return;
-      setState(() => _messages = [..._messages, message]);
-      _jumpToBottom(smooth: true);
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
-    }
+  /// 原型「Check-in de hoje」：按指标勾选后把运动/身体状况卡片发进群聊。
+  Future<void> _openCheckin() async {
+    final content = await CheckinSheet.show(context, source: _metricsSource);
+    if (content == null || !mounted) return;
+    await _sendContent(content);
   }
 
   bool get _canEditGroup => _groupRole == 'owner' || _groupRole == 'admin';
@@ -198,23 +213,6 @@ class _GroupChatPageState extends State<GroupChatPage> {
           _inviteMember();
         },
         onViewRanking: () {
-          Navigator.of(sheetContext).pop();
-          _openRanking();
-        },
-      ),
-    );
-  }
-
-  Future<void> _openMoreMenu() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => _ChatMoreSheet(
-        onGroupDetails: () {
-          Navigator.of(sheetContext).pop();
-          _openGroupDetails();
-        },
-        onRanking: () {
           Navigator.of(sheetContext).pop();
           _openRanking();
         },
@@ -434,15 +432,6 @@ class _GroupChatPageState extends State<GroupChatPage> {
               ),
             ),
           ),
-          IconButton(
-            tooltip: 'Mais opções',
-            onPressed: _openMoreMenu,
-            icon: const Icon(
-              Icons.more_vert_rounded,
-              color: CommunityStyle.text72,
-              size: 23,
-            ),
-          ),
         ],
       ),
     );
@@ -526,10 +515,14 @@ class _GroupChatPageState extends State<GroupChatPage> {
     );
   }
 
-  // 浮层占位：状态栏高度 + 标题栏 58 + 目标条（52 高 + 12 外边距）；
-  // 底部 124 对应源码 `.cmm-chat { padding-bottom: 110px }`。
+  // 浮层占位：状态栏高度 + 标题栏 58 + 目标条（52 高 + 12 外边距）。
   double get _contentTopInset =>
       MediaQuery.paddingOf(context).top + (_goals.isNotEmpty ? 122 : 66);
+
+  /// 输入框实测约 136px（外 22+14、内 11+10、文本行 24、间隔 12、按钮 38），
+  /// 再加安全区与 24px 呼吸位 —— 最后一条消息不再被输入框压住。
+  double get _contentBottomInset =>
+      176 + MediaQuery.paddingOf(context).bottom;
 
   Widget _conversation() {
     if (_loading) return const Center(child: AppLoadingIndicator());
@@ -552,7 +545,12 @@ class _GroupChatPageState extends State<GroupChatPage> {
         onRefresh: _reload,
         child: ListView(
           controller: _scroll,
-          padding: EdgeInsets.fromLTRB(16, _contentTopInset + 16, 16, 124),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            _contentTopInset + 16,
+            16,
+            _contentBottomInset,
+          ),
           children: [
             const _DatePill(label: 'TODAY'),
             const SizedBox(height: 28),
@@ -573,7 +571,12 @@ class _GroupChatPageState extends State<GroupChatPage> {
       onRefresh: _reload,
       child: ListView.builder(
         controller: _scroll,
-        padding: EdgeInsets.fromLTRB(12, _contentTopInset + 2, 12, 124),
+        padding: EdgeInsets.fromLTRB(
+          12,
+          _contentTopInset + 2,
+          12,
+          _contentBottomInset,
+        ),
         itemCount: _messages.length,
         itemBuilder: (context, index) {
           final message = _messages[index];
@@ -601,6 +604,7 @@ class _GroupChatPageState extends State<GroupChatPage> {
                 message: message,
                 startsCluster: startsCluster,
                 endsCluster: endsCluster,
+                onLongPress: () => _messageActions(message),
               ),
             ],
           );
@@ -622,6 +626,59 @@ class _GroupChatPageState extends State<GroupChatPage> {
       return context.l10n.communityDayYesterday.toUpperCase();
     }
     return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+  }
+
+  /// 长按自己的消息可撤回 / 删除，接上后端 `recall` 与 `DELETE` 两个端点。
+  Future<void> _messageActions(CommunityMessage message) async {
+    if (!message.isMine || message.isRecalled) return;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: CommunityStyle.sheet,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (message.canRecall)
+              ListTile(
+                leading: const Icon(
+                  Icons.undo_rounded,
+                  color: CommunityStyle.text72,
+                ),
+                title: const Text(
+                  'Retirar mensagem',
+                  style: TextStyle(color: CommunityStyle.textBright),
+                ),
+                onTap: () => Navigator.of(sheetContext).pop('recall'),
+              ),
+            ListTile(
+              leading: const Icon(
+                Icons.delete_outline_rounded,
+                color: CommunityStyle.text72,
+              ),
+              title: const Text(
+                'Apagar',
+                style: TextStyle(color: CommunityStyle.textBright),
+              ),
+              onTap: () => Navigator.of(sheetContext).pop('delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+    try {
+      if (action == 'recall') {
+        await _repo.recallMessage(widget.groupId, message.id);
+      } else {
+        await _repo.deleteMessage(widget.groupId, message.id);
+      }
+      if (mounted) await _reload();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
   }
 
   Widget _composer() {
@@ -687,9 +744,9 @@ class _GroupChatPageState extends State<GroupChatPage> {
                 Row(
                   children: [
                     _ComposerAction(
-                      tooltip: 'Check in',
+                      tooltip: 'Check-in card',
                       icon: Icons.add_rounded,
-                      onPressed: _checkin,
+                      onPressed: _openCheckin,
                     ),
                     const Spacer(),
                     ValueListenableBuilder<TextEditingValue>(
@@ -975,35 +1032,6 @@ class _ChatDoodlePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ChatDoodlePainter oldDelegate) => false;
-}
-
-class _ChatMoreSheet extends StatelessWidget {
-  const _ChatMoreSheet({required this.onGroupDetails, required this.onRanking});
-
-  final VoidCallback onGroupDetails;
-  final VoidCallback onRanking;
-
-  @override
-  Widget build(BuildContext context) {
-    return _ChatSheetFrame(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _SheetAction(
-            icon: Icons.groups_rounded,
-            label: 'Dados do grupo',
-            onTap: onGroupDetails,
-          ),
-          const Divider(height: 1, color: CommunityStyle.stroke),
-          _SheetAction(
-            icon: Icons.leaderboard_rounded,
-            label: 'Ranking',
-            onTap: onRanking,
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _GroupDetailsSheet extends StatelessWidget {
@@ -1937,15 +1965,20 @@ class _MessageRow extends StatelessWidget {
     required this.message,
     required this.startsCluster,
     required this.endsCluster,
+    this.onLongPress,
   });
 
   final CommunityMessage message;
   final bool startsCluster;
   final bool endsCluster;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
     final mine = message.isMine;
+    final card = message.isRecalled
+        ? null
+        : CommunityCheckinCard.tryParse(message.content);
     final time =
         '${message.createdAt.hour.toString().padLeft(2, '0')}:${message.createdAt.minute.toString().padLeft(2, '0')}';
     final radius = BorderRadius.only(
@@ -1980,19 +2013,47 @@ class _MessageRow extends StatelessWidget {
                 ),
               ),
             ),
-          Text(
-            message.isRecalled
-                ? context.l10n.communityMessageRecalled
-                : message.content,
-            style: TextStyle(
-              color: message.isRecalled
-                  ? CommunityStyle.text50
-                  : CommunityStyle.textBright,
-              fontFamily: 'Urbanist',
-              fontSize: 15,
-              height: 1.32,
+          if (message.replyToContent.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+              decoration: BoxDecoration(
+                color: const Color(0x0FFFFFFF),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '${message.replyToAuthor} · ${message.replyToContent}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: CommunityStyle.text50,
+                  fontFamily: 'Urbanist',
+                  fontSize: 12,
+                ),
+              ),
             ),
-          ),
+          if (message.isRecalled)
+            Text(
+              context.l10n.communityMessageRecalled,
+              style: const TextStyle(
+                color: CommunityStyle.text50,
+                fontFamily: 'Urbanist',
+                fontSize: 15,
+                height: 1.32,
+              ),
+            )
+          else if (card != null)
+            _CheckinCard(card: card)
+          else
+            Text(
+              message.content,
+              style: const TextStyle(
+                color: CommunityStyle.textBright,
+                fontFamily: 'Urbanist',
+                fontSize: 15,
+                height: 1.32,
+              ),
+            ),
           Align(
             alignment: Alignment.bottomRight,
             child: Padding(
@@ -2031,9 +2092,99 @@ class _MessageRow extends StatelessWidget {
             ),
             const SizedBox(width: 8),
           ],
-          Flexible(child: bubble),
+          Flexible(
+            child: GestureDetector(
+              onLongPress: onLongPress,
+              child: bubble,
+            ),
+          ),
         ],
       ),
+    );
+  }
+}
+
+/// 卡片消息：标题 + 按指标逐项列出的真实读数 + 可选一句话。
+class _CheckinCard extends StatelessWidget {
+  const _CheckinCard({required this.card});
+
+  final CommunityCheckinCard card;
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = CommunityCheckinCopy.of(context);
+    final locale = Localizations.maybeLocaleOf(context)?.languageCode ?? 'pt';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            const Icon(
+              Icons.favorite_border_rounded,
+              size: 15,
+              color: CommunityStyle.textBright,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              copy.t('cardTitle'),
+              key: const ValueKey('checkin-card-title'),
+              style: const TextStyle(
+                color: CommunityStyle.textBright,
+                fontFamily: 'Urbanist',
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        for (final metric in card.metrics)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                Icon(
+                  metric.key.icon,
+                  size: 16,
+                  color: CommunityStyle.text50,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    metric.key.label(locale),
+                    style: const TextStyle(
+                      color: CommunityStyle.text72,
+                      fontFamily: 'Urbanist',
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+                Text(
+                  metric.value ?? '—',
+                  style: const TextStyle(
+                    color: CommunityStyle.textBright,
+                    fontFamily: 'Urbanist',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (card.note.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            '“${card.note}”',
+            style: const TextStyle(
+              color: CommunityStyle.text72,
+              fontFamily: 'Urbanist',
+              fontSize: 13,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

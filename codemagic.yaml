@@ -8,6 +8,8 @@
 #                                       App Store Connect API key 并提供 .p8)
 #        APP_STORE_CONNECT_KEY_IDENTIFIER
 #        APP_STORE_CONNECT_PRIVATE_KEY  (AuthKey_XXXXXXXXXX.p8 内容)
+#        REVENUECAT_APPLE_API_KEY      (RevenueCat → BYND (App Store) 的
+#                                       Public SDK key，appl_ 开头；不是私钥)
 #        BUNDLE_ID = com.byndhealth.app
 #      若拿不到 ASC API key，可改用 Apple ID 登录方式（Codemagic
 #      automatic signing 的默认路径，2FA 时填验证码即可），则无需上述变量。
@@ -51,6 +53,8 @@ workflows:
             --create
           xcode-project use-profiles
           flutter build ipa --release \
+            --dart-define=REVENUECAT_APPLE_API_KEY="$REVENUECAT_APPLE_API_KEY" \
+            --dart-define=REVENUECAT_ENTITLEMENT_ID=premium \
             --export-options-plist=$FCI_EXPORT_OPTIONS_PATH
       - name: Upload to TestFlight
         script: |

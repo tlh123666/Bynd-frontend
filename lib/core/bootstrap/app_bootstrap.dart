@@ -9,6 +9,7 @@ import '../config/app_config_loader.dart';
 import '../localization/app_locale_controller.dart';
 import '../push/push_service.dart';
 import '../utils/local_timezone.dart';
+import '../../features/membership/data/subscription_service.dart';
 
 abstract final class AppBootstrap {
   static Future<AppConfig> initialize() async {
@@ -34,6 +35,10 @@ abstract final class AppBootstrap {
     // 远程推送接线：不阻塞启动，内部全部失败软着陆（Firebase 未配置、
     // 权限被拒、token 上报失败都只打日志）。
     unawaited(PushService().initialize());
+    // Store SDK init only needs the public key; binding the RevenueCat
+    // customer to the backend account id happens in the authenticated shell,
+    // where AuthScope exposes the signed-in user id.
+    unawaited(SubscriptionService.instance.initialize());
     if (kDebugMode) {
       debugPrint(
         'BYND ${config.environment.name}: ${config.apiV1BaseUrl} (device demo: ${config.deviceDemo})',

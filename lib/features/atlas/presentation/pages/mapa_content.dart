@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../data/models/mapa.dart';
+
 /// Mapa 页的纯 UI 数据层。
 ///
 /// 当前默认使用设计原型（bynd-app.vercel.app · MapaNovo，Clara 演示场景）
@@ -26,6 +28,15 @@ class MapaContent {
     required this.forecasts,
     required this.earlySignal,
     required this.previewPoints,
+    this.focusRelationshipId,
+    this.headlineText,
+    this.evidenceText,
+    this.diarySubText,
+    this.explainQuestionText,
+    this.explainAnswerText,
+    this.explainFollowups = const <String>[],
+    this.reminderSet = false,
+    this.isPreliminary = false,
   });
 
   /// 0-10 的当日主导模式评分（原型「7 em 10」）。
@@ -46,6 +57,187 @@ class MapaContent {
 
   /// 健康面板摘要卡里的散点预览点（x=入睡时刻, y=恢复分）。
   final List<Offset> previewPoints;
+
+  /// 接真实后端后由 [fromOverview] 填充：本地化整句与提醒所属关系。
+  /// 演示数据这些字段为 null，页面回退到 [MapaCopy] 的模板。
+  final String? focusRelationshipId;
+  final String? headlineText;
+  final String? evidenceText;
+  final String? diarySubText;
+  final String? explainQuestionText;
+  final String? explainAnswerText;
+  final List<String> explainFollowups;
+  final bool reminderSet;
+
+  /// 后端 `focus_pattern.state` 不是 confirmed（或整个对象缺失）时为 true：
+  /// Hero / Hoje à noite 照常显示，但徽章、说明行与卡片都要标 PRELIMINAR。
+  final bool isPreliminary;
+
+  /// 是否有一个能算出真实比值的分数（有样本且有可信作息时刻）。
+  /// 只决定数字位显示分数还是破折号，不再控制 Hero 是否显示。
+  bool get hasFocusPattern => heroTime.isNotEmpty && heroTotal > 0;
+
+  bool get isEmpty =>
+      !hasFocusPattern &&
+      patterns.isEmpty &&
+      testing.isEmpty &&
+      forecasts.isEmpty &&
+      earlySignal == null;
+
+  /// 把 `/mapa/overview` 的响应映射成页面数据。
+  ///
+  /// 后端已按 `Accept-Language` 下发本地化整句；[MapaCopy.t] 对未知 key
+  /// 原样返回，所以这些句子可以直接放进 `titleKey` / `statusKey` 等字段，
+  /// 不需要在前端再维护一套模板表。
+  factory MapaContent.fromOverview(MapaOverview o) {
+    final focus = o.focusPattern;
+    final patterns = <MapaPattern>[];
+    final testing = <MapaTesting>[];
+    for (final r in o.relationships) {
+      if (r.state == 'insufficient' || r.title.isEmpty) continue;
+      final effect = r.effect;
+      if (r.isEstablished) {
+        patterns.add(
+          MapaPattern(
+            titleKey: r.title,
+            icon: r.icon.isEmpty ? 'grafo' : r.icon,
+            metricKey: _metricKey(effect?.metric),
+            value: effect == null ? '' : _signed(effect.value),
+            unit: effect == null || effect.unit == 'point' ? '' : effect.unit,
+            matching: r.matches,
+            total: r.occurrences,
+            since: _shortDate(r.evidence.firstSeenAt),
+          ),
+        );
+      } else {
+        testing.add(
+          MapaTesting(
+            titleKey: r.title,
+            icon: r.icon.isEmpty ? 'raio' : r.icon,
+            metricKey: _metricKey(effect?.metric),
+            value: effect == null ? '' : _signed(effect.value),
+            matching: r.matches,
+            total: r.occurrences,
+            statusKey: r.testing?.statusLabel ?? '',
+            helpKey: r.testing?.helpText ?? '',
+          ),
+        );
+      }
+    }
+
+    final forecasts = <MapaForecast>[
+      for (final f in o.forecasts)
+        MapaForecast(
+          whenKey: f.whenText,
+          titleKey: f.title,
+          value: f.predictedValue == null ? '' : _signed(f.predictedValue!),
+          unit: f.unit == 'point' ? '' : f.unit,
+          conditionKey: f.condition,
+          basisKey: f.basisText,
+          icon: f.positive ? 'sol' : 'relo',
+          positive: f.positive,
+          preliminary: f.isPreliminary,
+        ),
+    ];
+
+    MapaEarlySignal? early;
+    final source = o.earlySignal;
+    if (source != null && source.points.isNotEmpty) {
+      final points = <MapaSignalPoint>[];
+      var onset = 0;
+      var symptom = source.points.length - 1;
+      for (var i = 0; i < source.points.length; i++) {
+        final p = source.points[i];
+        final phase = p.phase == 'symptom'
+            ? 'symptom'
+            : (p.respiration > source.respirationRange.$2
+                  ? 'before'
+                  : 'normal');
+        if (phase == 'before' && onset == 0) onset = i;
+        if (phase == 'symptom' && symptom == source.points.length - 1) {
+          symptom = i;
+        }
+        points.add(
+          MapaSignalPoint(
+            day: p.date.length >= 2
+                ? p.date.substring(p.date.length - 2)
+                : '${i + 1}',
+            respiration: p.respiration,
+            skinTemp: p.skinTemp,
+            phase: phase,
+          ),
+        );
+      }
+      early = MapaEarlySignal(
+        leadDays: source.leadDays,
+        points: points,
+        respirationRange: source.respirationRange,
+        skinTempRange: source.skinTempRange,
+        onsetIndex: onset,
+        symptomIndex: symptom,
+      );
+    }
+
+    // 散点预览用真实关系的强度/吻合度，不编造逐日点。
+    final preview = <Offset>[
+      for (var i = 0; i < o.relationships.length; i++)
+        Offset(
+          (i + 1) / (o.relationships.length + 1),
+          o.relationships[i].occurrences == 0
+              ? 0
+              : o.relationships[i].matches / o.relationships[i].occurrences,
+        ),
+    ];
+
+    return MapaContent(
+      heroScore: focus?.score ?? 0,
+      heroTime: focus?.heroTime ?? '',
+      heroMatching: focus?.matching ?? 0,
+      heroTotal: focus?.total ?? 0,
+      heroThreshold: focus?.threshold.round() ?? 0,
+      reminderTime: focus?.reminderTime ?? '',
+      confirmedCount: o.maturity.establishedRelationshipCount,
+      patterns: patterns,
+      testing: testing,
+      forecasts: forecasts,
+      earlySignal: early,
+      previewPoints: preview,
+      focusRelationshipId: focus?.relationshipId,
+      headlineText: focus?.headline,
+      evidenceText: focus?.evidenceLine,
+      diarySubText: focus?.journalHint,
+      explainQuestionText: focus?.explainQuestion,
+      explainAnswerText: focus?.explainAnswer,
+      explainFollowups: focus?.explainFollowups ?? const <String>[],
+      reminderSet: focus?.reminderSet ?? false,
+      // 没有主导模式时也是「初步」，不能默认成 CONFIRMADO。
+      isPreliminary: focus == null || focus.isPreliminary,
+    );
+  }
+
+  static String _metricKey(String? metric) => switch (metric) {
+    'recovery' => 'metricRecovery',
+    'sleep' || 'deep_sleep_minutes' => 'metricDeepSleep',
+    'sleep_minutes' ||
+    'sleep_latency_minutes' ||
+    'sleep_debt_minutes' => 'metricSleep',
+    'hrv' => 'metricHrv',
+    'stress' => 'metricStress',
+    'energy' => 'metricFocus',
+    _ => '',
+  };
+
+  static String _signed(double value) {
+    final rounded = value.round();
+    if (rounded > 0) return '+$rounded';
+    if (rounded < 0) return '−${rounded.abs()}';
+    return '$rounded';
+  }
+
+  static String _shortDate(String? iso) {
+    if (iso == null || iso.length < 10) return '';
+    return iso.substring(0, 10);
+  }
 }
 
 class MapaPattern {
@@ -102,6 +294,7 @@ class MapaForecast {
     required this.basisKey,
     required this.icon,
     this.positive = false,
+    this.preliminary = false,
   });
 
   final String whenKey;
@@ -112,6 +305,7 @@ class MapaForecast {
   final String basisKey;
   final String icon;
   final bool positive;
+  final bool preliminary;
 }
 
 class MapaSignalPoint {
@@ -302,20 +496,90 @@ abstract final class MapaDemoContent {
       onsetIndex: 7,
       symptomIndex: 10,
       points: const [
-        MapaSignalPoint(day: '06', respiration: 14.6, skinTemp: 33.9, phase: 'normal'),
-        MapaSignalPoint(day: '07', respiration: 14.9, skinTemp: 34.0, phase: 'normal'),
-        MapaSignalPoint(day: '08', respiration: 14.7, skinTemp: 34.1, phase: 'normal'),
-        MapaSignalPoint(day: '09', respiration: 15.1, skinTemp: 34.0, phase: 'normal'),
-        MapaSignalPoint(day: '10', respiration: 14.8, skinTemp: 34.2, phase: 'normal'),
-        MapaSignalPoint(day: '11', respiration: 15.3, skinTemp: 34.3, phase: 'normal'),
-        MapaSignalPoint(day: '12', respiration: 16.2, skinTemp: 34.5, phase: 'before'),
-        MapaSignalPoint(day: '13', respiration: 17.2, skinTemp: 34.9, phase: 'before'),
-        MapaSignalPoint(day: '14', respiration: 17.6, skinTemp: 35.1, phase: 'before'),
-        MapaSignalPoint(day: '15', respiration: 17.1, skinTemp: 35.0, phase: 'before'),
-        MapaSignalPoint(day: '16', respiration: 16.9, skinTemp: 35.2, phase: 'symptom'),
-        MapaSignalPoint(day: '17', respiration: 16.4, skinTemp: 34.8, phase: 'symptom'),
-        MapaSignalPoint(day: '18', respiration: 15.6, skinTemp: 34.4, phase: 'normal'),
-        MapaSignalPoint(day: '19', respiration: 14.9, skinTemp: 34.1, phase: 'normal'),
+        MapaSignalPoint(
+          day: '06',
+          respiration: 14.6,
+          skinTemp: 33.9,
+          phase: 'normal',
+        ),
+        MapaSignalPoint(
+          day: '07',
+          respiration: 14.9,
+          skinTemp: 34.0,
+          phase: 'normal',
+        ),
+        MapaSignalPoint(
+          day: '08',
+          respiration: 14.7,
+          skinTemp: 34.1,
+          phase: 'normal',
+        ),
+        MapaSignalPoint(
+          day: '09',
+          respiration: 15.1,
+          skinTemp: 34.0,
+          phase: 'normal',
+        ),
+        MapaSignalPoint(
+          day: '10',
+          respiration: 14.8,
+          skinTemp: 34.2,
+          phase: 'normal',
+        ),
+        MapaSignalPoint(
+          day: '11',
+          respiration: 15.3,
+          skinTemp: 34.3,
+          phase: 'normal',
+        ),
+        MapaSignalPoint(
+          day: '12',
+          respiration: 16.2,
+          skinTemp: 34.5,
+          phase: 'before',
+        ),
+        MapaSignalPoint(
+          day: '13',
+          respiration: 17.2,
+          skinTemp: 34.9,
+          phase: 'before',
+        ),
+        MapaSignalPoint(
+          day: '14',
+          respiration: 17.6,
+          skinTemp: 35.1,
+          phase: 'before',
+        ),
+        MapaSignalPoint(
+          day: '15',
+          respiration: 17.1,
+          skinTemp: 35.0,
+          phase: 'before',
+        ),
+        MapaSignalPoint(
+          day: '16',
+          respiration: 16.9,
+          skinTemp: 35.2,
+          phase: 'symptom',
+        ),
+        MapaSignalPoint(
+          day: '17',
+          respiration: 16.4,
+          skinTemp: 34.8,
+          phase: 'symptom',
+        ),
+        MapaSignalPoint(
+          day: '18',
+          respiration: 15.6,
+          skinTemp: 34.4,
+          phase: 'normal',
+        ),
+        MapaSignalPoint(
+          day: '19',
+          respiration: 14.9,
+          skinTemp: 34.1,
+          phase: 'normal',
+        ),
       ],
     ),
   );
@@ -330,7 +594,8 @@ class MapaCopy {
 
   static MapaCopy of(BuildContext context) {
     final code =
-        Localizations.maybeLocaleOf(context)?.languageCode.toLowerCase() ?? 'pt';
+        Localizations.maybeLocaleOf(context)?.languageCode.toLowerCase() ??
+        'pt';
     return MapaCopy._(switch (code) {
       'zh' => 'zh',
       'en' => 'en',
@@ -350,10 +615,47 @@ class MapaCopy {
 
 const Map<String, Map<String, String>> _strings = {
   'pageTitle': {'pt': 'Mapa', 'en': 'Mapa', 'zh': 'Mapa'},
-  'heroBadge': {
-    'pt': 'Confirmado',
-    'en': 'Confirmed',
-    'zh': '已确认',
+  'heroBadge': {'pt': 'Confirmado', 'en': 'Confirmed', 'zh': '已确认'},
+  // 样本不足时照常显示 Hero，但所有入口都必须显式写「初步」。
+  'heroBadgePreliminary': {
+    'pt': 'Preliminar',
+    'en': 'Preliminary',
+    'zh': '初步读数',
+  },
+  'preliminaryTag': {'pt': 'PRELIMINAR', 'en': 'PRELIMINARY', 'zh': '初步'},
+  'preliminaryNoScore': {'pt': '—', 'en': '—', 'zh': '—'},
+  'preliminaryHeadline': {
+    'pt': 'Seu Mapa está começando a aparecer.',
+    'en': 'Your Mapa is starting to take shape.',
+    'zh': '你的 Mapa 正在成形。',
+  },
+  'preliminaryEvidence': {
+    'pt':
+        'Ainda há poucos registros para cravar um horário. Continue usando a pulseira e marcando no Diário.',
+    'en':
+        'There are not enough records yet to pin down a time. Keep wearing your band and logging in your Diary.',
+    'zh': '目前记录还不足以确定作息时间。继续佩戴手环并记录日记，读数会逐步稳定。',
+  },
+  'preliminaryNote': {
+    'pt': 'Leitura preliminar com {n} observações — pode mudar com mais dados.',
+    'en':
+        'Preliminary reading based on {n} observations — it may change as more data arrives.',
+    'zh': '基于 {n} 次观察的初步读数，数据增多后可能变化。',
+  },
+  'preliminaryNoteNoData': {
+    'pt': 'Leitura preliminar — ainda sem observações suficientes.',
+    'en': 'Preliminary reading — not enough observations yet.',
+    'zh': '初步读数——目前观察样本还不足。',
+  },
+  'preliminaryTonight': {
+    'pt': 'Sugestão preliminar: o horário pode mudar com mais registros.',
+    'en': 'Preliminary suggestion: the time may change as more records arrive.',
+    'zh': '初步建议：随着记录增多，提醒时间可能调整。',
+  },
+  'preliminaryQuestion': {
+    'pt': 'Por que essa leitura é preliminar?',
+    'en': 'Why is this reading preliminary?',
+    'zh': '为什么这是初步读数？',
   },
   'heroOutOf': {'pt': 'em 10', 'en': 'out of 10', 'zh': '/ 10'},
   'heroHeadline': {
@@ -362,8 +664,10 @@ const Map<String, Map<String, String>> _strings = {
     'zh': '在 {time} 前入睡，你醒来状态更好。',
   },
   'heroEvidence': {
-    'pt': 'Em {matching} das {total} noites em que você deitou até {time}, a recuperação do dia seguinte passou de {threshold}.',
-    'en': 'On {matching} of the {total} nights you went to bed by {time}, next-day recovery went above {threshold}.',
+    'pt':
+        'Em {matching} das {total} noites em que você deitou até {time}, a recuperação do dia seguinte passou de {threshold}.',
+    'en':
+        'On {matching} of the {total} nights you went to bed by {time}, next-day recovery went above {threshold}.',
     'zh': '在 {total} 个于 {time} 前入睡的夜晚里，有 {matching} 晚次日恢复分超过 {threshold}。',
   },
   'tonight': {'pt': 'Hoje à noite', 'en': 'Tonight', 'zh': '今晚'},
@@ -383,11 +687,7 @@ const Map<String, Map<String, String>> _strings = {
     'zh': '好的，今天 {time} 我会提醒你。',
   },
   'why': {'pt': 'Por que {time}?', 'en': 'Why {time}?', 'zh': '为什么是 {time}？'},
-  'diaryTitle': {
-    'pt': 'Marcar no Diário',
-    'en': 'Log in Diary',
-    'zh': '记入日记',
-  },
+  'diaryTitle': {'pt': 'Marcar no Diário', 'en': 'Log in Diary', 'zh': '记入日记'},
   'diarySub': {
     'pt': 'Café da tarde e como foi o dia',
     'en': 'Afternoon coffee and how your day went',
@@ -451,16 +751,14 @@ const Map<String, Map<String, String>> _strings = {
     'zh': '黄体期恢复分下降',
   },
   // 影响维度
-  'metricRecovery': {
-    'pt': 'na recuperação',
-    'en': 'in recovery',
-    'zh': '恢复分',
-  },
+  'metricRecovery': {'pt': 'na recuperação', 'en': 'in recovery', 'zh': '恢复分'},
   'metricDeepSleep': {
     'pt': 'no sono profundo',
     'en': 'in deep sleep',
     'zh': '深睡时长',
   },
+  'metricSleep': {'pt': 'no sono', 'en': 'in sleep', 'zh': '睡眠时长'},
+  'metricHrv': {'pt': 'na VFC', 'en': 'in HRV', 'zh': 'HRV'},
   'metricStress': {'pt': 'no estresse', 'en': 'in stress', 'zh': '压力'},
   'metricStressPeak': {
     'pt': 'no pico de estresse',
@@ -560,11 +858,7 @@ const Map<String, Map<String, String>> _strings = {
     'en': 'if you go to bed by 23:15 tonight',
     'zh': '若今晚 23:15 前入睡',
   },
-  'forecastCondLuteal': {
-    'pt': 'fase lútea',
-    'en': 'luteal phase',
-    'zh': '黄体期',
-  },
+  'forecastCondLuteal': {'pt': 'fase lútea', 'en': 'luteal phase', 'zh': '黄体期'},
   'forecastCondFridays': {
     'pt': 'aconteceu em 4 de 6 sextas',
     'en': 'happened on 4 of 6 Fridays',
@@ -602,9 +896,12 @@ const Map<String, Map<String, String>> _strings = {
     'zh': '为什么是 23:15？',
   },
   'explainAnswer': {
-    'pt': 'É a hora de largar as telas e baixar a luz, para deitar até {time}. Deitando nesse horário, a recuperação do dia seguinte passou de {threshold} em {matching} de {total} noites.',
-    'en': 'It is time to put screens away and dim the lights so you can be in bed by {time}. On {matching} of {total} nights with that bedtime, next-day recovery went above {threshold}.',
-    'zh': '这是放下屏幕、调暗灯光的时间，好让你在 {time} 前躺下。在 {total} 晚按这个时间入睡的记录里，有 {matching} 晚次日恢复分超过 {threshold}。',
+    'pt':
+        'É a hora de largar as telas e baixar a luz, para deitar até {time}. Deitando nesse horário, a recuperação do dia seguinte passou de {threshold} em {matching} de {total} noites.',
+    'en':
+        'It is time to put screens away and dim the lights so you can be in bed by {time}. On {matching} of {total} nights with that bedtime, next-day recovery went above {threshold}.',
+    'zh':
+        '这是放下屏幕、调暗灯光的时间，好让你在 {time} 前躺下。在 {total} 晚按这个时间入睡的记录里，有 {matching} 晚次日恢复分超过 {threshold}。',
   },
   'explainFollowup1': {
     'pt': 'Como desacelerar antes de deitar?',
@@ -612,8 +909,10 @@ const Map<String, Map<String, String>> _strings = {
     'zh': '睡前怎么放松下来？',
   },
   'explainFollowup1Answer': {
-    'pt': 'Às 22h30, telas longe e luz baixa. Cinco minutos de respiração lenta (4 s para entrar, 6 para sair) ajudam o corpo a desacelerar.',
-    'en': 'At 22:30, put screens away and dim the lights. Five minutes of slow breathing (4s in, 6s out) helps your body wind down.',
+    'pt':
+        'Às 22h30, telas longe e luz baixa. Cinco minutos de respiração lenta (4 s para entrar, 6 para sair) ajudam o corpo a desacelerar.',
+    'en':
+        'At 22:30, put screens away and dim the lights. Five minutes of slow breathing (4s in, 6s out) helps your body wind down.',
     'zh': '22:30 放下屏幕、调暗灯光。5 分钟慢呼吸（吸气 4 秒、呼气 6 秒）能帮助身体放松。',
   },
   'explainFollowup2': {
@@ -647,19 +946,37 @@ const Map<String, Map<String, String>> _strings = {
     'en': 'Tap to see the evidence',
     'zh': '点击查看证据',
   },
-  'earlyLegendResp': {
-    'pt': 'respiração',
-    'en': 'breathing',
-    'zh': '呼吸率',
+  'earlyLegendResp': {'pt': 'respiração', 'en': 'breathing', 'zh': '呼吸率'},
+  'earlyLegendTemp': {'pt': 'temp. da pele', 'en': 'skin temp', 'zh': '皮温'},
+  'earlySymptom': {'pt': 'garganta', 'en': 'sore throat', 'zh': '喉咙不适'},
+  // 接真实 /mapa/overview 后的状态文案
+  'mapaEmptyTitle': {
+    'pt': 'O Mapa ainda está aprendendo',
+    'en': 'Mapa is still learning',
+    'zh': 'Mapa 还在学习中',
   },
-  'earlyLegendTemp': {
-    'pt': 'temp. da pele',
-    'en': 'skin temp',
-    'zh': '皮温',
+  'mapaEmptyBody': {
+    'pt':
+        'Continue usando a pulseira. Assim que houver dias suficientes, seus padrões aparecem aqui.',
+    'en':
+        'Keep wearing your band. Once there are enough days, your patterns will appear here.',
+    'zh': '继续佩戴手环，积累足够天数后，你的模式会出现在这里。',
   },
-  'earlySymptom': {
-    'pt': 'garganta',
-    'en': 'sore throat',
-    'zh': '喉咙不适',
+  'mapaError': {
+    'pt': 'Não foi possível carregar o Mapa.',
+    'en': 'Could not load Mapa.',
+    'zh': 'Mapa 加载失败。',
+  },
+  'mapaRetry': {'pt': 'Tentar novamente', 'en': 'Try again', 'zh': '重试'},
+  'whyGeneric': {
+    'pt': 'Entenda esse padrão',
+    'en': 'Understand this pattern',
+    'zh': '了解这个模式',
+  },
+  'remindGeneric': {'pt': 'Lembrar', 'en': 'Remind me', 'zh': '提醒我'},
+  'reminderSetGeneric': {
+    'pt': 'Lembrete ativo',
+    'en': 'Reminder on',
+    'zh': '已开启提醒',
   },
 };

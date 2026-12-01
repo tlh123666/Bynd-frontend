@@ -17,6 +17,9 @@ class MapaOverview {
     required this.latestDiscovery,
     required this.maturity,
     required this.dailySummaries,
+    this.focusPattern,
+    this.forecasts = const <MapaForecastItem>[],
+    this.earlySignal,
   });
 
   final String generatedAt;
@@ -37,11 +40,19 @@ class MapaOverview {
   /// Premium 档的每日 AI 摘要；Free 请求没有这个字段。
   final List<String> dailySummaries;
 
+  /// 设计原型 MapaNovo 新增的 3 个对象（后端 prototype.go 派生）。
+  /// forming / free / 无主导模式时分别为 null / [] / null。
+  final MapaFocusPattern? focusPattern;
+  final List<MapaForecastItem> forecasts;
+  final MapaEarlySignalData? earlySignal;
+
   factory MapaOverview.fromJson(Map<String, dynamic> json) {
     final state = json['current_state'];
     final discovery = json['latest_discovery'];
     final maturity = json['maturity'];
     final summaries = json['daily_summaries'];
+    final focus = json['focus_pattern'];
+    final signal = json['early_signal'];
     return MapaOverview(
       generatedAt: readString(json, 'generated_at'),
       currentState: state is Map
@@ -68,6 +79,13 @@ class MapaOverview {
       dailySummaries: summaries is List
           ? summaries.map((item) => item?.toString() ?? '').toList()
           : const <String>[],
+      focusPattern: focus is Map
+          ? MapaFocusPattern.fromJson(focus.cast<String, dynamic>())
+          : null,
+      forecasts: readObjectList(json, 'forecasts', MapaForecastItem.fromJson),
+      earlySignal: signal is Map
+          ? MapaEarlySignalData.fromJson(signal.cast<String, dynamic>())
+          : null,
     );
   }
 }
@@ -83,6 +101,11 @@ class MapaRelationship {
     required this.state,
     required this.confidence,
     required this.evidence,
+    this.title = '',
+    this.icon = '',
+    this.effect,
+    this.testing,
+    this.aiGenerated = false,
   });
 
   final String id;
@@ -101,6 +124,13 @@ class MapaRelationship {
   final String confidence;
   final MapaEvidence evidence;
 
+  /// 后端按 Accept-Language 生成的可读标题（不是模板 key，直接展示）。
+  final String title;
+  final String icon;
+  final MapaEffect? effect;
+  final MapaTestingBlock? testing;
+  final bool aiGenerated;
+
   /// 「n de m vezes」的 n。不足门槛的条目两个数都很小，界面据此弱化。
   int get matches => evidence.matchingOccurrences;
   int get occurrences => evidence.occurrences;
@@ -111,6 +141,8 @@ class MapaRelationship {
     final source = json['source'];
     final target = json['target'];
     final evidence = json['evidence'];
+    final effect = json['effect'];
+    final testing = json['testing'];
     return MapaRelationship(
       id: readString(json, 'id'),
       source: source is Map
@@ -126,6 +158,15 @@ class MapaRelationship {
       evidence: evidence is Map
           ? MapaEvidence.fromJson(evidence.cast<String, dynamic>())
           : MapaEvidence.empty,
+      title: readString(json, 'title'),
+      icon: readString(json, 'icon'),
+      effect: effect is Map
+          ? MapaEffect.fromJson(effect.cast<String, dynamic>())
+          : null,
+      testing: testing is Map
+          ? MapaTestingBlock.fromJson(testing.cast<String, dynamic>())
+          : null,
+      aiGenerated: readBool(json, 'ai_generated'),
     );
   }
 }
@@ -165,6 +206,7 @@ class MapaEvidence {
     required this.periodDays,
     required this.firstSeenAt,
     required this.lastSeenAt,
+    this.targetOccurrences = 0,
   });
 
   final int occurrences;
@@ -172,6 +214,9 @@ class MapaEvidence {
   final int periodDays;
   final String? firstSeenAt;
   final String? lastSeenAt;
+
+  /// 真正达到 confirmed 所需的观测次数（后端 mapaConfirmTarget）。
+  final int targetOccurrences;
 
   static const MapaEvidence empty = MapaEvidence(
     occurrences: 0,
@@ -188,6 +233,7 @@ class MapaEvidence {
       periodDays: readInt(json, 'period_days'),
       firstSeenAt: readNullableString(json, 'first_seen_at'),
       lastSeenAt: readNullableString(json, 'last_seen_at'),
+      targetOccurrences: readInt(json, 'target_occurrences'),
     );
   }
 }
@@ -258,6 +304,240 @@ class MapaMaturity {
         json,
         'established_relationship_count',
       ),
+    );
+  }
+}
+
+// ── 设计原型 MapaNovo 的新对象（backend internal/module/mapa/prototype.go） ──
+
+/// 关系的效果量，来自 evidence.TargetDelta 的真实观测均值。
+class MapaEffect {
+  const MapaEffect({
+    required this.value,
+    required this.unit,
+    required this.metric,
+    required this.quality,
+    required this.threshold,
+  });
+
+  final double value;
+  final String unit;
+  final String metric;
+  final String quality;
+  final double threshold;
+
+  factory MapaEffect.fromJson(Map<String, dynamic> json) => MapaEffect(
+    value: readDouble(json, 'value'),
+    unit: readString(json, 'unit'),
+    metric: readString(json, 'metric'),
+    quality: readString(json, 'quality'),
+    threshold: readDouble(json, 'threshold'),
+  );
+}
+
+class MapaTestingBlock {
+  const MapaTestingBlock({
+    required this.statusLabel,
+    required this.remainingOccurrences,
+    required this.helpText,
+  });
+
+  final String statusLabel;
+  final int remainingOccurrences;
+  final String helpText;
+
+  factory MapaTestingBlock.fromJson(Map<String, dynamic> json) =>
+      MapaTestingBlock(
+        statusLabel: readString(json, 'status_label'),
+        remainingOccurrences: readInt(json, 'remaining_occurrences'),
+        helpText: readString(json, 'help_text'),
+      );
+}
+
+class MapaFocusPattern {
+  const MapaFocusPattern({
+    required this.relationshipId,
+    required this.score,
+    required this.state,
+    required this.headline,
+    required this.matching,
+    required this.total,
+    required this.threshold,
+    required this.evidenceLine,
+    required this.reminderTime,
+    required this.heroTime,
+    required this.reminderSet,
+    required this.explainQuestion,
+    required this.explainAnswer,
+    required this.explainFollowups,
+    required this.journalHint,
+    required this.journalFactors,
+  });
+
+  final String relationshipId;
+  final int score;
+  final String state;
+  final String headline;
+  final int matching;
+  final int total;
+  final double threshold;
+  final String evidenceLine;
+  final String reminderTime;
+  final String heroTime;
+  final bool reminderSet;
+  final String explainQuestion;
+  final String explainAnswer;
+  final List<String> explainFollowups;
+  final String journalHint;
+  final List<String> journalFactors;
+
+  /// `preliminary` = 样本不足 / 关系未确认 / 还没有可信作息时刻。
+  /// 页面必须显示 PRELIMINAR 徽标，不能套用「CONFIRMADO」。
+  bool get isPreliminary => state != 'confirmed';
+
+  factory MapaFocusPattern.fromJson(Map<String, dynamic> json) {
+    final evidence = readMap(json, 'evidence');
+    final action = readMap(json, 'action');
+    final prompt = action == null ? null : readMap(action, 'explain_prompt');
+    final hint = readMap(json, 'journal_hint');
+    return MapaFocusPattern(
+      relationshipId: readString(json, 'relationship_id'),
+      score: readInt(json, 'score'),
+      state: readString(json, 'state'),
+      headline: readString(json, 'headline'),
+      matching: evidence == null ? 0 : readInt(evidence, 'matching'),
+      total: evidence == null ? 0 : readInt(evidence, 'total'),
+      threshold: evidence == null ? 0 : readDouble(evidence, 'threshold'),
+      evidenceLine: evidence == null ? '' : readString(evidence, 'line'),
+      reminderTime: action == null
+          ? ''
+          : readString(action, 'suggested_reminder_time'),
+      heroTime: action == null ? '' : readString(action, 'hero_time'),
+      reminderSet: action != null && readBool(action, 'reminder_set'),
+      explainQuestion: prompt == null ? '' : readString(prompt, 'question'),
+      explainAnswer: prompt == null ? '' : readString(prompt, 'answer'),
+      explainFollowups: prompt == null
+          ? const <String>[]
+          : (prompt['followups'] as List? ?? const [])
+                .map((item) => item?.toString() ?? '')
+                .where((item) => item.isNotEmpty)
+                .toList(),
+      journalHint: hint == null ? '' : readString(hint, 'text'),
+      journalFactors: hint == null
+          ? const <String>[]
+          : (hint['factors'] as List? ?? const [])
+                .map((item) => item?.toString() ?? '')
+                .where((item) => item.isNotEmpty)
+                .toList(),
+    );
+  }
+}
+
+class MapaForecastItem {
+  const MapaForecastItem({
+    required this.id,
+    required this.whenText,
+    required this.title,
+    required this.predictedValue,
+    required this.unit,
+    required this.condition,
+    required this.basisText,
+    required this.relationshipId,
+    required this.positive,
+    this.state = 'confirmed',
+  });
+
+  final String id;
+  final String whenText;
+  final String title;
+  final double? predictedValue;
+  final String unit;
+  final String condition;
+  final String basisText;
+  final String relationshipId;
+  final bool positive;
+
+  /// `preliminary` = 只有少量匹配证据；卡片状态行要显式标注。
+  final String state;
+  bool get isPreliminary => state != 'confirmed';
+
+  factory MapaForecastItem.fromJson(Map<String, dynamic> json) {
+    final basis = readMap(json, 'basis');
+    final matching = basis == null ? 0 : readInt(basis, 'matching');
+    final total = basis == null ? 0 : readInt(basis, 'total');
+    final text = basis == null ? '' : readString(basis, 'text');
+    return MapaForecastItem(
+      id: readString(json, 'id'),
+      whenText: readString(json, 'when'),
+      title: readString(json, 'title'),
+      predictedValue: readNullableDouble(json, 'predicted_value'),
+      unit: readString(json, 'unit'),
+      condition: readString(json, 'condition'),
+      basisText: text.isNotEmpty ? text : (total > 0 ? '$matching/$total' : ''),
+      relationshipId: readString(json, 'relationship_id'),
+      positive: readBool(json, 'positive'),
+      // 老后端没有 state 字段，且只输出达到确认门槛的条目。
+      state: readString(json, 'state', fallback: 'confirmed'),
+    );
+  }
+}
+
+class MapaSignalPointData {
+  const MapaSignalPointData({
+    required this.date,
+    required this.respiration,
+    required this.skinTemp,
+    required this.phase,
+  });
+
+  final String date;
+  final double respiration;
+  final double skinTemp;
+  final String phase;
+
+  factory MapaSignalPointData.fromJson(Map<String, dynamic> json) =>
+      MapaSignalPointData(
+        date: readString(json, 'date'),
+        respiration: readDouble(json, 'respiration'),
+        skinTemp: readDouble(json, 'skin_temp'),
+        phase: readString(json, 'phase'),
+      );
+}
+
+class MapaEarlySignalData {
+  const MapaEarlySignalData({
+    required this.headline,
+    required this.leadDays,
+    required this.points,
+    required this.respirationRange,
+    required this.skinTempRange,
+  });
+
+  final String headline;
+  final int leadDays;
+  final List<MapaSignalPointData> points;
+  final (double, double) respirationRange;
+  final (double, double) skinTempRange;
+
+  factory MapaEarlySignalData.fromJson(Map<String, dynamic> json) {
+    final ranges = readMap(json, 'normal_ranges');
+    (double, double) range(String key, double low, double high) {
+      final value = ranges?[key];
+      if (value is List && value.length >= 2) {
+        return (
+          (value[0] as num?)?.toDouble() ?? low,
+          (value[1] as num?)?.toDouble() ?? high,
+        );
+      }
+      return (low, high);
+    }
+
+    return MapaEarlySignalData(
+      headline: readString(json, 'headline'),
+      leadDays: readInt(json, 'lead_days'),
+      points: readObjectList(json, 'series', MapaSignalPointData.fromJson),
+      respirationRange: range('respiration', 13.5, 16.0),
+      skinTempRange: range('skin_temp', 33.6, 34.6),
     );
   }
 }

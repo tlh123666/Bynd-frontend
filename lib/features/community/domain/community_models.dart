@@ -95,22 +95,37 @@ class CommunityMessage {
     required this.isRecalled,
     required this.canRecall,
     required this.mentionsMe,
+    this.replyToContent = '',
+    this.replyToAuthor = '',
+    this.mentionedUserIds = const [],
+    this.mentionsEveryone = false,
   });
 
-  factory CommunityMessage.fromJson(Map<String, dynamic> json) => CommunityMessage(
-    id: json['id'] as String,
-    groupId: json['groupId'] as String? ?? '',
-    authorUserId: json['authorUserId'] as String? ?? '',
-    authorDisplayName: json['authorDisplayName'] as String? ?? '',
-    authorAvatarUrl: _optString(json['authorAvatarUrl']),
-    content: json['content'] as String? ?? '',
-    createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
-        DateTime.fromMillisecondsSinceEpoch(0),
-    isMine: json['isMine'] as bool? ?? false,
-    isRecalled: json['isRecalled'] as bool? ?? false,
-    canRecall: json['canRecall'] as bool? ?? false,
-    mentionsMe: json['mentionsMe'] as bool? ?? false,
-  );
+  factory CommunityMessage.fromJson(Map<String, dynamic> json) {
+    final replyTo = json['replyTo'];
+    return CommunityMessage(
+      id: json['id'] as String,
+      groupId: json['groupId'] as String? ?? '',
+      authorUserId: json['authorUserId'] as String? ?? '',
+      authorDisplayName: json['authorDisplayName'] as String? ?? '',
+      authorAvatarUrl: _optString(json['authorAvatarUrl']),
+      content: json['content'] as String? ?? '',
+      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+      isMine: json['isMine'] as bool? ?? false,
+      isRecalled: json['isRecalled'] as bool? ?? false,
+      canRecall: json['canRecall'] as bool? ?? false,
+      mentionsMe: json['mentionsMe'] as bool? ?? false,
+      replyToContent: replyTo is Map
+          ? replyTo['content'] as String? ?? ''
+          : '',
+      replyToAuthor: replyTo is Map
+          ? replyTo['authorDisplayName'] as String? ?? ''
+          : '',
+      mentionedUserIds: _stringList(json['mentionedUserIds']),
+      mentionsEveryone: json['mentionsEveryone'] as bool? ?? false,
+    );
+  }
 
   final String id;
   final String groupId;
@@ -123,6 +138,12 @@ class CommunityMessage {
   final bool isRecalled;
   final bool canRecall;
   final bool mentionsMe;
+
+  /// `GroupMessageData.replyTo`（引用消息）与 @ 字段，旧版响应可缺省。
+  final String replyToContent;
+  final String replyToAuthor;
+  final List<String> mentionedUserIds;
+  final bool mentionsEveryone;
 }
 
 /// 收到的入群邀请，对应 `GroupInvitationData`。
