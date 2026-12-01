@@ -6492,6 +6492,65 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível carregar os treinos salvos.';
 
   @override
+  String get activitySavedRoute => 'Percurso';
+
+  @override
+  String get activitySavedSplits => 'Parciais';
+
+  @override
+  String get activitySavedElevation => 'Elevação';
+
+  @override
+  String get activitySavedAveragePace => 'Ritmo médio';
+
+  @override
+  String get activitySavedElevationGain => 'Ganho de elevação';
+
+  @override
+  String get activitySavedCadence => 'Cadência';
+
+  @override
+  String get activitySavedRouteUnavailable => 'Percurso indisponível';
+
+  @override
+  String get activitySavedSplitsUnavailable => 'Parciais indisponíveis';
+
+  @override
+  String get activitySavedElevationUnavailable =>
+      'Dados de elevação indisponíveis';
+
+  @override
+  String get activitySplitPace => 'ritmo por km';
+
+  @override
+  String activitySplitKm(String number) {
+    return 'Km $number';
+  }
+
+  @override
+  String activitySplitUntil(String distance) {
+    return 'Até $distance km';
+  }
+
+  @override
+  String get activitySplitBest => 'melhor';
+
+  @override
+  String activityDurationHours(String hours, String minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String activityDurationMinutes(String minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String activityDurationSeconds(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
   String get activitySavedLocal => 'Treino salvo neste dispositivo';
 
   @override
@@ -13175,6 +13234,65 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get activitySavedRecentError =>
       'Não foi possível carregar os treinos salvos.';
+
+  @override
+  String get activitySavedRoute => 'Percurso';
+
+  @override
+  String get activitySavedSplits => 'Parciais';
+
+  @override
+  String get activitySavedElevation => 'Elevação';
+
+  @override
+  String get activitySavedAveragePace => 'Ritmo médio';
+
+  @override
+  String get activitySavedElevationGain => 'Ganho de elevação';
+
+  @override
+  String get activitySavedCadence => 'Cadência';
+
+  @override
+  String get activitySavedRouteUnavailable => 'Percurso indisponível';
+
+  @override
+  String get activitySavedSplitsUnavailable => 'Parciais indisponíveis';
+
+  @override
+  String get activitySavedElevationUnavailable =>
+      'Dados de elevação indisponíveis';
+
+  @override
+  String get activitySplitPace => 'ritmo por km';
+
+  @override
+  String activitySplitKm(String number) {
+    return 'Km $number';
+  }
+
+  @override
+  String activitySplitUntil(String distance) {
+    return 'Até $distance km';
+  }
+
+  @override
+  String get activitySplitBest => 'melhor';
+
+  @override
+  String activityDurationHours(String hours, String minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String activityDurationMinutes(String minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String activityDurationSeconds(String seconds) {
+    return '$seconds s';
+  }
 
   @override
   String get activitySavedLocal => 'Treino salvo neste dispositivo';

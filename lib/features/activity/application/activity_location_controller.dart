@@ -77,6 +77,9 @@ class ActivityLocationController extends ChangeNotifier {
   bool _disposed = false;
   bool _recording = false;
   Position? position;
+  // 仅用于保留地图视野；过期坐标不能用于就绪判断、定位标记或轨迹累计。
+  Position? _lastKnownPosition;
+  Position? get lastKnownPosition => _lastKnownPosition;
   ActivityGpsStatus status = ActivityGpsStatus.off;
   final List<List<Position>> _segments = [];
   List<List<Position>> get segments => _segments
@@ -186,6 +189,7 @@ class ActivityLocationController extends ChangeNotifier {
     }
     _setExpiry(policy.maxAge - _now().difference(value.timestamp), _generation);
     position = value;
+    _lastKnownPosition = value;
     status = ActivityGpsStatus.ready;
     if (_recording) {
       if (_newSegment) {
@@ -250,6 +254,7 @@ class ActivityLocationController extends ChangeNotifier {
     _recording = false;
     _newSegment = true;
     position = null;
+    _lastKnownPosition = null;
     status = ActivityGpsStatus.off;
     _update();
     final subscription = _subscription;

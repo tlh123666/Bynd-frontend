@@ -6600,6 +6600,64 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activitySavedRecentError => 'Unable to load saved workouts.';
 
   @override
+  String get activitySavedRoute => 'Route';
+
+  @override
+  String get activitySavedSplits => 'Splits';
+
+  @override
+  String get activitySavedElevation => 'Elevation';
+
+  @override
+  String get activitySavedAveragePace => 'Average pace';
+
+  @override
+  String get activitySavedElevationGain => 'Elevation gain';
+
+  @override
+  String get activitySavedCadence => 'Cadence';
+
+  @override
+  String get activitySavedRouteUnavailable => 'Route unavailable';
+
+  @override
+  String get activitySavedSplitsUnavailable => 'Splits unavailable';
+
+  @override
+  String get activitySavedElevationUnavailable => 'Elevation data unavailable';
+
+  @override
+  String get activitySplitPace => 'pace per km';
+
+  @override
+  String activitySplitKm(String number) {
+    return 'Km $number';
+  }
+
+  @override
+  String activitySplitUntil(String distance) {
+    return 'Up to $distance km';
+  }
+
+  @override
+  String get activitySplitBest => 'best';
+
+  @override
+  String activityDurationHours(String hours, String minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String activityDurationMinutes(String minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String activityDurationSeconds(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
   String get activitySavedLocal => 'Workout saved on this device';
 
   @override

@@ -1,11 +1,133 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_jcvital/features/activity/data/local_activity_session_store.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_saved_session_sheet.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets('跑步结果展示真实完整公里和不足一公里的尾段', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ActivitySavedSessionSheet(
+            session: {
+              'activityName': 'Corrida',
+              'durationMilliseconds': 400000,
+              'distanceMeters': 1112,
+              'routeSegments': [
+                [
+                  {
+                    'latitude': 0,
+                    'longitude': 0,
+                    'timestamp': '2026-01-01T00:00:00Z',
+                  },
+                  {
+                    'latitude': 0,
+                    'longitude': .01,
+                    'timestamp': '2026-01-01T00:06:40Z',
+                  },
+                ],
+              ],
+            },
+          ),
+        ),
+      ),
+    );
+    final scroll = find.descendant(
+      of: find.byKey(const ValueKey('saved-session-scroll')),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(find.text('Km 1'), 250, scrollable: scroll);
+    expect(find.text('melhor'), findsOneWidget);
+    expect(find.textContaining('Até 1.11 km'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('跑步结果显示真实距离和平均配速，并保留分段轨迹', (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ActivitySavedSessionSheet(
+            session: {
+              'activityId': 'corrida',
+              'activityName': 'Corrida',
+              'durationMilliseconds': 360000,
+              'distanceMeters': 1000,
+              'routeSegments': [
+                [
+                  {'latitude': -15.8, 'longitude': -47.9},
+                  {'latitude': -15.801, 'longitude': -47.901},
+                ],
+                [
+                  {'latitude': -15.802, 'longitude': -47.902},
+                  {'latitude': -15.803, 'longitude': -47.903},
+                ],
+              ],
+            },
+          ),
+        ),
+      ),
+    );
+    expect(find.text('1.00 km'), findsWidgets);
+    expect(find.text('6:00 /km'), findsOneWidget);
+    final scroll = find.descendant(
+      of: find.byKey(const ValueKey('saved-session-scroll')),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('saved-route-map')),
+      250,
+      scrollable: scroll,
+    );
+    await tester.pump();
+    final polylines = tester.widget<PolylineLayer>(find.byType(PolylineLayer));
+    expect(polylines.polylines.length, 2);
+    expect(polylines.polylines.first.points.length, 2);
+    expect(find.text('Treino realizado'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('缺失或无效的路线数据展示空态', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ActivitySavedSessionSheet(
+            session: {
+              'activityName': 'Corrida',
+              'durationMilliseconds': 0,
+              'distanceMeters': 0,
+              'routeSegments': [
+                [
+                  {'latitude': 1000, 'longitude': 0},
+                  {'latitude': 'bad'},
+                ],
+              ],
+            },
+          ),
+        ),
+      ),
+    );
+    final scroll = find.descendant(
+      of: find.byKey(const ValueKey('saved-session-scroll')),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Percurso indisponível'),
+      250,
+      scrollable: scroll,
+    );
+    expect(find.byType(FlutterMap), findsNothing);
+    expect(find.text('Percurso indisponível'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('近期训练只显示本账号同类型的真实记录，恢复数据缺失不编造', (tester) async {
     final guest = LocalActivitySessionStore(null);
     await guest.save({

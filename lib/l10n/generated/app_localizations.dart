@@ -12428,6 +12428,102 @@ abstract class AppLocalizations {
   /// **'Não foi possível carregar os treinos salvos.'**
   String get activitySavedRecentError;
 
+  /// No description provided for @activitySavedRoute.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Percurso'**
+  String get activitySavedRoute;
+
+  /// No description provided for @activitySavedSplits.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Parciais'**
+  String get activitySavedSplits;
+
+  /// No description provided for @activitySavedElevation.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Elevação'**
+  String get activitySavedElevation;
+
+  /// No description provided for @activitySavedAveragePace.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ritmo médio'**
+  String get activitySavedAveragePace;
+
+  /// No description provided for @activitySavedElevationGain.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ganho de elevação'**
+  String get activitySavedElevationGain;
+
+  /// No description provided for @activitySavedCadence.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Cadência'**
+  String get activitySavedCadence;
+
+  /// No description provided for @activitySavedRouteUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Percurso indisponível'**
+  String get activitySavedRouteUnavailable;
+
+  /// No description provided for @activitySavedSplitsUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Parciais indisponíveis'**
+  String get activitySavedSplitsUnavailable;
+
+  /// No description provided for @activitySavedElevationUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dados de elevação indisponíveis'**
+  String get activitySavedElevationUnavailable;
+
+  /// No description provided for @activitySplitPace.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'ritmo por km'**
+  String get activitySplitPace;
+
+  /// No description provided for @activitySplitKm.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Km {number}'**
+  String activitySplitKm(String number);
+
+  /// No description provided for @activitySplitUntil.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Até {distance} km'**
+  String activitySplitUntil(String distance);
+
+  /// No description provided for @activitySplitBest.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'melhor'**
+  String get activitySplitBest;
+
+  /// No description provided for @activityDurationHours.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{hours} h {minutes} min'**
+  String activityDurationHours(String hours, String minutes);
+
+  /// No description provided for @activityDurationMinutes.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{minutes} min'**
+  String activityDurationMinutes(String minutes);
+
+  /// No description provided for @activityDurationSeconds.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{seconds} s'**
+  String activityDurationSeconds(String seconds);
+
   /// No description provided for @activitySavedLocal.
   ///
   /// In pt_BR, this message translates to:
