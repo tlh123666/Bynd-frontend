@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations_context.dart';
@@ -51,6 +53,9 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // 具有路线能力的运动默认打开预览，是否定位成功仍由权限和设备状态决定。
+    _routeRecordingEnabled = _activity.hasRouteToggle;
+    if (_routeRecordingEnabled) unawaited(_location.enable());
   }
 
   @override
@@ -123,8 +128,9 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
     setState(() {
       _activity = selected;
       _workout = workout?.copy();
-      _routeRecordingEnabled = false;
+      _routeRecordingEnabled = selected.hasRouteToggle;
     });
+    if (_routeRecordingEnabled) unawaited(_location.enable());
   }
 
   @override

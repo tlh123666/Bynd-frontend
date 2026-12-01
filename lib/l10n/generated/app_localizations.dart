@@ -12344,6 +12344,108 @@ abstract class AppLocalizations {
   /// **'Finalizar'**
   String get activityFinish;
 
+  /// No description provided for @activityEndTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Encerrar o treino?'**
+  String get activityEndTitle;
+
+  /// No description provided for @activityDiscardAction.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Descartar'**
+  String get activityDiscardAction;
+
+  /// No description provided for @activitySaveWorkout.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Salvar treino'**
+  String get activitySaveWorkout;
+
+  /// No description provided for @activitySavedAnalysisUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dados insuficientes para comparar este treino.'**
+  String get activitySavedAnalysisUnavailable;
+
+  /// No description provided for @activitySavedZonesUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Zonas de frequência cardíaca indisponíveis'**
+  String get activitySavedZonesUnavailable;
+
+  /// No description provided for @activitySavedTraining.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Treino realizado'**
+  String get activitySavedTraining;
+
+  /// No description provided for @activitySavedHalves.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'As duas metades'**
+  String get activitySavedHalves;
+
+  /// No description provided for @activitySavedFirstHalf.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'1a metade'**
+  String get activitySavedFirstHalf;
+
+  /// No description provided for @activitySavedSecondHalf.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'2a metade'**
+  String get activitySavedSecondHalf;
+
+  /// No description provided for @activitySavedRecovery.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Recuperação'**
+  String get activitySavedRecovery;
+
+  /// No description provided for @activitySavedRecoveryUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dados de recuperação indisponíveis'**
+  String get activitySavedRecoveryUnavailable;
+
+  /// No description provided for @activitySavedRecent.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seus últimos treinos'**
+  String get activitySavedRecent;
+
+  /// No description provided for @activitySavedRecentEmpty.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhum treino deste tipo salvo ainda.'**
+  String get activitySavedRecentEmpty;
+
+  /// No description provided for @activitySavedRecentError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível carregar os treinos salvos.'**
+  String get activitySavedRecentError;
+
+  /// No description provided for @activitySavedLocal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Treino salvo neste dispositivo'**
+  String get activitySavedLocal;
+
+  /// No description provided for @activitySaveError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível salvar. Tente novamente.'**
+  String get activitySaveError;
+
+  /// No description provided for @activitySaveUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Salvar ainda não está disponível; esta sessão não foi salva.'**
+  String get activitySaveUnavailable;
+
   /// No description provided for @activityDiscardTitle.
   ///
   /// In pt_BR, this message translates to:
@@ -12625,6 +12727,24 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Round {current} de {total}'**
   String liveRoundOf(int current, int total);
+
+  /// No description provided for @liveRestNextSet.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'série {current} de {total}'**
+  String liveRestNextSet(int current, int total);
+
+  /// No description provided for @liveSkipRest.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pular descanso'**
+  String get liveSkipRest;
+
+  /// No description provided for @liveRestCompleted.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'série {current} de {total} feita'**
+  String liveRestCompleted(int current, int total);
 
   /// No description provided for @liveRest.
   ///

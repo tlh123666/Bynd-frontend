@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../design_system/design_system.dart';
@@ -15,6 +14,7 @@ import 'activity_selection_sheet.dart';
 import 'activity_detail_sheet.dart';
 import '../models/demo_history_activity.dart';
 import 'activity_type_icon.dart';
+import 'activity_effort_scale.dart';
 
 /// 手动登记的演示面板；完成后打开不写入存储的活动详情预览。
 class ActivityRegistrationSheet extends StatefulWidget {
@@ -495,80 +495,10 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
       ),
     ),
   );
-  Widget _effortScale() => LayoutBuilder(
-    builder: (context, constraints) {
-      void update(double x) => setState(
-        () => effort = (x / constraints.maxWidth * 10).ceil().clamp(1, 10),
-      );
-      const colors = [
-        Color(0xff91c7ee),
-        Color(0xff91c7ee),
-        Color(0xff86d4a3),
-        Color(0xff86d4a3),
-        Color(0xfff1d98c),
-        Color(0xfff1d98c),
-        Color(0xfff0ad7b),
-        Color(0xfff0ad7b),
-        Color(0xffe88983),
-        Color(0xffe88983),
-      ];
-      return Semantics(
-        key: const Key('registration-effort'),
-        slider: true,
-        label: context.l10n.registrationEffortDescription,
-        value: '$effort / 10',
-        increasedValue: '${math.min(10, effort + 1)} / 10',
-        decreasedValue: '${math.max(1, effort - 1)} / 10',
-        onIncrease: () => setState(() => effort = math.min(10, effort + 1)),
-        onDecrease: () => setState(() => effort = math.max(1, effort - 1)),
-        child: Focus(
-          onKeyEvent: (_, event) {
-            if (event is KeyDownEvent &&
-                (event.logicalKey == LogicalKeyboardKey.arrowLeft ||
-                    event.logicalKey == LogicalKeyboardKey.arrowRight)) {
-              setState(
-                () => effort =
-                    (effort +
-                            (event.logicalKey == LogicalKeyboardKey.arrowRight
-                                ? 1
-                                : -1))
-                        .clamp(1, 10),
-              );
-              return KeyEventResult.handled;
-            }
-            return KeyEventResult.ignored;
-          },
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (d) => update(d.localPosition.dx),
-            onHorizontalDragUpdate: (d) => update(d.localPosition.dx),
-            child: SizedBox(
-              height: 62,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (var i = 0; i < 10; i++)
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(right: i == 9 ? 0 : 6),
-                        child: Container(
-                          height: 14 + i * 4.2,
-                          decoration: BoxDecoration(
-                            color: i < effort
-                                ? colors[i]
-                                : const Color(0x14ffffff),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    },
+  Widget _effortScale() => ActivityEffortScale(
+    key: const Key('registration-effort'),
+    value: effort,
+    onChanged: (value) => setState(() => effort = value),
   );
 }
 

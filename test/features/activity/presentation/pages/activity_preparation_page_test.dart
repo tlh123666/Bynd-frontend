@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -123,6 +125,9 @@ void main() {
       ),
     );
 
+    // 手动关闭默认启用的路线，验证无 GPS 时仍可开始运动。
+    await tester.tap(find.byKey(const ValueKey('route-recording-switch')));
+    await tester.pumpAndSettle();
     expect(find.text('Pulseira desconectada'), findsOneWidget);
     expect(find.text('Dados ilustrativos · não conectados'), findsOneWidget);
     expect(find.text('Frequência cardíaca indisponível'), findsWidgets);
@@ -166,28 +171,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('路线开关只改变预览状态，不声称已经记录 GPS', (tester) async {
+  testWidgets('GPS 运动默认启用路线，关闭后恢复心率预览', (tester) async {
+    final source = FakeLocationSource()..enabled = false;
     await tester.pumpWidget(
       MaterialApp(
         home: ActivityPreparationPage(
           initialActivity: ActivityTypeCatalog.findById('corrida')!,
+          locationSource: source,
         ),
       ),
     );
-
-    expect(
-      find.byKey(const ValueKey('route-recording-switch')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey('preparation-heart-rate')),
-      findsOneWidget,
-    );
-    await tester.tap(find.byKey(const ValueKey('route-recording-switch')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('preparation-heart-rate')), findsNothing);
-
+    await tester.pump();
+    final routeSwitch = find.byKey(const ValueKey('route-recording-switch'));
+    expect(tester.widget<Switch>(routeSwitch).value, isTrue);
     expect(find.byKey(const ValueKey('route-background')), findsOneWidget);
+    expect(find.byKey(const ValueKey('preparation-heart-rate')), findsNothing);
     await tester.ensureVisible(find.text('Iniciar atividade'));
     await tester.tap(find.text('Iniciar atividade'));
     await tester.pump();
@@ -195,6 +193,93 @@ void main() {
       find.text('Aguarde o GPS ou desative o registro do percurso.'),
       findsOneWidget,
     );
+    await tester.tap(routeSwitch);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(routeSwitch).value, isFalse);
+    expect(
+      find.byKey(const ValueKey('preparation-heart-rate')),
+      findsOneWidget,
+    );
+    expect(source.stream.hasListener, isFalse);
+    await tester.pumpWidget(const SizedBox());
+    await source.stream.close();
+  });
+
+  testWidgets('定位初始化期间关闭开关不会在请求完成后重新订阅', (tester) async {
+    final source = FakeLocationSource()..serviceResult = Completer<bool>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityPreparationPage(
+          initialActivity: ActivityTypeCatalog.findById('ciclismo')!,
+          locationSource: source,
+        ),
+      ),
+    );
+    await tester.pump();
+    final routeSwitch = find.byKey(const ValueKey('route-recording-switch'));
+    expect(tester.widget<Switch>(routeSwitch).value, isTrue);
+    await tester.tap(routeSwitch);
+    await tester.pump();
+    source.serviceResult!.complete(true);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(routeSwitch).value, isFalse);
+    expect(source.stream.hasListener, isFalse);
+    expect(
+      find.byKey(const ValueKey('preparation-heart-rate')),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox());
+    await source.stream.close();
+  });
+
+  testWidgets('从室内运动切换至骑行后默认开启路线', (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final source = FakeLocationSource();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityPreparationPage(
+          initialActivity: ActivityTypeCatalog.findById('esteira')!,
+          locationSource: source,
+        ),
+      ),
+    );
+    await tester.tap(find.text('Esteira'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'ciclismo');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ciclismo').last);
+    await tester.pumpAndSettle();
+    final routeSwitch = find.byKey(const ValueKey('route-recording-switch'));
+    expect(tester.widget<Switch>(routeSwitch).value, isTrue);
+    expect(find.byKey(const ValueKey('route-background')), findsOneWidget);
+    expect(source.stream.hasListener, isTrue);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await source.stream.close();
+  });
+
+  testWidgets('非 GPS 运动不会启动定位或展示路线开关', (tester) async {
+    final source = FakeLocationSource();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityPreparationPage(
+          initialActivity: ActivityTypeCatalog.findById('musculacao')!,
+          locationSource: source,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('route-recording-switch')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('preparation-heart-rate')),
+      findsOneWidget,
+    );
+    expect(source.stream.hasListener, isFalse);
+    await tester.pumpWidget(const SizedBox());
+    await source.stream.close();
   });
 
   testWidgets('常规屏幕的准备控制面板贴齐底部', (tester) async {
@@ -266,7 +351,6 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.byKey(const ValueKey('route-recording-switch')));
     await tester.pump();
     await tester.pump();
     source.stream.add(point(0, 0, timestamp: DateTime.now().toUtc()));

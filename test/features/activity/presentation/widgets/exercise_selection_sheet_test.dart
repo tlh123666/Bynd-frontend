@@ -89,6 +89,61 @@ void main() {
     expect(result?.single.id, 'supino-incl-barra');
     expect(tester.takeException(), isNull);
   });
+  testWidgets('选择标记位于右侧，动作按点选顺序加入', (tester) async {
+    tester.view.physicalSize = const Size(400, 804);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    List<ExerciseCatalogItem>? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async =>
+                  result = await ExerciseSelectionSheet.show(context),
+              child: const Text('Abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    final firstRow = find
+        .ancestor(
+          of: find.text('Supino reto com barra'),
+          matching: find.byType(Row),
+        )
+        .first;
+    final anatomy = find.descendant(
+      of: firstRow,
+      matching: find.byType(ExerciseAnatomy),
+    );
+    final check = find.descendant(
+      of: firstRow,
+      matching: find.byIcon(Icons.circle_outlined),
+    );
+    expect(
+      tester.getCenter(anatomy).dx,
+      lessThan(tester.getCenter(find.text('Supino reto com barra')).dx),
+    );
+    expect(
+      tester.getCenter(check).dx,
+      greaterThan(tester.getCenter(find.text('Supino reto com barra')).dx),
+    );
+    await tester.tap(find.text('Supino inclinado com barra'));
+    await tester.tap(find.text('Supino reto com barra'));
+    await tester.pumpAndSettle();
+    expect(find.text('Adicionar (2)'), findsOneWidget);
+    await tester.tap(find.text('Adicionar (2)'));
+    await tester.pumpAndSettle();
+    expect(result?.map((e) => e.id).toList(), ['supino-incl-barra', 'supino']);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('再次选择时可以取消最后一项并确认清空', (tester) async {
     tester.view.physicalSize = const Size(400, 804);
     tester.view.devicePixelRatio = 1;

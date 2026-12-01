@@ -3,10 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations_context.dart';
+import '../../../../core/auth/auth_scope.dart';
+import '../../data/local_activity_session_store.dart';
 import '../../application/activity_location_controller.dart';
 import '../../data/local_workout_store.dart';
 import '../../domain/services/activity_elapsed_clock.dart';
 import '../widgets/activity_live_dashboard.dart';
+import '../widgets/activity_end_session_sheet.dart';
+import '../widgets/activity_saved_session_sheet.dart';
 import '../widgets/activity_countdown_view.dart';
 import '../../domain/models/activity_type.dart';
 
@@ -41,6 +45,10 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
   bool _running = false;
   bool _foreground = true;
   bool _pausedInBackground = false;
+  LocalWorkoutPlan? _sessionWorkout;
+  int _sessionCompletedSets = 0;
+  DateTime? _startedAt;
+  Map<String, dynamic>? _savedSnapshot;
 
   @override
   void initState() {
@@ -56,6 +64,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
           return;
         }
         _clock.start();
+        _startedAt = DateTime.now();
         if (widget.recordRoute) widget.location.startRecording();
         setState(() {
           _count = 0;
@@ -102,27 +111,94 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       Navigator.of(context).pop();
       return;
     }
-    final s = context.l10n;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(s.activityDiscardTitle),
-        content: Text(s.activityDiscardMessage),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(s.activityCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(s.activityConfirm),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true && mounted) {
-      Navigator.of(context).pop();
+    // 恢复及日常活动仍沿用现有结束确认，训练才展示主观努力刻度。
+    final confirmed = widget.activity?.isTraining == false
+        ? await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: Text(context.l10n.activityDiscardTitle),
+              content: Text(context.l10n.activityDiscardMessage),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: Text(context.l10n.activityCancel),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: Text(context.l10n.activityConfirm),
+                ),
+              ],
+            ),
+          )
+        : await ActivityEndSessionSheet.show(
+            context,
+            onSave: (effort) async {
+              // 保存快照时冻结计时与轨迹，避免保存后的数据继续变化。
+              final wasRunning = _running;
+              if (wasRunning) {
+                _clock.pause();
+                widget.location.pauseRecording();
+                setState(() => _running = false);
+              }
+              final snapshot = <String, Object?>{
+                'activityId': widget.activity?.id,
+                'activityName': widget.activityName,
+                'startedAt': _startedAt?.toUtc().toIso8601String(),
+                'endedAt': DateTime.now().toUtc().toIso8601String(),
+                'durationMilliseconds': _clock.elapsed.inMilliseconds,
+                'effort': effort,
+                'completedSets': _sessionCompletedSets,
+                'workout': (_sessionWorkout ?? widget.workout)?.toJson(),
+                'distanceMeters': widget.recordRoute
+                    ? widget.location.distanceMeters
+                    : null,
+                'routeSegments': widget.recordRoute
+                    ? [
+                        for (final segment in widget.location.segments)
+                          [
+                            for (final point in segment)
+                              {
+                                'latitude': point.latitude,
+                                'longitude': point.longitude,
+                                'timestamp': point.timestamp
+                                    .toUtc()
+                                    .toIso8601String(),
+                              },
+                          ],
+                      ]
+                    : null,
+              };
+              try {
+                await LocalActivitySessionStore(
+                  AuthScope.maybeOf(context)?.userId,
+                ).save(snapshot);
+                _savedSnapshot = snapshot;
+              } catch (_) {
+                // 写入失败时恢复之前的状态，后台时仍需用户主动继续。
+                if (mounted && wasRunning) {
+                  if (_foreground) {
+                    _clock.resume();
+                    if (widget.recordRoute) widget.location.resumeRecording();
+                    setState(() => _running = true);
+                  } else {
+                    setState(() => _pausedInBackground = true);
+                  }
+                }
+                rethrow;
+              }
+            },
+          );
+    if (!mounted || confirmed == null) return;
+    // 非训练活动的 false 是取消，训练弹层的 false 才是保存成功。
+    if (widget.activity?.isTraining == false) {
+      if (confirmed) Navigator.of(context).pop();
+      return;
     }
+    if (!confirmed) {
+      await ActivitySavedSessionSheet.show(context, _savedSnapshot!);
+      if (!mounted) return;
+    }
+    Navigator.of(context).pop();
   }
 
   @override
@@ -151,6 +227,10 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         running: _running,
         pausedInBackground: _pausedInBackground,
         onFinish: _finish,
+        onTrainingChanged: (workout, completed) {
+          _sessionWorkout = workout;
+          _sessionCompletedSets = completed;
+        },
         onPause: () {
           setState(() {
             if (_running) {

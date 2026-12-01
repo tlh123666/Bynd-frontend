@@ -12,12 +12,14 @@ class WorkoutSetPickerSheet extends StatelessWidget {
     required this.set,
     required this.number,
     required this.onChanged,
+    this.allowRemoval = true,
     super.key,
   });
   final WorkoutDraftExercise item;
   final WorkoutDraftSet set;
   final int number;
   final VoidCallback onChanged;
+  final bool allowRemoval;
 
   // 原型数据存在非标准值时也可显示原值，避免打开面板就悄悄改变数据。
   List<double> _values(double start, double end, double step, double current) {
@@ -74,11 +76,12 @@ class WorkoutSetPickerSheet extends StatelessWidget {
                   SizedBox(
                     width: 48,
                     child: IconButton(
-                      onPressed: () => Navigator.pop(context, true),
+                      onPressed: () =>
+                          Navigator.pop(context, allowRemoval ? true : false),
                       icon: Semantics(
-                        label: s.workoutRemoveSet,
-                        child: const Icon(
-                          Icons.delete_outline,
+                        label: allowRemoval ? s.workoutRemoveSet : s.close,
+                        child: Icon(
+                          allowRemoval ? Icons.delete_outline : Icons.close,
                           color: AppColors.textPrimary,
                           size: 22,
                         ),
