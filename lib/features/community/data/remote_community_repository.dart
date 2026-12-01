@@ -53,6 +53,60 @@ class RemoteCommunityRepository {
     );
   }
 
+  /// PATCH /groups/:id — `UpdateGroupRequest`，只提交要改的字段。
+  Future<CommunityGroup> updateGroup(
+    String groupId, {
+    String? name,
+    String? description,
+  }) async {
+    final data = await _call(
+      'PATCH',
+      ApiEndpoints.communityGroup(groupId),
+      body: {
+        'name': ?name,
+        'description': ?description,
+      },
+    );
+    return CommunityGroup.fromJson(
+      (data['group'] as Map?)?.cast<String, dynamic>() ?? data,
+    );
+  }
+
+  Future<void> updateGroupVisibility(
+    String groupId, {
+    required String visibility,
+  }) => _call(
+    'PATCH',
+    ApiEndpoints.communityGroupVisibility(groupId),
+    body: {'visibility': visibility},
+  );
+
+  Future<void> dissolveGroup(String groupId) =>
+      _call('DELETE', ApiEndpoints.communityGroup(groupId));
+
+  /// 修改自己在群里的备注（`UpdateMembershipRequest.remark`）。
+  Future<void> updateMembership(
+    String groupId, {
+    required String remark,
+  }) => _call(
+    'PATCH',
+    ApiEndpoints.communityGroupMembership(groupId),
+    body: {'remark': remark},
+  );
+
+  Future<void> updateMemberRole(
+    String groupId,
+    String userId, {
+    required String role,
+  }) => _call(
+    'PATCH',
+    ApiEndpoints.communityGroupMemberRole(groupId, userId),
+    body: {'role': role},
+  );
+
+  Future<void> removeMember(String groupId, String userId) =>
+      _call('DELETE', ApiEndpoints.communityGroupMember(groupId, userId));
+
   Future<List<CommunityMember>> groupMembers(String groupId) async {
     final data = await _call('GET', ApiEndpoints.communityGroup(groupId));
     return (data['members'] as List<Object?>? ?? const [])
@@ -102,6 +156,16 @@ class RemoteCommunityRepository {
     body: {'email': email},
   );
 
+  /// 邀请前按邮箱预览被邀请人（`PreviewGroupInviteQuery.email`）。
+  Future<Map<String, dynamic>> previewGroupInvite(
+    String groupId, {
+    required String email,
+  }) => client.request(
+    'GET',
+    ApiEndpoints.communityGroupInvitationPreview(groupId),
+    queryParameters: {'email': email},
+  );
+
   // ---- 邀请 ----
 
   Future<List<CommunityInvitation>> listInvitations() async {
@@ -130,26 +194,49 @@ class RemoteCommunityRepository {
         .toList();
   }
 
-  Future<CommunityMessage> sendMessage(String groupId, String content) async {
+  Future<CommunityMessage> sendMessage(
+    String groupId,
+    String content, {
+    String? replyToMessageId,
+    List<String> mentionedUserIds = const [],
+    bool mentionAll = false,
+  }) async {
     final data = await _call(
       'POST',
       ApiEndpoints.communityGroupMessages(groupId),
-      body: {'content': content},
+      body: {
+        'content': content,
+        'replyToMessageId': ?replyToMessageId,
+        if (mentionedUserIds.isNotEmpty) 'mentionedUserIds': mentionedUserIds,
+        if (mentionAll) 'mentionAll': true,
+      },
     );
     return CommunityMessage.fromJson(data);
   }
 
-  Future<void> markMessagesRead(String groupId) => _call(
+  /// 后端 `MarkGroupMessagesReadRequest.lastMessageId` 是必填 UUID，
+  /// 空 body 会直接 400；只在真的有消息时调用。
+  Future<void> markMessagesRead(
+    String groupId, {
+    required String lastMessageId,
+  }) => _call(
     'POST',
     ApiEndpoints.communityGroupMessagesRead(groupId),
-    body: const {},
+    body: {'lastMessageId': lastMessageId},
   );
+
+  Future<void> deleteMessage(String groupId, String messageId) =>
+      _call('DELETE', ApiEndpoints.communityGroupMessage(groupId, messageId));
 
   Future<void> recallMessage(String groupId, String messageId) => _call(
     'POST',
     ApiEndpoints.communityGroupMessageRecall(groupId, messageId),
     body: const {},
   );
+
+  /// 待处理的群消息通知（`ListPendingGroupMessageNotifications`）。
+  Future<Map<String, dynamic>> messageNotifications() =>
+      _call('GET', ApiEndpoints.communityMessageNotifications);
 
   // ---- 精选挑战 ----
 
@@ -219,4 +306,134 @@ class RemoteCommunityRepository {
         .map((e) => CommunityGoal.fromJson(e as Map<String, dynamic>))
         .toList();
   }
+
+  Map<String, dynamic> _goalBody({
+    required String title,
+    required String category,
+    required String metric,
+    required double targetValue,
+    required String unit,
+    required String startsAt,
+    String description = '',
+    String trackingMode = 'manual',
+    String activityCode = '',
+    String endsAt = '',
+  }) => {
+    'title': title,
+    'description': description,
+    'category': category,
+    'metric': metric,
+    'trackingMode': trackingMode,
+    'activityCode': activityCode,
+    'targetValue': targetValue,
+    'unit': unit,
+    'startsAt': startsAt,
+    'endsAt': endsAt,
+  };
+
+  /// POST /groups/:id/goals — `UpsertGroupGoalRequest`。
+  Future<CommunityGoal> createGroupGoal(
+    String groupId, {
+    required String title,
+    required String category,
+    required String metric,
+    required double targetValue,
+    required String unit,
+    required String startsAt,
+    String description = '',
+    String trackingMode = 'manual',
+    String activityCode = '',
+    String endsAt = '',
+  }) async {
+    final data = await _call(
+      'POST',
+      ApiEndpoints.communityGroupGoals(groupId),
+      body: _goalBody(
+        title: title,
+        category: category,
+        metric: metric,
+        targetValue: targetValue,
+        unit: unit,
+        startsAt: startsAt,
+        description: description,
+        trackingMode: trackingMode,
+        activityCode: activityCode,
+        endsAt: endsAt,
+      ),
+    );
+    return CommunityGoal.fromJson(data);
+  }
+
+  Future<CommunityGoal> updateGroupGoal(
+    String groupId,
+    String goalId, {
+    required String title,
+    required String category,
+    required String metric,
+    required double targetValue,
+    required String unit,
+    required String startsAt,
+    String description = '',
+    String trackingMode = 'manual',
+    String activityCode = '',
+    String endsAt = '',
+  }) async {
+    final data = await _call(
+      'PATCH',
+      ApiEndpoints.communityGroupGoal(groupId, goalId),
+      body: _goalBody(
+        title: title,
+        category: category,
+        metric: metric,
+        targetValue: targetValue,
+        unit: unit,
+        startsAt: startsAt,
+        description: description,
+        trackingMode: trackingMode,
+        activityCode: activityCode,
+        endsAt: endsAt,
+      ),
+    );
+    return CommunityGoal.fromJson(data);
+  }
+
+  Future<void> endGroupGoal(String groupId, String goalId) => _call(
+    'POST',
+    ApiEndpoints.communityGroupGoalEnd(groupId, goalId),
+    body: const {},
+  );
+
+  Future<CommunityGoal> updateGoalParticipation(
+    String groupId,
+    String goalId, {
+    required String state,
+  }) async {
+    final data = await _call(
+      'PUT',
+      ApiEndpoints.communityGroupGoalParticipation(groupId, goalId),
+      body: {'state': state},
+    );
+    return CommunityGoal.fromJson(data);
+  }
+
+  Future<CommunityGoal> updateGoalProgress(
+    String groupId,
+    String goalId, {
+    required double currentValue,
+    String note = '',
+  }) async {
+    final data = await _call(
+      'PUT',
+      ApiEndpoints.communityGroupGoalProgress(groupId, goalId),
+      body: {'currentValue': currentValue, 'note': note},
+    );
+    return CommunityGoal.fromJson(data);
+  }
+
+  /// 用真实运动记录回填精选挑战打卡（`sync-workouts`）。
+  Future<void> syncChallengeWorkouts(String challengeId) => _call(
+    'POST',
+    ApiEndpoints.communityChallengeSyncWorkouts(challengeId),
+    body: const {},
+  );
 }
