@@ -1,5 +1,8 @@
 import '../../../vitality/presentation/widgets/vitality_entries.dart';
 import '../../../travel/presentation/travel_page.dart';
+import '../../../reading/data/reading_metrics.dart';
+import '../../../reading/presentation/reading_home_section.dart';
+import '../home_reading_destination.dart';
 import '../home_signal_destination.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -7,6 +10,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import '../../../../core/auth/auth_scope.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../../../shared/widgets/day_strip.dart';
@@ -58,6 +62,7 @@ class HomeContent extends StatelessWidget {
     listenable: controller,
     builder: (context, _) {
       final s = context.l10n;
+      final userId = AuthScope.maybeOf(context)?.userId;
       final snapshot = controller.snapshot;
       final viewport = MediaQuery.sizeOf(context);
       // Browser metrics can briefly be 1×1 while the engine initializes.
@@ -260,8 +265,27 @@ class HomeContent extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 120),
                           ],
+                          ReadingHomeSection(
+                            onDestination: (routeContext, destination) =>
+                                openHomeReadingDestination(
+                                  routeContext,
+                                  controller,
+                                  destination,
+                                  onDestinationSelected: onDestinationSelected,
+                                ),
+                            loadMetric: (metric) => ReadingMetrics.load(
+                              metric,
+                              date: controller.now,
+                              userId: userId,
+                              demo: controller.demoData,
+                            ),
+                            wrapRoute: (child) => HomeAccountGuard(
+                              controller: controller,
+                              child: child,
+                            ),
+                          ),
+                          const SizedBox(height: 120),
                         ],
                       ),
                       Positioned(

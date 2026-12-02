@@ -2501,5 +2501,58 @@
   "liveLocalOnly": "Local session · not saved",
   "liveZone": "ZONE",
   "liveMinutes": "min",
-  "liveGpsRetry": "Retry GPS"
+  "liveGpsRetry": "Retry GPS",
+  "readingTitle": "Readings",
+  "readingViewAll": "View all",
+  "readingAll": "All",
+  "readingSearch": "Search {count} readings",
+  "@readingSearch": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "readingClearSearch": "Clear search",
+  "readingEmpty": "Nothing found. Try “sleep” or “running”.",
+  "readingDurationUnit": "min read",
+  "readingRetry": "Retry loading readings",
+  "readingMetricActive": "Your active minutes",
+  "readingMetricRecovery": "Your recovery",
+  "readingMetricHrv": "Your HRV",
+  "readingMetricDeepSleep": "Your deep sleep",
+  "readingMetricRegularity": "Your sleep regularity",
+  "readingMetricRestingHr": "Your resting heart rate",
+  "readingMetricStress": "Your average stress",
+  "readingMetricWorkouts": "Your workouts",
+  "readingMinutesPerDay": "min per day",
+  "readingOutOfHundred": "out of 100",
+  "readingPerNight": "per night",
+  "readingSavedOnDevice": "saved on this device",
+  "readingLastSevenDays": "{name} · last 7 days",
+  "@readingLastSevenDays": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "readingThirtyDayAverage": "Average of the last 30 days: {value}.",
+  "@readingThirtyDayAverage": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "readingMeasuredDays": "{count, plural, one{1 day with data} other{{count} days with data}}",
+  "@readingMeasuredDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "readingMetricLoading": "Loading your data…",
+  "readingMetricUnavailable": "No data available for this period."
 }
