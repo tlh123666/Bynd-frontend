@@ -91,10 +91,9 @@ class _DiaryMomentEditorState extends State<DiaryMomentEditor> {
       if (mounted) setState(() => _details = {..._details, ...result});
     } catch (e) {
       if (mounted) {
-        AppNotice.show(
+        AppNotice.showGlassToast(
           context,
-          kind: AppNoticeKind.error,
-          message: context.l10n.diaryUiCouldNotAttachThePhotoUseAJPGPNGUpTo2MB,
+          context.l10n.diaryUiCouldNotAttachThePhotoUseAJPGPNGUpTo2MB,
         );
       }
     } finally {

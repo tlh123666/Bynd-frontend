@@ -5186,7 +5186,16 @@ class AppLocalizationsPt extends AppLocalizations {
       'Sua conta mudou. Abra o Diário novamente.';
 
   @override
-  String get diaryUiDaySaved => 'Dia salvo';
+  String diaryUiDaySaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count registros',
+      one: '1 registro',
+      zero: '0 registros',
+    );
+    return 'Dia salvo · $_temp0';
+  }
 
   @override
   String get diaryUiTimeline => 'Linha do tempo';
@@ -12039,7 +12048,16 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Sua conta mudou. Abra o Diário novamente.';
 
   @override
-  String get diaryUiDaySaved => 'Dia salvo';
+  String diaryUiDaySaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count registros',
+      one: '1 registro',
+      zero: '0 registros',
+    );
+    return 'Dia salvo · $_temp0';
+  }
 
   @override
   String get diaryUiTimeline => 'Linha do tempo';

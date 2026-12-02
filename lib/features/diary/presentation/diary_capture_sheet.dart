@@ -226,12 +226,7 @@ class _DiaryCaptureSheetState extends State<DiaryCaptureSheet> {
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 16),
-                  child: Text(
-                    _error!,
-                    style: AppDiaryStyle.caption.copyWith(
-                      color: AppColors.error,
-                    ),
-                  ),
+                  child: AppNotice(kind: AppNoticeKind.error, message: _error!),
                 ),
             ],
           ),

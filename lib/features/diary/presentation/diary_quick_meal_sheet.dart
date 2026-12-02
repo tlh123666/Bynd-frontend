@@ -200,10 +200,9 @@ class _DiaryQuickMealSheetState extends State<DiaryQuickMealSheet> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
-      AppNotice.show(
+      AppNotice.showGlassToast(
         context,
-        kind: AppNoticeKind.error,
-        message: context.l10n.activitySaveError,
+        context.l10n.diaryUiCouldNotSaveYourDraftIsStillHere,
       );
     }
   }
@@ -412,10 +411,9 @@ class _DiaryQuickMealSheetState extends State<DiaryQuickMealSheet> {
                           AppGlassPill(
                             label: _tr('Código', 'Barcode'),
                             height: 36,
-                            onPressed: () => AppNotice.show(
+                            onPressed: () => AppNotice.showGlassToast(
                               context,
-                              kind: AppNoticeKind.info,
-                              message: _tr(
+                              _tr(
                                 'Código de barras chega na próxima parte',
                                 'Barcodes are coming in the next update',
                               ),
