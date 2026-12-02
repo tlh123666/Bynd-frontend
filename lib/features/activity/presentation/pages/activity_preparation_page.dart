@@ -236,6 +236,8 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
             ),
           ),
           SafeArea(
+            // 面板材质铺到底边，底部手势区由面板内部留出。
+            bottom: false,
             child: Column(
               children: [
                 // 导航栏独立于刷新区域，拖动时保持固定。

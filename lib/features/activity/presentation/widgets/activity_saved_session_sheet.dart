@@ -540,6 +540,7 @@ class _SavedRouteSection extends StatelessWidget {
                   FlutterMap(
                     key: const ValueKey('saved-route-map'),
                     options: MapOptions(
+                      backgroundColor: activityMapBackground,
                       initialCenter: points.first,
                       initialZoom: 15,
                       initialCameraFit: distinct
