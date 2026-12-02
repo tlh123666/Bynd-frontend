@@ -16,9 +16,11 @@ Future<int?> showDayCalendar({
   required int selectedDay,
   required int daysCount,
   required DayStripTone tone,
+  bool useRootNavigator = true,
 }) {
   return showGeneralDialog<int>(
     context: context,
+    useRootNavigator: useRootNavigator,
     barrierDismissible: false,
     barrierLabel: context.l10n.closeCalendar,
     barrierColor: Colors.transparent,
