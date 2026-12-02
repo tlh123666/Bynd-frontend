@@ -113,4 +113,80 @@ void main() {
     expect(find.byType(ActivitySavedSessionSheet), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('点击登记面板外部关闭且不保存草稿', (tester) async {
+    tester.view.physicalSize = const Size(400, 804);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => ActivityRegistrationSheet.show(context),
+              child: const Text('Abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ActivityRegistrationSheet), findsOneWidget);
+    await tester.tapAt(const Offset(200, 20));
+    await tester.pumpAndSettle();
+    expect(find.byType(ActivityRegistrationSheet), findsNothing);
+    expect(await LocalActivitySessionStore(null).load(), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('嵌套导航下登记日期显示在面板上方并可返回', (tester) async {
+    tester.view.physicalSize = const Size(424, 901);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final nestedNavigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Navigator(
+          key: nestedNavigator,
+          onGenerateRoute: (_) => MaterialPageRoute<void>(
+            builder: (context) => Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => ActivityRegistrationSheet.show(context),
+                  child: const Text('Abrir'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is SingleChildScrollView &&
+            widget.scrollDirection == Axis.horizontal,
+      ),
+      const Offset(-400, 0),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Outro dia'));
+    await tester.pumpAndSettle();
+    final calendar = find.byKey(const ValueKey('day-calendar-background'));
+    expect(calendar, findsOneWidget);
+    expect(
+      Navigator.of(tester.element(calendar)),
+      nestedNavigator.currentState,
+    );
+    await tester.tap(find.byKey(const ValueKey('day-calendar-date-0')));
+    await tester.pumpAndSettle();
+    expect(calendar, findsNothing);
+    expect(find.byType(ActivityRegistrationSheet), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

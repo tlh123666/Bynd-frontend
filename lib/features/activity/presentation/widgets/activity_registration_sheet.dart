@@ -27,7 +27,7 @@ class ActivityRegistrationSheet extends StatefulWidget {
       topInset: math.max(MediaQuery.viewPaddingOf(context).top, 20) + 34,
       showHandle: false,
       enableDrag: false,
-      barrierDismissible: false,
+      barrierDismissible: true,
       waitForExit: true,
       barrierColor: AppColors.contentSheetVeil,
       builder: (_) => ActivityRegistrationSheet(initialDay: initialDay),
@@ -70,11 +70,15 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
       'effort': effort,
     };
     setState(() => _saving = true);
+    final registrationRoute = ModalRoute.of(context);
     try {
       await LocalActivitySessionStore(
         AuthScope.maybeOf(context)?.userId,
       ).save(session);
-      if (mounted) Navigator.of(context).pop(session);
+      // 保存期间若用户已通过遮罩关闭面板，不能误关闭下层页面。
+      if (mounted && registrationRoute?.isCurrent == true) {
+        Navigator.of(context).pop(session);
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -116,6 +120,8 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
       selectedDay: day,
       daysCount: 30,
       tone: DayStripTone.ember,
+      // 与登记面板使用同一个 Navigator，避免日历被面板遮住。
+      useRootNavigator: false,
     );
     if (mounted && selected != null) setState(() => day = selected);
   }

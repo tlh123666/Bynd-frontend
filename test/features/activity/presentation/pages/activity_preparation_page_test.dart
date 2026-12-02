@@ -11,8 +11,41 @@ import '../../application/activity_location_controller_test.dart'
 
 import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_preparation_page.dart';
+import 'package:new_jcvital/features/activity/presentation/widgets/activity_session_overlay.dart';
 
 void main() {
+  testWidgets('路线运动结束后不会在组件卸载时通知定位监听器', (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final source = FakeLocationSource();
+    addTearDown(source.stream.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityPreparationPage(
+          initialActivity: ActivityTypeCatalog.findById('corrida')!,
+          locationSource: source,
+        ),
+      ),
+    );
+    await tester.pump();
+    source.stream.add(point(0, 1, timestamp: DateTime.now()));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Iniciar atividade'));
+    await tester.tap(find.text('Iniciar atividade'));
+    await tester.pump();
+    expect(ActivitySessionOverlay.isActive, isTrue);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.tap(find.text('Encerrar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Descartar'));
+    await tester.pumpAndSettle();
+    expect(ActivitySessionOverlay.isActive, isFalse);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('较小屏幕放大文字时心率环和面板不溢出', (tester) async {
     tester.view.physicalSize = const Size(320, 480);
     tester.view.devicePixelRatio = 1;
