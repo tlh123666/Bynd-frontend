@@ -263,12 +263,7 @@ class _HeartSettingsSheetState extends State<HeartSettingsSheet> {
                     onTap: () => _export(true),
                   ),
                   if (_error != null)
-                    Text(
-                      _error!,
-                      style: AppHeartStyle.body.copyWith(
-                        color: AppColors.error,
-                      ),
-                    ),
+                    AppNotice(kind: AppNoticeKind.error, message: _error!),
                 ],
               ),
             ),

@@ -411,12 +411,7 @@ class _HeartRecordingReportState extends State<HeartRecordingReport> {
                   ],
                   if (_error != null) ...[
                     const SizedBox(height: 18),
-                    Text(
-                      _error!,
-                      style: AppHeartStyle.body.copyWith(
-                        color: AppColors.error,
-                      ),
-                    ),
+                    AppNotice(kind: AppNoticeKind.error, message: _error!),
                   ],
                 ],
               ),

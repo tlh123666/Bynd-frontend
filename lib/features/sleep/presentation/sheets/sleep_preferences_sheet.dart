@@ -569,12 +569,7 @@ class _SleepPreferencesSheetState extends State<SleepPreferencesSheet> {
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: 12),
-                      Text(
-                        _error!,
-                        style: AppHealthStyle.body.copyWith(
-                          color: AppColors.error,
-                        ),
-                      ),
+                      AppNotice(kind: AppNoticeKind.error, message: _error!),
                     ],
                   ],
                 ),
@@ -887,10 +882,7 @@ class _SleepReminderEditorState extends State<SleepReminderEditor> {
                   },
                 ),
                 if (_error != null)
-                  Text(
-                    _error!,
-                    style: AppSleepStyle.body.copyWith(color: AppColors.error),
-                  ),
+                  AppNotice(kind: AppNoticeKind.error, message: _error!),
                 if (widget.plan != null)
                   TextButton.icon(
                     onPressed: _delete,

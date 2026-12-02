@@ -246,11 +246,11 @@ class _VitalitySettingsSheetState extends State<VitalitySettingsSheet> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 16),
-              child: Text(
-                _error == 'save' ? l.vitalitySaveFailed : l.vitalityShareFailed,
-                style: AppVitalityStyle.caption.copyWith(
-                  color: AppColors.error,
-                ),
+              child: AppNotice(
+                kind: AppNoticeKind.error,
+                message: _error == 'save'
+                    ? l.vitalitySaveFailed
+                    : l.vitalityShareFailed,
               ),
             ),
           AppSheetSaveButton(

@@ -265,13 +265,13 @@ class _HeartRecordingPageState extends State<HeartRecordingPage>
                     if (status == HeartRecordingStatus.saving)
                       const Center(child: AppLoadingIndicator())
                     else
-                      Text(
-                        heartText(
+                      AppNotice(
+                        kind: AppNoticeKind.error,
+                        message: heartText(
                           context,
                           'Não foi possível salvar no servidor. O traçado continua aqui. Tente salvar novamente.',
                           'The server could not save this recording. Your waveform is kept here. Try saving again.',
                         ),
-                        style: AppHeartStyle.body,
                       ),
                   ] else ...[
                     SizedBox(
@@ -346,17 +346,15 @@ class _HeartRecordingPageState extends State<HeartRecordingPage>
                       ),
                     if (c?.errorCode != null) ...[
                       const SizedBox(height: 18),
-                      Text(
-                        c!.errorCode == 'weak_signal'
+                      AppNotice(
+                        kind: AppNoticeKind.error,
+                        message: c!.errorCode == 'weak_signal'
                             ? '${heartText(context, 'Sinal fraco, tente novamente.', 'Weak signal, try again.')} $contactInstruction'
                             : heartText(
                                 context,
                                 'Não recebemos uma leitura completa. Verifique a conexão e o contato com o sensor e tente novamente.',
                                 'A complete recording was not received. Check the connection and sensor contact, then retry.',
                               ),
-                        style: AppHeartStyle.body.copyWith(
-                          color: AppColors.error,
-                        ),
                       ),
                     ],
                     if (!_gateway.supported) ...[

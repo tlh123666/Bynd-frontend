@@ -10031,8 +10031,8 @@ abstract class AppLocalizations {
   /// No description provided for @diaryUiDaySaved.
   ///
   /// In pt_BR, this message translates to:
-  /// **'Dia salvo'**
-  String get diaryUiDaySaved;
+  /// **'Dia salvo · {count, plural, =0{0 registros} one{1 registro} other{{count} registros}}'**
+  String diaryUiDaySaved(int count);
 
   /// No description provided for @diaryUiTimeline.
   ///

@@ -5277,7 +5277,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your account changed. Reopen the diary.';
 
   @override
-  String get diaryUiDaySaved => 'Day saved';
+  String diaryUiDaySaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return 'Day saved · $_temp0';
+  }
 
   @override
   String get diaryUiTimeline => 'Timeline';
