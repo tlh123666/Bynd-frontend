@@ -385,7 +385,6 @@ class _SleepPageState extends State<SleepPage> {
                   origin: _origin!,
                   onClose: () => setState(() => _more = false),
                   onActionSelected: (action) {
-                    setState(() => _more = false);
                     if (AppQuickActionNavigation.open(
                       context,
                       action,

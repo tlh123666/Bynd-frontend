@@ -575,6 +575,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewDay => 'How was\nyour day';
 
   @override
+  String get planTrip => 'Plan\ntrip';
+
+  @override
   String get logActivity => 'Log\nactivity';
 
   @override

@@ -196,23 +196,18 @@ class DiaryCapturePanel extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                SizedBox(
-                  width: 132,
-                  height: 48,
-                  child: AppGlassPill(
-                    label: context.l10n.diaryUiWrite,
-                    leading: 'assets/icons/site/diary-nota.svg',
-                    onPressed: onWrite,
-                  ),
+                AppGlassPill(
+                  label: context.l10n.diaryUiWrite,
+                  leading: 'assets/icons/site/diary-nota.svg',
+                  horizontalPadding: 22,
+                  onPressed: onWrite,
                 ),
-                SizedBox(
-                  width: 132,
+                AppButton(
+                  label: context.l10n.diaryUiSpeak,
+                  iconAsset: 'assets/icons/site/diary-mic.svg',
                   height: 48,
-                  child: AppButton(
-                    label: context.l10n.diaryUiSpeak,
-                    iconAsset: 'assets/icons/site/diary-mic.svg',
-                    onPressed: onSpeak,
-                  ),
+                  horizontalPadding: 30,
+                  onPressed: onSpeak,
                 ),
               ],
             ),

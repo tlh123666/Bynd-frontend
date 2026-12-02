@@ -581,6 +581,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get reviewDay => 'Como foi\no dia';
 
   @override
+  String get planTrip => 'Planejar\nviagem';
+
+  @override
   String get logActivity => 'Registrar\natividade';
 
   @override
@@ -7377,6 +7380,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get reviewDay => 'Como foi\no dia';
+
+  @override
+  String get planTrip => 'Planejar\nviagem';
 
   @override
   String get logActivity => 'Registrar\natividade';

@@ -10,6 +10,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../design_system/design_system.dart';
 import '../../../design_system/tokens/app_diary_style.dart';
+import '../../../shared/widgets/day_calendar.dart';
 import '../../../shared/widgets/day_strip.dart';
 import '../data/demo_diary_repository.dart';
 import '../data/remote_diary_repository.dart';
@@ -233,6 +234,7 @@ class _DiaryPageState extends State<DiaryPage> {
       ),
       DayStrip(
         day: _day,
+        tone: DayStripTone.diary,
         daysCount: 365,
         onDayChanged: (d) {
           if (_pending) return;
@@ -432,11 +434,12 @@ class _DiaryPageState extends State<DiaryPage> {
             origin: _origin!,
             onClose: () => setState(() => _quickOpen = false),
             onActionSelected: (action) {
-              setState(() => _quickOpen = false);
               if (AppQuickActionNavigation.open(
                 context,
                 action,
                 demo: _repo is DemoDiaryRepository,
+                diaryRepository: _repo,
+                onMealSaved: (_) => _load(),
               )) {
                 return;
               }

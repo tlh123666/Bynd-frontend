@@ -11,6 +11,7 @@ import '../../l10n/app_localizations_context.dart';
 import '../../l10n/language_picker_sheet.dart';
 import 'application/home_controller.dart';
 import 'presentation/widgets/home_content.dart';
+import '../activity/presentation/pages/activity_overview_page.dart';
 import '../community/presentation/community_page.dart';
 import 'presentation/pages/home_diary_page.dart';
 import 'presentation/widgets/home_account_guard.dart';
@@ -162,6 +163,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       );
       return;
     }
+    if (label == context.l10n.activities) {
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => HomeAccountGuard(
+            controller: _home,
+            child: const ActivityOverviewPage(),
+          ),
+        ),
+      );
+      return;
+    }
     if (label == context.l10n.community) {
       Navigator.of(context).push<void>(
         MaterialPageRoute(
@@ -227,7 +239,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _handleQuickAction(AppQuickAction action) async {
-    setState(() => _quickActionsOpen = false);
     if (AppQuickActionNavigation.open(
       context,
       action,

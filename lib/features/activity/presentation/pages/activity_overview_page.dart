@@ -166,7 +166,6 @@ class _ActivityOverviewPageState extends State<ActivityOverviewPage> {
               origin: _quickActionOrigin!,
               onClose: () => setState(() => _quickActionsOpen = false),
               onActionSelected: (action) {
-                setState(() => _quickActionsOpen = false);
                 if (AppQuickActionNavigation.open(context, action)) return;
                 if (action == AppQuickAction.dayReview ||
                     action == AppQuickAction.meal) {

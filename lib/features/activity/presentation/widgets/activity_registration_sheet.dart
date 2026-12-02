@@ -4,34 +4,36 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/auth/auth_scope.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../../../shared/widgets/day_calendar.dart';
+import '../../data/local_activity_session_store.dart';
 import '../../domain/models/activity_type.dart';
 import '../../domain/models/activity_type_catalog.dart';
 import '../localization/activity_type_localizations.dart';
 import 'activity_selection_sheet.dart';
-import 'activity_detail_sheet.dart';
-import '../models/demo_history_activity.dart';
+import 'activity_saved_session_sheet.dart';
 import 'activity_type_icon.dart';
 import 'activity_effort_scale.dart';
 
-/// 手动登记的演示面板；完成后打开不写入存储的活动详情预览。
 class ActivityRegistrationSheet extends StatefulWidget {
   const ActivityRegistrationSheet({required this.initialDay, super.key});
   final int initialDay;
 
   static Future<void> show(BuildContext context, {int initialDay = 0}) async {
-    final preview = await AppFrostedModalSheet.show<DemoHistoryActivity>(
+    final session = await AppFrostedModalSheet.show<Map<String, Object?>>(
       context,
       topInset: math.max(MediaQuery.viewPaddingOf(context).top, 20) + 34,
       showHandle: false,
+      enableDrag: false,
+      barrierDismissible: false,
+      waitForExit: true,
       barrierColor: AppColors.contentSheetVeil,
       builder: (_) => ActivityRegistrationSheet(initialDay: initialDay),
     );
-    // 等待登记弹窗退出后再打开详情，避免两层蒙罩叠加。
-    if (context.mounted && preview != null) {
-      await ActivityDetailSheet.show(context, preview);
+    if (context.mounted && session != null) {
+      await ActivitySavedSessionSheet.show(context, session);
     }
   }
 
@@ -46,6 +48,41 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   int duration = 45;
   int effort = 6;
   int? startOverride;
+  bool _saving = false;
+
+  Future<void> _save() async {
+    if (invalid || _saving) return;
+    final now = DateTime.now();
+    final startedAt = DateTime(
+      now.year,
+      now.month,
+      now.day - day,
+      start ~/ 60,
+      start % 60,
+    );
+    final elapsed = Duration(minutes: duration);
+    final session = <String, Object?>{
+      'activityId': type.id,
+      'activityName': activityTypeLocalizedName(type, context.l10n),
+      'startedAt': startedAt.toUtc().toIso8601String(),
+      'endedAt': startedAt.add(elapsed).toUtc().toIso8601String(),
+      'durationMilliseconds': elapsed.inMilliseconds,
+      'effort': effort,
+    };
+    setState(() => _saving = true);
+    try {
+      await LocalActivitySessionStore(
+        AuthScope.maybeOf(context)?.userId,
+      ).save(session);
+      if (mounted) Navigator.of(context).pop(session);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.activitySaveError)));
+    }
+  }
 
   // 原型公式仅用于演示，不表示已接入设备数据或经过验证的健康算法。
   int get load => (100 * (1 - math.exp(-effort * duration / 360))).round();
@@ -121,7 +158,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
       0.0,
       screen.height - top - MediaQuery.viewPaddingOf(context).bottom,
     );
-    return SizedBox(
+    final content = SizedBox(
       height: height,
       child: Column(
         children: [
@@ -384,33 +421,19 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
             child: SizedBox(
               width: 272,
               height: 48,
-              child: FilledButton(
-                onPressed: invalid
-                    ? null
-                    : () {
-                        // 在点击时重新校验，避免页面停留期间跨日或时间变化。
-                        if (invalid) return;
-                        Navigator.of(context).pop(
-                          DemoHistoryActivity.registrationPreview(
-                            typeId: type.id,
-                            dayOffset: day,
-                            startMinutes: start,
-                            duration: duration,
-                            load: load,
-                          ),
-                        );
-                      },
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xfff4f5f7),
-                  foregroundColor: const Color(0xff121418),
-                  disabledBackgroundColor: const Color(0x59f4f5f7),
-                ),
-                child: Text(s.registrationSave),
+              child: AppButton(
+                label: s.registrationSave,
+                loading: _saving,
+                onPressed: invalid || _saving ? null : _save,
               ),
             ),
           ),
         ],
       ),
+    );
+    return PopScope(
+      canPop: !_saving,
+      child: AbsorbPointer(absorbing: _saving, child: content),
     );
   }
 
