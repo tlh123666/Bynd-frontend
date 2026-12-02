@@ -19,6 +19,8 @@ class AppButton extends StatelessWidget {
     this.iconAsset,
     this.loading = false,
     this.expanded = false,
+    this.height,
+    this.horizontalPadding = AppSpacing.lg,
     super.key,
   });
 
@@ -29,12 +31,16 @@ class AppButton extends StatelessWidget {
   final String? iconAsset;
   final bool loading;
   final bool expanded;
+  final double? height;
+  final double horizontalPadding;
 
   @override
   Widget build(BuildContext context) {
-    final height = size == AppButtonSize.small
-        ? AppSizes.buttonSmall
-        : AppSizes.buttonRegular;
+    final height =
+        this.height ??
+        (size == AppButtonSize.small
+            ? AppSizes.buttonSmall
+            : AppSizes.buttonRegular);
     final foreground = switch (variant) {
       AppButtonVariant.primary || AppButtonVariant.danger => AppColors.onAction,
       _ => AppColors.textPrimary,
@@ -50,8 +56,8 @@ class AppButton extends StatelessWidget {
     };
     final style = baseStyle.copyWith(
       minimumSize: WidgetStatePropertyAll(Size(0, height)),
-      padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      padding: WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: horizontalPadding),
       ),
     );
     final content = Stack(

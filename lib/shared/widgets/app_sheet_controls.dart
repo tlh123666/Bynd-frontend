@@ -6,6 +6,7 @@ class AppSheetHeader extends StatelessWidget {
     required this.title,
     this.trailing,
     this.canClose = true,
+    this.leadingIcon = Icons.close,
     this.onClose,
     super.key,
   });
@@ -13,6 +14,7 @@ class AppSheetHeader extends StatelessWidget {
   final String title;
   final Widget? trailing;
   final bool canClose;
+  final IconData leadingIcon;
   final VoidCallback? onClose;
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -20,11 +22,13 @@ class AppSheetHeader extends StatelessWidget {
     child: Row(
       children: [
         IconButton(
-          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+          tooltip: leadingIcon == Icons.close
+              ? MaterialLocalizations.of(context).closeButtonTooltip
+              : MaterialLocalizations.of(context).backButtonTooltip,
           onPressed: canClose
               ? (onClose ?? () => Navigator.pop(context))
               : null,
-          icon: const Icon(Icons.close, size: 22),
+          icon: Icon(leadingIcon, size: 22),
         ),
         Expanded(
           child: Text(

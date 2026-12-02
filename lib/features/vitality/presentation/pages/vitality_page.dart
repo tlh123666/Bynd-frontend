@@ -299,7 +299,6 @@ class _VitalityPageState extends State<VitalityPage> {
                   origin: _origin!,
                   onClose: () => setState(() => _more = false),
                   onActionSelected: (action) {
-                    setState(() => _more = false);
                     if (AppQuickActionNavigation.open(
                       c,
                       action,
@@ -540,6 +539,8 @@ class _VitalityPageState extends State<VitalityPage> {
                 value: formatted(key) == '—'
                     ? '—'
                     : '${formatted(key)} ${vitalityMetricUnit(key)}'.trim(),
+                subtitle: _goalProgress(data, key),
+                highlightSubtitle: _goalProgress(data, key) != null,
                 onTap: () => _metric(key),
                 divider: index != signals.length - 1,
               ),
@@ -547,6 +548,32 @@ class _VitalityPageState extends State<VitalityPage> {
         ),
       ),
     ];
+  }
+
+  String? _goalProgress(VitalitySnapshot data, String key) {
+    if (data.kind != VitalityKind.energy) return null;
+    final goal = switch (key) {
+      'steps' => data.preferences.stepGoal,
+      'activeMinutes' => data.preferences.activeGoal,
+      'sleepMinutes' => vitalityValue(
+        data.metrics['sleepTargetMinutes'],
+      )?.toInt(),
+      _ => null,
+    };
+    final count = vitalityValue(data.metrics[key]);
+    if (count == null || goal == null || goal <= 0) return null;
+    final percent = (100 * count / goal).round();
+    if (percent >= 100) {
+      return diaryText(context, 'Meta atingida', 'Goal reached');
+    }
+    final remaining = vitalityMetricValue(context, key, goal - count);
+    final unit = vitalityMetricUnit(key);
+    final amount = '$remaining $unit'.trim();
+    return diaryText(
+      context,
+      '$percent% da meta · faltam $amount',
+      '$percent% of goal · $amount remaining',
+    );
   }
 
   IconData _signalIcon(String key) => switch (key) {

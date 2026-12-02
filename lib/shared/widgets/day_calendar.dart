@@ -8,7 +8,7 @@ import '../../design_system/tokens/app_typography.dart';
 import '../../l10n/app_localizations_context.dart';
 
 /// 日期带上方日历的配色；活动页使用原型中的暖色顶部光晕。
-enum DayStripTone { neutral, ember }
+enum DayStripTone { neutral, ember, diary }
 
 /// 显示原型风格的月历，返回所选日期距离今天的天数。
 Future<int?> showDayCalendar({
@@ -83,6 +83,8 @@ class _DayCalendarOverlayState extends State<_DayCalendarOverlay>
     // 原型 CSS 在设备未提供安全区变量时使用 47px 作为顶部回退值。
     final topInset = safeAreaTop > 0 ? safeAreaTop : 47.0;
     final fade = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
+    final diary = widget.tone == DayStripTone.diary;
+    final blur = diary ? 14.0 : 22.0;
     final slide = CurvedAnimation(
       parent: _controller,
       curve: const Cubic(.32, .72, 0, 1),
@@ -96,26 +98,28 @@ class _DayCalendarOverlayState extends State<_DayCalendarOverlay>
             child: FadeTransition(
               opacity: fade,
               child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: widget.tone == DayStripTone.ember
-                          ? const [
-                              Color(0xF51A1614),
-                              Color(0xF5141211),
-                              Color(0xF5100F0F),
-                            ]
-                          : const [
-                              Color(0xF5141C26),
-                              Color(0xE60C0F14),
-                              Color(0xDB080A0E),
-                            ],
-                    ),
-                  ),
-                ),
+                filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                child: diary
+                    ? const ColoredBox(color: Color(0x59080A0E))
+                    : DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: widget.tone == DayStripTone.ember
+                                ? const [
+                                    Color(0xF51A1614),
+                                    Color(0xF5141211),
+                                    Color(0xF5100F0F),
+                                  ]
+                                : const [
+                                    Color(0xF5141C26),
+                                    Color(0xE60C0F14),
+                                    Color(0xDB080A0E),
+                                  ],
+                          ),
+                        ),
+                      ),
               ),
             ),
           ),
@@ -128,10 +132,11 @@ class _DayCalendarOverlayState extends State<_DayCalendarOverlay>
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _CalendarBackdrop(
-                    key: const ValueKey('day-calendar-background'),
-                    tone: widget.tone,
-                  ),
+                  if (!diary)
+                    _CalendarBackdrop(
+                      key: const ValueKey('day-calendar-background'),
+                      tone: widget.tone,
+                    ),
                   Positioned(
                     top: topInset + 80,
                     left: 24,

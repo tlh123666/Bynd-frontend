@@ -1149,6 +1149,12 @@ abstract class AppLocalizations {
   /// **'Como foi\no dia'**
   String get reviewDay;
 
+  /// No description provided for @planTrip.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Planejar\nviagem'**
+  String get planTrip;
+
   /// No description provided for @logActivity.
   ///
   /// In pt_BR, this message translates to:

@@ -18,6 +18,7 @@ abstract final class AppSvgAssets {
   static const meal = 'assets/icons/site/quick-meal.svg';
   static const startActivity = 'assets/icons/site/quick-start-activity.svg';
   static const dayReview = 'assets/icons/site/quick-day-review.svg';
+  static const planTrip = 'assets/icons/site/quick-plan-trip.svg';
   static const logActivity = 'assets/icons/site/quick-log-activity.svg';
   static const ecg = 'assets/icons/site/quick-ecg.svg';
   static const close = 'assets/icons/site/quick-close.svg';

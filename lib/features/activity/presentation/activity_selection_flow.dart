@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/local_workout_store.dart';
 import 'pages/activity_preparation_page.dart';
+import 'pages/breathing_page.dart';
 import 'widgets/activity_selection_sheet.dart';
 import 'widgets/strength_workout_sheet.dart';
 
@@ -12,6 +13,11 @@ Future<void> openActivitySelection(BuildContext context) async {
     waitForExit: true,
   );
   if (!context.mounted || selected == null) return;
+
+  if (selected.id == 'respiracao') {
+    await BreathingPage.show(context);
+    return;
+  }
 
   LocalWorkoutPlan? plan;
   if (selected.id == 'musculacao') {

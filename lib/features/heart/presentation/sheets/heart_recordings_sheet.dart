@@ -181,6 +181,7 @@ class _HeartRecordingsSheetState extends State<HeartRecordingsSheet> {
                   value: record.number('heartRate') == null
                       ? '—'
                       : '${record.number('heartRate')} bpm',
+                  valueStyle: AppHealthStyle.rowValue.copyWith(fontSize: 11),
                   onTap: () => _open(record.id),
                 ),
               ],
