@@ -7,6 +7,7 @@ import '../tokens/app_dimensions.dart';
 import '../tokens/app_motion.dart';
 import 'app_icon.dart';
 import 'app_quick_actions_button.dart';
+import 'app_bottom_action_visibility.dart';
 import '../../l10n/app_localizations_context.dart';
 
 /// 对照网页版底部导航：四个胶囊内入口 + 独立的圆形新增操作。
@@ -129,16 +130,20 @@ class AppBottomNav extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppSizes.navGap),
-                IgnorePointer(
-                  ignoring: moreOpen,
-                  child: Opacity(
-                    opacity: moreOpen ? 0 : 1,
-                    child: AppQuickActionsButton(
-                      key: moreButtonKey,
-                      isOpen: false,
-                      label: strings.quickActions,
-                      onPressed: onMorePressed,
+                ValueListenableBuilder<bool>(
+                  valueListenable: AppBottomActionVisibility.replaced,
+                  builder: (context, replaced, child) => IgnorePointer(
+                    ignoring: moreOpen || replaced,
+                    child: Opacity(
+                      opacity: moreOpen || replaced ? 0 : 1,
+                      child: child,
                     ),
+                  ),
+                  child: AppQuickActionsButton(
+                    key: moreButtonKey,
+                    isOpen: false,
+                    label: strings.quickActions,
+                    onPressed: onMorePressed,
                   ),
                 ),
               ],
