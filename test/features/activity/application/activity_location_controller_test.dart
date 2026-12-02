@@ -120,11 +120,14 @@ void main() {
     now = now.add(const Duration(seconds: 11));
     await tester.pump(const Duration(seconds: 10));
     expect(controller.hasFreshPosition, isFalse);
+    expect(controller.position, isNull);
+    expect(controller.lastKnownPosition?.longitude, 0);
     controller.startRecording();
     expect(controller.route, isEmpty);
     source.stream.add(point(.001, 41));
     expect(controller.status, ActivityGpsStatus.ready);
     expect(controller.route.length, 1);
+    expect(controller.lastKnownPosition?.longitude, .001);
     controller.dispose();
     await source.stream.close();
   });

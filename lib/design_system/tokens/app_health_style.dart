@@ -40,6 +40,7 @@ abstract final class AppHealthStyle {
     height: 1.3,
     color: AppColors.textMuted,
   );
+  static final rowValue = body.copyWith(fontWeight: FontWeight.w300);
   static const legend = TextStyle(
     fontFamily: AppFontFamilies.urbanist,
     fontSize: 11,

@@ -10,25 +10,27 @@ class ActivityTypeIcon extends StatelessWidget {
     required this.type,
     required this.fallback,
     this.size = 20,
+    this.color = AppColors.textSecondary,
     super.key,
   });
 
   final ActivityType type;
   final IconData fallback;
   final double size;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     final svg = _svgFor(type);
     if (svg == null) {
-      return Icon(fallback, size: size, color: AppColors.textSecondary);
+      return Icon(fallback, size: size, color: color);
     }
 
     return SvgPicture.string(
       svg,
       width: size,
       height: size,
-      colorFilter: ColorFilter.mode(AppColors.textSecondary, BlendMode.srcIn),
+      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
       excludeFromSemantics: true,
     );
   }

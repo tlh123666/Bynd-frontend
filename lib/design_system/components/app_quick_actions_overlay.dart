@@ -18,6 +18,7 @@ enum AppQuickAction {
   startActivity('Iniciar\natividade', AppSvgAssets.startActivity),
   dayReview('Como foi\no dia', AppSvgAssets.dayReview),
   logActivity('Registrar\natividade', AppSvgAssets.logActivity),
+  planTrip('Planejar\nviagem', AppSvgAssets.planTrip),
   ecg('Fazer\nECG', AppSvgAssets.ecg);
 
   const AppQuickAction(this.label, this.iconAsset);
@@ -31,6 +32,7 @@ enum AppQuickAction {
     AppQuickAction.startActivity => strings.startActivity,
     AppQuickAction.dayReview => strings.reviewDay,
     AppQuickAction.logActivity => strings.logActivity,
+    AppQuickAction.planTrip => strings.planTrip,
     AppQuickAction.ecg => strings.doEcg,
   };
 }
@@ -158,15 +160,11 @@ class _AppQuickActionsOverlayState extends State<AppQuickActionsOverlay>
             (-math.pi / 2 - _closeAngleAtClose) * _bubbleExitProgress
       : -math.pi / 2 * (1 - _closeEnterProgress);
 
-  String get _suggestion {
+  String _suggestion(AppLocalizations strings) {
     final hour = DateTime.now().hour;
-    if (hour >= 5 && hour < 12) {
-      return 'Para esta manhã, a BYND sugere 15 minutos de sol antes do trabalho.';
-    }
-    if (hour >= 12 && hour < 18) {
-      return 'Para esta tarde, a BYND sugere uma pausa para respirar.';
-    }
-    return 'Para esta noite, a BYND sugere respirar antes de dormir.';
+    if (hour >= 5 && hour < 12) return strings.quickActionsSuggestion;
+    if (hour >= 12 && hour < 18) return strings.quickActionsSuggestionAfternoon;
+    return strings.quickActionsSuggestionEvening;
   }
 
   Future<void> _close([AppQuickAction? selected]) async {
@@ -178,13 +176,17 @@ class _AppQuickActionsOverlayState extends State<AppQuickActionsOverlay>
     _closeAngleAtClose = _closeAngle;
     setState(() => _closing = true);
 
-    if (AppMotion.enabled(context)) await _exit.forward();
-    if (!mounted) return;
-    if (selected == null) {
-      widget.onClose();
-    } else {
-      widget.onActionSelected(selected);
+    final exit = AppMotion.enabled(context) ? _exit.forward() : null;
+    if (selected != null) widget.onActionSelected(selected);
+    if (exit != null) {
+      try {
+        await exit.orCancel;
+      } on TickerCanceled {
+        return;
+      }
     }
+    if (!mounted) return;
+    widget.onClose();
   }
 
   @override
@@ -208,6 +210,7 @@ class _AppQuickActionsOverlayState extends State<AppQuickActionsOverlay>
               AppQuickAction.startActivity: center + const Offset(-37, -156),
               AppQuickAction.dayReview: center + const Offset(-193, -164),
               AppQuickAction.logActivity: center + const Offset(-103, -90),
+              AppQuickAction.planTrip: center + const Offset(-213, -308),
               AppQuickAction.ecg: center + const Offset(-225, -56),
             };
 
@@ -240,14 +243,14 @@ class _AppQuickActionsOverlayState extends State<AppQuickActionsOverlay>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'AÇÕES RÁPIDAS',
+                            context.l10n.quickActionsHeading,
                             style: AppTypography.kicker.copyWith(
                               color: AppColors.textKicker,
                             ),
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            _suggestion,
+                            _suggestion(context.l10n),
                             style: const TextStyle(
                               fontFamily: AppFontFamilies.geist,
                               fontSize: 15,
@@ -293,9 +296,9 @@ class _AppQuickActionsOverlayState extends State<AppQuickActionsOverlay>
     final iconSize = action == AppQuickAction.logActivity ? 52.0 : 46.0;
     final state = _bubbleState(action.index);
     return Positioned(
-      left: center.dx - 52,
+      left: center.dx - 46,
       top: center.dy - iconSize / 2,
-      width: 104,
+      width: 92,
       child: IgnorePointer(
         ignoring: _closing || state.opacity < 0.8,
         child: Opacity(
@@ -347,19 +350,16 @@ class _QuickActionTile extends StatelessWidget {
                 child: AppSvgIcon(
                   action.iconAsset,
                   size: 27,
-                  color: action == AppQuickAction.breathe
-                      ? AppColors.sky
-                      : AppColors.textPrimary,
+                  color: AppColors.textPrimary,
                 ),
               ),
             ),
-            const SizedBox(height: 7),
             Text(
               action.localizedLabel(context.l10n),
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontFamily: AppFontFamilies.geist,
-                fontSize: 11.5,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w500,
                 height: 1.25,
                 color: AppColors.textOnVeil,

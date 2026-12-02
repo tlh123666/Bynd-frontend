@@ -12,7 +12,7 @@ import '../../domain/models/activity_type.dart';
 import '../../application/activity_location_controller.dart';
 import '../../../device/application/device_scope.dart';
 import '../widgets/activity_route_map.dart';
-import 'activity_live_session_page.dart';
+import '../widgets/activity_session_overlay.dart';
 import '../../data/local_workout_store.dart';
 import '../localization/activity_type_localizations.dart';
 import '../localization/activity_gps_localizations.dart';
@@ -45,6 +45,8 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
   late ActivityType _activity = widget.initialActivity;
   late LocalWorkoutPlan? _workout = widget.initialWorkout?.copy();
   bool _routeRecordingEnabled = false;
+  bool _locationTransferred = false;
+  bool _disposed = false;
   late final _location = ActivityLocationController(
     source: widget.locationSource,
   );
@@ -74,7 +76,8 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _location.dispose();
+    _disposed = true;
+    if (!_locationTransferred) _location.dispose();
     super.dispose();
   }
 
@@ -88,6 +91,10 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
   }
 
   Future<void> _startActivity() async {
+    if (ActivitySessionOverlay.isActive) {
+      ActivitySessionOverlay.restore();
+      return;
+    }
     final recordRoute = _activity.hasRouteToggle && _routeRecordingEnabled;
     if (recordRoute && !_location.hasFreshPosition) {
       ScaffoldMessenger.of(
@@ -95,18 +102,31 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
       ).showSnackBar(SnackBar(content: Text(context.l10n.activityGpsRequired)));
       return;
     }
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ActivityLiveSessionPage(
-          location: _location,
-          recordRoute: recordRoute,
-          activityName: activityTypeLocalizedName(_activity, context.l10n),
-          activity: _activity,
-          workout: _workout?.copy(),
-        ),
-      ),
+    _locationTransferred = true;
+    ActivitySessionOverlay.show(
+      context,
+      location: _location,
+      recordRoute: recordRoute,
+      activityName: activityTypeLocalizedName(_activity, context.l10n),
+      activity: _activity,
+      workout: _workout?.copy(),
+      onMinimized: () {
+        // 准备页退出后由会话持有定位，悬浮入口回到开始运动前的页面。
+        if (mounted &&
+            ModalRoute.of(context)?.isCurrent == true &&
+            Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        }
+      },
+      onDisposed: () {
+        if (_disposed) {
+          _location.dispose();
+        } else {
+          _locationTransferred = false;
+          _location.clearRecording();
+        }
+      },
     );
-    if (mounted) _location.clearRecording();
   }
 
   Future<void> _changeActivity() async {

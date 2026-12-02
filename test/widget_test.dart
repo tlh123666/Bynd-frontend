@@ -102,7 +102,7 @@ void main() {
     expect(tester.widget<AnimatedScale>(scaleFinder).scale, 1);
   });
 
-  testWidgets('更多按钮展开六项快捷导航并可关闭', (tester) async {
+  testWidgets('更多按钮展开七项快捷导航并可关闭', (tester) async {
     await tester.pumpWidget(
       ByndApp(
         config: AppConfig.resolve(
@@ -146,6 +146,15 @@ void main() {
     expect(firstBubble, greaterThan(lastBubble));
 
     await tester.pumpAndSettle();
+    expect(AppQuickAction.values.map((action) => action.label), [
+      'Respirar\n5 min',
+      'Registrar\nrefeição',
+      'Iniciar\natividade',
+      'Como foi\no dia',
+      'Registrar\natividade',
+      'Planejar\nviagem',
+      'Fazer\nECG',
+    ]);
     for (final action in AppQuickAction.values) {
       expect(find.text(action.label), findsOneWidget);
       expect(
@@ -221,7 +230,7 @@ void main() {
     expect(find.byType(AppQuickActionsOverlay), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.byType(AppQuickActionsOverlay), findsNothing);
-    expect(find.text('Respirar 5 min: em breve.'), findsOneWidget);
+    expect(find.text('Como você está agora?'), findsOneWidget);
   });
 
   testWidgets('首页快捷开始直接弹出活动选择，取消返回原页面', (tester) async {

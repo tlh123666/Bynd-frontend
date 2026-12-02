@@ -30,7 +30,6 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _handleQuickAction(AppQuickAction action) async {
-    setState(() => _quickActionsOpen = false);
     if (AppQuickActionNavigation.open(context, action)) return;
     if (action == AppQuickAction.dayReview || action == AppQuickAction.meal) {
       await Navigator.push(

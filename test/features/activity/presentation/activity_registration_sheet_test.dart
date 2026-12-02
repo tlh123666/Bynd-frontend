@@ -2,11 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/design_system/components/app_frosted_modal_sheet.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_registration_sheet.dart';
-import 'package:new_jcvital/features/activity/presentation/widgets/activity_detail_sheet.dart';
+import 'package:new_jcvital/features/activity/data/local_activity_session_store.dart';
+import 'package:new_jcvital/features/activity/presentation/widgets/activity_saved_session_sheet.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 
 void main() {
-  testWidgets('登记后直接展示公共详情并标识模拟数据', (tester) async {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets('persists a manual activity and opens its saved detail', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 804);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -45,13 +50,13 @@ void main() {
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.byType(ActivityDetailSheet), findsOneWidget);
+    expect(find.byType(ActivitySavedSessionSheet), findsOneWidget);
     expect(find.byType(AppFrostedModalSheet), findsOneWidget);
     expect(find.text('Funcional'), findsOneWidget);
-    expect(find.text('Ontem, 07:15 a 08:00'), findsOneWidget);
-    expect(find.text('Prévia · dados simulados · não salvo'), findsOneWidget);
-    expect(find.text('Alta intensidade'), findsOneWidget);
-    expect(find.text('Picos de esforço'), findsOneWidget);
+    final record = (await LocalActivitySessionStore(null).load()).single;
+    expect(record['activityId'], 'funcional');
+    expect(record['durationMilliseconds'], 45 * 60000);
+    expect(record['effort'], 1);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Abrir'), findsOneWidget);
@@ -101,8 +106,11 @@ void main() {
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();
     expect(find.text('Corrida'), findsOneWidget);
-    expect(find.text('Ontem, 07:15 a 08:00'), findsOneWidget);
-    expect(find.byType(ActivityDetailSheet), findsOneWidget);
+    expect(
+      (await LocalActivitySessionStore(null).load()).single['activityId'],
+      'corrida',
+    );
+    expect(find.byType(ActivitySavedSessionSheet), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

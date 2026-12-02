@@ -8,7 +8,7 @@ import '../../../../core/network/api_client.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../shared/widgets/day_strip.dart';
 import '../../../atlas/presentation/pages/atlas_chat_page.dart';
-import '../../../activity/presentation/activity_selection_flow.dart';
+import '../../../../shared/navigation/app_quick_action_navigation.dart';
 import '../../../device/application/device_scope.dart';
 import '../../../device/domain/device_models.dart';
 import '../../../device/presentation/pages/device_management_page.dart';
@@ -431,11 +431,10 @@ class _HeartPageState extends State<HeartPage> {
                   origin: _origin!,
                   onClose: () => setState(() => _more = false),
                   onActionSelected: (action) {
-                    setState(() => _more = false);
-                    if (action == AppQuickAction.startActivity) {
-                      unawaited(openActivitySelection(context));
-                    } else if (action == AppQuickAction.ecg) {
+                    if (action == AppQuickAction.ecg) {
                       _record();
+                    } else if (AppQuickActionNavigation.open(context, action)) {
+                      return;
                     } else if (action == AppQuickAction.dayReview ||
                         action == AppQuickAction.meal) {
                       _journal(meal: action == AppQuickAction.meal);
@@ -669,22 +668,22 @@ class _HeartPageState extends State<HeartPage> {
               ),
             ),
           const SizedBox(height: 16),
-          Row(
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Expanded(
-                child: AppButton(
-                  key: const ValueKey('heart-new-recording'),
-                  label: copy('Fazer ECG', 'Record ECG'),
-                  onPressed: _record,
-                ),
+              AppButton(
+                key: const ValueKey('heart-new-recording'),
+                label: copy('Fazer ECG', 'Record ECG'),
+                height: 48,
+                horizontalPadding: 30,
+                onPressed: _record,
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: AppButton(
-                  label: copy('Histórico', 'History'),
-                  variant: AppButtonVariant.secondary,
-                  onPressed: () => _history(),
-                ),
+              AppGlassPill(
+                label: copy('Histórico', 'History'),
+                horizontalPadding: 22,
+                onPressed: () => _history(),
               ),
             ],
           ),

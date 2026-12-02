@@ -1,4 +1,5 @@
 import '../../../vitality/presentation/widgets/vitality_entries.dart';
+import '../../../travel/presentation/travel_page.dart';
 import '../home_signal_destination.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -193,6 +194,11 @@ class HomeContent extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            if (controller.day == 0)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 22),
+                                child: TravelHomeCard(),
+                              ),
                             VitalityEntries(
                               date: controller.date,
                               demo: controller.demoData,

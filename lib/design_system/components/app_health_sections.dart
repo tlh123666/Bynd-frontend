@@ -73,6 +73,8 @@ class AppHealthRow extends StatelessWidget {
     this.subtitle,
     this.onTap,
     this.divider = true,
+    this.valueStyle,
+    this.highlightSubtitle = false,
     super.key,
   });
   final String label;
@@ -80,6 +82,8 @@ class AppHealthRow extends StatelessWidget {
   final IconData? icon;
   final VoidCallback? onTap;
   final bool divider;
+  final TextStyle? valueStyle;
+  final bool highlightSubtitle;
 
   @override
   Widget build(BuildContext context) => InkWell(
@@ -109,13 +113,40 @@ class AppHealthRow extends StatelessWidget {
                   ),
                 ),
                 if (subtitle != null)
-                  Text(subtitle!, style: AppHealthStyle.small),
+                  Row(
+                    children: [
+                      if (highlightSubtitle) ...[
+                        const SizedBox.square(
+                          dimension: 6,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: AppHealthStyle.attention,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Flexible(
+                        child: Text(
+                          subtitle!,
+                          style: highlightSubtitle
+                              ? AppHealthStyle.small.copyWith(
+                                  color: AppColors.textSecondary,
+                                )
+                              : AppHealthStyle.small,
+                        ),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),
           if (value != null) ...[
             const SizedBox(width: 8),
-            Flexible(child: Text(value!, style: AppHealthStyle.body)),
+            Flexible(
+              child: Text(value!, style: valueStyle ?? AppHealthStyle.rowValue),
+            ),
           ],
           if (onTap != null) ...[
             const SizedBox(width: 5),

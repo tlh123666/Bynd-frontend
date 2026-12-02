@@ -17,6 +17,7 @@ import '../localization/activity_gps_localizations.dart';
 import 'activity_preparation_heart_rate.dart';
 import 'activity_heart_rate_chart.dart';
 import 'activity_route_map.dart';
+import '../format_activity_time.dart';
 
 part 'activity_live_heart_page.dart';
 part 'activity_live_load_page.dart';
@@ -26,11 +27,7 @@ part 'activity_live_running_page.dart';
 
 /// 活动时长统一显示：一小时内为分秒，超过一小时保留小时。
 String _formatActivityTime(Duration value) {
-  final total = value.inSeconds;
-  final hours = total ~/ 3600;
-  final minutes = (total ~/ 60 % 60).toString().padLeft(2, '0');
-  final seconds = (total % 60).toString().padLeft(2, '0');
-  return hours > 0 ? '$hours:$minutes:$seconds' : '$minutes:$seconds';
+  return formatActivityTime(value);
 }
 
 /// 按当前语言格式化距离，避免葡语界面显示英文小数点。
@@ -51,6 +48,7 @@ class ActivityLiveDashboard extends StatefulWidget {
     required this.running,
     required this.pausedInBackground,
     required this.onFinish,
+    this.onClose,
     required this.onPause,
     this.onTrainingChanged,
     super.key,
@@ -64,6 +62,7 @@ class ActivityLiveDashboard extends StatefulWidget {
   final bool running;
   final bool pausedInBackground;
   final VoidCallback onFinish;
+  final VoidCallback? onClose;
   final VoidCallback onPause;
   final void Function(LocalWorkoutPlan?, int)? onTrainingChanged;
 
@@ -297,7 +296,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                     ),
                     leading: IconButton(
                       tooltip: s.preparationClose,
-                      onPressed: widget.onFinish,
+                      onPressed: widget.onClose ?? widget.onFinish,
                       icon: const Icon(
                         Icons.close,
                         color: AppColors.textPrimary,
@@ -481,7 +480,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                 ),
                 leading: IconButton(
                   tooltip: s.preparationClose,
-                  onPressed: widget.onFinish,
+                  onPressed: widget.onClose ?? widget.onFinish,
                   icon: const Icon(Icons.close, color: AppColors.textPrimary),
                 ),
                 trailing: _LiveStatus(running: widget.running),

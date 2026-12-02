@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_jcvital/design_system/components/app_frosted_surface.dart';
@@ -8,35 +7,18 @@ import 'package:new_jcvital/design_system/tokens/app_colors.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_overview_page.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_history_page.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_detail_sheet.dart';
+import 'package:new_jcvital/features/activity/presentation/widgets/activity_share_sheet.dart';
 import 'package:new_jcvital/features/activity/presentation/models/demo_history_activity.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 import 'package:new_jcvital/design_system/components/app_page_header.dart';
 import 'package:new_jcvital/design_system/components/app_icon.dart';
 
 void main() {
-  testWidgets('示例详情菜单可复制、校验编辑和确认删除', (tester) async {
+  testWidgets('示例详情菜单可分享、校验编辑和确认删除', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(400, 804);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
-    String? copied;
-    var failCopy = false;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'Clipboard.setData') {
-          if (failCopy) throw PlatformException(code: 'clipboard_unavailable');
-          copied = (call.arguments as Map)['text'] as String?;
-        }
-        return null;
-      },
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        null,
-      ),
-    );
 
     await tester.pumpWidget(const MaterialApp(home: ActivityHistoryPage()));
     await tester.pumpAndSettle();
@@ -56,21 +38,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Compartilhar'));
     await tester.pumpAndSettle();
-    expect(copied, contains('Sauna'));
-    expect(find.text('Resumo de exemplo copiado.'), findsOneWidget);
-    await tester.tap(find.text('Fechar').last);
-    await tester.pumpAndSettle();
-
-    failCopy = true;
-    await tester.tap(find.bySemanticsLabel('Opções'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Compartilhar'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Não foi possível copiar o resumo de exemplo.'),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Fechar').last);
+    expect(find.byType(ActivityShareSheet), findsOneWidget);
+    expect(find.text('Dados de exemplo'), findsWidgets);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
     await tester.tap(find.bySemanticsLabel('Opções'));

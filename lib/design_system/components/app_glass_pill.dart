@@ -11,6 +11,7 @@ class AppGlassPill extends StatelessWidget {
     this.leading,
     this.trailing,
     this.height = 48,
+    this.horizontalPadding = 20,
     super.key,
   });
   final String label;
@@ -18,6 +19,7 @@ class AppGlassPill extends StatelessWidget {
   final String? leading;
   final Widget? trailing;
   final double height;
+  final double horizontalPadding;
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
@@ -41,7 +43,7 @@ class AppGlassPill extends StatelessWidget {
                 onTap: onPressed,
                 borderRadius: BorderRadius.circular(999),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [

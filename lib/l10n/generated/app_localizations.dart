@@ -1149,6 +1149,12 @@ abstract class AppLocalizations {
   /// **'Como foi\no dia'**
   String get reviewDay;
 
+  /// No description provided for @planTrip.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Planejar\nviagem'**
+  String get planTrip;
+
   /// No description provided for @logActivity.
   ///
   /// In pt_BR, this message translates to:
@@ -12427,6 +12433,204 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Não foi possível carregar os treinos salvos.'**
   String get activitySavedRecentError;
+
+  /// No description provided for @activitySavedRoute.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Percurso'**
+  String get activitySavedRoute;
+
+  /// No description provided for @activitySavedSplits.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Parciais'**
+  String get activitySavedSplits;
+
+  /// No description provided for @activitySavedElevation.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Elevação'**
+  String get activitySavedElevation;
+
+  /// No description provided for @activitySavedAveragePace.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ritmo médio'**
+  String get activitySavedAveragePace;
+
+  /// No description provided for @activitySavedElevationGain.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ganho de elevação'**
+  String get activitySavedElevationGain;
+
+  /// No description provided for @activitySavedCadence.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Cadência'**
+  String get activitySavedCadence;
+
+  /// No description provided for @activitySavedRouteUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Percurso indisponível'**
+  String get activitySavedRouteUnavailable;
+
+  /// No description provided for @activitySavedSplitsUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Parciais indisponíveis'**
+  String get activitySavedSplitsUnavailable;
+
+  /// No description provided for @activitySavedElevationUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dados de elevação indisponíveis'**
+  String get activitySavedElevationUnavailable;
+
+  /// No description provided for @activitySplitPace.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'ritmo por km'**
+  String get activitySplitPace;
+
+  /// No description provided for @activitySplitKm.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Km {number}'**
+  String activitySplitKm(String number);
+
+  /// No description provided for @activitySplitUntil.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Até {distance} km'**
+  String activitySplitUntil(String distance);
+
+  /// No description provided for @activitySplitBest.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'melhor'**
+  String get activitySplitBest;
+
+  /// No description provided for @activityDurationHours.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{hours} h {minutes} min'**
+  String activityDurationHours(String hours, String minutes);
+
+  /// No description provided for @activityDurationMinutes.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{minutes} min'**
+  String activityDurationMinutes(String minutes);
+
+  /// No description provided for @activityDurationSeconds.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{seconds} s'**
+  String activityDurationSeconds(String seconds);
+
+  /// No description provided for @activityShareRemoveBackground.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Remover o fundo da imagem'**
+  String get activityShareRemoveBackground;
+
+  /// No description provided for @activityShareRemoveDescription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'para colocar por cima de uma foto sua'**
+  String get activityShareRemoveDescription;
+
+  /// No description provided for @activityShareVia.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'COMPARTILHAR POR'**
+  String get activityShareVia;
+
+  /// No description provided for @activityShareSave.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Salvar'**
+  String get activityShareSave;
+
+  /// No description provided for @activityShareOther.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Outros'**
+  String get activityShareOther;
+
+  /// No description provided for @activityShareCopyImage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Copiar imagem'**
+  String get activityShareCopyImage;
+
+  /// No description provided for @activityShareMoreApps.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mais apps'**
+  String get activityShareMoreApps;
+
+  /// No description provided for @activityShareFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível compartilhar a imagem.'**
+  String get activityShareFailed;
+
+  /// No description provided for @activityShareUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ação indisponível neste dispositivo.'**
+  String get activityShareUnavailable;
+
+  /// No description provided for @activityShareDemo.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dados de exemplo'**
+  String get activityShareDemo;
+
+  /// No description provided for @activityShareImageFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível gerar a imagem.'**
+  String get activityShareImageFailed;
+
+  /// No description provided for @activityShareSaved.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Imagem salva no dispositivo.'**
+  String get activityShareSaved;
+
+  /// No description provided for @activityShareCopied.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Imagem copiada.'**
+  String get activityShareCopied;
+
+  /// No description provided for @activityShareTargetMissing.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Aplicativo não encontrado ou não aceita imagens.'**
+  String get activityShareTargetMissing;
+
+  /// No description provided for @activityShareSaveFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível salvar a imagem.'**
+  String get activityShareSaveFailed;
+
+  /// No description provided for @activityShareCopyFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível copiar a imagem.'**
+  String get activityShareCopyFailed;
+
+  /// No description provided for @activitySharePermissionDenied.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Permissão negada. Autorize o acesso às fotos nas configurações.'**
+  String get activitySharePermissionDenied;
 
   /// No description provided for @activitySavedLocal.
   ///

@@ -5,6 +5,10 @@ import 'package:latlong2/latlong.dart';
 import '../../application/activity_location_controller.dart';
 import '../../../../l10n/app_localizations_context.dart';
 
+/// 实时地图与已保存路线使用同一深色底图。
+const activityDarkMapTiles =
+    'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
+
 /// 以真实定位为中心；未获得定位时保留深色背景，不展示虚构坐标。
 class ActivityRouteMap extends StatefulWidget {
   const ActivityRouteMap({required this.location, super.key});
@@ -18,12 +22,12 @@ class _ActivityRouteMapState extends State<ActivityRouteMap> {
   final _map = MapController();
   bool _ready = false;
   bool _following = true;
-  late bool _hasPosition;
+  late bool _hasMapPosition;
 
   @override
   void initState() {
     super.initState();
-    _hasPosition = widget.location.position != null;
+    _hasMapPosition = widget.location.lastKnownPosition != null;
     widget.location.addListener(_follow);
   }
 
@@ -33,16 +37,24 @@ class _ActivityRouteMapState extends State<ActivityRouteMap> {
     if (oldWidget.location != widget.location) {
       oldWidget.location.removeListener(_follow);
       widget.location.addListener(_follow);
-      _hasPosition = widget.location.position != null;
-      _ready = false;
+      final hasPosition = widget.location.lastKnownPosition != null;
+      if (!hasPosition) _ready = false;
+      _hasMapPosition = hasPosition;
+      // 更新地图控制器必须等当前构建结束，避免在构建期间触发重绘。
+      if (_ready) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _follow();
+        });
+      }
     }
   }
 
   void _follow() {
     final position = widget.location.position;
-    if (_hasPosition != (position != null)) {
-      _hasPosition = position != null;
-      if (!_hasPosition) _ready = false;
+    final hasMapPosition = widget.location.lastKnownPosition != null;
+    if (_hasMapPosition != hasMapPosition) {
+      _hasMapPosition = hasMapPosition;
+      if (!hasMapPosition) _ready = false;
       setState(() {});
     }
     if (_ready && _following && position != null) {
@@ -62,7 +74,7 @@ class _ActivityRouteMapState extends State<ActivityRouteMap> {
 
   @override
   Widget build(BuildContext context) {
-    final position = widget.location.position;
+    final position = widget.location.lastKnownPosition;
     if (position == null) return const ColoredBox(color: Color(0xff171b1d));
     final point = LatLng(position.latitude, position.longitude);
     return FlutterMap(
@@ -80,8 +92,7 @@ class _ActivityRouteMapState extends State<ActivityRouteMap> {
       ),
       children: [
         TileLayer(
-          urlTemplate:
-              'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+          urlTemplate: activityDarkMapTiles,
           userAgentPackageName: 'com.byndhealth.app',
         ),
         // 地图底图保持稳定，只刷新依赖定位和轨迹的图层。

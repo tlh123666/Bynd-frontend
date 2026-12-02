@@ -44,8 +44,15 @@ class _SleepNightTracksState extends State<SleepNightTracks> {
     final start = widget.session.start;
     String hour(int offset) {
       if (start == null) return '+$offset min';
+      final time = start.add(Duration(minutes: offset));
+      if (Localizations.localeOf(context).languageCode == 'pt') {
+        final minutes = time.minute == 0
+            ? ''
+            : time.minute.toString().padLeft(2, '0');
+        return '${time.hour}h$minutes';
+      }
       return MaterialLocalizations.of(context).formatTimeOfDay(
-        TimeOfDay.fromDateTime(start.add(Duration(minutes: offset))),
+        TimeOfDay.fromDateTime(time),
         alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
       );
     }
@@ -86,7 +93,12 @@ class _SleepNightTracksState extends State<SleepNightTracks> {
                       scale: scale,
                       selected: selection,
                       ticks: [
-                        for (var minute = 0; minute < duration; minute += 60)
+                        (0, hour(0)),
+                        for (
+                          var minute = 60 - (start?.minute ?? 0);
+                          minute < duration;
+                          minute += 60
+                        )
                           (minute, hour(minute)),
                       ],
                     ),

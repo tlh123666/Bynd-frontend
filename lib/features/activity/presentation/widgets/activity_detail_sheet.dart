@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
 import '../../../../design_system/design_system.dart';
@@ -9,6 +8,8 @@ import '../../../../l10n/app_localizations_context.dart';
 import '../models/demo_history_activity.dart';
 import '../../domain/models/activity_type_catalog.dart';
 import '../localization/activity_type_localizations.dart';
+import 'activity_share_sheet.dart';
+import 'activity_detail_options.dart';
 
 /// 展示所选示例活动；设备数据和心率分区算法尚未接入。
 class ActivityDetailSheet extends StatefulWidget {
@@ -43,8 +44,6 @@ class ActivityDetailSheet extends StatefulWidget {
   State<ActivityDetailSheet> createState() => _ActivityDetailSheetState();
 }
 
-enum _DemoAction { share, edit, delete }
-
 class _ActivityDetailSheetState extends State<ActivityDetailSheet> {
   late DemoHistoryActivity activity = widget.activity;
 
@@ -71,39 +70,24 @@ class _ActivityDetailSheetState extends State<ActivityDetailSheet> {
     ).format(DateTime(now.year, now.month, now.day - offset));
   }
 
-  Future<void> _handleAction(_DemoAction action) async {
+  Future<void> _handleAction(ActivityDetailAction action) async {
     final s = context.l10n;
     switch (action) {
-      case _DemoAction.share:
-        final title = _title(context);
-        var message = s.activityDetailCopied;
-        try {
-          await Clipboard.setData(
-            ClipboardData(
-              text:
-                  '$title · ${activity.start}–${activity.end} · ${activity.duration} min · ${activity.isRegistrationPreview ? s.activityRegistrationPreview : s.activityDetailDemoSource}',
-            ),
-          );
-        } on PlatformException {
-          message = s.activityDetailCopyFailed;
-        } on MissingPluginException {
-          message = s.activityDetailCopyFailed;
-        }
-        if (!mounted) return;
-        await showDialog<void>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            content: Text(message),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: Text(s.close),
-              ),
-            ],
+      case ActivityDetailAction.share:
+        await ActivityShareSheet.show(
+          context,
+          ActivityShareData(
+            name: _title(context),
+            date: _day(context),
+            time: '${activity.start}–${activity.end}',
+            duration: s.activityDurationMinutes('${activity.duration}'),
+            load: '${activity.load}',
+            averageHeartRate: '${activity.averageHeartRate} bpm',
+            demo: true,
           ),
         );
         return;
-      case _DemoAction.edit:
+      case ActivityDetailAction.edit:
         final updated = await AppFrostedModalSheet.show<DemoHistoryActivity>(
           context,
           builder: (_) => _EditDemoActivitySheet(activity: activity),
@@ -112,7 +96,7 @@ class _ActivityDetailSheetState extends State<ActivityDetailSheet> {
         setState(() => activity = updated);
         widget.onChanged?.call(updated);
         return;
-      case _DemoAction.delete:
+      case ActivityDetailAction.delete:
         final confirmed = await AppConfirmationSheet.show(
           context,
           title: s.activityDetailDeleteConfirm,
@@ -183,38 +167,13 @@ class _ActivityDetailSheetState extends State<ActivityDetailSheet> {
                 Positioned(
                   right: 6,
                   top: 14,
-                  child: Semantics(
-                    label: s.activityDetailOptions,
-                    button: true,
-                    child: PopupMenuButton<_DemoAction>(
-                      tooltip: '',
-                      color: AppColors.menuPanel,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      onSelected: _handleAction,
-                      itemBuilder: (_) => [
-                        PopupMenuItem(
-                          value: _DemoAction.share,
-                          child: Text(s.activityDetailShare),
-                        ),
-                        PopupMenuItem(
-                          value: _DemoAction.edit,
-                          child: Text(s.activityDetailEdit),
-                        ),
-                        PopupMenuItem(
-                          value: _DemoAction.delete,
-                          child: Text(
-                            s.activityDetailDelete,
-                            style: const TextStyle(color: AppColors.error),
-                          ),
-                        ),
-                      ],
-                      icon: const Icon(
-                        Icons.more_horiz,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
+                  child: ActivityDetailOptions(
+                    actions: const {
+                      ActivityDetailAction.share,
+                      ActivityDetailAction.edit,
+                      ActivityDetailAction.delete,
+                    },
+                    onSelected: _handleAction,
                   ),
                 ),
               ],
