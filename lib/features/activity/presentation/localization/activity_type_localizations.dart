@@ -153,6 +153,10 @@ String activityTypeLocalizedName(ActivityType type, AppLocalizations strings) =>
     ? (_englishActivityNames[type.id] ?? type.id)
     : (activityTypeNamesPtBr[type.id] ?? type.id);
 
+/// 搜索索引可同时匹配英文名；显示名称仍由当前语言决定。
+String activityTypeEnglishSearchName(ActivityType type) =>
+    _englishActivityNames[type.id] ?? type.id;
+
 String activityCategoryLocalizedName(
   ActivityCategory category,
   AppLocalizations strings,

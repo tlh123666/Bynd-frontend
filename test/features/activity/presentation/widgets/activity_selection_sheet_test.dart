@@ -6,6 +6,7 @@ import 'package:new_jcvital/design_system/tokens/app_colors.dart';
 import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
 import 'package:new_jcvital/features/activity/presentation/localization/activity_type_hints_pt_br.dart';
 import 'package:new_jcvital/features/activity/presentation/localization/activity_type_names_pt_br.dart';
+import 'package:new_jcvital/features/activity/presentation/localization/activity_type_search_aliases.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_selection_sheet.dart';
 
 void main() {
@@ -13,6 +14,13 @@ void main() {
     expect(activityTypeNamesPtBr, hasLength(ActivityTypeCatalog.all.length));
     expect(
       activityTypeNamesPtBr.keys.toSet(),
+      ActivityTypeCatalog.byId.keys.toSet(),
+    );
+  });
+
+  test('中文搜索辅助词覆盖现有 140 个稳定运动 ID', () {
+    expect(
+      activityTypeSearchAliasesZh.keys.toSet(),
       ActivityTypeCatalog.byId.keys.toSet(),
     );
   });
@@ -217,6 +225,38 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(selectedId, 'natacao');
+  });
+
+  testWidgets('编辑选择页支持中文和英文别名及单选标识', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => ActivitySelectionSheet.show(
+                context,
+                selectedId: 'musculacao',
+                recentIds: const ['musculacao'],
+                title: 'Modalidade',
+                help: 'O que você fez?',
+              ),
+              child: const Text('Abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    expect(find.text('O que você fez?'), findsOneWidget);
+    expect(find.text('RECENTES'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '力量训练');
+    await tester.pumpAndSettle();
+    expect(find.text('Musculação'), findsOneWidget);
+    expect(find.byIcon(Icons.check), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'strength training');
+    await tester.pumpAndSettle();
+    expect(find.text('Musculação'), findsOneWidget);
   });
 
   testWidgets('无匹配搜索会给出明确的空结果提示', (tester) async {

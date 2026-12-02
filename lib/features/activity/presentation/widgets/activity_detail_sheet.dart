@@ -73,6 +73,9 @@ class _ActivityDetailSheetState extends State<ActivityDetailSheet> {
   Future<void> _handleAction(ActivityDetailAction action) async {
     final s = context.l10n;
     switch (action) {
+      case ActivityDetailAction.editExercises:
+      case ActivityDetailAction.saveWorkout:
+        return; // 示例记录不提供真实训练模板操作。
       case ActivityDetailAction.share:
         await ActivityShareSheet.show(
           context,
