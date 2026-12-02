@@ -22,6 +22,9 @@ class ActivityLiveSessionPage extends StatefulWidget {
     required this.activityName,
     this.activity,
     this.workout,
+    this.onMinimize,
+    this.onSessionEnded,
+    this.onSessionChanged,
     super.key,
   });
   final ActivityLocationController location;
@@ -29,6 +32,9 @@ class ActivityLiveSessionPage extends StatefulWidget {
   final String activityName;
   final ActivityType? activity;
   final LocalWorkoutPlan? workout;
+  final VoidCallback? onMinimize;
+  final VoidCallback? onSessionEnded;
+  final void Function(Duration elapsed, bool running)? onSessionChanged;
 
   @override
   State<ActivityLiveSessionPage> createState() =>
@@ -71,6 +77,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
           _showGo = true;
           _running = true;
         });
+        widget.onSessionChanged?.call(_clock.elapsed, true);
         // 会话在提示开始时计时；提示只覆盖界面，不延迟轨迹记录。
         _goTimer = Timer(const Duration(milliseconds: 750), () {
           if (mounted) setState(() => _showGo = false);
@@ -78,7 +85,10 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         // 会话页面维持原有的一秒刷新频率。
         _timer?.cancel();
         _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-          if (mounted && _foreground) setState(() {});
+          if (mounted && _foreground) {
+            setState(() {});
+            widget.onSessionChanged?.call(_clock.elapsed, _running);
+          }
         });
       }
     });
@@ -94,6 +104,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         _running = false;
         _pausedInBackground = true;
       });
+      widget.onSessionChanged?.call(_clock.elapsed, false);
     }
   }
 
@@ -108,7 +119,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
 
   Future<void> _finish() async {
     if (_count > 0) {
-      Navigator.of(context).pop();
+      _leaveSession();
       return;
     }
     // 恢复及日常活动仍沿用现有结束确认，训练才展示主观努力刻度。
@@ -191,14 +202,23 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
     if (!mounted || confirmed == null) return;
     // 非训练活动的 false 是取消，训练弹层的 false 才是保存成功。
     if (widget.activity?.isTraining == false) {
-      if (confirmed) Navigator.of(context).pop();
+      if (confirmed) _leaveSession();
       return;
     }
     if (!confirmed) {
       await ActivitySavedSessionSheet.show(context, _savedSnapshot!);
       if (!mounted) return;
     }
-    Navigator.of(context).pop();
+    _leaveSession();
+  }
+
+  void _leaveSession() {
+    final end = widget.onSessionEnded;
+    if (end != null) {
+      end();
+    } else {
+      Navigator.of(context).pop();
+    }
   }
 
   @override
@@ -215,7 +235,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _finish();
+        if (!didPop) (widget.onMinimize ?? _finish)();
       },
       child: ActivityLiveDashboard(
         activityName: widget.activityName,
@@ -227,6 +247,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         running: _running,
         pausedInBackground: _pausedInBackground,
         onFinish: _finish,
+        onClose: widget.onMinimize,
         onTrainingChanged: (workout, completed) {
           _sessionWorkout = workout;
           _sessionCompletedSets = completed;
@@ -243,6 +264,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
             }
             _running = !_running;
           });
+          widget.onSessionChanged?.call(_clock.elapsed, _running);
         },
       ),
     );
