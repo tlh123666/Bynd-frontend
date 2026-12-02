@@ -16,6 +16,84 @@ import 'group_chat_page.dart';
 class CommunityNewPage extends StatefulWidget {
   const CommunityNewPage({this.repository, super.key});
 
+  /// November 22 prototype: distinct, content-sized entry sheets.
+  static Future<void> showEntry(
+    BuildContext context, {
+    required RemoteCommunityRepository repository,
+    required bool code,
+  }) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (context) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * .85,
+        ),
+        decoration: const BoxDecoration(
+          gradient: CommunityStyle.folhaBackground,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 38,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: CommunityStyle.text50,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const SizedBox(width: 48),
+                    Expanded(
+                      child: Text(
+                        code
+                            ? context.l10n.communityJoinWithCode
+                            : context.l10n.communityCreateTeam,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontFamily: 'Urbanist',
+                          fontSize: 17,
+                          fontWeight: FontWeight.w500,
+                          color: CommunityStyle.textBright,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).closeButtonTooltip,
+                      icon: const Icon(
+                        Icons.close,
+                        size: 20,
+                        color: CommunityStyle.text72,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                if (code)
+                  _CodeSection(repository: repository)
+                else
+                  _CreateGroupSection(repository: repository),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
   final RemoteCommunityRepository? repository;
 
   @override
@@ -482,7 +560,7 @@ class _CreateGroupSectionState extends State<_CreateGroupSection> {
         const SizedBox(height: 6),
         TextField(
           controller: _name,
-          maxLength: 120,
+          maxLength: 32,
           style: AppTypography.listItem.copyWith(color: AppColors.textPrimary),
           decoration: _decoration(strings.communityGroupNameHint),
         ),
@@ -513,8 +591,9 @@ class _CreateGroupSectionState extends State<_CreateGroupSection> {
           child: FilledButton(
             onPressed: _creating ? null : _create,
             style: FilledButton.styleFrom(
-              backgroundColor: CommunityStyle.accent,
-              foregroundColor: const Color(0xFF1A120C),
+              backgroundColor: CommunityStyle.textBright,
+              foregroundColor: const Color(0xFF14181D),
+              shape: const StadiumBorder(),
             ),
             child: Text(
               _creating
@@ -564,13 +643,28 @@ class _CodeSectionState extends State<_CodeSection> {
         const SizedBox(height: 16),
         TextField(
           controller: _code,
-          maxLength: 9,
+          maxLength: 8,
+          textAlign: TextAlign.center,
+          autocorrect: false,
+          enableSuggestions: false,
           textCapitalization: TextCapitalization.characters,
           style: AppTypography.listItem.copyWith(
             color: AppColors.textPrimary,
-            letterSpacing: 2,
+            letterSpacing: 3,
+            fontSize: 30,
+            fontWeight: FontWeight.w300,
           ),
-          decoration: _decoration(strings.communityCodeHint),
+          decoration: InputDecoration(
+            hintText: strings.communityCodeHint,
+            hintStyle: const TextStyle(color: Color(0x59F4F5F7)),
+            counterText: '',
+            enabledBorder: const UnderlineInputBorder(
+              borderSide: BorderSide(color: CommunityStyle.stroke),
+            ),
+            focusedBorder: const UnderlineInputBorder(
+              borderSide: BorderSide(color: CommunityStyle.text50),
+            ),
+          ),
         ),
         const SizedBox(height: 16),
         SizedBox(
@@ -581,8 +675,9 @@ class _CodeSectionState extends State<_CodeSection> {
               context,
             ).showSnackBar(SnackBar(content: Text(strings.communityCodeSoon))),
             style: FilledButton.styleFrom(
-              backgroundColor: CommunityStyle.accent,
-              foregroundColor: const Color(0xFF1A120C),
+              backgroundColor: CommunityStyle.textBright,
+              foregroundColor: const Color(0xFF14181D),
+              shape: const StadiumBorder(),
             ),
             child: Text(strings.communityCodeGo),
           ),

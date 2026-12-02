@@ -58,7 +58,8 @@ class _GroupChatPageState extends State<GroupChatPage> {
   late final RemoteCommunityRepository _repo =
       widget.repository ?? RemoteCommunityRepository(ApiClient.configured());
   late final CheckinMetricsSource _metricsSource =
-      widget.metricsSource ?? RemoteCheckinMetricsSource(ApiClient.configured());
+      widget.metricsSource ??
+      RemoteCheckinMetricsSource(ApiClient.configured());
   final TextEditingController _draft = TextEditingController();
   final ScrollController _scroll = ScrollController();
   final FocusNode _draftFocus = FocusNode();
@@ -451,11 +452,11 @@ class _GroupChatPageState extends State<GroupChatPage> {
     final progress = goal.teamProgressPercent.clamp(0.0, 100.0);
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 2, 14, 10),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: _openGroupSummary,
-            borderRadius: BorderRadius.circular(16),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _openGroupSummary,
+          borderRadius: BorderRadius.circular(16),
           // `.cmm-fixo` = var(--vidro) rgba(20,24,30,.34) 的玻璃卡片。
           // 模糊已由外层那块统一玻璃提供，这里不再嵌套 BackdropFilter：
           // 否则会重复模糊，卡片和顶部玻璃会显得是两种材质。
@@ -531,8 +532,7 @@ class _GroupChatPageState extends State<GroupChatPage> {
 
   /// 输入框实测约 136px（外 22+14、内 11+10、文本行 24、间隔 12、按钮 38），
   /// 再加安全区与 24px 呼吸位 —— 最后一条消息不再被输入框压住。
-  double get _contentBottomInset =>
-      176 + MediaQuery.paddingOf(context).bottom;
+  double get _contentBottomInset => 176 + MediaQuery.paddingOf(context).bottom;
 
   Widget _conversation() {
     if (_loading) return const Center(child: AppLoadingIndicator());
@@ -1766,25 +1766,24 @@ class _MessageRow extends StatelessWidget {
       constraints: BoxConstraints(
         maxWidth: MediaQuery.sizeOf(context).width * 0.76,
       ),
-      padding: const EdgeInsets.fromLTRB(12, 8, 10, 7),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
         color: mine ? const Color(0x26FFFFFF) : CommunityStyle.bubbleOther,
         borderRadius: radius,
-        border: mine ? Border.all(color: const Color(0x12FFFFFF)) : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (!mine && startsCluster)
             Padding(
-              padding: const EdgeInsets.only(bottom: 2),
+              padding: const EdgeInsets.only(bottom: 1),
               child: Text(
                 message.authorDisplayName,
                 style: TextStyle(
                   color: CommunityStyle.avatarColor(message.authorUserId),
                   fontFamily: 'Urbanist',
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
@@ -1868,10 +1867,7 @@ class _MessageRow extends StatelessWidget {
             const SizedBox(width: 8),
           ],
           Flexible(
-            child: GestureDetector(
-              onLongPress: onLongPress,
-              child: bubble,
-            ),
+            child: GestureDetector(onLongPress: onLongPress, child: bubble),
           ),
         ],
       ),
@@ -1919,11 +1915,7 @@ class _CheckinCard extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(
               children: [
-                Icon(
-                  metric.key.icon,
-                  size: 16,
-                  color: CommunityStyle.text50,
-                ),
+                Icon(metric.key.icon, size: 16, color: CommunityStyle.text50),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(

@@ -183,10 +183,9 @@ class _CommunityPageState extends State<CommunityPage> {
     );
   }
 
-  void _openNew() {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => CommunityNewPage(repository: _repo)),
-    );
+  Future<void> _openNew({bool code = false}) async {
+    await CommunityNewPage.showEntry(context, repository: _repo, code: code);
+    if (mounted) await _reload();
   }
 
   /// 小组摘要入口：只有一个已加入的群时直接打开，多个时先选群。
@@ -483,7 +482,7 @@ class _CommunityPageState extends State<CommunityPage> {
             Image.asset(
               'assets/images/comunidade-maos.webp',
               fit: BoxFit.cover,
-              alignment: const Alignment(0, 0.3),
+              alignment: const Alignment(0, -0.4),
               errorBuilder: (_, _, _) => const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: CommunityStyle.coverFallback,
@@ -517,22 +516,33 @@ class _CommunityPageState extends State<CommunityPage> {
     final subtitle = n == 1
         ? strings.communityInviteFromShort(_invitations.first.inviterName)
         : '${_invitations.where((i) => i.groupId.isNotEmpty).length} ${strings.communityInviteTeam}';
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        color: CommunityStyle.glass,
-      ),
-      child: _cmbRow(
-        leading: Icon(
-          Icons.notifications_none_rounded,
-          size: 22,
-          color: CommunityStyle.text72,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            color: CommunityStyle.glass,
+            border: Border.all(color: const Color(0x1AFFFFFF)),
+          ),
+          child: _cmbRow(
+            compact: true,
+            divider: false,
+            leading: const Icon(
+              Icons.notifications_none_rounded,
+              size: 20,
+              color: CommunityStyle.textBright,
+            ),
+            title: n == 1
+                ? strings.communityInviteOne
+                : strings.communityInvites,
+            subtitle: subtitle,
+            trailing: _countBadge(n),
+            onTap: _openInvitesSheet,
+          ),
         ),
-        title: n == 1 ? strings.communityInviteOne : strings.communityInvites,
-        subtitle: subtitle,
-        trailing: _countBadge(n),
-        onTap: _openInvitesSheet,
       ),
     );
   }
@@ -558,7 +568,7 @@ class _CommunityPageState extends State<CommunityPage> {
                 fontSize: 20,
                 fontWeight: FontWeight.w300,
                 height: 25 / 20,
-                letterSpacing: -0.01,
+                letterSpacing: -0.2,
                 fontFamily: 'Urbanist',
               ),
             ),
@@ -662,17 +672,23 @@ class _CommunityPageState extends State<CommunityPage> {
     required String subtitle,
     Widget? trailing,
     VoidCallback? onTap,
+    bool compact = false,
+    bool divider = true,
   }) {
     final row = Container(
-      constraints: const BoxConstraints(minHeight: 72),
-      padding: const EdgeInsets.fromLTRB(4, 12, 0, 12),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: CommunityStyle.stroke)),
+      constraints: BoxConstraints(minHeight: compact ? 60 : 72),
+      padding: const EdgeInsets.fromLTRB(0, 12, 20, 12),
+      decoration: BoxDecoration(
+        border: divider
+            ? const Border(bottom: BorderSide(color: CommunityStyle.stroke))
+            : null,
       ),
       child: Row(
         children: [
-          leading,
-          const SizedBox(width: 14),
+          SizedBox(
+            width: 40,
+            child: Align(alignment: Alignment.centerLeft, child: leading),
+          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -685,19 +701,21 @@ class _CommunityPageState extends State<CommunityPage> {
                   style: const TextStyle(
                     color: CommunityStyle.textBright,
                     fontSize: 15,
-                    fontWeight: FontWeight.w500,
+                    height: 19 / 15,
+                    fontWeight: FontWeight.w400,
                     fontFamily: 'Urbanist',
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: CommunityStyle.text72,
+                    color: CommunityStyle.text50,
                     fontSize: 13,
-                    height: 1.3,
+                    height: 17 / 13,
+                    fontWeight: FontWeight.w300,
                     fontFamily: 'Urbanist',
                   ),
                 ),
@@ -708,7 +726,7 @@ class _CommunityPageState extends State<CommunityPage> {
           if (trailing != null) ...[trailing, const SizedBox(width: 8)],
           const Icon(
             Icons.chevron_right_rounded,
-            size: 18,
+            size: 12,
             color: CommunityStyle.text50,
           ),
         ],
@@ -718,27 +736,30 @@ class _CommunityPageState extends State<CommunityPage> {
     return InkWell(onTap: onTap, child: row);
   }
 
-  // .nl：未读/计数徽章（浅底深字 20px 胶囊）。
-  Widget _countBadge(int count) {
-    return Container(
-      constraints: const BoxConstraints(minWidth: 20),
-      height: 20,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
-        color: CommunityStyle.textBright,
+  // Prototype .nl: white dot followed by a lightweight unread count.
+  Widget _countBadge(int count) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 6,
+        height: 6,
+        decoration: const BoxDecoration(
+          color: CommunityStyle.textBright,
+          shape: BoxShape.circle,
+        ),
       ),
-      child: Text(
+      const SizedBox(width: 6),
+      Text(
         '$count',
         style: const TextStyle(
-          color: Color(0xFF121418),
-          fontSize: 12,
+          color: CommunityStyle.textBright,
+          fontSize: 15,
+          fontWeight: FontWeight.w300,
           fontFamily: 'Urbanist',
         ),
       ),
-    );
-  }
+    ],
+  );
 
   // .cmm-pe：底部双按钮（玻璃左「Entrar com código」+ 白右「Criar time」，
   // 132 + 8 + 132）。
@@ -751,7 +772,7 @@ class _CommunityPageState extends State<CommunityPage> {
             child: _pillButton(
               label: strings.communityJoinWithCode,
               glass: true,
-              onTap: _openNew,
+              onTap: () => _openNew(code: true),
             ),
           ),
           const SizedBox(width: 8),
@@ -825,7 +846,7 @@ class _CommunityPageState extends State<CommunityPage> {
               label: strings.communityJoinWithCode,
               onTap: () {
                 Navigator.of(sheetContext).pop();
-                _openNew();
+                _openNew(code: true);
               },
             ),
             _sheetItem(

@@ -11,8 +11,9 @@ import 'package:new_jcvital/features/community/presentation/community_page.dart'
 
 /// 复现真机社区页黑屏：用与后端一致形状的响应 pump 真实 CommunityPage。
 void main() {
-  testWidgets('CommunityPage builds without exceptions on fixture data',
-      (tester) async {
+  testWidgets('CommunityPage builds without exceptions on fixture data', (
+    tester,
+  ) async {
     final seen = <String>[];
     final api = ApiClient(
       baseUrl: Uri.parse('https://example.org/api/v1'),
@@ -29,7 +30,9 @@ void main() {
     addTearDown(api.close);
 
     await tester.pumpWidget(
-      MaterialApp(home: CommunityPage(repository: RemoteCommunityRepository(api))),
+      MaterialApp(
+        home: CommunityPage(repository: RemoteCommunityRepository(api)),
+      ),
     );
     // 不用 pumpAndSettle：若存在每帧循环（比如异常反复抛出）它会永不停止；
     // 每泵一帧取一次异常，全部打印。
@@ -45,8 +48,20 @@ void main() {
       // ignore: avoid_print
       print('EXCEPTION: $e');
     }
-    expect(caught, isEmpty,
-        reason: 'CommunityPage 每帧抛异常（真机上表现为整页黑屏）');
+    expect(caught, isEmpty, reason: 'CommunityPage 每帧抛异常（真机上表现为整页黑屏）');
+    // The two home actions must open their own sheet, not the old catalog tab.
+    await tester.ensureVisible(find.text('Entrar com código'));
+    await tester.tap(find.text('Entrar com código'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).maxLength, 8);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Criar time'));
+    await tester.tap(find.text('Criar time'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
   });
 }
 

@@ -115,9 +115,8 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                     0 => _IntroStep(
                       copy: copy,
                       onNext: _next,
-                      onRestore: () => _handleOutcome(
-                        _controller.restorePurchases(),
-                      ),
+                      onRestore: () =>
+                          _handleOutcome(_controller.restorePurchases()),
                     ),
                     1 => _DetailsStep(
                       copy: copy,
@@ -128,9 +127,8 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                       copy: copy,
                       controller: _controller,
                       onBuy: () => _handleOutcome(_controller.buySelected()),
-                      onRestore: () => _handleOutcome(
-                        _controller.restorePurchases(),
-                      ),
+                      onRestore: () =>
+                          _handleOutcome(_controller.restorePurchases()),
                       onManage: _openManagement,
                     ),
                   },
@@ -255,11 +253,7 @@ class _IntroStep extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 26),
-      for (final key in const [
-        'introBullet1',
-        'introBullet2',
-        'introBullet3',
-      ])
+      for (final key in const ['introBullet1', 'introBullet2', 'introBullet3'])
         _Bullet(text: copy.t(key)),
       const SizedBox(height: 30),
       AppButton(
@@ -387,19 +381,17 @@ class _DetailsStep extends StatelessWidget {
         const SizedBox(height: 28),
         _Kicker(copy.t('howTitle')),
         const SizedBox(height: 12),
-        _NoteBlock(lines: <String>[
-          copy.t('renewalNote'),
-          if (renewal != null)
-            copy.t('renewsOn', {'date': renewal}),
-          copy.t('manageNote'),
-        ]),
+        _NoteBlock(
+          lines: <String>[
+            copy.t('renewalNote'),
+            if (renewal != null) copy.t('renewsOn', {'date': renewal}),
+            copy.t('manageNote'),
+          ],
+        ),
         const SizedBox(height: 18),
         _Kicker(copy.t('paymentTitle')),
         const SizedBox(height: 12),
-        _NoteBlock(lines: <String>[
-          copy.t('paymentNote'),
-          copy.t('noUrgency'),
-        ]),
+        _NoteBlock(lines: <String>[copy.t('paymentNote'), copy.t('noUrgency')]),
         const SizedBox(height: 30),
         AppButton(
           key: const ValueKey('subscription-details-next'),
@@ -555,7 +547,7 @@ class _PlansStep extends StatelessWidget {
             copy: copy,
             plan: controller.plans[index],
             selected: index == controller.selectedIndex,
-            enabled: controller.canPurchase && !controller.busy,
+            enabled: !controller.busy,
             onTap: () => controller.select(index),
           ),
           const SizedBox(height: 10),

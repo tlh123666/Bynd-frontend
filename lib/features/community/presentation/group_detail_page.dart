@@ -83,8 +83,9 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _muted = !next);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.toString())));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
@@ -96,18 +97,17 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
         backgroundColor: AppColors.surface,
         title: Text(
           context.l10n.communityInviteTitle,
-          style:
-              AppTypography.listItem.copyWith(color: AppColors.textPrimary),
+          style: AppTypography.listItem.copyWith(color: AppColors.textPrimary),
         ),
         content: TextField(
           controller: controller,
           keyboardType: TextInputType.emailAddress,
-          style:
-              AppTypography.listItem.copyWith(color: AppColors.textPrimary),
+          style: AppTypography.listItem.copyWith(color: AppColors.textPrimary),
           decoration: InputDecoration(
             hintText: context.l10n.communityInviteEmailHint,
-            hintStyle:
-                AppTypography.caption.copyWith(color: AppColors.textMuted),
+            hintStyle: AppTypography.caption.copyWith(
+              color: AppColors.textMuted,
+            ),
           ),
         ),
         actions: [
@@ -134,8 +134,9 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
       await _reload();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.toString())));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
@@ -149,8 +150,9 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
       } catch (error) {
         if (!mounted) return;
         setState(() => _leaving = false);
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.toString())));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.toString())));
       }
       return;
     }
@@ -193,162 +195,154 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
       body: _loading
           ? const Center(child: AppLoadingIndicator())
           : _error != null
-              ? Center(
-                  child: Text(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: AppTypography.caption.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                )
-              : ListView(
-                  padding: const EdgeInsets.all(16),
+          ? Center(
+              child: Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: AppTypography.caption.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                // .gc-aj-topo
+                Column(
                   children: [
-                    // .gc-aj-topo
-                    Column(
-                      children: [
-                        SizedBox(
-                          height: 34,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              for (var i =
-                                      _members.take(6).length - 1;
-                                  i >= 0;
-                                  i--)
-                                Positioned(
-                                  left: MediaQuery.of(context).size.width / 2 -
-                                      _members.length * 10 +
-                                      i * 24.0,
-                                  child: CommunityAvatar(
-                                    name: _members[i].displayName,
-                                    avatarUrl: _members[i].avatarUrl,
-                                    size: 34,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          widget.groupName,
-                          style: AppTypography.section.copyWith(
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.w300,
-                          ),
-                        ),
-                        Text(
-                          context.l10n.communityMemberCount(_members.length),
-                          style: AppTypography.caption.copyWith(
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    // .gc-aj-acoes
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _ActionBox(
-                            label: strings.communityAjustesInvite,
-                            onTap: _invite,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    _SectionKicker(
-                      CommunitySummaryCopy.of(context).t('collectiveTitle'),
-                    ),
-                    const SizedBox(height: 6),
-                    if (_goals.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Text(
-                          CommunitySummaryCopy.of(
-                            context,
-                          ).t('collectiveEmpty'),
-                          style: AppTypography.caption.copyWith(
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                      )
-                    else
-                      for (final goal in _goals)
-                        _CollectiveRow(goal: goal),
-                    const SizedBox(height: 16),
-                    _RowCard(
-                      children: [
-                        _DetailAction(
-                          icon: Icons.insights_outlined,
-                          label: CommunitySummaryCopy.of(
-                            context,
-                          ).t('openSummary'),
-                          onTap: _openSummary,
-                        ),
-                        _DetailAction(
-                          icon: Icons.visibility_outlined,
-                          label: CommunitySummaryCopy.of(
-                            context,
-                          ).t('consentTitle'),
-                          onTap: _openConsent,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    _SectionKicker(strings.communityMembersTitle(_members.length)),
-                    const SizedBox(height: 6),
-                    _RowCard(
-                      children: [
-                        for (final member in _members)
-                          _MemberRow(
-                            name: member.displayName,
-                            avatarUrl: member.avatarUrl,
-                            subtitle: member.role == 'admin'
-                                ? strings.communityRoleAdmin
-                                : null,
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    _SectionKicker(strings.communityNotifTitle),
-                    const SizedBox(height: 6),
-                    _RowCard(
-                      children: [
-                        _ToggleRow(
-                          label: strings.communityNotifMessages,
-                          value: !_muted,
-                          onToggle: _toggleMuted,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
-                    _RowCard(
-                      children: [
-                        InkWell(
-                          onTap: _leave,
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Text(
-                                _leaving
-                                    ? strings.communityLeaveDoubleTap
-                                    : strings.communityLeaveGroup,
-                                style: AppTypography.listItem.copyWith(
-                                  color: const Color(0xFFFF8A80),
-                                ),
+                    SizedBox(
+                      height: 34,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          for (var i = _members.take(6).length - 1; i >= 0; i--)
+                            Positioned(
+                              left:
+                                  MediaQuery.of(context).size.width / 2 -
+                                  (_members.take(6).length * 24 + 10) / 2 -
+                                  16 +
+                                  i * 24.0,
+                              child: CommunityAvatar(
+                                name: _members[i].displayName,
+                                avatarUrl: _members[i].avatarUrl,
+                                size: 34,
                               ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      widget.groupName,
+                      style: AppTypography.section.copyWith(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w300,
+                      ),
+                    ),
+                    Text(
+                      context.l10n.communityMemberCount(_members.length),
+                      style: AppTypography.caption.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                // .gc-aj-acoes
+                Row(
+                  children: [
+                    Expanded(
+                      child: _ActionBox(
+                        label: strings.communityAjustesInvite,
+                        onTap: _invite,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                _SectionKicker(
+                  CommunitySummaryCopy.of(context).t('collectiveTitle'),
+                ),
+                const SizedBox(height: 6),
+                if (_goals.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      CommunitySummaryCopy.of(context).t('collectiveEmpty'),
+                      style: AppTypography.caption.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  )
+                else
+                  for (final goal in _goals) _CollectiveRow(goal: goal),
+                const SizedBox(height: 16),
+                _RowCard(
+                  children: [
+                    _DetailAction(
+                      icon: Icons.insights_outlined,
+                      label: CommunitySummaryCopy.of(context).t('openSummary'),
+                      onTap: _openSummary,
+                    ),
+                    _DetailAction(
+                      icon: Icons.visibility_outlined,
+                      label: CommunitySummaryCopy.of(context).t('consentTitle'),
+                      onTap: _openConsent,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                _SectionKicker(strings.communityMembersTitle(_members.length)),
+                const SizedBox(height: 6),
+                _RowCard(
+                  children: [
+                    for (final member in _members)
+                      _MemberRow(
+                        name: member.displayName,
+                        avatarUrl: member.avatarUrl,
+                        subtitle: member.role == 'admin'
+                            ? strings.communityRoleAdmin
+                            : null,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                _SectionKicker(strings.communityNotifTitle),
+                const SizedBox(height: 6),
+                _RowCard(
+                  children: [
+                    _ToggleRow(
+                      label: strings.communityNotifMessages,
+                      value: !_muted,
+                      onToggle: _toggleMuted,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                _RowCard(
+                  children: [
+                    InkWell(
+                      onTap: _leave,
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Text(
+                            _leaving
+                                ? strings.communityLeaveDoubleTap
+                                : strings.communityLeaveGroup,
+                            style: AppTypography.listItem.copyWith(
+                              color: const Color(0xFFEF9A98),
                             ),
                           ),
                         ),
-                      ],
+                      ),
                     ),
-                    const SizedBox(height: 32),
                   ],
                 ),
+                const SizedBox(height: 32),
+              ],
+            ),
     );
   }
 }
@@ -390,9 +384,7 @@ class _ActionBox extends StatelessWidget {
           child: Center(
             child: Text(
               label,
-              style: AppTypography.label.copyWith(
-                color: AppColors.textPrimary,
-              ),
+              style: AppTypography.label.copyWith(color: AppColors.textPrimary),
             ),
           ),
         ),
@@ -410,14 +402,13 @@ class _RowCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(CommunityStyle.cardRadius),
+        color: const Color(0x0BFFFFFF),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (i > 0)
-              const Divider(height: 1, color: CommunityStyle.stroke),
+            if (i > 0) const Divider(height: 1, color: CommunityStyle.stroke),
             children[i],
           ],
         ],
@@ -439,7 +430,7 @@ class _MemberRow extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       child: Row(
         children: [
-          CommunityAvatar(name: name, avatarUrl: avatarUrl, size: 30),
+          CommunityAvatar(name: name, avatarUrl: avatarUrl, size: 32),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -529,9 +520,7 @@ class _CollectiveRow extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               copy.t('participants', {'count': '${goal.participatingCount}'}),
-              style: AppTypography.caption.copyWith(
-                color: AppColors.textMuted,
-              ),
+              style: AppTypography.caption.copyWith(color: AppColors.textMuted),
             ),
             const SizedBox(height: 12),
             ClipRRect(
