@@ -7,22 +7,39 @@ import '../../../../l10n/app_localizations_context.dart';
 import '../../domain/models/activity_type.dart';
 import '../../domain/models/activity_type_catalog.dart';
 import '../localization/activity_type_localizations.dart';
+import '../localization/activity_type_names_pt_br.dart';
+import '../localization/activity_type_search_aliases.dart';
 import 'activity_type_icon.dart';
 
 /// 活动选择面板，对应网页原型的 Modalidades 底部面板。
 class ActivitySelectionSheet extends StatefulWidget {
-  const ActivitySelectionSheet({this.title, super.key});
+  const ActivitySelectionSheet({
+    this.title,
+    this.selectedId,
+    this.recentIds,
+    this.help,
+    super.key,
+  });
 
   final String? title;
+  final String? selectedId;
+  final List<String>? recentIds;
+  final String? help;
 
   /// 展示可拖动的全高活动面板，选中后将稳定活动类型返回调用方。
   static Future<ActivityType?> show(
     BuildContext context, {
     String? title,
+    String? selectedId,
+    List<String>? recentIds,
+    String? help,
     bool waitForExit = false,
   }) async {
     final route = _ActivitySelectionRoute(
       title: title,
+      selectedId: selectedId,
+      recentIds: recentIds,
+      help: help,
       routeBarrierLabel: MaterialLocalizations.of(
         context,
       ).modalBarrierDismissLabel,
@@ -69,9 +86,14 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
     final strings = context.l10n;
     final filtered = ActivityTypeCatalog.all
         .where((type) {
-          return _normalize(
+          return [
+            type.id,
             activityTypeLocalizedName(type, strings),
-          ).contains(normalizedQuery);
+            activityTypeEnglishSearchName(type),
+            activityTypeNamesPtBr[type.id] ?? '',
+            activityTypeSearchAliasesZh[type.id] ?? '',
+            activityTypeLocalizedHint(type, strings),
+          ].any((value) => _normalize(value).contains(normalizedQuery));
         })
         .toList(growable: false);
 
@@ -125,6 +147,19 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
                         }
                       },
                     ),
+                    if (widget.help != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            widget.help!,
+                            style: AppTypography.caption.copyWith(
+                              color: AppColors.textHalf,
+                            ),
+                          ),
+                        ),
+                      ),
                     Padding(
                       // 原型固定搜索区为上下 4/8px，搜索框另有 8px 顶间距。
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -149,18 +184,21 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
   }
 
   Widget _buildGroupedList() {
+    final recentIds = widget.recentIds ?? _recentActivityIds;
     return ListView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(20, 0, 20, AppSpacing.xl),
       children: [
-        _SectionHeading(label: context.l10n.recent, topSpacing: 10),
-        const SizedBox(height: 4),
-        for (var index = 0; index < _recentActivityIds.length; index++)
-          if (ActivityTypeCatalog.findById(_recentActivityIds[index])
-              case final type?)
+        if (recentIds.isNotEmpty) ...[
+          _SectionHeading(label: context.l10n.recent, topSpacing: 10),
+          const SizedBox(height: 4),
+        ],
+        for (var index = 0; index < recentIds.length; index++)
+          if (ActivityTypeCatalog.findById(recentIds[index]) case final type?)
             _ActivityOption(
               type: type,
               subtitle: activityTypeLocalizedHint(type, context.l10n),
+              selected: type.id == widget.selectedId,
               showTopDivider: index > 0,
               onTap: () => Navigator.of(context).pop(type),
             ),
@@ -186,6 +224,7 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
         yield _ActivityOption(
           type: type,
           subtitle: activityTypeLocalizedHint(type, context.l10n),
+          selected: type.id == widget.selectedId,
           showTopDivider: index > 0,
           onTap: () => Navigator.of(context).pop(type),
         );
@@ -214,6 +253,7 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
       itemBuilder: (context, index) => _ActivityOption(
         type: results[index],
         subtitle: activityTypeLocalizedHint(results[index], context.l10n),
+        selected: results[index].id == widget.selectedId,
         onTap: () => Navigator.of(context).pop(results[index]),
       ),
     );
@@ -244,9 +284,18 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
 }
 
 class _ActivitySelectionRoute extends PopupRoute<ActivityType> {
-  _ActivitySelectionRoute({required this.routeBarrierLabel, this.title});
+  _ActivitySelectionRoute({
+    required this.routeBarrierLabel,
+    this.title,
+    this.selectedId,
+    this.recentIds,
+    this.help,
+  });
 
   final String? title;
+  final String? selectedId;
+  final List<String>? recentIds;
+  final String? help;
 
   final String routeBarrierLabel;
 
@@ -287,7 +336,12 @@ class _ActivitySelectionRoute extends PopupRoute<ActivityType> {
           begin: const Offset(0, 1),
           end: Offset.zero,
         ).animate(sheetAnimation),
-        child: ActivitySelectionSheet(title: title),
+        child: ActivitySelectionSheet(
+          title: title,
+          selectedId: selectedId,
+          recentIds: recentIds,
+          help: help,
+        ),
       ),
     );
   }
@@ -504,12 +558,14 @@ class _ActivityOption extends StatelessWidget {
     required this.type,
     required this.subtitle,
     this.showTopDivider = false,
+    this.selected = false,
     required this.onTap,
   });
 
   final ActivityType type;
   final String subtitle;
   final bool showTopDivider;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
@@ -574,9 +630,9 @@ class _ActivityOption extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(
-                  Icons.chevron_right,
-                  color: AppColors.textMuted,
+                Icon(
+                  selected ? Icons.check : Icons.chevron_right,
+                  color: selected ? AppColors.textPrimary : AppColors.textMuted,
                   size: 16,
                 ),
               ],

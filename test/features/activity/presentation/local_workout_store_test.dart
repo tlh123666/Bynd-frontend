@@ -64,6 +64,22 @@ void main() {
     ]);
     expect((await store.load()).map((e) => e.name), ['B', 'A']);
   });
+  test('替换时检查原模板未被其他页面修改', () async {
+    final exercise = (await ExerciseCatalogItem.load()).first;
+    final store = LocalWorkoutStore('alice');
+    final plan = LocalWorkoutPlan(
+      name: 'A',
+      exercises: [WorkoutDraftExercise(exercise)],
+    );
+    await store.add(plan);
+    final before = (await store.load()).single;
+    await store.update(before.copy(name: 'B'));
+    await expectLater(
+      store.replaceIfUnchanged(before, before.copy(name: 'C')),
+      throwsStateError,
+    );
+    expect((await store.load()).single.name, 'B');
+  });
   test('旧模板迁移后按标识编辑、复制和删除，不影响同名数据', () async {
     final key =
         'activity.workouts.v1.${base64Url.encode(utf8.encode('user:alice'))}';

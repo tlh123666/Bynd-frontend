@@ -1047,6 +1047,94 @@ abstract class AppLocalizations {
   /// **'Editar horário e duração'**
   String get activityDetailEdit;
 
+  /// No description provided for @activityDetailEditExercises.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Editar exercícios'**
+  String get activityDetailEditExercises;
+
+  /// No description provided for @activityDetailSaveAsWorkout.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Salvar como treino'**
+  String get activityDetailSaveAsWorkout;
+
+  /// No description provided for @activityDetailDeleteRealConfirm.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Apagar atividade?'**
+  String get activityDetailDeleteRealConfirm;
+
+  /// No description provided for @activityDetailDeleteRealMessage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Esta atividade será removida deste dispositivo. Isso não pode ser desfeito.'**
+  String get activityDetailDeleteRealMessage;
+
+  /// No description provided for @activityDetailDeleteContextMessage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{name} de {date}, {time}, sai das suas atividades. Isso não volta.'**
+  String activityDetailDeleteContextMessage(
+    String name,
+    String date,
+    String time,
+  );
+
+  /// No description provided for @activityDetailDeleteShort.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Apagar'**
+  String get activityDetailDeleteShort;
+
+  /// No description provided for @activityEditTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Editar atividade'**
+  String get activityEditTitle;
+
+  /// No description provided for @activityEditTypeHelp.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O que você fez?'**
+  String get activityEditTypeHelp;
+
+  /// No description provided for @activityEditInvalid.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Confira a data, o horário e a duração. A atividade não pode terminar no futuro.'**
+  String get activityEditInvalid;
+
+  /// No description provided for @activityDetailCompletedExercise.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Exercícios concluídos não podem ser removidos deste registro.'**
+  String get activityDetailCompletedExercise;
+
+  /// No description provided for @activityDetailWorkoutSaved.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Treino salvo neste dispositivo.'**
+  String get activityDetailWorkoutSaved;
+
+  /// No description provided for @activityDetailWorkoutExists.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Já existe um treino com este nome.'**
+  String get activityDetailWorkoutExists;
+
+  /// No description provided for @activityDetailCreateAnother.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Criar outro'**
+  String get activityDetailCreateAnother;
+
+  /// No description provided for @activityDetailReplaceWorkout.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Substituir'**
+  String get activityDetailReplaceWorkout;
+
   /// No description provided for @activityDetailDelete.
   ///
   /// In pt_BR, this message translates to:

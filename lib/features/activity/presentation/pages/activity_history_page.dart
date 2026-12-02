@@ -229,12 +229,15 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
                                     ListTile(
                                       contentPadding: EdgeInsets.zero,
                                       title: Text(
-                                        session['activityName'] as String? ??
-                                            '',
+                                        session['activityName'] is String
+                                            ? session['activityName'] as String
+                                            : '',
                                         style: AppTypography.body,
                                       ),
                                       subtitle: Text(
-                                        session['endedAt'] as String? ?? '',
+                                        session['endedAt'] is String
+                                            ? session['endedAt'] as String
+                                            : '',
                                         style: AppTypography.caption.copyWith(
                                           color: AppColors.textMuted,
                                         ),
@@ -243,11 +246,13 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
                                         Icons.chevron_right,
                                         color: AppColors.textMuted,
                                       ),
-                                      onTap: () =>
-                                          ActivitySavedSessionSheet.show(
-                                            context,
-                                            session,
-                                          ),
+                                      onTap: () async {
+                                        await ActivitySavedSessionSheet.show(
+                                          context,
+                                          session,
+                                        );
+                                        if (mounted) setState(() {});
+                                      },
                                     ),
                                   const SizedBox(height: 12),
                                 ],

@@ -519,6 +519,58 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityDetailEdit => 'Edit time and duration';
 
   @override
+  String get activityDetailEditExercises => 'Edit exercises';
+
+  @override
+  String get activityDetailSaveAsWorkout => 'Save as workout';
+
+  @override
+  String get activityDetailDeleteRealConfirm => 'Delete activity?';
+
+  @override
+  String get activityDetailDeleteRealMessage =>
+      'This activity will be removed from this device. This cannot be undone.';
+
+  @override
+  String activityDetailDeleteContextMessage(
+    String name,
+    String date,
+    String time,
+  ) {
+    return '$name on $date at $time will be removed from your activities. This cannot be undone.';
+  }
+
+  @override
+  String get activityDetailDeleteShort => 'Delete';
+
+  @override
+  String get activityEditTitle => 'Edit activity';
+
+  @override
+  String get activityEditTypeHelp => 'What did you do?';
+
+  @override
+  String get activityEditInvalid =>
+      'Check the date, start time and duration. The activity cannot end in the future.';
+
+  @override
+  String get activityDetailCompletedExercise =>
+      'Completed exercises cannot be removed from this record.';
+
+  @override
+  String get activityDetailWorkoutSaved => 'Workout saved on this device.';
+
+  @override
+  String get activityDetailWorkoutExists =>
+      'A workout with this name already exists.';
+
+  @override
+  String get activityDetailCreateAnother => 'Create another';
+
+  @override
+  String get activityDetailReplaceWorkout => 'Replace';
+
+  @override
   String get activityDetailDelete => 'Delete activity';
 
   @override

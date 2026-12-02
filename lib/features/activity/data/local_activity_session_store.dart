@@ -25,6 +25,38 @@ class LocalActivitySessionStore {
 
   Future<void> save(Map<String, Object?> session) {
     final serialized = jsonEncode(session);
+    return _mutate((rows) => rows.insert(0, jsonDecode(serialized)));
+  }
+
+  /// 旧记录没有稳定标识时使用完整快照匹配；重复或已变化的记录拒绝写入。
+  Future<void> update(
+    Map<String, dynamic> original,
+    Map<String, Object?> next,
+  ) {
+    final before = jsonEncode(original);
+    final after = jsonEncode(next);
+    return _mutate(
+      (rows) => rows[_findUnique(rows, before)] = jsonDecode(after),
+    );
+  }
+
+  Future<void> delete(Map<String, dynamic> original) {
+    final before = jsonEncode(original);
+    return _mutate((rows) => rows.removeAt(_findUnique(rows, before)));
+  }
+
+  int _findUnique(List<dynamic> rows, String snapshot) {
+    final matches = <int>[
+      for (var i = 0; i < rows.length; i++)
+        if (jsonEncode(rows[i]) == snapshot) i,
+    ];
+    if (matches.length != 1) {
+      throw StateError('Session changed or is ambiguous');
+    }
+    return matches.single;
+  }
+
+  Future<void> _mutate(void Function(List<dynamic>) change) {
     final result = Completer<void>();
     final finished = Completer<void>();
     final previous = _writes;
@@ -38,7 +70,7 @@ class LocalActivitySessionStore {
             existing.any((row) => row is! Map<String, dynamic>)) {
           throw const FormatException('Invalid session list');
         }
-        existing.insert(0, jsonDecode(serialized));
+        change(existing);
         if (!await prefs.setString(_key, jsonEncode(existing))) {
           throw StateError('Unable to save session');
         }
