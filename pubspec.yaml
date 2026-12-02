@@ -90,6 +90,7 @@ flutter:
     - assets/icons/site/
     - assets/images/
     - assets/images/diary/
+    - assets/images/reading/
     - assets/images/exercise_anatomy/
   fonts:
     - family: Geist

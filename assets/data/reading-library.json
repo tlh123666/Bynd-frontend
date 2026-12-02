@@ -1,0 +1,1124 @@
+[
+  {
+    "id": "zona2",
+    "topic": "training",
+    "cover": "ler2-zona2.webp",
+    "destination": "activities",
+    "minutes": 2,
+    "pt": {
+      "title": "A zona 2 que constrói a sua base",
+      "summary": "O ritmo leve que parece fácil demais e é o que mais sustenta o seu condicionamento.",
+      "action": "Ver meus treinos em Atividades",
+      "keywords": [
+        "Corrida",
+        "Dicas de treino"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "Zona 2 é o nome de um ritmo leve. É aquele treino em que você consegue conversar em frases completas, respira com calma e termina com a sensação de que daria para continuar por mais tempo."
+        ],
+        [
+          "paragraph",
+          "Parece fácil demais para valer a pena. Mas é justamente esse ritmo que constrói a base de quem corre, pedala, nada ou só quer subir uma escada sem perder o fôlego."
+        ],
+        [
+          "heading",
+          "O que acontece no corpo"
+        ],
+        [
+          "paragraph",
+          "Num esforço leve e longo, o corpo trabalha principalmente com oxigênio. Com o tempo, ele se adapta: o coração bombeia mais sangue a cada batida e os músculos ficam melhores em usar gordura como combustível."
+        ],
+        [
+          "paragraph",
+          "Na prática, o mesmo ritmo passa a custar menos. A frequência cardíaca de um trote que hoje parece puxado tende a cair semanas depois, e você se recupera mais rápido entre os treinos fortes."
+        ],
+        [
+          "heading",
+          "Como saber se você está nela"
+        ],
+        [
+          "paragraph",
+          "O teste mais simples é a conversa. Se dá para falar frases inteiras, mas cantar já seria difícil, você provavelmente está no lugar certo. Se precisa parar para respirar no meio da frase, passou do ponto."
+        ],
+        [
+          "paragraph",
+          "A frequência cardíaca ajuda a confirmar. Em geral a zona 2 fica numa faixa moderada, bem abaixo do seu máximo, mas essa faixa muda de pessoa para pessoa. Por isso vale mais olhar o seu próprio histórico do que um número pronto."
+        ],
+        [
+          "quote",
+          "Se parece leve demais, provavelmente está certo. A base se constrói devagar e sem sofrimento."
+        ],
+        [
+          "heading",
+          "Quanto fazer"
+        ],
+        [
+          "paragraph",
+          "Para quem está começando, duas ou três sessões de 30 a 45 minutos por semana já fazem diferença. Quem treina há mais tempo costuma passar de duas horas por semana nesse ritmo, somando corrida, bicicleta, caminhada rápida ou remo."
+        ],
+        [
+          "paragraph",
+          "A regra que mais funciona é simples: a maior parte do seu tempo de treino leve, e só uma parte pequena forte de verdade. Quem faz tudo no meio-termo, sempre um pouco cansado, costuma evoluir menos."
+        ],
+        [
+          "quote",
+          "Uma caminhada rápida subindo ladeira conta. Zona 2 não exige correr."
+        ],
+        [
+          "heading",
+          "O que a BYND faz por você"
+        ],
+        [
+          "paragraph",
+          "A pulseira lê a sua frequência cardíaca durante o treino e mostra, no resumo da atividade, quanto tempo você ficou em cada zona. Com algumas semanas de dados, as faixas passam a ser as suas, e não uma tabela pronta."
+        ]
+      ]
+    },
+    "en": {
+      "title": "Build your base with zone 2",
+      "summary": "An easy pace that may feel too easy, yet does much of the work of building endurance.",
+      "action": "See my workouts in Activities",
+      "keywords": [
+        "Running",
+        "Training tips",
+        "Aerobic base"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "Zone 2 is an easy pace. It is the kind of workout where you can speak in full sentences, breathe comfortably, and finish feeling that you could have kept going."
+        ],
+        [
+          "paragraph",
+          "It may feel too easy to count. Yet this pace builds the foundation whether you run, cycle, swim, or simply want to climb the stairs without losing your breath."
+        ],
+        [
+          "heading",
+          "What happens in your body"
+        ],
+        [
+          "paragraph",
+          "During long, easy efforts, your body relies mainly on oxygen. Over time it adapts: your heart pumps more blood with each beat and your muscles get better at using fat for fuel."
+        ],
+        [
+          "paragraph",
+          "That means the same pace takes less effort. A jog that feels hard today may produce a lower heart rate in a few weeks, and you may recover faster between hard sessions."
+        ],
+        [
+          "heading",
+          "How to tell when you are in zone 2"
+        ],
+        [
+          "paragraph",
+          "The simplest check is the talk test. If you can speak in full sentences but would struggle to sing, you are probably at the right pace. If you have to stop mid-sentence to breathe, ease up."
+        ],
+        [
+          "paragraph",
+          "Heart rate can help you check. Zone 2 is generally moderate and well below your maximum, but the range differs from person to person. Your own history is more useful than a generic number."
+        ],
+        [
+          "quote",
+          "If it feels too easy, you may be doing it right. Building a base takes time and can feel comfortable."
+        ],
+        [
+          "heading",
+          "How much to do"
+        ],
+        [
+          "paragraph",
+          "If you are starting out, two or three sessions of 30 to 45 minutes per week can make a difference. More experienced people often spend over two hours a week at this pace, through running, cycling, brisk walking, or rowing."
+        ],
+        [
+          "paragraph",
+          "Keep most of your training easy and a small part genuinely hard. Spending every session somewhere in the middle can leave you tired and slow your progress."
+        ],
+        [
+          "quote",
+          "A brisk walk uphill counts. You can reach zone 2 without running."
+        ],
+        [
+          "heading",
+          "How BYND helps"
+        ],
+        [
+          "paragraph",
+          "The band measures heart rate during workouts, and the activity summary shows how much time you spent in each zone. With several weeks of data, your zones reflect your own readings."
+        ]
+      ]
+    },
+    "metric": "activeMinutes"
+  },
+  {
+    "id": "descanso",
+    "topic": "recovery",
+    "cover": "ler2-descanso.webp",
+    "destination": "recovery",
+    "minutes": 2,
+    "pt": {
+      "title": "Descanso também é treino",
+      "summary": "O treino dá o estímulo. É no descanso que o corpo fica mais forte.",
+      "action": "Ver minha Recuperação",
+      "keywords": [
+        "Recuperação"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "Todo treino é um pequeno desgaste. Você cansa o músculo, gasta energia e tira o corpo do equilíbrio. A melhora não acontece durante o esforço, e sim depois, quando o corpo se reconstrói um pouco mais preparado do que antes."
+        ],
+        [
+          "paragraph",
+          "Sem descanso, essa reconstrução não termina. O cansaço vai se somando, o desempenho cai e a vontade de treinar some."
+        ],
+        [
+          "heading",
+          "Sinais de que falta descanso"
+        ],
+        [
+          "paragraph",
+          "Alguns sinais costumam aparecer juntos: frequência cardíaca de repouso mais alta que o normal, VFC mais baixa por vários dias, sono pior, irritação, dor muscular que não passa e aquele treino fácil que, de repente, parece pesado."
+        ],
+        [
+          "paragraph",
+          "Um dia ruim isolado não diz muito. O que vale observar é a tendência de alguns dias seguidos."
+        ],
+        [
+          "quote",
+          "Descansar não é parar de evoluir. É a parte do treino em que a evolução acontece."
+        ],
+        [
+          "heading",
+          "Descanso não precisa ser sofá"
+        ],
+        [
+          "paragraph",
+          "Dia de descanso pode ser uma caminhada leve, alongamento, mobilidade ou um pedal bem tranquilo. Movimento leve ajuda a circulação sem criar um novo desgaste."
+        ],
+        [
+          "paragraph",
+          "E o descanso mais importante acontece à noite. Dormir bem é o momento em que o corpo mais se recupera. Uma semana de treino forte com noites curtas rende menos do que parece."
+        ]
+      ]
+    },
+    "en": {
+      "title": "Rest is part of training",
+      "summary": "Training provides the stimulus. Rest is when the body gets stronger.",
+      "action": "See my recovery",
+      "keywords": [
+        "Rest",
+        "Recovery",
+        "Training"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "Each workout creates a small amount of strain. Your muscles get tired, you spend energy, and your body moves out of balance. Adaptation happens afterward as your body rebuilds and prepares for the next effort."
+        ],
+        [
+          "paragraph",
+          "Without enough rest, that rebuilding stays incomplete. Fatigue builds, performance drops, and training can feel less appealing."
+        ],
+        [
+          "heading",
+          "Signs you may need more rest"
+        ],
+        [
+          "paragraph",
+          "Look for signs that occur together: a higher resting heart rate, several days of lower HRV, worse sleep, irritability, lingering soreness, or an easy workout that suddenly feels heavy."
+        ],
+        [
+          "paragraph",
+          "One bad day says little. The pattern over several days is more informative."
+        ],
+        [
+          "quote",
+          "Rest is part of getting better. It gives your body time to adapt to training."
+        ],
+        [
+          "heading",
+          "A rest day can include movement"
+        ],
+        [
+          "paragraph",
+          "Try a walk, stretching, mobility work, or a relaxed bike ride. Easy movement can support circulation without adding another hard effort."
+        ],
+        [
+          "paragraph",
+          "Nighttime rest matters most. Good sleep gives your body time to recover. Even a strong training week can yield less when the nights are short."
+        ]
+      ]
+    },
+    "metric": "recovery"
+  },
+  {
+    "id": "sensor",
+    "topic": "science",
+    "cover": "ler2-hrv.webp",
+    "destination": "signals",
+    "minutes": 2,
+    "pt": {
+      "title": "O que a sua VFC está tentando dizer",
+      "summary": "A variação entre uma batida e outra diz muito sobre como o seu corpo está lidando com o dia.",
+      "action": "Ver minha VFC em Sinais",
+      "keywords": [
+        "Recuperação",
+        "VFC",
+        "HRV"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "O coração não bate como um relógio. Mesmo em repouso, o tempo entre uma batida e a seguinte muda um pouco o tempo todo. Essa variação tem nome: variabilidade da frequência cardíaca, a VFC (ou HRV, em inglês)."
+        ],
+        [
+          "paragraph",
+          "Ela é medida em milissegundos, e a pulseira acompanha isso principalmente enquanto você dorme, quando o corpo está mais quieto."
+        ],
+        [
+          "heading",
+          "O que a variação mostra"
+        ],
+        [
+          "paragraph",
+          "O ritmo do coração é ajustado o tempo todo por dois lados do sistema nervoso: um que acelera, ligado ao alerta e ao esforço, e outro que desacelera, ligado ao descanso e à recuperação."
+        ],
+        [
+          "paragraph",
+          "Quando o corpo está descansado, o lado do descanso tem mais espaço e a variação costuma ser maior. Quando há estresse, treino pesado, noite curta, álcool, jantar tarde ou o começo de uma gripe, a variação tende a cair."
+        ],
+        [
+          "heading",
+          "Compare você com você"
+        ],
+        [
+          "paragraph",
+          "A VFC muda muito de uma pessoa para outra, com a idade, a genética e o condicionamento. Comparar o seu número com o de um amigo não diz nada. O que importa é o seu número em relação à sua própria média."
+        ],
+        [
+          "paragraph",
+          "Também não vale se preocupar com uma noite isolada. A VFC sobe e desce naturalmente. O sinal útil é a tendência: vários dias abaixo do seu normal pedem um pouco mais de calma; dias acima costumam combinar com treinos que rendem."
+        ],
+        [
+          "quote",
+          "A VFC não é nota. É um termômetro de como o corpo está lidando com tudo o que você pede a ele."
+        ],
+        [
+          "heading",
+          "O que ajuda"
+        ],
+        [
+          "paragraph",
+          "Sono regular, álcool longe da hora de dormir, jantar mais cedo, dias leves entre os pesados e alguns minutos de respiração lenta. Nada disso muda o número da noite para o dia, mas com o tempo a sua média agradece."
+        ]
+      ]
+    },
+    "en": {
+      "title": "What your HRV is trying to tell you",
+      "summary": "The variation from beat to beat can help show how your body is handling the day.",
+      "action": "See my HRV in Signals",
+      "keywords": [
+        "Recovery",
+        "HRV",
+        "Heart rate variability",
+        "VFC"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "Your heart does not beat at identical intervals. Even at rest, the time between beats changes slightly. This is heart rate variability, or HRV."
+        ],
+        [
+          "paragraph",
+          "HRV is measured in milliseconds. The band tracks it mainly while you sleep, when your body is still."
+        ],
+        [
+          "heading",
+          "What the variation shows"
+        ],
+        [
+          "paragraph",
+          "Two parts of the nervous system constantly adjust your heart rate: one speeds it up during alertness and effort, while the other slows it during rest and recovery."
+        ],
+        [
+          "paragraph",
+          "Variability is often higher when you are rested. Stress, hard exercise, short sleep, alcohol, a late dinner, or the start of an illness can bring it down."
+        ],
+        [
+          "heading",
+          "Compare with your own baseline"
+        ],
+        [
+          "paragraph",
+          "HRV varies with age, genetics, and fitness. Your number is most useful when compared with your own average."
+        ],
+        [
+          "paragraph",
+          "HRV naturally rises and falls from night to night. Look at the trend: several days below your usual range can be a cue to take it easier, while higher readings often go together with better workouts."
+        ],
+        [
+          "quote",
+          "HRV reflects how your body is handling the demands on it. It gives you context alongside your other readings."
+        ],
+        [
+          "heading",
+          "What can help"
+        ],
+        [
+          "paragraph",
+          "Regular sleep, leaving time between alcohol and bedtime, an earlier dinner, easier days between harder ones, and slow breathing can all help over time."
+        ]
+      ]
+    },
+    "metric": "hrv"
+  },
+  {
+    "id": "sono",
+    "topic": "sleep",
+    "cover": "ler2-cafe.webp",
+    "destination": "sleep",
+    "minutes": 2,
+    "pt": {
+      "title": "Café depois das 15h e o seu sono profundo",
+      "summary": "Você pode até dormir rápido, mas o café da tarde ainda está agindo durante a noite.",
+      "action": "Ver meu sono profundo",
+      "keywords": [
+        "Sono",
+        "Café"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "O café funciona porque bloqueia, por algumas horas, a sensação de cansaço que vai se acumulando ao longo do dia. O problema é que ele não some do corpo tão rápido quanto o efeito que você sente."
+        ],
+        [
+          "heading",
+          "Por que 15h"
+        ],
+        [
+          "paragraph",
+          "Depois de algumas horas, ainda sobra boa parte da cafeína no sangue. Um café às 15h pode continuar agindo quando você deita, mesmo que você nem perceba. E isso varia bastante: há pessoas que eliminam a cafeína bem mais devagar do que outras."
+        ],
+        [
+          "paragraph",
+          "Muita gente diz que dorme bem mesmo tomando café à noite. Às vezes dorme mesmo. Mas pegar no sono não é o mesmo que dormir fundo."
+        ],
+        [
+          "quote",
+          "Dormir rápido não quer dizer dormir fundo. O café pode tirar justamente a parte do sono que mais recupera."
+        ],
+        [
+          "heading",
+          "O que muda no sono"
+        ],
+        [
+          "paragraph",
+          "A cafeína tende a deixar o sono mais leve e com mais despertares curtos, e o sono profundo, a fase em que o corpo mais se recupera, costuma ser o mais afetado. Você acorda com a sensação de que dormiu, mas sem estar descansado."
+        ],
+        [
+          "paragraph",
+          "Faça o teste: por uma semana, deixe o último café para antes das 14h e compare o seu sono profundo com a semana anterior. Se sentir falta à tarde, um descafeinado, um chá sem cafeína ou uma caminhada curta ajudam."
+        ]
+      ]
+    },
+    "en": {
+      "title": "Coffee after 3 p.m. and your deep sleep",
+      "summary": "You may fall asleep quickly while the afternoon coffee is still affecting your night.",
+      "action": "See my deep sleep",
+      "keywords": [
+        "Sleep",
+        "Coffee",
+        "Caffeine",
+        "Deep sleep"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "Coffee can block the feeling of tiredness that builds during the day for a few hours. The caffeine stays in your body longer than the alert feeling you notice."
+        ],
+        [
+          "heading",
+          "Why 3 p.m. matters"
+        ],
+        [
+          "paragraph",
+          "A substantial amount of caffeine can remain in your bloodstream for hours. A coffee at 3 p.m. may still have an effect at bedtime without you feeling it. Some people clear caffeine much more slowly than others."
+        ],
+        [
+          "paragraph",
+          "Some people fall asleep easily even after an evening coffee. Falling asleep and getting deep sleep are different things."
+        ],
+        [
+          "quote",
+          "Falling asleep quickly tells you little about how deeply you slept. Caffeine may reduce some of the sleep you rely on to recover."
+        ],
+        [
+          "heading",
+          "What can change during sleep"
+        ],
+        [
+          "paragraph",
+          "Caffeine can make sleep lighter and cause more brief awakenings. Deep sleep, a stage important for recovery, is often affected. You can wake up feeling that you slept and still feel tired."
+        ],
+        [
+          "paragraph",
+          "Try having your last coffee before 2 p.m. for a week and compare your deep sleep with the previous week. If you miss it in the afternoon, try decaf, caffeine-free tea, or a short walk."
+        ]
+      ]
+    },
+    "metric": "deepSleep"
+  },
+  {
+    "id": "circadiano",
+    "topic": "rhythm",
+    "cover": "ler2-circadiano.webp",
+    "destination": "sleep",
+    "minutes": 2,
+    "pt": {
+      "title": "O relógio que manda no seu dia",
+      "summary": "O relógio de 24 horas que decide a hora do sono, da fome e da energia, e como acertar o seu.",
+      "action": "Ver meu horário de sono",
+      "keywords": [
+        "Sono",
+        "Luz",
+        "Circadiano",
+        "Cronotipo"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "Todo o seu corpo segue um relógio de mais ou menos 24 horas. Ele decide quando você sente sono, quando a fome aparece, quando a temperatura sobe e até quando a concentração rende mais. Esse relógio tem nome: ritmo circadiano."
+        ],
+        [
+          "paragraph",
+          "Ele não é fixo. Ajusta-se todos os dias pelos sinais que você dá, e o mais forte de todos é a luz."
+        ],
+        [
+          "heading",
+          "A luz é o ponteiro"
+        ],
+        [
+          "paragraph",
+          "Luz forte pela manhã adianta o relógio: o sono chega mais cedo à noite e acordar fica mais fácil. Luz forte à noite, inclusive a das telas, faz o contrário e empurra tudo para mais tarde."
+        ],
+        [
+          "paragraph",
+          "Por isso 10 a 20 minutos de luz natural logo cedo valem mais do que parece. Mesmo num dia nublado, a luz de fora é muitas vezes mais forte que a de dentro de casa."
+        ],
+        [
+          "quote",
+          "Luz de manhã, penumbra à noite. É a dica mais simples e a que mais muda o sono."
+        ],
+        [
+          "heading",
+          "Horário regular pesa mais que horas a mais"
+        ],
+        [
+          "paragraph",
+          "Dormir e acordar em horários parecidos todos os dias, fim de semana incluso, deixa o relógio estável. Quando o horário varia muito, o corpo vive um pequeno fuso horário toda segunda-feira."
+        ],
+        [
+          "paragraph",
+          "O café, a comida tarde e o treino forte perto da hora de deitar também mexem no relógio. Não precisa cortar nada: só manter a regularidade na maior parte dos dias."
+        ],
+        [
+          "heading",
+          "O que a BYND faz por você"
+        ],
+        [
+          "paragraph",
+          "A pulseira mede a hora em que você realmente dorme e acorda, a temperatura da pele ao longo da noite e a regularidade da semana. Com isso o app mostra o seu cronotipo, sugere a melhor janela para deitar e monta o plano de viagem quando você muda de fuso."
+        ]
+      ]
+    },
+    "en": {
+      "title": "The clock that shapes your day",
+      "summary": "How your 24-hour body clock affects sleep, hunger, and energy, and how you can reset it.",
+      "action": "See my sleep schedule",
+      "keywords": [
+        "Sleep",
+        "Light",
+        "Circadian rhythm",
+        "Chronotype"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "Your body runs on a roughly 24-hour clock. It influences when you feel sleepy or hungry, when your temperature rises, and when concentration comes more easily. It is called your circadian rhythm."
+        ],
+        [
+          "paragraph",
+          "The clock resets each day based on the signals you give it. Light is the strongest signal."
+        ],
+        [
+          "heading",
+          "Light sets the clock"
+        ],
+        [
+          "paragraph",
+          "Bright morning light moves your clock earlier: sleepiness comes earlier in the evening and waking gets easier. Bright light at night, including from screens, can shift it later."
+        ],
+        [
+          "paragraph",
+          "Ten to twenty minutes of daylight early in the day can help. Even on an overcast day, outdoor light can be much brighter than indoor light."
+        ],
+        [
+          "quote",
+          "Get light in the morning and keep it dim in the evening. This simple habit can make a real difference to sleep."
+        ],
+        [
+          "heading",
+          "A regular schedule helps"
+        ],
+        [
+          "paragraph",
+          "Going to bed and waking up at similar times, including weekends, keeps your clock steady. Big changes in timing can feel like a small change of time zone every Monday."
+        ],
+        [
+          "paragraph",
+          "Caffeine, late meals, and hard workouts close to bedtime can also affect the clock. Aim for consistency on most days."
+        ],
+        [
+          "heading",
+          "How BYND helps"
+        ],
+        [
+          "paragraph",
+          "The band tracks your sleep and wake times and your skin temperature through the night. Those patterns can help you understand your sleep schedule and prepare for time-zone changes."
+        ]
+      ]
+    },
+    "metric": "regularity"
+  },
+  {
+    "id": "ciclo",
+    "topic": "cycle",
+    "cover": "ler2-ciclo.webp",
+    "destination": "cycle",
+    "minutes": 2,
+    "pt": {
+      "title": "O ciclo aparece nos seus dados",
+      "summary": "Como as fases do ciclo mudam o sono, a recuperação e o treino, e por que vale acompanhar.",
+      "action": "Ver registros do ciclo no Diário",
+      "keywords": [
+        "Ciclo",
+        "Menstruação",
+        "Temperatura"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "O ciclo menstrual não é só a menstruação. Ao longo de cerca de um mês, os hormônios sobem e descem e mudam a temperatura do corpo, a frequência cardíaca, o sono e a disposição para treinar."
+        ],
+        [
+          "paragraph",
+          "Entender essas mudanças tira a culpa de uma semana mais pesada e ajuda a planejar melhor as outras."
+        ],
+        [
+          "heading",
+          "As duas metades do ciclo"
+        ],
+        [
+          "paragraph",
+          "Na primeira metade, depois da menstruação, a energia costuma subir. É um bom momento para treinos mais fortes e para tentar recordes."
+        ],
+        [
+          "paragraph",
+          "Depois da ovulação, a temperatura do corpo sobe alguns décimos e fica alta até a próxima menstruação. A frequência cardíaca de repouso tende a subir, a VFC a cair e o sono pode ficar mais leve. Uma recuperação um pouco menor nessa fase é esperada."
+        ],
+        [
+          "quote",
+          "Recuperação mais baixa antes da menstruação não é falha sua. É o ciclo aparecendo nos dados."
+        ],
+        [
+          "heading",
+          "Por que a temperatura importa"
+        ],
+        [
+          "paragraph",
+          "A temperatura da pele durante a noite é um dos sinais mais confiáveis do ciclo. A subida depois da ovulação aparece com clareza quando há algumas semanas de dados, e ajuda a prever a próxima menstruação com mais precisão do que só contar os dias."
+        ],
+        [
+          "heading",
+          "O que a BYND faz por você"
+        ],
+        [
+          "paragraph",
+          "A pulseira acompanha a temperatura de todas as noites e cruza com os seus registros. O app mostra em que fase você está, prevê a próxima menstruação e ajusta as sugestões de treino e de recuperação para cada fase. Os dados do ciclo ficam só com você."
+        ]
+      ]
+    },
+    "en": {
+      "title": "How your cycle shows up in your data",
+      "summary": "How cycle phases can affect sleep, recovery, and training, and why tracking can help.",
+      "action": "See cycle records in Diary",
+      "keywords": [
+        "Cycle",
+        "Period",
+        "Menstruation",
+        "Temperature"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "Across the menstrual cycle, hormone levels rise and fall. Those changes can affect temperature, heart rate, sleep, and how ready you feel to train."
+        ],
+        [
+          "paragraph",
+          "Understanding these changes can make a difficult week easier to put in context and help you plan the rest of the month."
+        ],
+        [
+          "heading",
+          "The two halves of the cycle"
+        ],
+        [
+          "paragraph",
+          "In the first half, after your period, energy often rises. This can be a good time for harder workouts if you feel ready."
+        ],
+        [
+          "paragraph",
+          "After ovulation, body temperature rises slightly and can stay higher until your next period. Resting heart rate can rise, HRV can fall, and sleep may become lighter. Recovery scores can be a little lower in this phase."
+        ],
+        [
+          "quote",
+          "Lower recovery before your period can reflect changes during your cycle."
+        ],
+        [
+          "heading",
+          "Why temperature matters"
+        ],
+        [
+          "paragraph",
+          "Nighttime skin temperature can help reveal patterns. With several weeks of readings, a rise after ovulation may add context beyond counting the days alone."
+        ],
+        [
+          "heading",
+          "How BYND helps"
+        ],
+        [
+          "paragraph",
+          "You can log cycle events in Diary and compare them with your sleep, temperature, and recovery readings when those measurements are available."
+        ]
+      ]
+    },
+    "metric": "restingHeartRate"
+  },
+  {
+    "id": "mente",
+    "topic": "mind",
+    "cover": "ler2-mente.webp",
+    "destination": "mind",
+    "minutes": 2,
+    "pt": {
+      "title": "Quando o alerta não desliga",
+      "summary": "Estresse, foco e fadiga mental também aparecem no corpo, e a pulseira consegue ver.",
+      "action": "Ver meu estresse em Energia",
+      "keywords": [
+        "Estresse",
+        "Foco",
+        "Respiração"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "O estresse não fica só na cabeça. Quando você está sob pressão, o corpo entra em modo de alerta: o coração acelera, a respiração encurta e a VFC cai. Isso é útil por alguns minutos. O problema é quando o alerta não desliga."
+        ],
+        [
+          "heading",
+          "Estresse bom e estresse que acumula"
+        ],
+        [
+          "paragraph",
+          "Um treino forte, uma apresentação importante ou um prazo apertado são estresses curtos, e o corpo se recupera deles. O que pesa é o estresse que se arrasta por dias, sem pausa, porque come o sono e a recuperação."
+        ],
+        [
+          "paragraph",
+          "Foco também tem ritmo. A maioria das pessoas rende mais em blocos de 60 a 90 minutos, com uma pausa entre eles. Insistir depois disso costuma gerar mais cansaço do que trabalho."
+        ],
+        [
+          "quote",
+          "Dois minutos de respiração lenta já baixam a frequência cardíaca. É o jeito mais rápido de desligar o alerta."
+        ],
+        [
+          "heading",
+          "O que ajuda de verdade"
+        ],
+        [
+          "paragraph",
+          "Respirar devagar, com a expiração mais longa que a inspiração. Caminhar alguns minutos ao ar livre. Separar a última hora do dia das telas e do trabalho. Parecem pequenas, mas mudam o sono da noite seguinte."
+        ],
+        [
+          "heading",
+          "O que a BYND faz por você"
+        ],
+        [
+          "paragraph",
+          "A pulseira acompanha o estresse ao longo do dia pela sua VFC e pela frequência cardíaca, marca os picos e mostra a sua melhor janela de foco. Quando o estresse sobe, o app sugere uma respiração guiada de 5 minutos no momento certo."
+        ]
+      ]
+    },
+    "en": {
+      "title": "When alert mode stays on",
+      "summary": "Stress, focus, and mental fatigue can also show up in your body.",
+      "action": "See my stress in Energy",
+      "keywords": [
+        "Stress",
+        "Focus",
+        "Breathing"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "Under pressure, your body goes into alert mode. Your heart beats faster, breathing gets shorter, and HRV can drop. That response helps in the short term. It can become a problem when it persists."
+        ],
+        [
+          "heading",
+          "Short-term stress and accumulating stress"
+        ],
+        [
+          "paragraph",
+          "A hard workout, a presentation, or a tight deadline can be a short burst of stress that you recover from. Stress that lasts for days without a break can wear on sleep and recovery."
+        ],
+        [
+          "paragraph",
+          "Focus has a rhythm too. Many people work best in blocks of 60 to 90 minutes with a break in between. Carrying on past that can increase fatigue more than it helps your work."
+        ],
+        [
+          "quote",
+          "A couple of minutes of slow breathing can help the body settle."
+        ],
+        [
+          "heading",
+          "What helps"
+        ],
+        [
+          "paragraph",
+          "Try breathing slowly, with a longer exhale than inhale, taking a short walk outside, or stepping away from screens and work in the last hour before bed. Small habits can carry through to the next night's sleep."
+        ],
+        [
+          "heading",
+          "How BYND helps"
+        ],
+        [
+          "paragraph",
+          "Review stress readings alongside HRV and heart rate as they are synchronized. You can also open a guided breathing session from Quick Actions."
+        ]
+      ]
+    },
+    "metric": "stress"
+  },
+  {
+    "id": "mapa",
+    "topic": "map",
+    "cover": "mapa-arco-luz.jpg",
+    "destination": "map",
+    "minutes": 2,
+    "pt": {
+      "title": "Descubra o que funciona em você",
+      "summary": "O que é o Mapa da BYND e como ele descobre o que realmente muda o seu corpo.",
+      "action": "Abrir o meu Mapa",
+      "keywords": [
+        "Padrões",
+        "Diário",
+        "Café",
+        "Álcool"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "Todo mundo já ouviu que café à tarde atrapalha o sono ou que álcool derruba a recuperação. Mas será que isso vale para você, e quanto? O Mapa existe para responder essas perguntas com os seus próprios dados."
+        ],
+        [
+          "heading",
+          "Como ele funciona"
+        ],
+        [
+          "paragraph",
+          "Cada vez que você registra algo no Diário, como café, álcool, treino tarde ou uma noite de estresse, o Mapa compara os dias com e sem aquilo. Se a diferença se repete muitas vezes e na mesma direção, vira um padrão."
+        ],
+        [
+          "paragraph",
+          "Nada é afirmado antes da hora. No começo, o Mapa mostra apenas hipóteses. Com mais ocasiões, a evidência cresce até virar um padrão confirmado, e você sempre vê quantas vezes aquilo aconteceu."
+        ],
+        [
+          "quote",
+          "Um padrão confirmado é sobre você, não sobre uma média de pessoas. É isso que torna a dica útil."
+        ],
+        [
+          "heading",
+          "O que você ganha"
+        ],
+        [
+          "paragraph",
+          "Em vez de seguir dezenas de regras genéricas, você descobre as três ou quatro que mais mexem no seu sono e na sua recuperação. E pode testar: o Mapa cria um objetivo de 14 dias para confirmar se a mudança funciona."
+        ],
+        [
+          "heading",
+          "Quanto mais você registra"
+        ],
+        [
+          "paragraph",
+          "Mais rápido os padrões aparecem. Um toque por dia no Diário basta. A pulseira cuida do resto: sono, VFC, frequência cardíaca e temperatura entram sozinhos."
+        ]
+      ]
+    },
+    "en": {
+      "title": "Find what works for you",
+      "summary": "How the BYND Map can help you see what changes in your own body.",
+      "action": "Open my Map",
+      "keywords": [
+        "Patterns",
+        "Diary",
+        "Coffee",
+        "Alcohol"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "You may have heard that afternoon coffee affects sleep or alcohol affects recovery. How much of that applies to you? Map looks for answers in your own data."
+        ],
+        [
+          "heading",
+          "How it works"
+        ],
+        [
+          "paragraph",
+          "Record habits in Diary, such as coffee, alcohol, a late workout, or a stressful night. Map compares days with and without the habit. Repeated differences in the same direction can point to a pattern."
+        ],
+        [
+          "paragraph",
+          "Early on, Map presents hypotheses. As more observations become available, you can see how many occasions support a pattern."
+        ],
+        [
+          "quote",
+          "A pattern based on your own data makes the information more relevant to you."
+        ],
+        [
+          "heading",
+          "What you gain"
+        ],
+        [
+          "paragraph",
+          "You can see which habits have the strongest relationship with your sleep and recovery. A two-week test can help you check what happens when you change a habit."
+        ],
+        [
+          "heading",
+          "Keep recording"
+        ],
+        [
+          "paragraph",
+          "A quick entry in Diary each day helps reveal patterns sooner. Sleep, HRV, heart rate, and temperature can be added from your band as those measurements are available."
+        ]
+      ]
+    }
+  },
+  {
+    "id": "premium",
+    "topic": "membership",
+    "cover": "ler2-premium.webp",
+    "destination": "plan",
+    "minutes": 2,
+    "pt": {
+      "title": "O que muda com o BYND ONE",
+      "summary": "O que muda com o BYND ONE e o que continua grátis para sempre.",
+      "action": "Ver o meu plano",
+      "keywords": [
+        "BYND ONE",
+        "Premium",
+        "Atlas",
+        "Plano"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "A pulseira BYND mede tudo desde o primeiro dia, e os números principais são seus para sempre: sono, recuperação, frequência cardíaca, passos e treinos."
+        ],
+        [
+          "paragraph",
+          "O BYND ONE é para quem quer ir além do número e entender o porquê."
+        ],
+        [
+          "heading",
+          "O que o BYND ONE adiciona"
+        ],
+        [
+          "paragraph",
+          "O Atlas, a inteligência da BYND, que responde perguntas sobre os seus dados e monta planos de sono, treino e alimentação. O Mapa completo, com os padrões confirmados e os testes de 14 dias. Os históricos longos, de 90 e 180 dias, e as comparações entre períodos."
+        ],
+        [
+          "paragraph",
+          "Também entram o plano de viagem para o fuso horário, os desafios criados por você para o seu time e as leituras com os seus próprios números dentro do texto."
+        ],
+        [
+          "quote",
+          "Grátis você vê o que aconteceu. Com o BYND ONE você entende por quê e sabe o que fazer amanhã."
+        ],
+        [
+          "heading",
+          "O que continua grátis"
+        ],
+        [
+          "paragraph",
+          "Todas as medições da pulseira, o resumo do dia, os gráficos de 7 e 30 dias, o Diário, a Comunidade e os desafios da BYND. Nada do que você já mediu some se você sair do BYND ONE."
+        ],
+        [
+          "heading",
+          "Para quem vale"
+        ],
+        [
+          "paragraph",
+          "Para quem treina com objetivo, para quem quer dormir melhor de verdade e para quem gosta de testar o que funciona no próprio corpo. Dá para experimentar antes de decidir."
+        ]
+      ]
+    },
+    "en": {
+      "title": "What changes with BYND ONE",
+      "summary": "What BYND ONE adds and what stays available for free.",
+      "action": "See my plan",
+      "keywords": [
+        "BYND ONE",
+        "Premium",
+        "Atlas",
+        "Plan"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "The band begins measuring on the first day. Your main numbers remain yours: sleep, recovery, heart rate, steps, and workouts."
+        ],
+        [
+          "paragraph",
+          "BYND ONE helps you explore what is behind those numbers."
+        ],
+        [
+          "heading",
+          "What BYND ONE adds"
+        ],
+        [
+          "paragraph",
+          "Atlas can answer questions about your data and help you explore sleep, training, and nutrition plans. The full Map includes confirmed patterns and 14-day tests. Longer histories let you compare periods."
+        ],
+        [
+          "paragraph",
+          "The plan also brings together travel planning, challenges, and readings with your own numbers alongside the text."
+        ],
+        [
+          "quote",
+          "Your free readings show what happened. BYND ONE helps you understand the context and decide what to do next."
+        ],
+        [
+          "heading",
+          "What stays free"
+        ],
+        [
+          "paragraph",
+          "The band measurements, daily summary, seven- and thirty-day charts, Diary, Community, and BYND challenges stay available. Existing measurements remain yours if you leave BYND ONE."
+        ],
+        [
+          "heading",
+          "Who it is for"
+        ],
+        [
+          "paragraph",
+          "If you train toward a goal, want to improve your sleep, or enjoy testing what works for you, explore the plan before deciding."
+        ]
+      ]
+    }
+  },
+  {
+    "id": "forca",
+    "topic": "strength",
+    "cover": "ler2-forca.webp",
+    "destination": "activities",
+    "minutes": 2,
+    "pt": {
+      "title": "Força duas vezes por semana já muda tudo",
+      "summary": "Duas sessões curtas por semana já fazem diferença em força, postura e disposição.",
+      "action": "Começar um treino em Atividades",
+      "keywords": [
+        "Força",
+        "Dicas de treino"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "Treino de força não é só para quem quer músculo grande. Ele ajuda a carregar as compras, subir escadas, proteger as articulações e manter a postura ao longo dos anos. E não precisa de horas na academia."
+        ],
+        [
+          "heading",
+          "Por que duas vezes"
+        ],
+        [
+          "paragraph",
+          "O recomendado é treinar força pelo menos duas vezes por semana, trabalhando os grandes grupos: pernas, costas, peito, ombros e abdômen. Duas sessões dão estímulo suficiente para o corpo se adaptar e deixam tempo para recuperar entre elas."
+        ],
+        [
+          "paragraph",
+          "Com o tempo, o músculo fica mais forte, os ossos recebem estímulo e o dia a dia fica mais leve. Mais músculo também ajuda o corpo a lidar melhor com o açúcar no sangue."
+        ],
+        [
+          "quote",
+          "Constância vale mais que intensidade. Duas sessões toda semana ganham de cinco numa semana e nenhuma na outra."
+        ],
+        [
+          "heading",
+          "Como começar"
+        ],
+        [
+          "paragraph",
+          "Escolha de quatro a seis movimentos básicos: agachamento, empurrar (como flexão), puxar (como remada), levantar algo do chão e uma prancha. Faça duas ou três séries de cada, parando quando ainda sobrarem uma ou duas repetições."
+        ],
+        [
+          "paragraph",
+          "Quando ficar fácil, aumente um pouco: mais peso, mais repetições ou mais uma série. Essa progressão aos poucos é o que faz o treino continuar funcionando. Se tiver dor ou alguma condição de saúde, converse antes com um profissional."
+        ]
+      ]
+    },
+    "en": {
+      "title": "Strength twice a week can make a difference",
+      "summary": "Two short sessions each week can help your strength, posture, and energy.",
+      "action": "Start a workout in Activities",
+      "keywords": [
+        "Strength",
+        "Training tips",
+        "Workouts"
+      ],
+      "blocks": [
+        [
+          "paragraph",
+          "Strength training can make it easier to carry groceries, climb stairs, support your joints, and maintain posture over time. Short sessions can be enough to get started."
+        ],
+        [
+          "heading",
+          "Why twice a week"
+        ],
+        [
+          "paragraph",
+          "The usual guidance is at least two strength sessions a week, working the major muscle groups: legs, back, chest, shoulders, and core. This provides a stimulus while leaving time to recover."
+        ],
+        [
+          "paragraph",
+          "Over time, muscles get stronger, bones receive a useful stimulus, and everyday tasks can feel easier. More muscle can also help your body handle blood sugar."
+        ],
+        [
+          "quote",
+          "Two sessions you can keep doing each week are more useful than five one week and none the next."
+        ],
+        [
+          "heading",
+          "How to start"
+        ],
+        [
+          "paragraph",
+          "Choose four to six basic movements, including a squat, a push, a pull, a lift from the floor, and a plank. Try two or three sets of each, stopping with one or two repetitions still in reserve."
+        ],
+        [
+          "paragraph",
+          "As it gets easier, add a little weight, another repetition, or a set. If you have pain or a health condition, talk with a qualified professional before starting."
+        ]
+      ]
+    },
+    "metric": "workouts"
+  }
+]
