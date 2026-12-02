@@ -193,4 +193,67 @@ void main() {
     expect(find.text('Editar atividade'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('嵌套导航中其他日期显示在编辑面板上方，选择后返回编辑', (tester) async {
+    tester.view.physicalSize = const Size(418, 901);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final nestedNavigator = GlobalKey<NavigatorState>();
+    final today = DateTime.now();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Navigator(
+          key: nestedNavigator,
+          onGenerateRoute: (_) => MaterialPageRoute<void>(
+            builder: (context) => Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => ActivityEditSheet.show(
+                    context,
+                    session: {
+                      'activityId': 'corrida',
+                      'startedAt': DateTime(
+                        today.year,
+                        today.month,
+                        today.day,
+                        8,
+                      ).toUtc().toIso8601String(),
+                      'durationMilliseconds': 60000,
+                    },
+                    onSave: (_) async {},
+                  ),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is SingleChildScrollView &&
+            widget.scrollDirection == Axis.horizontal,
+      ),
+      const Offset(-400, 0),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Outro dia'));
+    await tester.pumpAndSettle();
+    final calendar = find.byKey(const ValueKey('day-calendar-background'));
+    expect(calendar, findsOneWidget);
+    expect(
+      Navigator.of(tester.element(calendar)),
+      nestedNavigator.currentState,
+    );
+    await tester.tap(find.byKey(const ValueKey('day-calendar-date-0')));
+    await tester.pumpAndSettle();
+    expect(calendar, findsNothing);
+    expect(find.text('Editar atividade'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

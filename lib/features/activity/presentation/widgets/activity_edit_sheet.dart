@@ -109,6 +109,8 @@ class _ActivityEditSheetState extends State<ActivityEditSheet> {
       selectedDay: math.max(0, offset ?? 0),
       daysCount: math.max(366, (offset ?? 0) + 1),
       tone: DayStripTone.ember,
+      // 编辑面板挂在当前 Navigator；日历必须压在该面板上方。
+      useRootNavigator: false,
     );
     if (!mounted || selected == null) return;
     final now = DateTime.now();

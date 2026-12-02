@@ -119,12 +119,16 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
         }
       },
       onDisposed: () {
-        if (_disposed) {
-          _location.dispose();
-        } else {
-          _locationTransferred = false;
-          _location.clearRecording();
-        }
+        // Overlay 的 dispose 发生在组件树卸载期间，此时通知准备页监听器会触发 tree locked。
+        // 延至本帧结束再归还定位控制器，并重新检查准备页是否仍然存在。
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_disposed) {
+            _location.dispose();
+          } else {
+            _locationTransferred = false;
+            _location.clearRecording();
+          }
+        });
       },
     );
   }

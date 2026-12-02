@@ -32,9 +32,8 @@ abstract final class AppBootstrap {
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
     ]);
-    // 远程推送接线：不阻塞启动，内部全部失败软着陆（Firebase 未配置、
-    // 权限被拒、token 上报失败都只打日志）。
-    unawaited(PushService().initialize());
+    // 当前推送仅接入 Android/iOS 的原生 Firebase 配置；Web 未配置时不启动原生推送服务。
+    if (!kIsWeb) unawaited(PushService().initialize());
     // Store SDK init only needs the public key; binding the RevenueCat
     // customer to the backend account id happens in the authenticated shell,
     // where AuthScope exposes the signed-in user id.
