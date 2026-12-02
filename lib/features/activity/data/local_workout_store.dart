@@ -170,6 +170,25 @@ class LocalWorkoutStore {
     });
   }
 
+  /// 确认替换期间若模板被其他页面修改，拒绝覆盖新数据。
+  Future<void> replaceIfUnchanged(
+    LocalWorkoutPlan original,
+    LocalWorkoutPlan next,
+  ) {
+    final before = jsonEncode(original.toJson());
+    final replacement = next.copy();
+    if (replacement.id != original.id) {
+      throw ArgumentError('Workout id changed');
+    }
+    return _mutate((plans, hidden) {
+      final index = plans.indexWhere((plan) => plan.id == original.id);
+      if (index < 0 || jsonEncode(plans[index].toJson()) != before) {
+        throw StateError('Workout changed or no longer exists');
+      }
+      plans[index] = replacement;
+    });
+  }
+
   Future<void> duplicate(
     LocalWorkoutPlan plan, {
     Iterable<LocalWorkoutPlan> demoPlans = const [],

@@ -11,8 +11,74 @@ import '../../application/activity_location_controller_test.dart'
 
 import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_preparation_page.dart';
+import 'package:new_jcvital/features/activity/presentation/widgets/activity_session_overlay.dart';
 
 void main() {
+  for (final bottomInset in [0.0, 24.0, 34.0]) {
+    testWidgets('准备面板铺满底部并避让 $bottomInset 安全区', (tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              padding: EdgeInsets.only(top: 44, bottom: bottomInset),
+              viewPadding: EdgeInsets.only(top: 44, bottom: bottomInset),
+            ),
+            child: child!,
+          ),
+          home: ActivityPreparationPage(
+            initialActivity: ActivityTypeCatalog.findById('corrida')!,
+            locationSource: FakeLocationSource()..enabled = false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final panel = tester.getRect(
+        find.byKey(const ValueKey('activity-preparation-controls')),
+      );
+      final button = tester.getRect(find.text('Iniciar atividade'));
+      expect(panel.bottom, closeTo(900, .01));
+      expect(button.bottom, lessThanOrEqualTo(900 - bottomInset - 24));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('路线运动结束后不会在组件卸载时通知定位监听器', (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final source = FakeLocationSource();
+    addTearDown(source.stream.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityPreparationPage(
+          initialActivity: ActivityTypeCatalog.findById('corrida')!,
+          locationSource: source,
+        ),
+      ),
+    );
+    await tester.pump();
+    source.stream.add(point(0, 1, timestamp: DateTime.now()));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Iniciar atividade'));
+    await tester.tap(find.text('Iniciar atividade'));
+    await tester.pump();
+    expect(ActivitySessionOverlay.isActive, isTrue);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.tap(find.text('Encerrar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Descartar'));
+    await tester.pumpAndSettle();
+    expect(ActivitySessionOverlay.isActive, isFalse);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('较小屏幕放大文字时心率环和面板不溢出', (tester) async {
     tester.view.physicalSize = const Size(320, 480);
     tester.view.devicePixelRatio = 1;

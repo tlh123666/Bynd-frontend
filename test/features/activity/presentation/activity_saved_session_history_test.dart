@@ -30,6 +30,20 @@ void main() {
     expect(find.text('Treino salvo neste dispositivo'), findsWidgets);
     expect(find.text('00:02:00'), findsOneWidget);
     expect(find.text('7 / 10'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Opções'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apagar atividade'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Esta atividade será removida deste dispositivo. Isso não pode ser desfeito.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Apagar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Treino real'), findsNothing);
+    expect(await LocalActivitySessionStore(null).load(), isEmpty);
     expect(tester.takeException(), isNull);
   });
 }

@@ -8,16 +8,24 @@ import 'package:latlong2/latlong.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../core/auth/auth_scope.dart';
 import '../../data/local_activity_session_store.dart';
+import '../../data/local_workout_store.dart';
+import '../../domain/models/activity_type_catalog.dart';
 import '../../domain/services/activity_route_splits.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../models/exercise_catalog_item.dart';
+import '../models/workout_draft_exercise.dart';
 import 'activity_frosted_sheet_header.dart';
+import 'activity_compact_confirmation_sheet.dart';
+import 'activity_edit_sheet.dart';
 import 'activity_route_map.dart';
 import 'activity_share_sheet.dart';
 import 'activity_detail_options.dart';
+import 'exercise_selection_sheet.dart';
+
+part 'activity_saved_session_actions.dart';
 
 /// 真实本地会话的总结；未采集的健康数据保持不可用状态。
-class ActivitySavedSessionSheet extends StatelessWidget {
+class ActivitySavedSessionSheet extends StatefulWidget {
   const ActivitySavedSessionSheet({required this.session, super.key});
   final Map<String, dynamic> session;
 
@@ -34,10 +42,18 @@ class ActivitySavedSessionSheet extends StatelessWidget {
   );
 
   @override
+  State<ActivitySavedSessionSheet> createState() =>
+      _ActivitySavedSessionSheetState();
+}
+
+class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
+    with _ActivitySavedSessionActions {
+  @override
   Widget build(BuildContext context) {
     final s = context.l10n;
     final milliseconds = session['durationMilliseconds'];
-    final seconds = milliseconds is num && milliseconds >= 0
+    final seconds =
+        milliseconds is num && milliseconds.isFinite && milliseconds >= 0
         ? milliseconds.toInt() ~/ 1000
         : null;
     final time = seconds == null
@@ -109,11 +125,21 @@ class ActivitySavedSessionSheet extends StatelessWidget {
                     title: '',
                     height: math.min(62, availableHeight),
                     trailing: ActivityDetailOptions(
-                      actions: const {ActivityDetailAction.share},
-                      onSelected: (_) => ActivityShareSheet.show(
-                        context,
-                        ActivityShareData.fromSession(context, session),
-                      ),
+                      actions: {
+                        ActivityDetailAction.share,
+                        ActivityDetailAction.edit,
+                        if (ActivityTypeCatalog.findById(
+                                  '${session['activityId']}',
+                                )?.usesStrengthSets ==
+                                true ||
+                            session['workout'] is Map)
+                          ActivityDetailAction.editExercises,
+                        if (exercises.isNotEmpty)
+                          ActivityDetailAction.saveWorkout,
+                        ActivityDetailAction.delete,
+                      },
+                      hasExercises: exercises.isNotEmpty,
+                      onSelected: _perform,
                     ),
                   ),
                   Expanded(
@@ -514,6 +540,7 @@ class _SavedRouteSection extends StatelessWidget {
                   FlutterMap(
                     key: const ValueKey('saved-route-map'),
                     options: MapOptions(
+                      backgroundColor: activityMapBackground,
                       initialCenter: points.first,
                       initialZoom: 15,
                       initialCameraFit: distinct
@@ -849,6 +876,15 @@ class _SavedRecentSessionsState extends State<_SavedRecentSessions> {
   String? _userId;
   bool _loaded = false;
   late Future<List<Map<String, dynamic>>> _sessions;
+
+  @override
+  void didUpdateWidget(covariant _SavedRecentSessions oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 编辑成功后重新读取，避免近期训练仍展示修改前的数据。
+    if (oldWidget.session != widget.session && _loaded) {
+      _sessions = LocalActivitySessionStore(_userId).load();
+    }
+  }
 
   @override
   void didChangeDependencies() {

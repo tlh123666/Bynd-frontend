@@ -524,6 +524,58 @@ class AppLocalizationsPt extends AppLocalizations {
   String get activityDetailEdit => 'Editar horário e duração';
 
   @override
+  String get activityDetailEditExercises => 'Editar exercícios';
+
+  @override
+  String get activityDetailSaveAsWorkout => 'Salvar como treino';
+
+  @override
+  String get activityDetailDeleteRealConfirm => 'Apagar atividade?';
+
+  @override
+  String get activityDetailDeleteRealMessage =>
+      'Esta atividade será removida deste dispositivo. Isso não pode ser desfeito.';
+
+  @override
+  String activityDetailDeleteContextMessage(
+    String name,
+    String date,
+    String time,
+  ) {
+    return '$name de $date, $time, sai das suas atividades. Isso não volta.';
+  }
+
+  @override
+  String get activityDetailDeleteShort => 'Apagar';
+
+  @override
+  String get activityEditTitle => 'Editar atividade';
+
+  @override
+  String get activityEditTypeHelp => 'O que você fez?';
+
+  @override
+  String get activityEditInvalid =>
+      'Confira a data, o horário e a duração. A atividade não pode terminar no futuro.';
+
+  @override
+  String get activityDetailCompletedExercise =>
+      'Exercícios concluídos não podem ser removidos deste registro.';
+
+  @override
+  String get activityDetailWorkoutSaved => 'Treino salvo neste dispositivo.';
+
+  @override
+  String get activityDetailWorkoutExists =>
+      'Já existe um treino com este nome.';
+
+  @override
+  String get activityDetailCreateAnother => 'Criar outro';
+
+  @override
+  String get activityDetailReplaceWorkout => 'Substituir';
+
+  @override
   String get activityDetailDelete => 'Apagar atividade';
 
   @override
@@ -7323,6 +7375,58 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get activityDetailEdit => 'Editar horário e duração';
+
+  @override
+  String get activityDetailEditExercises => 'Editar exercícios';
+
+  @override
+  String get activityDetailSaveAsWorkout => 'Salvar como treino';
+
+  @override
+  String get activityDetailDeleteRealConfirm => 'Apagar atividade?';
+
+  @override
+  String get activityDetailDeleteRealMessage =>
+      'Esta atividade será removida deste dispositivo. Isso não pode ser desfeito.';
+
+  @override
+  String activityDetailDeleteContextMessage(
+    String name,
+    String date,
+    String time,
+  ) {
+    return '$name de $date, $time, sai das suas atividades. Isso não volta.';
+  }
+
+  @override
+  String get activityDetailDeleteShort => 'Apagar';
+
+  @override
+  String get activityEditTitle => 'Editar atividade';
+
+  @override
+  String get activityEditTypeHelp => 'O que você fez?';
+
+  @override
+  String get activityEditInvalid =>
+      'Confira a data, o horário e a duração. A atividade não pode terminar no futuro.';
+
+  @override
+  String get activityDetailCompletedExercise =>
+      'Exercícios concluídos não podem ser removidos deste registro.';
+
+  @override
+  String get activityDetailWorkoutSaved => 'Treino salvo neste dispositivo.';
+
+  @override
+  String get activityDetailWorkoutExists =>
+      'Já existe um treino com este nome.';
+
+  @override
+  String get activityDetailCreateAnother => 'Criar outro';
+
+  @override
+  String get activityDetailReplaceWorkout => 'Substituir';
 
   @override
   String get activityDetailDelete => 'Apagar atividade';

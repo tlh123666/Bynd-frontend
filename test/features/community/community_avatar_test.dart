@@ -24,6 +24,10 @@ void main() {
       ),
     );
     final image = tester.widget<Image>(find.byType(Image));
+    expect(
+      (image.image as NetworkImage).webHtmlElementStrategy,
+      WebHtmlElementStrategy.prefer,
+    );
     final context = tester.element(find.byType(Image));
     final placeholder = image.loadingBuilder!(
       context,

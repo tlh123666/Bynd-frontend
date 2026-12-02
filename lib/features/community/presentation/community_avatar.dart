@@ -40,6 +40,8 @@ class CommunityAvatar extends StatelessWidget {
             width: size,
             height: size,
             fit: BoxFit.cover,
+            // Web 使用原生 img 显示跨域签名头像；无需以 XHR 读取图片字节。
+            webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
             errorBuilder: (_, _, _) => fallback,
             loadingBuilder: (_, child, progress) =>
                 progress == null ? child : fallback,

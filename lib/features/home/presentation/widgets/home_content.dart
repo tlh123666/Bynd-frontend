@@ -374,6 +374,7 @@ Widget _homeHeader(
                 ? Image.network(
                     snapshot!.avatarUrl!,
                     fit: BoxFit.cover,
+                    webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
                     errorBuilder: (_, _, _) =>
                         const Icon(Icons.person_outline, size: 22),
                   )

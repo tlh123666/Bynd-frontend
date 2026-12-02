@@ -25,4 +25,28 @@ void main() {
     await expectLater(store.save({'activityName': 'B'}), throwsFormatException);
     expect(prefs.getString(key), '{broken');
   });
+  test('更新与删除只作用于唯一且未被更改的快照', () async {
+    final store = LocalActivitySessionStore('alice');
+    await store.save({'activityName': 'A', 'durationMilliseconds': 60000});
+    await store.save({'activityName': 'B', 'durationMilliseconds': 120000});
+    final original = (await store.load()).last;
+    final changed = {...original, 'durationMilliseconds': 180000};
+    await store.update(original, changed);
+    await expectLater(store.delete(original), throwsStateError);
+    expect((await store.load()).length, 2);
+    await store.delete(changed);
+    expect((await store.load()).single['activityName'], 'B');
+  });
+  test('重复的旧记录不能被错误更新或删除', () async {
+    final store = LocalActivitySessionStore('alice');
+    await store.save({'activityName': 'A'});
+    await store.save({'activityName': 'A'});
+    final original = (await store.load()).first;
+    await expectLater(
+      store.update(original, {'activityName': 'B'}),
+      throwsStateError,
+    );
+    await expectLater(store.delete(original), throwsStateError);
+    expect((await store.load()).length, 2);
+  });
 }
