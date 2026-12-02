@@ -14,6 +14,39 @@ import 'package:new_jcvital/features/activity/presentation/pages/activity_prepar
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_session_overlay.dart';
 
 void main() {
+  for (final bottomInset in [0.0, 24.0, 34.0]) {
+    testWidgets('准备面板铺满底部并避让 $bottomInset 安全区', (tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              padding: EdgeInsets.only(top: 44, bottom: bottomInset),
+              viewPadding: EdgeInsets.only(top: 44, bottom: bottomInset),
+            ),
+            child: child!,
+          ),
+          home: ActivityPreparationPage(
+            initialActivity: ActivityTypeCatalog.findById('corrida')!,
+            locationSource: FakeLocationSource()..enabled = false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final panel = tester.getRect(
+        find.byKey(const ValueKey('activity-preparation-controls')),
+      );
+      final button = tester.getRect(find.text('Iniciar atividade'));
+      expect(panel.bottom, closeTo(900, .01));
+      expect(button.bottom, lessThanOrEqualTo(900 - bottomInset - 24));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
   testWidgets('路线运动结束后不会在组件卸载时通知定位监听器', (tester) async {
     tester.view.physicalSize = const Size(400, 840);
     tester.view.devicePixelRatio = 1;

@@ -45,7 +45,13 @@ class _ActivityPreparationControlsState
         top: Radius.circular(AppRadii.sheet),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        // 安全区放在材质内部，避免真机底部露出地图背景形成空带。
+        padding: EdgeInsets.fromLTRB(
+          16,
+          8,
+          16,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

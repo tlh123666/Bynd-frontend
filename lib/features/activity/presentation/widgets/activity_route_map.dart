@@ -9,6 +9,9 @@ import '../../../../l10n/app_localizations_context.dart';
 const activityDarkMapTiles =
     'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
 
+/// 无定位、瓦片加载中或请求失败时保持与深色底图一致的背景。
+const activityMapBackground = Color(0xff171b1d);
+
 /// 以真实定位为中心；未获得定位时保留深色背景，不展示虚构坐标。
 class ActivityRouteMap extends StatefulWidget {
   const ActivityRouteMap({required this.location, super.key});
@@ -75,11 +78,12 @@ class _ActivityRouteMapState extends State<ActivityRouteMap> {
   @override
   Widget build(BuildContext context) {
     final position = widget.location.lastKnownPosition;
-    if (position == null) return const ColoredBox(color: Color(0xff171b1d));
+    if (position == null) return const ColoredBox(color: activityMapBackground);
     final point = LatLng(position.latitude, position.longitude);
     return FlutterMap(
       mapController: _map,
       options: MapOptions(
+        backgroundColor: activityMapBackground,
         initialCenter: point,
         initialZoom: 15,
         onMapReady: () {
