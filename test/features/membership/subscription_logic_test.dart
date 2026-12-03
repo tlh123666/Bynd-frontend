@@ -42,6 +42,7 @@ void main() {
       () async {
         final gateway = FakePurchasesGateway();
         final service = SubscriptionService(
+          sessionProvider: testPurchaseSession,
           config: testAppConfig(),
           repository: FakeMembershipRepository(),
           gateway: gateway,
@@ -57,6 +58,7 @@ void main() {
     test('iOS stays disabled when the Apple key is missing', () async {
       final gateway = FakePurchasesGateway();
       final service = SubscriptionService(
+        sessionProvider: testPurchaseSession,
         config: testAppConfig(apple: ''),
         repository: FakeMembershipRepository(),
         gateway: gateway,
@@ -162,6 +164,7 @@ void main() {
         final gateway = FakePurchasesGateway()
           ..purchaseResult = const PurchaseOutcome.pending();
         final service = SubscriptionService(
+          sessionProvider: testPurchaseSession,
           config: testAppConfig(),
           repository: repository,
           gateway: gateway,
@@ -174,9 +177,11 @@ void main() {
     );
 
     test('syncs the backend with the declared plan after a charge', () async {
-      final repository = FakeMembershipRepository();
+      final repository = FakeMembershipRepository()
+        ..backend = (premium: true, planKey: 'premium_yearly');
       final gateway = FakePurchasesGateway();
       final service = SubscriptionService(
+        sessionProvider: testPurchaseSession,
         config: testAppConfig(),
         repository: repository,
         gateway: gateway,
@@ -196,6 +201,7 @@ void main() {
       final gateway = FakePurchasesGateway()
         ..purchaseResult = const PurchaseOutcome.failed('stale customerInfo');
       final service = SubscriptionService(
+        sessionProvider: testPurchaseSession,
         config: testAppConfig(),
         repository: repository,
         gateway: gateway,
@@ -213,6 +219,7 @@ void main() {
       final gateway = FakePurchasesGateway()
         ..purchaseResult = const PurchaseOutcome.cancelled();
       final service = SubscriptionService(
+        sessionProvider: testPurchaseSession,
         config: testAppConfig(),
         repository: repository,
         gateway: gateway,
@@ -232,6 +239,7 @@ void main() {
       () async {
         final repository = _DelayedRepository();
         final service = SubscriptionService(
+          sessionProvider: testPurchaseSession,
           config: testAppConfig(),
           repository: repository,
           gateway: FakePurchasesGateway(),
@@ -249,6 +257,7 @@ void main() {
       final repository = FakeMembershipRepository()..failSync = true;
       final gateway = FakePurchasesGateway()..activeEntitlement = true;
       final service = SubscriptionService(
+        sessionProvider: testPurchaseSession,
         config: testAppConfig(),
         repository: repository,
         gateway: gateway,
@@ -270,6 +279,7 @@ void main() {
           ..backend = (premium: false, planKey: null);
         final gateway = FakePurchasesGateway()..activeEntitlement = true;
         final service = SubscriptionService(
+          sessionProvider: testPurchaseSession,
           config: testAppConfig(),
           repository: repository,
           gateway: gateway,

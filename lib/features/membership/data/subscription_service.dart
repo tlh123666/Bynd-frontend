@@ -4,12 +4,15 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/auth/auth_session.dart';
 import 'membership_repository.dart';
 import 'models/paywall.dart';
 import 'purchases_gateway.dart';
 
 bool get _defaultIsIOS => !kIsWeb && Platform.isIOS;
 bool get _defaultSupported => !kIsWeb && (Platform.isIOS || Platform.isAndroid);
+
+typedef PurchaseSession = ({String userId, String accessToken});
 
 /// Glue between the backend membership API and the store SDK.
 ///
@@ -24,11 +27,25 @@ class SubscriptionService {
     PurchasesGateway? gateway,
     bool? isIOS,
     bool? supported,
+    PurchaseSession? Function()? sessionProvider,
   }) : config = config ?? AppConfig.current,
        _repositoryOverride = repository,
        gateway = gateway ?? RevenueCatPurchasesGateway(),
        _isIOS = isIOS ?? _defaultIsIOS,
-       _supported = supported ?? _defaultSupported;
+       _supported = supported ?? _defaultSupported,
+       _sessionProvider = sessionProvider ?? _currentSession;
+
+  static PurchaseSession? _boundSession;
+  static void bindAccount(String userId, String accessToken) {
+    _boundSession = (userId: userId, accessToken: accessToken);
+  }
+
+  static PurchaseSession? _currentSession() {
+    final session = _boundSession;
+    return session?.accessToken == AuthSession.instance.accessToken
+        ? session
+        : null;
+  }
 
   /// App-wide instance used by bootstrap and the authenticated shell.
   /// Tests should build their own instance with an injected fake gateway.
@@ -42,6 +59,38 @@ class SubscriptionService {
   bool _initialized = false;
   Future<void>? _initializing;
   String? _identifiedUserId;
+  final PurchaseSession? Function() _sessionProvider;
+  Future<void> _operations = Future.value();
+
+  Future<T> _serialize<T>(Future<T> Function() action) {
+    final result = _operations.then((_) => action());
+    _operations = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return result;
+  }
+
+  Future<PurchaseSession?> _prepareCustomer() async {
+    await initialize();
+    final session = _sessionProvider();
+    if (!isAvailable ||
+        session == null ||
+        session.userId.isEmpty ||
+        session.accessToken.isEmpty) {
+      return null;
+    }
+    if (_identifiedUserId != session.userId) {
+      _identifiedUserId = null;
+      try {
+        await gateway.identify(session.userId);
+      } catch (_) {
+        return null;
+      }
+      _identifiedUserId = session.userId;
+    }
+    return _sessionProvider() == session ? session : null;
+  }
 
   MembershipRepository get repository =>
       _repositoryOverride ??= MembershipRuntime.create(config: config);
@@ -107,6 +156,7 @@ class SubscriptionService {
 
   bool get isSupportedPlatform => _supported;
   bool get isAvailable => _initialized;
+  bool get hasAccount => _sessionProvider() != null;
 
   Future<void> initialize() => _initializing ??= _initialize().whenComplete(() {
     _initializing = null;
@@ -127,21 +177,12 @@ class SubscriptionService {
   /// Binds the RevenueCat customer to the backend account id. The backend
   /// grants promotional entitlements keyed by this exact id, so an anonymous
   /// RC customer would never see those grants.
-  Future<void> identify(String userId) async {
-    await initialize();
-    final normalized = userId.trim();
-    if (!isAvailable || normalized.isEmpty) return;
-    if (normalized == _identifiedUserId) return;
-    try {
-      await gateway.identify(normalized);
-      _identifiedUserId = normalized;
-    } catch (_) {
-      return;
-    }
-    unawaited(syncBackend());
-  }
+  Future<void> identify(String userId) => _serialize(() async {
+    if (_sessionProvider()?.userId != userId.trim()) return;
+    if (await _prepareCustomer() != null) await syncBackend();
+  });
 
-  Future<void> signOut() async {
+  Future<void> signOut() => _serialize(() async {
     _identifiedUserId = null;
     if (!isAvailable) return;
     try {
@@ -149,34 +190,67 @@ class SubscriptionService {
     } catch (_) {
       // Logout must not be blocked by a store SDK failure.
     }
-  }
+  });
 
   Future<PaywallData> fetchPaywall() => repository.fetchPaywall();
+
+  Future<Map<String, String>> prices() async {
+    await initialize();
+    try {
+      return await gateway.prices();
+    } catch (_) {
+      return {};
+    }
+  }
 
   /// Null means "backend could not be reached" — callers must NOT treat that
   /// as "not subscribed", otherwise a network blip hides a paid entitlement.
   Future<({bool premium, String? planKey})?> syncBackend({
     String? planKey,
+    PurchaseSession? expectedSession,
   }) async {
+    final session = expectedSession ?? _sessionProvider();
+    if (session == null || _sessionProvider() != session) return null;
     try {
-      return await repository.syncRevenueCat(planKey: planKey);
+      final result = await repository.syncRevenueCat(
+        planKey: planKey,
+        expectedAccessToken: session.accessToken,
+      );
+      return _sessionProvider() == session ? result : null;
     } catch (_) {
       return null;
     }
   }
 
-  Future<EntitlementSnapshot> entitlement() async {
-    if (!isAvailable) return const EntitlementSnapshot(active: false);
+  Future<EntitlementSnapshot> entitlement() => _serialize(() async {
+    final session = await _prepareCustomer();
+    if (session == null) return const EntitlementSnapshot(active: false);
     try {
-      return await gateway.entitlement(entitlementId);
+      final result = await gateway.entitlement(entitlementId);
+      return _sessionProvider() == session
+          ? result
+          : const EntitlementSnapshot(active: false);
     } catch (_) {
       return const EntitlementSnapshot(active: false);
     }
+  });
+
+  Future<PurchaseOutcome> purchase(PaywallPlan plan) {
+    final session = _sessionProvider();
+    return _serialize(
+      () => session != null && _sessionProvider() == session
+          ? _purchase(plan)
+          : Future.value(const PurchaseOutcome.failed('Account changed.')),
+    );
   }
 
-  Future<PurchaseOutcome> purchase(PaywallPlan plan) async {
+  Future<PurchaseOutcome> _purchase(PaywallPlan plan) async {
     if (!isAvailable) {
       return const PurchaseOutcome.failed('Purchases are not available.');
+    }
+    final session = await _prepareCustomer();
+    if (session == null) {
+      return const PurchaseOutcome.failed('Sign in to subscribe.');
     }
     final productId = productIdForPlan(
       key: plan.key,
@@ -192,26 +266,57 @@ class SubscriptionService {
       billingPeriod: plan.billingPeriod,
     );
     final outcome = await gateway.purchase(productId, entitlementId);
+    if (_sessionProvider() != session) {
+      return const PurchaseOutcome.failed('Account changed.');
+    }
     if (outcome.cancelled) return outcome;
 
     // Always nudge the backend after a charge, even when the SDK reported a
     // failure: StoreKit can succeed while RevenueCat's cache is still stale.
-    final backend = await syncBackend(planKey: planKey);
-    if (outcome.success) return outcome;
-    if (backend?.premium == true && backend?.planKey == planKey) {
-      return PurchaseOutcome.success(productId: productId);
+    final backend = await syncBackend(
+      planKey: planKey,
+      expectedSession: session,
+    );
+    if (_sessionProvider() != session) {
+      return const PurchaseOutcome.failed('Account changed.');
     }
+    if (backend?.premium == true && backend?.planKey == planKey) {
+      return outcome.success
+          ? outcome
+          : PurchaseOutcome.success(productId: productId);
+    }
+    if (outcome.success) return const PurchaseOutcome.pending();
     return outcome;
   }
 
-  Future<PurchaseOutcome> restore() async {
-    if (!isAvailable) {
-      return const PurchaseOutcome.failed('Purchases are not available.');
-    }
-    final outcome = await gateway.restore(entitlementId);
-    if (!outcome.cancelled) {
-      unawaited(syncBackend());
-    }
-    return outcome;
+  Future<PurchaseOutcome> restore() {
+    final requestedSession = _sessionProvider();
+    return _serialize(() async {
+      if (requestedSession == null || _sessionProvider() != requestedSession) {
+        return const PurchaseOutcome.failed("Account changed.");
+      }
+      if (!isAvailable) {
+        return const PurchaseOutcome.failed('Purchases are not available.');
+      }
+      final session = await _prepareCustomer();
+      if (session == null) {
+        return const PurchaseOutcome.failed('Sign in to restore.');
+      }
+      final outcome = await gateway.restore(entitlementId);
+      if (_sessionProvider() != session) {
+        return const PurchaseOutcome.failed('Account changed.');
+      }
+      if (!outcome.cancelled) {
+        final backend = await syncBackend(expectedSession: session);
+        if (_sessionProvider() != session) {
+          return const PurchaseOutcome.failed('Account changed.');
+        }
+        if (backend?.premium == true) {
+          return outcome.success ? outcome : const PurchaseOutcome.success();
+        }
+        if (outcome.success) return const PurchaseOutcome.pending();
+      }
+      return outcome;
+    });
   }
 }

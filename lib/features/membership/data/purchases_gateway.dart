@@ -66,6 +66,7 @@ abstract interface class PurchasesGateway {
   Future<void> configure(String apiKey, {required bool debugLogs});
   Future<void> identify(String userId);
   Future<void> reset();
+  Future<Map<String, String>> prices();
   Future<EntitlementSnapshot> entitlement(String entitlementId);
   Future<PurchaseOutcome> purchase(String productId, String entitlementId);
   Future<PurchaseOutcome> restore(String entitlementId);
@@ -87,6 +88,23 @@ class RevenueCatPurchasesGateway implements PurchasesGateway {
     'byndhealth_6month': r'$rc_six_month',
     'byndhealth_yearly': r'$rc_annual',
   };
+
+  @override
+  Future<Map<String, String>> prices() async {
+    if (!_configured) return {};
+    final offerings = await Purchases.getOfferings();
+    final packages =
+        offerings.current?.availablePackages ??
+        <Package>[
+          for (final offering in offerings.all.values)
+            ...offering.availablePackages,
+        ];
+    return {
+      for (final sku in _packageByProduct.keys)
+        if (selectPackage(packages, sku) case final package?)
+          sku: package.storeProduct.priceString,
+    };
+  }
 
   static Package? selectPackage(List<Package> packages, String productId) {
     final matching = packages.where(

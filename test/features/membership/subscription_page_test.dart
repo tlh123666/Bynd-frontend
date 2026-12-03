@@ -19,6 +19,7 @@ SubscriptionService _service({
   String apple = 'appl_test_public_key',
   bool supported = true,
 }) => SubscriptionService(
+  sessionProvider: testPurchaseSession,
   config: testAppConfig(apple: apple),
   repository: repository,
   gateway: gateway,
@@ -81,6 +82,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Mensal'), findsOneWidget);
     expect(find.text('Anual'), findsOneWidget);
+    expect(find.text(r'R$ 49,90'), findsOneWidget);
+    expect(find.text(r'R$ 50.00'), findsNothing);
+    expect(find.text('Termos de uso'), findsOneWidget);
     expect(find.text('Semanal'), findsNothing);
     expect(find.text('Assinar'), findsOneWidget);
     expect(find.text('Assinaturas indisponíveis'), findsNothing);

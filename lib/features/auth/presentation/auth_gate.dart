@@ -124,7 +124,12 @@ class _AuthenticatedServicesState extends State<_AuthenticatedServices> {
     // RevenueCat's app user id must match the backend user id: promotional
     // entitlements (band purchase / launch offer) are granted by that id, and
     // the webhook reports the same id back to user_subscriptions.
-    final userId = AuthScope.maybeOf(context)?.userId;
+    final auth = AuthScope.maybeOf(context);
+    final userId = auth?.userId;
+    final accessToken = auth?.accessToken;
+    if (userId != null && accessToken != null) {
+      SubscriptionService.bindAccount(userId, accessToken);
+    }
     if (userId != null && userId.isNotEmpty && userId != _identifiedUserId) {
       _identifiedUserId = userId;
       unawaited(SubscriptionService.instance.identify(userId));
