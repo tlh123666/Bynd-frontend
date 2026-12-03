@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:new_jcvital/core/auth/auth_token_store.dart';
 import 'package:new_jcvital/core/config/app_config.dart';
 import 'package:new_jcvital/design_system/design_system.dart';
@@ -198,7 +197,7 @@ void main() {
     });
     await mountLogin(tester, flow, size: const Size(320, 640), scale: 1.4);
     await tester.ensureVisible(find.byKey(const Key('auth-apple-continue')));
-      await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('auth-apple-continue')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Agora não'));
@@ -215,11 +214,17 @@ void main() {
       flow.dispose();
       h.dispose();
     });
-    final signing = flow.appleSignIn();
     await mountLogin(tester, flow);
+    final signing = flow.appleSignIn();
+    await tester.pump();
     expect(
       tester
-          .widget<SignInWithAppleButton>(find.byType(SignInWithAppleButton))
+          .widget<FilledButton>(
+            find.descendant(
+              of: find.byKey(const Key('auth-apple-continue')),
+              matching: find.byType(FilledButton),
+            ),
+          )
           .onPressed,
       isNull,
     );
@@ -228,7 +233,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<SignInWithAppleButton>(find.byType(SignInWithAppleButton))
+          .widget<FilledButton>(
+            find.descendant(
+              of: find.byKey(const Key('auth-apple-continue')),
+              matching: find.byType(FilledButton),
+            ),
+          )
           .onPressed,
       isNotNull,
     );

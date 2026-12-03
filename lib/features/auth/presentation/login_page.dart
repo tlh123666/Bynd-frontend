@@ -234,59 +234,34 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                                 const SizedBox(height: 12),
                                 if (flow.supportsApple) ...[
-                                  SizedBox(
-                                    width: double.infinity,
-                                    height: 52,
-                                    child: SignInWithAppleButton(
-                                      key: const Key('auth-apple-continue'),
-                                      height: 52,
-                                      style: SignInWithAppleButtonStyle.black,
-                                      text: s.authAppleContinue,
-                                      onPressed: flow.busy
-                                          ? null
-                                          : () =>
-                                                _socialSignIn(flow.appleSignIn),
+                                  _SocialSignInButton(
+                                    key: const Key('auth-apple-continue'),
+                                    label: s.authAppleContinue,
+                                    loading: flow.busy,
+                                    icon: const Center(
+                                      child: CustomPaint(
+                                        size: Size(20 * 25 / 31, 20),
+                                        painter: AppleLogoPainter(
+                                          color: Colors.black,
+                                        ),
+                                      ),
                                     ),
+                                    onPressed: () =>
+                                        _socialSignIn(flow.appleSignIn),
                                   ),
                                   const SizedBox(height: 12),
                                 ],
                                 if (flow.supportsGoogle) ...[
-                                  SizedBox(
-                                    width: double.infinity,
-                                    height: 52,
-                                    child: FilledButton(
-                                      onPressed: flow.busy
-                                          ? null
-                                          : () => _socialSignIn(
-                                              flow.googleSignIn,
-                                            ),
-                                      child: flow.busy
-                                          ? const SizedBox(
-                                              width: 20,
-                                              height: 20,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 1.5,
-                                                color: AppColors.onAction,
-                                              ),
-                                            )
-                                          : Row(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              children: [
-                                                SvgPicture.asset(
-                                                  'assets/icons/site/google-sign-in.svg',
-                                                  width: 20,
-                                                  height: 20,
-                                                ),
-                                                const SizedBox(width: 12),
-                                                Flexible(
-                                                  child: Text(
-                                                    s.authGoogleContinue,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
+                                  _SocialSignInButton(
+                                    label: s.authGoogleContinue,
+                                    loading: flow.busy,
+                                    icon: SvgPicture.asset(
+                                      'assets/icons/site/google-sign-in.svg',
+                                      width: 20,
+                                      height: 20,
                                     ),
+                                    onPressed: () =>
+                                        _socialSignIn(flow.googleSignIn),
                                   ),
                                   const SizedBox(height: 12),
                                 ],
@@ -345,6 +320,51 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ),
       ),
+    ),
+  );
+}
+
+class _SocialSignInButton extends StatelessWidget {
+  const _SocialSignInButton({
+    required this.label,
+    required this.icon,
+    required this.loading,
+    required this.onPressed,
+    super.key,
+  });
+
+  final String label;
+  final Widget icon;
+  final bool loading;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    height: AppSizes.buttonRegular,
+    child: FilledButton(
+      style: FilledButton.styleFrom(
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black,
+      ),
+      onPressed: loading ? null : onPressed,
+      child: loading
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 1.5,
+                color: AppColors.onAction,
+              ),
+            )
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(width: 20, height: 20, child: icon),
+                const SizedBox(width: 12),
+                Flexible(child: Text(label, textAlign: TextAlign.center)),
+              ],
+            ),
     ),
   );
 }
