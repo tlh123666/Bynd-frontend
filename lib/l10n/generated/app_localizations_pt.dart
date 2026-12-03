@@ -6897,6 +6897,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get liveGpsRetry => 'Tentar GPS novamente';
 
   @override
+  String get activityMapLoadFailed =>
+      'O mapa não carregou por completo. Verifique sua conexão.';
+
+  @override
+  String get activityRetryMap => 'Recarregar mapa';
+
+  @override
   String get readingTitle => 'Leituras';
 
   @override
@@ -13878,6 +13885,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get liveGpsRetry => 'Tentar GPS novamente';
+
+  @override
+  String get activityMapLoadFailed =>
+      'O mapa não carregou por completo. Verifique sua conexão.';
+
+  @override
+  String get activityRetryMap => 'Recarregar mapa';
 
   @override
   String get readingTitle => 'Leituras';

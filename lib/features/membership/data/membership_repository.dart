@@ -21,10 +21,12 @@ class MembershipRepository {
   /// the store product alone cannot always tell which plan was selected.
   Future<({bool premium, String? planKey})> syncRevenueCat({
     String? planKey,
+    String? expectedAccessToken,
   }) async {
     final data = await _client.request(
       'POST',
       ApiEndpoints.membershipRevenueCatSync,
+      expectedAccessToken: expectedAccessToken,
       body: planKey == null || planKey.isEmpty
           ? <String, dynamic>{}
           : <String, dynamic>{'planKey': planKey},

@@ -4,7 +4,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:purchases_flutter/purchases_flutter.dart';
 
 /// Store-independent result of a purchase / restore attempt.
-enum PurchaseStatus { success, cancelled, failed }
+enum PurchaseStatus { success, cancelled, pending, failed }
 
 class PurchaseOutcome {
   const PurchaseOutcome(
@@ -28,6 +28,8 @@ class PurchaseOutcome {
 
   const PurchaseOutcome.cancelled() : this(PurchaseStatus.cancelled);
 
+  const PurchaseOutcome.pending() : this(PurchaseStatus.pending);
+
   const PurchaseOutcome.failed(String message)
     : this(PurchaseStatus.failed, message: message);
 
@@ -39,6 +41,7 @@ class PurchaseOutcome {
 
   bool get success => status == PurchaseStatus.success;
   bool get cancelled => status == PurchaseStatus.cancelled;
+  bool get pending => status == PurchaseStatus.pending;
 }
 
 class EntitlementSnapshot {
@@ -63,6 +66,7 @@ abstract interface class PurchasesGateway {
   Future<void> configure(String apiKey, {required bool debugLogs});
   Future<void> identify(String userId);
   Future<void> reset();
+  Future<Map<String, String>> prices();
   Future<EntitlementSnapshot> entitlement(String entitlementId);
   Future<PurchaseOutcome> purchase(String productId, String entitlementId);
   Future<PurchaseOutcome> restore(String entitlementId);
@@ -84,6 +88,35 @@ class RevenueCatPurchasesGateway implements PurchasesGateway {
     'byndhealth_6month': r'$rc_six_month',
     'byndhealth_yearly': r'$rc_annual',
   };
+
+  @override
+  Future<Map<String, String>> prices() async {
+    if (!_configured) return {};
+    final offerings = await Purchases.getOfferings();
+    final packages =
+        offerings.current?.availablePackages ??
+        <Package>[
+          for (final offering in offerings.all.values)
+            ...offering.availablePackages,
+        ];
+    return {
+      for (final sku in _packageByProduct.keys)
+        if (selectPackage(packages, sku) case final package?)
+          sku: package.storeProduct.priceString,
+    };
+  }
+
+  static Package? selectPackage(List<Package> packages, String productId) {
+    final matching = packages.where(
+      (package) =>
+          package.storeProduct.identifier == productId ||
+          package.storeProduct.identifier.startsWith('$productId:'),
+    );
+    for (final package in matching) {
+      if (package.identifier == _packageByProduct[productId]) return package;
+    }
+    return matching.firstOrNull;
+  }
 
   @override
   Future<void> configure(String apiKey, {required bool debugLogs}) async {
@@ -129,25 +162,10 @@ class RevenueCatPurchasesGateway implements PurchasesGateway {
             ...offering.availablePackages,
         ];
       }
-      Package? target;
-      final preferred = _packageByProduct[productId];
-      if (preferred != null) {
-        for (final package in packages) {
-          if (package.identifier == preferred) {
-            target = package;
-            break;
-          }
-        }
+      final target = selectPackage(packages, productId);
+      if (target == null) {
+        return const PurchaseOutcome.failed('Product not found in offerings.');
       }
-      target ??= packages.firstWhere(
-        (package) =>
-            package.storeProduct.identifier == productId ||
-            package.storeProduct.identifier.startsWith('$productId:'),
-        orElse: () => throw PlatformException(
-          code: 'PRODUCT_NOT_FOUND',
-          message: 'Product $productId not found in offerings.',
-        ),
-      );
 
       final result = await Purchases.purchase(PurchaseParams.package(target));
       var info = result.customerInfo;
@@ -164,9 +182,7 @@ class RevenueCatPurchasesGateway implements PurchasesGateway {
       }
       final snapshot = _snapshot(info, entitlementId);
       if (!snapshot.active) {
-        return const PurchaseOutcome.failed(
-          'Purchase completed but the subscription is not active yet.',
-        );
+        return const PurchaseOutcome.pending();
       }
       return PurchaseOutcome.success(
         productId: snapshot.productId ?? productId,
@@ -174,6 +190,10 @@ class RevenueCatPurchasesGateway implements PurchasesGateway {
         managementUrl: snapshot.managementUrl,
       );
     } on PlatformException catch (error) {
+      if (PurchasesErrorHelper.getErrorCode(error) ==
+          PurchasesErrorCode.paymentPendingError) {
+        return const PurchaseOutcome.pending();
+      }
       if (PurchasesErrorHelper.getErrorCode(error) ==
           PurchasesErrorCode.purchaseCancelledError) {
         return const PurchaseOutcome.cancelled();

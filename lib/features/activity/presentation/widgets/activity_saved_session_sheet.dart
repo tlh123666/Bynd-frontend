@@ -17,7 +17,7 @@ import '../models/workout_draft_exercise.dart';
 import 'activity_frosted_sheet_header.dart';
 import 'activity_compact_confirmation_sheet.dart';
 import 'activity_edit_sheet.dart';
-import 'activity_route_map.dart';
+import 'activity_map_tiles.dart';
 import 'activity_share_sheet.dart';
 import 'activity_detail_options.dart';
 import 'exercise_selection_sheet.dart';
@@ -555,10 +555,7 @@ class _SavedRouteSection extends StatelessWidget {
                       ),
                     ),
                     children: [
-                      TileLayer(
-                        urlTemplate: activityDarkMapTiles,
-                        userAgentPackageName: 'com.byndhealth.app',
-                      ),
+                      const ActivityMapTiles(),
                       PolylineLayer(
                         polylines: [
                           for (final segment in segments)

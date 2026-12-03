@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/config/app_config.dart';
 import '../../../../design_system/design_system.dart';
+import '../../../auth/presentation/auth_privacy_page.dart';
 import '../../application/subscription_controller.dart';
 import '../../data/membership_repository.dart';
 import '../../data/models/paywall.dart';
@@ -28,27 +29,39 @@ class SubscriptionPage extends StatefulWidget {
   State<SubscriptionPage> createState() => _SubscriptionPageState();
 }
 
-class _SubscriptionPageState extends State<SubscriptionPage> {
+class _SubscriptionPageState extends State<SubscriptionPage>
+    with WidgetsBindingObserver {
   late final SubscriptionController _controller;
   int _step = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final service =
         widget.service ??
-        SubscriptionService(
-          config: AppConfig.current,
-          repository: widget.repository ?? MembershipRuntime.create(),
-        );
+        (widget.repository == null
+            ? SubscriptionService.instance
+            : SubscriptionService(
+                config: AppConfig.current,
+                repository: widget.repository ?? MembershipRuntime.create(),
+              ));
     _controller = SubscriptionController(service: service);
     unawaited(_controller.load());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_controller.busy) {
+      unawaited(_controller.load());
+    }
   }
 
   void _next() => setState(() => _step = (_step + 1).clamp(0, 2));
@@ -149,6 +162,8 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
         ? copy.t('purchaseCancelled')
         : outcome.success
         ? copy.t('purchaseSuccess')
+        : outcome.pending
+        ? copy.t('purchasePending')
         : outcome.message == 'No previous purchases found.'
         ? copy.t('restoreEmpty')
         : copy.t('purchaseFailed');
@@ -546,13 +561,17 @@ class _PlansStep extends StatelessWidget {
           _PlanCard(
             copy: copy,
             plan: controller.plans[index],
+            storePrice: controller.priceFor(controller.plans[index]),
             selected: index == controller.selectedIndex,
             enabled: !controller.busy,
             onTap: () => controller.select(index),
           ),
           const SizedBox(height: 10),
         ],
-        if (!controller.canPurchase) _Unavailable(copy: copy),
+        if (controller.purchasePending)
+          Text(copy.t('purchasePending'))
+        else if (!controller.canPurchase)
+          _Unavailable(copy: copy),
         const SizedBox(height: 18),
         AppButton(
           label: copy.t('buy'),
@@ -565,7 +584,7 @@ class _PlansStep extends StatelessWidget {
         const SizedBox(height: 10),
         Center(
           child: TextButton(
-            onPressed: controller.canPurchase && !controller.busy
+            onPressed: controller.service.isAvailable && !controller.busy
                 ? onRestore
                 : null,
             child: Text(
@@ -582,6 +601,34 @@ class _PlansStep extends StatelessWidget {
             height: 1.5,
             color: AppColors.textDim,
           ),
+        ),
+        Wrap(
+          children: [
+            TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AuthPrivacyPage(),
+                ),
+              ),
+              child: Text(copy.t('privacy')),
+            ),
+            TextButton(
+              onPressed: () async {
+                final opened = await launchUrl(
+                  Uri.parse(
+                    'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/',
+                  ),
+                  mode: LaunchMode.externalApplication,
+                );
+                if (!opened && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(copy.t('linkUnavailable'))),
+                  );
+                }
+              },
+              child: Text(copy.t('termsOfUse')),
+            ),
+          ],
         ),
         const SizedBox(height: 10),
         Text(
@@ -734,6 +781,7 @@ class _PlanCard extends StatelessWidget {
   const _PlanCard({
     required this.copy,
     required this.plan,
+    required this.storePrice,
     required this.selected,
     required this.enabled,
     required this.onTap,
@@ -741,18 +789,13 @@ class _PlanCard extends StatelessWidget {
 
   final SubscriptionCopy copy;
   final PaywallPlan plan;
+  final String? storePrice;
   final bool selected;
   final bool enabled;
   final VoidCallback onTap;
 
   String get _price {
-    final currency = plan.currency.toUpperCase();
-    final symbol = switch (currency) {
-      'BRL' => r'R$',
-      'USD' => r'US$',
-      _ => '$currency ',
-    };
-    return '$symbol ${plan.priceAmount.toStringAsFixed(2)}';
+    return storePrice ?? '—';
   }
 
   @override
@@ -864,14 +907,6 @@ class _PlanCard extends StatelessWidget {
                     color: AppColors.textDim,
                   ),
                 ),
-                if (plan.discountLabel != null &&
-                    plan.discountLabel!.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    plan.discountLabel!,
-                    style: const TextStyle(fontSize: 11, color: AppColors.sage),
-                  ),
-                ],
               ],
             ),
           ],

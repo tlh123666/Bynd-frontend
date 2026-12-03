@@ -57,6 +57,13 @@ class SubscriptionCopy {
 }
 
 const _strings = <String, Map<String, String>>{
+  'privacy': {'pt': 'Privacidade', 'en': 'Privacy', 'zh': '隐私说明'},
+  'termsOfUse': {'pt': 'Termos de uso', 'en': 'Terms of Use', 'zh': '使用条款'},
+  'linkUnavailable': {
+    'pt': 'Não foi possível abrir o link. Tente novamente.',
+    'en': 'Could not open the link. Please try again.',
+    'zh': '无法打开链接，请重试。',
+  },
   'pageTitle': {'pt': 'BYND Premium', 'en': 'BYND Premium', 'zh': 'BYND 会员'},
   'pageSubtitle': {
     'pt': 'Mais contexto sobre o seu corpo, todos os dias.',
@@ -136,9 +143,9 @@ const _strings = <String, Map<String, String>>{
     'zh': '订阅已生效',
   },
   'purchasePending': {
-    'pt': 'Compra concluída, aguardando confirmação.',
-    'en': 'Purchase complete, waiting for confirmation.',
-    'zh': '购买完成，等待确认。',
+    'pt': 'Aguardando confirmação da compra. Não é necessário comprar novamente.',
+    'en': 'Waiting for purchase confirmation. You do not need to purchase again.',
+    'zh': '正在等待购买确认，无需重复购买。',
   },
   'purchaseCancelled': {
     'pt': 'Compra cancelada',

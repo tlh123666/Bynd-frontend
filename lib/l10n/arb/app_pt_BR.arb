@@ -2511,6 +2511,8 @@
   "liveZone": "ZONA",
   "liveMinutes": "min",
   "liveGpsRetry": "Tentar GPS novamente",
+  "activityMapLoadFailed": "O mapa não carregou por completo. Verifique sua conexão.",
+  "activityRetryMap": "Recarregar mapa",
   "readingTitle": "Leituras",
   "readingViewAll": "Ver todos",
   "readingAll": "Todos",
@@ -2564,4 +2566,5 @@
   },
   "readingMetricLoading": "Carregando seus dados…",
   "readingMetricUnavailable": "Nenhum dado disponível neste período."
+
 }

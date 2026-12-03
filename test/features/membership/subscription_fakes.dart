@@ -2,6 +2,10 @@ import 'package:new_jcvital/core/config/app_config.dart';
 import 'package:new_jcvital/features/membership/data/membership_repository.dart';
 import 'package:new_jcvital/features/membership/data/models/paywall.dart';
 import 'package:new_jcvital/features/membership/data/purchases_gateway.dart';
+import 'package:new_jcvital/features/membership/data/subscription_service.dart';
+
+PurchaseSession? testPurchaseSession() =>
+    (userId: 'test-user', accessToken: 'test-token');
 
 AppConfig testAppConfig({
   String apple = 'appl_test_public_key',
@@ -72,6 +76,7 @@ class FakeMembershipRepository implements MembershipRepository {
   @override
   Future<({bool premium, String? planKey})> syncRevenueCat({
     String? planKey,
+    String? expectedAccessToken,
   }) async {
     syncedPlanKeys.add(planKey);
     if (failSync) throw StateError('offline');
@@ -80,6 +85,12 @@ class FakeMembershipRepository implements MembershipRepository {
 }
 
 class FakePurchasesGateway implements PurchasesGateway {
+  Map<String, String> storePrices = {
+    'byndhealth_monthly': r'R$ 49,90',
+    'byndhealth_yearly': r'R$ 358,80',
+  };
+  @override
+  Future<Map<String, String>> prices() async => storePrices;
   bool configured = false;
   bool activeEntitlement = false;
   PurchaseOutcome purchaseResult = const PurchaseOutcome.success();

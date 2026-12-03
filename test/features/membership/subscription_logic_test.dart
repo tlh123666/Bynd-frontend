@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/features/membership/application/subscription_controller.dart';
 import 'package:new_jcvital/features/membership/data/models/paywall.dart';
@@ -40,6 +42,7 @@ void main() {
       () async {
         final gateway = FakePurchasesGateway();
         final service = SubscriptionService(
+          sessionProvider: testPurchaseSession,
           config: testAppConfig(),
           repository: FakeMembershipRepository(),
           gateway: gateway,
@@ -55,6 +58,7 @@ void main() {
     test('iOS stays disabled when the Apple key is missing', () async {
       final gateway = FakePurchasesGateway();
       final service = SubscriptionService(
+        sessionProvider: testPurchaseSession,
         config: testAppConfig(apple: ''),
         repository: FakeMembershipRepository(),
         gateway: gateway,
@@ -152,10 +156,32 @@ void main() {
       'priceAmount': 358.8,
     });
 
+    test(
+      'an existing different plan cannot turn a pending upgrade into success',
+      () async {
+        final repository = FakeMembershipRepository()
+          ..backend = (premium: true, planKey: 'premium_monthly');
+        final gateway = FakePurchasesGateway()
+          ..purchaseResult = const PurchaseOutcome.pending();
+        final service = SubscriptionService(
+          sessionProvider: testPurchaseSession,
+          config: testAppConfig(),
+          repository: repository,
+          gateway: gateway,
+          isIOS: true,
+          supported: true,
+        );
+        await service.initialize();
+        expect((await service.purchase(yearly)).pending, isTrue);
+      },
+    );
+
     test('syncs the backend with the declared plan after a charge', () async {
-      final repository = FakeMembershipRepository();
+      final repository = FakeMembershipRepository()
+        ..backend = (premium: true, planKey: 'premium_yearly');
       final gateway = FakePurchasesGateway();
       final service = SubscriptionService(
+        sessionProvider: testPurchaseSession,
         config: testAppConfig(),
         repository: repository,
         gateway: gateway,
@@ -175,6 +201,7 @@ void main() {
       final gateway = FakePurchasesGateway()
         ..purchaseResult = const PurchaseOutcome.failed('stale customerInfo');
       final service = SubscriptionService(
+        sessionProvider: testPurchaseSession,
         config: testAppConfig(),
         repository: repository,
         gateway: gateway,
@@ -192,6 +219,7 @@ void main() {
       final gateway = FakePurchasesGateway()
         ..purchaseResult = const PurchaseOutcome.cancelled();
       final service = SubscriptionService(
+        sessionProvider: testPurchaseSession,
         config: testAppConfig(),
         repository: repository,
         gateway: gateway,
@@ -206,10 +234,30 @@ void main() {
   });
 
   group('controller state', () {
+    test(
+      'leaving the page during load does not notify a disposed controller',
+      () async {
+        final repository = _DelayedRepository();
+        final service = SubscriptionService(
+          sessionProvider: testPurchaseSession,
+          config: testAppConfig(),
+          repository: repository,
+          gateway: FakePurchasesGateway(),
+          isIOS: true,
+          supported: true,
+        );
+        final controller = SubscriptionController(service: service);
+        final loading = controller.load();
+        controller.dispose();
+        repository.result.complete(repository.paywall);
+        await expectLater(loading, completes);
+      },
+    );
     test('backend outage falls back to the local entitlement', () async {
       final repository = FakeMembershipRepository()..failSync = true;
       final gateway = FakePurchasesGateway()..activeEntitlement = true;
       final service = SubscriptionService(
+        sessionProvider: testPurchaseSession,
         config: testAppConfig(),
         repository: repository,
         gateway: gateway,
@@ -231,6 +279,7 @@ void main() {
           ..backend = (premium: false, planKey: null);
         final gateway = FakePurchasesGateway()..activeEntitlement = true;
         final service = SubscriptionService(
+          sessionProvider: testPurchaseSession,
           config: testAppConfig(),
           repository: repository,
           gateway: gateway,
@@ -243,4 +292,10 @@ void main() {
       },
     );
   });
+}
+
+class _DelayedRepository extends FakeMembershipRepository {
+  final result = Completer<PaywallData>();
+  @override
+  Future<PaywallData> fetchPaywall() => result.future;
 }

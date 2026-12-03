@@ -7003,6 +7003,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get liveGpsRetry => 'Retry GPS';
 
   @override
+  String get activityMapLoadFailed =>
+      'Map could not load completely. Check your connection.';
+
+  @override
+  String get activityRetryMap => 'Retry map';
+
+  @override
   String get readingTitle => 'Readings';
 
   @override

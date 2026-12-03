@@ -2511,6 +2511,8 @@
   "liveZone": "ZONE",
   "liveMinutes": "min",
   "liveGpsRetry": "Retry GPS",
+  "activityMapLoadFailed": "Map could not load completely. Check your connection.",
+  "activityRetryMap": "Retry map",
   "readingTitle": "Readings",
   "readingViewAll": "View all",
   "readingAll": "All",
@@ -2564,4 +2566,5 @@
   },
   "readingMetricLoading": "Loading your data…",
   "readingMetricUnavailable": "No data available for this period."
+
 }

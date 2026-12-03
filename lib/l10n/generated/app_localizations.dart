@@ -13140,6 +13140,18 @@ abstract class AppLocalizations {
   /// **'Tentar GPS novamente'**
   String get liveGpsRetry;
 
+  /// No description provided for @activityMapLoadFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O mapa não carregou por completo. Verifique sua conexão.'**
+  String get activityMapLoadFailed;
+
+  /// No description provided for @activityRetryMap.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Recarregar mapa'**
+  String get activityRetryMap;
+
   /// No description provided for @readingTitle.
   ///
   /// In pt_BR, this message translates to:

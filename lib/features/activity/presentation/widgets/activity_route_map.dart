@@ -4,13 +4,10 @@ import 'package:latlong2/latlong.dart';
 
 import '../../application/activity_location_controller.dart';
 import '../../../../l10n/app_localizations_context.dart';
+import 'activity_map_tiles.dart';
 
-/// 实时地图与已保存路线使用同一深色底图。
-const activityDarkMapTiles =
-    'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
-
-/// 无定位、瓦片加载中或请求失败时保持与深色底图一致的背景。
-const activityMapBackground = Color(0xff171b1d);
+export 'activity_map_tiles.dart'
+    show activityDarkMapTiles, activityMapBackground;
 
 /// 以真实定位为中心；未获得定位时保留深色背景，不展示虚构坐标。
 class ActivityRouteMap extends StatefulWidget {
@@ -95,9 +92,8 @@ class _ActivityRouteMapState extends State<ActivityRouteMap> {
         },
       ),
       children: [
-        TileLayer(
-          urlTemplate: activityDarkMapTiles,
-          userAgentPackageName: 'com.byndhealth.app',
+        const ActivityMapTiles(
+          noticePadding: EdgeInsets.fromLTRB(12, 188, 72, 0),
         ),
         // 地图底图保持稳定，只刷新依赖定位和轨迹的图层。
         ListenableBuilder(
