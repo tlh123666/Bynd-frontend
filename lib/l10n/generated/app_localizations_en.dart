@@ -5308,7 +5308,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your account changed. Reopen the diary.';
 
   @override
-  String get diaryUiDaySaved => 'Day saved';
+  String diaryUiDaySaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return 'Day saved · $_temp0';
+  }
 
   @override
   String get diaryUiTimeline => 'Timeline';
@@ -7000,4 +7008,93 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get activityRetryMap => 'Retry map';
+
+  @override
+  String get readingTitle => 'Readings';
+
+  @override
+  String get readingViewAll => 'View all';
+
+  @override
+  String get readingAll => 'All';
+
+  @override
+  String readingSearch(int count) {
+    return 'Search $count readings';
+  }
+
+  @override
+  String get readingClearSearch => 'Clear search';
+
+  @override
+  String get readingEmpty => 'Nothing found. Try “sleep” or “running”.';
+
+  @override
+  String get readingDurationUnit => 'min read';
+
+  @override
+  String get readingRetry => 'Retry loading readings';
+
+  @override
+  String get readingMetricActive => 'Your active minutes';
+
+  @override
+  String get readingMetricRecovery => 'Your recovery';
+
+  @override
+  String get readingMetricHrv => 'Your HRV';
+
+  @override
+  String get readingMetricDeepSleep => 'Your deep sleep';
+
+  @override
+  String get readingMetricRegularity => 'Your sleep regularity';
+
+  @override
+  String get readingMetricRestingHr => 'Your resting heart rate';
+
+  @override
+  String get readingMetricStress => 'Your average stress';
+
+  @override
+  String get readingMetricWorkouts => 'Your workouts';
+
+  @override
+  String get readingMinutesPerDay => 'min per day';
+
+  @override
+  String get readingOutOfHundred => 'out of 100';
+
+  @override
+  String get readingPerNight => 'per night';
+
+  @override
+  String get readingSavedOnDevice => 'saved on this device';
+
+  @override
+  String readingLastSevenDays(String name) {
+    return '$name · last 7 days';
+  }
+
+  @override
+  String readingThirtyDayAverage(String value) {
+    return 'Average of the last 30 days: $value.';
+  }
+
+  @override
+  String readingMeasuredDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days with data',
+      one: '1 day with data',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get readingMetricLoading => 'Loading your data…';
+
+  @override
+  String get readingMetricUnavailable => 'No data available for this period.';
 }

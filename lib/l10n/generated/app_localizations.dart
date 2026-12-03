@@ -10085,8 +10085,8 @@ abstract class AppLocalizations {
   /// No description provided for @diaryUiDaySaved.
   ///
   /// In pt_BR, this message translates to:
-  /// **'Dia salvo'**
-  String get diaryUiDaySaved;
+  /// **'Dia salvo · {count, plural, =0{0 registros} one{1 registro} other{{count} registros}}'**
+  String diaryUiDaySaved(int count);
 
   /// No description provided for @diaryUiTimeline.
   ///
@@ -13151,6 +13151,156 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Recarregar mapa'**
   String get activityRetryMap;
+
+  /// No description provided for @readingTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Leituras'**
+  String get readingTitle;
+
+  /// No description provided for @readingViewAll.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ver todos'**
+  String get readingViewAll;
+
+  /// No description provided for @readingAll.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Todos'**
+  String get readingAll;
+
+  /// No description provided for @readingSearch.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Buscar entre {count} leituras'**
+  String readingSearch(int count);
+
+  /// No description provided for @readingClearSearch.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Limpar busca'**
+  String get readingClearSearch;
+
+  /// No description provided for @readingEmpty.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nada encontrado. Tente “sono” ou “corrida”.'**
+  String get readingEmpty;
+
+  /// No description provided for @readingDurationUnit.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'min de leitura'**
+  String get readingDurationUnit;
+
+  /// No description provided for @readingRetry.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tentar carregar leituras novamente'**
+  String get readingRetry;
+
+  /// No description provided for @readingMetricActive.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seus minutos ativos'**
+  String get readingMetricActive;
+
+  /// No description provided for @readingMetricRecovery.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sua recuperação'**
+  String get readingMetricRecovery;
+
+  /// No description provided for @readingMetricHrv.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sua VFC'**
+  String get readingMetricHrv;
+
+  /// No description provided for @readingMetricDeepSleep.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seu sono profundo'**
+  String get readingMetricDeepSleep;
+
+  /// No description provided for @readingMetricRegularity.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sua regularidade'**
+  String get readingMetricRegularity;
+
+  /// No description provided for @readingMetricRestingHr.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sua FC de repouso'**
+  String get readingMetricRestingHr;
+
+  /// No description provided for @readingMetricStress.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seu estresse médio'**
+  String get readingMetricStress;
+
+  /// No description provided for @readingMetricWorkouts.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seus treinos'**
+  String get readingMetricWorkouts;
+
+  /// No description provided for @readingMinutesPerDay.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'min por dia'**
+  String get readingMinutesPerDay;
+
+  /// No description provided for @readingOutOfHundred.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'de 100'**
+  String get readingOutOfHundred;
+
+  /// No description provided for @readingPerNight.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'por noite'**
+  String get readingPerNight;
+
+  /// No description provided for @readingSavedOnDevice.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'salvos neste dispositivo'**
+  String get readingSavedOnDevice;
+
+  /// No description provided for @readingLastSevenDays.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{name} · últimos 7 dias'**
+  String readingLastSevenDays(String name);
+
+  /// No description provided for @readingThirtyDayAverage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Média dos últimos 30 dias: {value}.'**
+  String readingThirtyDayAverage(String value);
+
+  /// No description provided for @readingMeasuredDays.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{count, plural, one{1 dia com dados} other{{count} dias com dados}}'**
+  String readingMeasuredDays(int count);
+
+  /// No description provided for @readingMetricLoading.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carregando seus dados…'**
+  String get readingMetricLoading;
+
+  /// No description provided for @readingMetricUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhum dado disponível neste período.'**
+  String get readingMetricUnavailable;
 }
 
 class _AppLocalizationsDelegate

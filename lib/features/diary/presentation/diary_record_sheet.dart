@@ -272,11 +272,11 @@ class _DiaryRecordSheetState extends State<DiaryRecordSheet> {
         _saving = false;
         _error = e;
       });
+      if (widget.embedded) return;
       final conflict = e is ApiException && e.code == 'http_409';
-      AppNotice.show(
+      AppNotice.showGlassToast(
         context,
-        kind: AppNoticeKind.error,
-        message: conflict
+        conflict
             ? context
                   .l10n
                   .diaryUiThisDayChangedElsewhereCloseAndRefreshBeforeSaving
@@ -428,11 +428,18 @@ class _DiaryRecordSheetState extends State<DiaryRecordSheet> {
                 padding: const EdgeInsets.all(12),
                 child: Column(
                   children: [
-                    Text(
-                      context
-                          .l10n
-                          .diaryUiCouldNotSaveYourChangesAreKeptHereRetryOrDiscardToLeave,
-                      style: AppDiaryStyle.caption,
+                    AppNotice(
+                      kind: AppNoticeKind.error,
+                      message: switch (_error) {
+                        ApiException(code: 'http_409') =>
+                          context
+                              .l10n
+                              .diaryUiThisDayChangedElsewhereCloseAndRefreshBeforeSaving,
+                        _ =>
+                          context
+                              .l10n
+                              .diaryUiCouldNotSaveYourChangesAreKeptHereRetryOrDiscardToLeave,
+                      },
                     ),
                     Wrap(
                       alignment: WrapAlignment.center,

@@ -5217,7 +5217,16 @@ class AppLocalizationsPt extends AppLocalizations {
       'Sua conta mudou. Abra o Diário novamente.';
 
   @override
-  String get diaryUiDaySaved => 'Dia salvo';
+  String diaryUiDaySaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count registros',
+      one: '1 registro',
+      zero: '0 registros',
+    );
+    return 'Dia salvo · $_temp0';
+  }
 
   @override
   String get diaryUiTimeline => 'Linha do tempo';
@@ -6893,6 +6902,96 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get activityRetryMap => 'Recarregar mapa';
+
+  @override
+  String get readingTitle => 'Leituras';
+
+  @override
+  String get readingViewAll => 'Ver todos';
+
+  @override
+  String get readingAll => 'Todos';
+
+  @override
+  String readingSearch(int count) {
+    return 'Buscar entre $count leituras';
+  }
+
+  @override
+  String get readingClearSearch => 'Limpar busca';
+
+  @override
+  String get readingEmpty => 'Nada encontrado. Tente “sono” ou “corrida”.';
+
+  @override
+  String get readingDurationUnit => 'min de leitura';
+
+  @override
+  String get readingRetry => 'Tentar carregar leituras novamente';
+
+  @override
+  String get readingMetricActive => 'Seus minutos ativos';
+
+  @override
+  String get readingMetricRecovery => 'Sua recuperação';
+
+  @override
+  String get readingMetricHrv => 'Sua VFC';
+
+  @override
+  String get readingMetricDeepSleep => 'Seu sono profundo';
+
+  @override
+  String get readingMetricRegularity => 'Sua regularidade';
+
+  @override
+  String get readingMetricRestingHr => 'Sua FC de repouso';
+
+  @override
+  String get readingMetricStress => 'Seu estresse médio';
+
+  @override
+  String get readingMetricWorkouts => 'Seus treinos';
+
+  @override
+  String get readingMinutesPerDay => 'min por dia';
+
+  @override
+  String get readingOutOfHundred => 'de 100';
+
+  @override
+  String get readingPerNight => 'por noite';
+
+  @override
+  String get readingSavedOnDevice => 'salvos neste dispositivo';
+
+  @override
+  String readingLastSevenDays(String name) {
+    return '$name · últimos 7 dias';
+  }
+
+  @override
+  String readingThirtyDayAverage(String value) {
+    return 'Média dos últimos 30 dias: $value.';
+  }
+
+  @override
+  String readingMeasuredDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dias com dados',
+      one: '1 dia com dados',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get readingMetricLoading => 'Carregando seus dados…';
+
+  @override
+  String get readingMetricUnavailable =>
+      'Nenhum dado disponível neste período.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -12108,7 +12207,16 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Sua conta mudou. Abra o Diário novamente.';
 
   @override
-  String get diaryUiDaySaved => 'Dia salvo';
+  String diaryUiDaySaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count registros',
+      one: '1 registro',
+      zero: '0 registros',
+    );
+    return 'Dia salvo · $_temp0';
+  }
 
   @override
   String get diaryUiTimeline => 'Linha do tempo';
@@ -13784,4 +13892,94 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get activityRetryMap => 'Recarregar mapa';
+
+  @override
+  String get readingTitle => 'Leituras';
+
+  @override
+  String get readingViewAll => 'Ver todos';
+
+  @override
+  String get readingAll => 'Todos';
+
+  @override
+  String readingSearch(int count) {
+    return 'Buscar entre $count leituras';
+  }
+
+  @override
+  String get readingClearSearch => 'Limpar busca';
+
+  @override
+  String get readingEmpty => 'Nada encontrado. Tente “sono” ou “corrida”.';
+
+  @override
+  String get readingDurationUnit => 'min de leitura';
+
+  @override
+  String get readingRetry => 'Tentar carregar leituras novamente';
+
+  @override
+  String get readingMetricActive => 'Seus minutos ativos';
+
+  @override
+  String get readingMetricRecovery => 'Sua recuperação';
+
+  @override
+  String get readingMetricHrv => 'Sua VFC';
+
+  @override
+  String get readingMetricDeepSleep => 'Seu sono profundo';
+
+  @override
+  String get readingMetricRegularity => 'Sua regularidade';
+
+  @override
+  String get readingMetricRestingHr => 'Sua FC de repouso';
+
+  @override
+  String get readingMetricStress => 'Seu estresse médio';
+
+  @override
+  String get readingMetricWorkouts => 'Seus treinos';
+
+  @override
+  String get readingMinutesPerDay => 'min por dia';
+
+  @override
+  String get readingOutOfHundred => 'de 100';
+
+  @override
+  String get readingPerNight => 'por noite';
+
+  @override
+  String get readingSavedOnDevice => 'salvos neste dispositivo';
+
+  @override
+  String readingLastSevenDays(String name) {
+    return '$name · últimos 7 dias';
+  }
+
+  @override
+  String readingThirtyDayAverage(String value) {
+    return 'Média dos últimos 30 dias: $value.';
+  }
+
+  @override
+  String readingMeasuredDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dias com dados',
+      one: '1 dia com dados',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get readingMetricLoading => 'Carregando seus dados…';
+
+  @override
+  String get readingMetricUnavailable =>
+      'Nenhum dado disponível neste período.';
 }

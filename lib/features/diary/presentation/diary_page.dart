@@ -152,10 +152,9 @@ class _DiaryPageState extends State<DiaryPage> {
       _data = result;
       _generation++;
     });
-    AppNotice.show(
+    AppNotice.showGlassToast(
       context,
-      kind: AppNoticeKind.success,
-      message: context.l10n.diaryUiDaySaved,
+      context.l10n.diaryUiDaySaved(result.events.length),
     );
   }
 
