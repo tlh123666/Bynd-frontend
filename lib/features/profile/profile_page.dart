@@ -1,3 +1,4 @@
+import '../auth/presentation/account_deletion_button.dart';
 import '../../shared/navigation/app_quick_action_navigation.dart';
 import '../diary/presentation/diary_page.dart';
 import 'package:flutter/material.dart';
@@ -188,6 +189,8 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 24),
+                  const AccountDeletionButton(),
                 ],
               ),
             ),

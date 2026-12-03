@@ -2473,6 +2473,54 @@ abstract class AppLocalizations {
   /// **'Continuar com Google'**
   String get authGoogleContinue;
 
+  /// No description provided for @authDeleteAccount.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Excluir conta'**
+  String get authDeleteAccount;
+
+  /// No description provided for @authDeleteAccountBody.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Isso exclui permanentemente sua conta BYND e seus dados pessoais. Esta ação não pode ser desfeita. Excluir a conta não cancela sua assinatura na App Store ou Google Play; gerencie-a nos ajustes da loja. Se o acesso da Apple não puder ser removido automaticamente, você receberá instruções para removê-lo nos ajustes da sua Conta Apple.'**
+  String get authDeleteAccountBody;
+
+  /// No description provided for @authDeleteCancel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Cancelar'**
+  String get authDeleteCancel;
+
+  /// No description provided for @authAccountDeleted.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sua conta BYND foi excluída.'**
+  String get authAccountDeleted;
+
+  /// No description provided for @authDeleteAccountError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível confirmar a exclusão da conta. Tente novamente ou entre em contato com o suporte.'**
+  String get authDeleteAccountError;
+
+  /// No description provided for @authAppleManualRevoke.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sua conta BYND foi excluída. Para remover o acesso da Apple, abra Ajustes → seu nome → Iniciar sessão com a Apple → BYND e pare de usar o recurso.'**
+  String get authAppleManualRevoke;
+
+  /// No description provided for @authAppleAccessHelp.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Instruções da Apple'**
+  String get authAppleAccessHelp;
+
+  /// No description provided for @authAppleContinue.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Continuar com Apple'**
+  String get authAppleContinue;
+
   /// No description provided for @authEmailTitle.
   ///
   /// In pt_BR, this message translates to:
@@ -2628,6 +2676,12 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Não foi possível entrar com Google. Tente novamente ou use seu e-mail.'**
   String get authGoogleError;
+
+  /// No description provided for @authAppleError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível entrar com Apple. Tente novamente ou use seu e-mail.'**
+  String get authAppleError;
 
   /// No description provided for @authSessionExpired.
   ///

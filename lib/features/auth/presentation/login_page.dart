@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import '../../../core/auth/auth_controller.dart';
 import '../../../core/auth/auth_scope.dart';
 import '../../../design_system/design_system.dart';
@@ -30,6 +31,7 @@ class _LoginPageState extends State<LoginPage> {
   final _pages = PageController();
   int _photo = 0;
   bool _emailOpen = false;
+  bool _consentOpen = false;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -56,10 +58,16 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  Future<void> _google() async {
-    final accepted = await showHealthConsent(context);
-    if (!mounted || !accepted) return;
-    await _flow!.googleSignIn();
+  Future<void> _socialSignIn(Future<void> Function() signIn) async {
+    if (_flow!.busy || _consentOpen) return;
+    _consentOpen = true;
+    try {
+      final accepted = await showHealthConsent(context);
+      if (!mounted || !accepted) return;
+      await signIn();
+    } finally {
+      _consentOpen = false;
+    }
   }
 
   Future<void> _language() async {
@@ -225,12 +233,33 @@ class _LoginPageState extends State<LoginPage> {
                                   ],
                                 ),
                                 const SizedBox(height: 12),
+                                if (flow.supportsApple) ...[
+                                  SizedBox(
+                                    width: double.infinity,
+                                    height: 52,
+                                    child: SignInWithAppleButton(
+                                      key: const Key('auth-apple-continue'),
+                                      height: 52,
+                                      style: SignInWithAppleButtonStyle.black,
+                                      text: s.authAppleContinue,
+                                      onPressed: flow.busy
+                                          ? null
+                                          : () =>
+                                                _socialSignIn(flow.appleSignIn),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                ],
                                 if (flow.supportsGoogle) ...[
                                   SizedBox(
                                     width: double.infinity,
                                     height: 52,
                                     child: FilledButton(
-                                      onPressed: flow.busy ? null : _google,
+                                      onPressed: flow.busy
+                                          ? null
+                                          : () => _socialSignIn(
+                                              flow.googleSignIn,
+                                            ),
                                       child: flow.busy
                                           ? const SizedBox(
                                               width: 20,
@@ -266,7 +295,8 @@ class _LoginPageState extends State<LoginPage> {
                                   label: s.authEmailContinue,
                                   expanded: true,
                                   onPressed: flow.busy ? null : _email,
-                                  variant: flow.supportsGoogle
+                                  variant:
+                                      flow.supportsGoogle || flow.supportsApple
                                       ? AppButtonVariant.secondary
                                       : AppButtonVariant.primary,
                                 ),

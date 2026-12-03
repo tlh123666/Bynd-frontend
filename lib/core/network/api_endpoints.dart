@@ -25,6 +25,7 @@ class ApiEndpoints {
   static const String authEmailCode = '/api/v1/auth/email/code';
   static const String authEmailLogin = '/api/v1/auth/email/login';
   static const String authGoogle = '/api/v1/auth/google';
+  static const String authApple = '/api/v1/auth/apple';
   static const String authRefresh = '/api/v1/auth/refresh';
   static const String authLogout = '/api/v1/auth/logout';
   static const String meAccount = '/api/v1/me/account';

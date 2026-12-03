@@ -6,6 +6,7 @@ import 'auth_session.dart';
 import 'auth_tokens.dart';
 import 'token_store.dart';
 import 'google_identity.dart';
+import 'apple_identity.dart';
 
 enum AuthStatus { restoring, anonymous, authenticated }
 
@@ -20,12 +21,14 @@ class AuthController extends ChangeNotifier {
     AuthSession? session,
     DateTime Function()? clock,
     GoogleIdentity? google,
+    AppleIdentity? apple,
   }) : this._(
          api,
          store,
          session ?? AuthSession.instance,
          clock ?? DateTime.now,
          google,
+         apple,
        );
 
   AuthController._(
@@ -34,6 +37,7 @@ class AuthController extends ChangeNotifier {
     this._session,
     this._clock,
     this.google,
+    this.apple,
   ) {
     _observedToken = _session.accessToken;
     _session.addListener(_sessionChanged);
@@ -43,6 +47,7 @@ class AuthController extends ChangeNotifier {
   final AuthSession _session;
   final DateTime Function() _clock;
   final GoogleIdentity? google;
+  final AppleIdentity? apple;
   AuthTokens? _tokens;
   AuthStatus _status = AuthStatus.restoring;
   AuthExitReason exitReason = AuthExitReason.none;
@@ -51,6 +56,7 @@ class AuthController extends ChangeNotifier {
   int _epoch = 0, sessionRevision = 0;
   Timer? _expiryTimer;
   Future<void>? _restoring;
+  Future<void>? _checkingApple;
   Future<void> _pending = Future.value();
   AuthStatus get status => _status;
   AuthTokens? get tokens => _tokens;
@@ -58,6 +64,7 @@ class AuthController extends ChangeNotifier {
   String? get userId => _tokens?.userId;
   bool get isAuthenticated => _status == AuthStatus.authenticated;
   bool get supportsGoogle => google?.supported ?? false;
+  bool get supportsApple => apple?.supported ?? false;
   bool get didSignOut => exitReason != AuthExitReason.none;
   String? get accessToken =>
       _tokens == null || _tokens!.isAccessTokenExpired(_clock())
@@ -81,7 +88,9 @@ class AuthController extends ChangeNotifier {
       stored = null;
     }
     if (!_current(epoch)) return;
-    if (stored == null || stored.isAccessTokenExpired(_clock())) {
+    if (stored == null ||
+        stored.isAccessTokenExpired(_clock()) ||
+        !await _appleAuthorizationValid(stored)) {
       await _serialize(() async {
         if (!_current(epoch)) return;
         await _safeClear();
@@ -146,6 +155,62 @@ class AuthController extends ChangeNotifier {
     return true;
   }
 
+  Future<bool> loginWithApple({required bool consent}) async {
+    if (!supportsApple) {
+      throw const ApiException('Apple unavailable', code: 'apple_unavailable');
+    }
+    final epoch = ++_epoch;
+    final credential = await apple!.getCredential();
+    if (credential == null) return false;
+    if (!_current(epoch)) {
+      throw const ApiException('Sign-in cancelled', code: 'request_cancelled');
+    }
+    final result = await _api.loginWithApple(
+      idToken: credential.idToken,
+      authorizationCode: credential.authorizationCode,
+      nonce: credential.nonce,
+      name: credential.name,
+      consent: consent,
+    );
+    if (result.appleUserId.isEmpty) {
+      throw const ApiException(
+        'Missing Apple session metadata',
+        code: 'invalid_response',
+      );
+    }
+    if (!_current(epoch)) {
+      throw const ApiException('Sign-in cancelled', code: 'request_cancelled');
+    }
+    await _commit(result, epoch);
+    return true;
+  }
+
+  Future<bool> _appleAuthorizationValid(AuthTokens tokens) async {
+    if (tokens.appleUserId.isEmpty || !supportsApple) return true;
+    try {
+      return await apple!
+          .isAuthorized(tokens.appleUserId)
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      // A temporary OS/network error is not proof of revocation. Try again on
+      // the next foreground transition; the existing BYND expiry still applies.
+      return true;
+    }
+  }
+
+  Future<void> checkAppleAuthorization() => _checkingApple ??=
+      _checkAppleAuthorization().whenComplete(() => _checkingApple = null);
+
+  Future<void> _checkAppleAuthorization() async {
+    final tokens = _tokens;
+    final epoch = _epoch;
+    if (tokens == null || !isAuthenticated) return;
+    final authorized = await _appleAuthorizationValid(tokens);
+    if (!authorized && _current(epoch) && identical(tokens, _tokens)) {
+      await _endSession(AuthExitReason.unauthorized);
+    }
+  }
+
   Future<void> _commit(AuthTokens tokens, int epoch) => _serialize(() async {
     if (!_current(epoch)) return;
     if (tokens.isAccessTokenExpired(_clock())) {
@@ -189,6 +254,21 @@ class AuthController extends ChangeNotifier {
     _expiryTimer = Timer(remaining.isNegative ? Duration.zero : remaining, () {
       unawaited(_endSession(AuthExitReason.expired));
     });
+  }
+
+  Future<bool> deleteAccount({required String expectedAccessToken}) async {
+    if (!isAuthenticated || accessToken != expectedAccessToken) {
+      throw const ApiException('Account changed', code: 'account_changed');
+    }
+    final epoch = _epoch;
+    final manualAppleRevocation = await _api.deleteAccount(
+      expectedAccessToken: expectedAccessToken,
+    );
+    if (!_current(epoch)) {
+      throw const ApiException('Account changed', code: 'account_changed');
+    }
+    await _endSession(AuthExitReason.signedOut);
+    return manualAppleRevocation;
   }
 
   Future<void> logout() => _endSession(AuthExitReason.signedOut);

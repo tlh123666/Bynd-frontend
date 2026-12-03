@@ -15,6 +15,7 @@ enum LoginFailure {
   rateLimited,
   storage,
   google,
+  apple,
   server,
 }
 
@@ -39,6 +40,7 @@ class LoginController extends ChangeNotifier {
           .clamp(0, 3600);
   bool get codeExpired => _expiry != null && !_clock().isBefore(_expiry!);
   bool get supportsGoogle => auth.supportsGoogle;
+  bool get supportsApple => auth.supportsApple;
   static bool validEmail(String value) =>
       value.trim().length <= 255 &&
       RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value.trim());
@@ -166,6 +168,28 @@ class LoginController extends ChangeNotifier {
       if (_current(revision)) {
         failure = error is ApiException && error.code.startsWith('google_')
             ? LoginFailure.google
+            : _failure(error);
+      }
+    } finally {
+      if (_current(revision)) {
+        busy = false;
+        _emit();
+      }
+    }
+  }
+
+  Future<void> appleSignIn() async {
+    if (busy) return;
+    final revision = ++_revision;
+    busy = true;
+    failure = null;
+    _emit();
+    try {
+      await auth.loginWithApple(consent: true);
+    } catch (error) {
+      if (_current(revision)) {
+        failure = error is ApiException && error.code.startsWith('apple_')
+            ? LoginFailure.apple
             : _failure(error);
       }
     } finally {

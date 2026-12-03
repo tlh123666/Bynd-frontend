@@ -57,6 +57,42 @@ class AuthApi {
     return AuthTokens.fromLoginData(data);
   }
 
+  Future<AuthTokens> loginWithApple({
+    required String idToken,
+    required String authorizationCode,
+    required String nonce,
+    required bool consent,
+    String? name,
+  }) async {
+    final data = await _client.request(
+      'POST',
+      ApiEndpoints.authApple,
+      body: {
+        'idToken': idToken,
+        'authorizationCode': authorizationCode,
+        'nonce': nonce,
+        'name': name,
+        'consent': consent,
+      },
+      requiresAuth: false,
+      // A cold backend may fetch Apple JWKS and exchange the code sequentially.
+      responseTimeout: const Duration(seconds: 30),
+    );
+    return AuthTokens.fromLoginData(data);
+  }
+
+  Future<bool> deleteAccount({required String expectedAccessToken}) async {
+    final data = await _client.request(
+      'DELETE',
+      ApiEndpoints.meAccount,
+      expectedAccessToken: expectedAccessToken,
+    );
+    if (data['deleted'] != true) {
+      throw const FormatException('Account deletion was not confirmed');
+    }
+    return data['manualAppleRevocationRequired'] == true;
+  }
+
   void close() => _client.close();
 
   Future<AuthTokens> loginWithEmailCode({

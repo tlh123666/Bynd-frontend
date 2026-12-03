@@ -93,6 +93,7 @@ class ApiClient {
     Map<String, String>? queryParameters,
     bool requiresAuth = true,
     String? expectedAccessToken,
+    Duration? responseTimeout,
   }) async {
     final token = requiresAuth ? await tokenProvider() : null;
     if (expectedAccessToken != null && token != expectedAccessToken) {
@@ -115,7 +116,7 @@ class ApiClient {
         });
       if (body != null) request.body = jsonEncode(body);
       final response = await http.Response.fromStream(
-        await _client.send(request).timeout(connectTimeout),
+        await _client.send(request).timeout(responseTimeout ?? connectTimeout),
       ).timeout(receiveTimeout);
       if (kDebugMode && enableLogging) {
         debugPrint('[BYND HTTP] $method ${url.path} -> ${response.statusCode}');
