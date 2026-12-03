@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/features/membership/application/subscription_controller.dart';
 import 'package:new_jcvital/features/membership/data/models/paywall.dart';
@@ -152,6 +154,25 @@ void main() {
       'priceAmount': 358.8,
     });
 
+    test(
+      'an existing different plan cannot turn a pending upgrade into success',
+      () async {
+        final repository = FakeMembershipRepository()
+          ..backend = (premium: true, planKey: 'premium_monthly');
+        final gateway = FakePurchasesGateway()
+          ..purchaseResult = const PurchaseOutcome.pending();
+        final service = SubscriptionService(
+          config: testAppConfig(),
+          repository: repository,
+          gateway: gateway,
+          isIOS: true,
+          supported: true,
+        );
+        await service.initialize();
+        expect((await service.purchase(yearly)).pending, isTrue);
+      },
+    );
+
     test('syncs the backend with the declared plan after a charge', () async {
       final repository = FakeMembershipRepository();
       final gateway = FakePurchasesGateway();
@@ -206,6 +227,24 @@ void main() {
   });
 
   group('controller state', () {
+    test(
+      'leaving the page during load does not notify a disposed controller',
+      () async {
+        final repository = _DelayedRepository();
+        final service = SubscriptionService(
+          config: testAppConfig(),
+          repository: repository,
+          gateway: FakePurchasesGateway(),
+          isIOS: true,
+          supported: true,
+        );
+        final controller = SubscriptionController(service: service);
+        final loading = controller.load();
+        controller.dispose();
+        repository.result.complete(repository.paywall);
+        await expectLater(loading, completes);
+      },
+    );
     test('backend outage falls back to the local entitlement', () async {
       final repository = FakeMembershipRepository()..failSync = true;
       final gateway = FakePurchasesGateway()..activeEntitlement = true;
@@ -243,4 +282,10 @@ void main() {
       },
     );
   });
+}
+
+class _DelayedRepository extends FakeMembershipRepository {
+  final result = Completer<PaywallData>();
+  @override
+  Future<PaywallData> fetchPaywall() => result.future;
 }

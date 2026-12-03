@@ -51,6 +51,11 @@ workflows:
           : "${APP_STORE_CONNECT_KEY_IDENTIFIER:?Missing App Store Connect key ID}"
           : "${APP_STORE_CONNECT_PRIVATE_KEY:?Missing App Store Connect API private key}"
           : "${CERTIFICATE_PRIVATE_KEY:?Missing distribution certificate private key}"
+          : "${REVENUECAT_APPLE_API_KEY:?Missing RevenueCat Apple public SDK key}"
+          case "$REVENUECAT_APPLE_API_KEY" in
+            appl_?*) ;;
+            *) echo "REVENUECAT_APPLE_API_KEY must be an Apple public SDK key (appl_)." >&2; exit 1 ;;
+          esac
           keychain initialize
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
             --type IOS_APP_STORE \

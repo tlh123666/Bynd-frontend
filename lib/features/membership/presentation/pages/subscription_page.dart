@@ -149,6 +149,8 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
         ? copy.t('purchaseCancelled')
         : outcome.success
         ? copy.t('purchaseSuccess')
+        : outcome.pending
+        ? copy.t('purchasePending')
         : outcome.message == 'No previous purchases found.'
         ? copy.t('restoreEmpty')
         : copy.t('purchaseFailed');

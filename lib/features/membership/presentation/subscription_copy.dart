@@ -136,9 +136,9 @@ const _strings = <String, Map<String, String>>{
     'zh': '订阅已生效',
   },
   'purchasePending': {
-    'pt': 'Compra concluída, aguardando confirmação.',
-    'en': 'Purchase complete, waiting for confirmation.',
-    'zh': '购买完成，等待确认。',
+    'pt': 'Aguardando confirmação da compra. Não é necessário comprar novamente.',
+    'en': 'Waiting for purchase confirmation. You do not need to purchase again.',
+    'zh': '正在等待购买确认，无需重复购买。',
   },
   'purchaseCancelled': {
     'pt': 'Compra cancelada',

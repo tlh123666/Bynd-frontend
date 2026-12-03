@@ -40,6 +40,7 @@ class SubscriptionService {
   final bool _supported;
   MembershipRepository? _repositoryOverride;
   bool _initialized = false;
+  Future<void>? _initializing;
   String? _identifiedUserId;
 
   MembershipRepository get repository =>
@@ -107,7 +108,11 @@ class SubscriptionService {
   bool get isSupportedPlatform => _supported;
   bool get isAvailable => _initialized;
 
-  Future<void> initialize() async {
+  Future<void> initialize() => _initializing ??= _initialize().whenComplete(() {
+    _initializing = null;
+  });
+
+  Future<void> _initialize() async {
     if (_initialized || !_supported) return;
     final key = apiKeyForPlatform(isIOS: _isIOS, config: config);
     if (key.isEmpty) return;
@@ -193,7 +198,7 @@ class SubscriptionService {
     // failure: StoreKit can succeed while RevenueCat's cache is still stale.
     final backend = await syncBackend(planKey: planKey);
     if (outcome.success) return outcome;
-    if (backend?.premium == true) {
+    if (backend?.premium == true && backend?.planKey == planKey) {
       return PurchaseOutcome.success(productId: productId);
     }
     return outcome;

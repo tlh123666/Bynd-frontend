@@ -22,6 +22,18 @@ class SubscriptionController extends ChangeNotifier {
   int selectedIndex = 0;
   bool busy = false;
   String? errorMessage;
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
 
   /// Plans that have a matching store product. A weekly plan from the CMS
   /// would otherwise render a card that can never be purchased.
