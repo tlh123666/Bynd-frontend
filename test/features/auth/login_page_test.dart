@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:new_jcvital/core/auth/auth_token_store.dart';
 import 'package:new_jcvital/core/config/app_config.dart';
 import 'package:new_jcvital/design_system/design_system.dart';
@@ -186,6 +187,52 @@ void main() {
       expect(h.auth.isAuthenticated, isFalse);
     },
   );
+  testWidgets('declining Apple consent never creates an account', (
+    tester,
+  ) async {
+    final h = AuthHarness(apple: FakeAppleIdentity());
+    final flow = LoginController(h.auth);
+    addTearDown(() {
+      flow.dispose();
+      h.dispose();
+    });
+    await mountLogin(tester, flow, size: const Size(320, 640), scale: 1.4);
+    await tester.ensureVisible(find.byKey(const Key('auth-apple-continue')));
+      await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('auth-apple-continue')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agora não'));
+    await tester.pumpAndSettle();
+    expect(h.requests, isEmpty);
+    expect(h.auth.isAuthenticated, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('Apple button is disabled during authorization', (tester) async {
+    final apple = FakeAppleIdentity()..pending = Completer();
+    final h = AuthHarness(apple: apple);
+    final flow = LoginController(h.auth);
+    addTearDown(() {
+      flow.dispose();
+      h.dispose();
+    });
+    final signing = flow.appleSignIn();
+    await mountLogin(tester, flow);
+    expect(
+      tester
+          .widget<SignInWithAppleButton>(find.byType(SignInWithAppleButton))
+          .onPressed,
+      isNull,
+    );
+    apple.pending!.complete(null);
+    await signing;
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<SignInWithAppleButton>(find.byType(SignInWithAppleButton))
+          .onPressed,
+      isNotNull,
+    );
+  });
   testWidgets('English login uses localized copy', (tester) async {
     final h = AuthHarness();
     final flow = LoginController(h.auth);

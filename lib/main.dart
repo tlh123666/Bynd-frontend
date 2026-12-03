@@ -42,7 +42,7 @@ class ByndApp extends StatefulWidget {
   State<ByndApp> createState() => _ByndAppState();
 }
 
-class _ByndAppState extends State<ByndApp> {
+class _ByndAppState extends State<ByndApp> with WidgetsBindingObserver {
   late final AuthController _auth;
   late final legacy_l10n.AppLocaleController _legacyLocale;
 
@@ -88,6 +88,7 @@ class _ByndAppState extends State<ByndApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _auth = widget.authController ?? AuthRuntime.create(config: widget.config);
     _legacyLocale = legacy_l10n.AppLocaleController(
       initialLocale:
@@ -101,10 +102,18 @@ class _ByndAppState extends State<ByndApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     if (widget.authController == null) _auth.dispose();
     _legacyLocale.removeListener(_syncApiLocale);
     _legacyLocale.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_auth.checkAppleAuthorization());
+    }
   }
 
   void _syncApiLocale() {

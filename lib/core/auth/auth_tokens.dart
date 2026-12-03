@@ -8,6 +8,7 @@ import 'dart:convert';
 class AuthTokens {
   const AuthTokens({
     required this.userId,
+    this.appleUserId = '',
     required this.email,
     required this.accessToken,
     required this.refreshToken,
@@ -17,11 +18,12 @@ class AuthTokens {
   });
 
   final String userId;
+  final String appleUserId;
   final String email;
   final String accessToken;
 
   /// 后端会下发 refreshToken，但**没有对应的刷新接口**
-  /// （`internal/module/auth/route/routes.go` 只有 email/code、email/login、google）。
+  /// 当前登录接口包括 email、Google 和 Apple。
   /// 先原样保存，等后端补上 /auth/refresh 再用；在那之前不要拿它做任何事。
   final String refreshToken;
 
@@ -50,7 +52,8 @@ class AuthTokens {
   factory AuthTokens.fromLoginData(Map<String, dynamic> json) {
     return AuthTokens(
       userId: _requireString(json, 'userId'),
-      email: _requireString(json, 'email'),
+      appleUserId: _stringOrEmpty(json['appleUserId']),
+      email: _stringOrEmpty(json['email']),
       accessToken: _requireString(json, 'accessToken'),
       refreshToken: _stringOrEmpty(json['refreshToken']),
       tokenType: _stringOrEmpty(json['tokenType'], fallback: 'Bearer'),
@@ -61,6 +64,7 @@ class AuthTokens {
 
   Map<String, dynamic> toJson() => {
     'userId': userId,
+    if (appleUserId.isNotEmpty) 'appleUserId': appleUserId,
     'email': email,
     'accessToken': accessToken,
     'refreshToken': refreshToken,
@@ -71,6 +75,7 @@ class AuthTokens {
 
   factory AuthTokens.fromJson(Map<String, dynamic> json) => AuthTokens(
     userId: _requireString(json, 'userId'),
+    appleUserId: _stringOrEmpty(json['appleUserId']),
     email: _stringOrEmpty(json['email']),
     accessToken: _requireString(json, 'accessToken'),
     refreshToken: _stringOrEmpty(json['refreshToken']),

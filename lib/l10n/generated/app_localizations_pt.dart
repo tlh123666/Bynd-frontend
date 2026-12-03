@@ -1293,6 +1293,33 @@ class AppLocalizationsPt extends AppLocalizations {
   String get authGoogleContinue => 'Continuar com Google';
 
   @override
+  String get authDeleteAccount => 'Excluir conta';
+
+  @override
+  String get authDeleteAccountBody =>
+      'Isso exclui permanentemente sua conta BYND e seus dados pessoais. Esta ação não pode ser desfeita. Excluir a conta não cancela sua assinatura na App Store ou Google Play; gerencie-a nos ajustes da loja. Se o acesso da Apple não puder ser removido automaticamente, você receberá instruções para removê-lo nos ajustes da sua Conta Apple.';
+
+  @override
+  String get authDeleteCancel => 'Cancelar';
+
+  @override
+  String get authAccountDeleted => 'Sua conta BYND foi excluída.';
+
+  @override
+  String get authDeleteAccountError =>
+      'Não foi possível confirmar a exclusão da conta. Tente novamente ou entre em contato com o suporte.';
+
+  @override
+  String get authAppleManualRevoke =>
+      'Sua conta BYND foi excluída. Para remover o acesso da Apple, abra Ajustes → seu nome → Iniciar sessão com a Apple → BYND e pare de usar o recurso.';
+
+  @override
+  String get authAppleAccessHelp => 'Instruções da Apple';
+
+  @override
+  String get authAppleContinue => 'Continuar com Apple';
+
+  @override
   String get authEmailTitle => 'Qual é o seu e-mail?';
 
   @override
@@ -1382,6 +1409,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get authGoogleError =>
       'Não foi possível entrar com Google. Tente novamente ou use seu e-mail.';
+
+  @override
+  String get authAppleError =>
+      'Não foi possível entrar com Apple. Tente novamente ou use seu e-mail.';
 
   @override
   String get authSessionExpired =>
@@ -8146,6 +8177,33 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get authGoogleContinue => 'Continuar com Google';
 
   @override
+  String get authDeleteAccount => 'Excluir conta';
+
+  @override
+  String get authDeleteAccountBody =>
+      'Isso exclui permanentemente sua conta BYND e seus dados pessoais. Esta ação não pode ser desfeita. Excluir a conta não cancela sua assinatura na App Store ou Google Play; gerencie-a nos ajustes da loja. Se o acesso da Apple não puder ser removido automaticamente, você receberá instruções para removê-lo nos ajustes da sua Conta Apple.';
+
+  @override
+  String get authDeleteCancel => 'Cancelar';
+
+  @override
+  String get authAccountDeleted => 'Sua conta BYND foi excluída.';
+
+  @override
+  String get authDeleteAccountError =>
+      'Não foi possível confirmar a exclusão da conta. Tente novamente ou entre em contato com o suporte.';
+
+  @override
+  String get authAppleManualRevoke =>
+      'Sua conta BYND foi excluída. Para remover o acesso da Apple, abra Ajustes → seu nome → Iniciar sessão com a Apple → BYND e pare de usar o recurso.';
+
+  @override
+  String get authAppleAccessHelp => 'Instruções da Apple';
+
+  @override
+  String get authAppleContinue => 'Continuar com Apple';
+
+  @override
   String get authEmailTitle => 'Qual é o seu e-mail?';
 
   @override
@@ -8235,6 +8293,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get authGoogleError =>
       'Não foi possível entrar com Google. Tente novamente ou use seu e-mail.';
+
+  @override
+  String get authAppleError =>
+      'Não foi possível entrar com Apple. Tente novamente ou use seu e-mail.';
 
   @override
   String get authSessionExpired =>

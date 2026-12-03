@@ -8,11 +8,11 @@
 #                                       App Store Connect API key 并提供 .p8)
 #        APP_STORE_CONNECT_KEY_IDENTIFIER
 #        APP_STORE_CONNECT_PRIVATE_KEY  (AuthKey_XXXXXXXXXX.p8 内容)
+#        CERTIFICATE_PRIVATE_KEY       (签名证书对应的 RSA 私钥，设为 Secret)
 #        REVENUECAT_APPLE_API_KEY      (RevenueCat → BYND (App Store) 的
 #                                       Public SDK key，appl_ 开头；不是私钥)
 #        BUNDLE_ID = com.byndhealth.app
-#      若拿不到 ASC API key，可改用 Apple ID 登录方式（Codemagic
-#      automatic signing 的默认路径，2FA 时填验证码即可），则无需上述变量。
+#      此工作流使用 ASC API key；不能使用 Sign in with Apple 登录私钥代替。
 #   4. Start build → 产物自动签名并上传 TestFlight。
 #
 # 注意：订阅（subscription group）必须随首个 App 版本一起提交审核；
@@ -29,7 +29,7 @@ workflows:
       xcode: latest
       cocoapods: default
       groups:
-        - bynd_ios           # 上表 4 个变量放这个组里
+        - bynd_ios           # 上述凭据和 RevenueCat SDK key 放这个组里
       vars:
         BUNDLE_ID: com.byndhealth.app
       node: default
@@ -47,21 +47,26 @@ workflows:
       - name: Build ipa
         script: |
           set -e
+          : "${APP_STORE_CONNECT_ISSUER_ID:?Missing App Store Connect issuer ID}"
+          : "${APP_STORE_CONNECT_KEY_IDENTIFIER:?Missing App Store Connect key ID}"
+          : "${APP_STORE_CONNECT_PRIVATE_KEY:?Missing App Store Connect API private key}"
+          : "${CERTIFICATE_PRIVATE_KEY:?Missing distribution certificate private key}"
           keychain initialize
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
             --type IOS_APP_STORE \
             --create
-          xcode-project use-profiles
+          keychain add-certificates
+          xcode-project use-profiles --export-options-plist "$HOME/export_options.plist"
           flutter build ipa --release \
             --dart-define=REVENUECAT_APPLE_API_KEY="$REVENUECAT_APPLE_API_KEY" \
             --dart-define=REVENUECAT_ENTITLEMENT_ID=premium \
-            --export-options-plist=$FCI_EXPORT_OPTIONS_PATH
+            --export-options-plist="$HOME/export_options.plist"
       - name: Upload to TestFlight
         script: |
           set -e
-          app-store-connect publish \
-            --api-key-path "$APP_STORE_CONNECT_PRIVATE_KEY_PATH" \
-            build/ios/ipa/*.ipa
+          app-store-connect publish --path "build/ios/ipa/*.ipa"
+    artifacts:
+      - build/ios/ipa/*.ipa
     publishing:
       email:
         recipients:

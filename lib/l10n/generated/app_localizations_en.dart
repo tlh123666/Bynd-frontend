@@ -1284,6 +1284,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authGoogleContinue => 'Continue with Google';
 
   @override
+  String get authDeleteAccount => 'Delete account';
+
+  @override
+  String get authDeleteAccountBody =>
+      'This permanently deletes your BYND account and personal data. This action cannot be undone. Deleting your account does not cancel your App Store or Google Play subscription; manage it in your store settings. If Apple access cannot be removed automatically, you will receive instructions to remove it in your Apple Account settings.';
+
+  @override
+  String get authDeleteCancel => 'Cancel';
+
+  @override
+  String get authAccountDeleted => 'Your BYND account has been deleted.';
+
+  @override
+  String get authDeleteAccountError =>
+      'Account deletion could not be confirmed. Please try again or contact support.';
+
+  @override
+  String get authAppleManualRevoke =>
+      'Your BYND account was deleted. To finish removing Apple access, open Settings → your name → Sign in with Apple → BYND, and stop using Sign in with Apple.';
+
+  @override
+  String get authAppleAccessHelp => 'Apple instructions';
+
+  @override
+  String get authAppleContinue => 'Continue with Apple';
+
+  @override
   String get authEmailTitle => 'What\'s your email?';
 
   @override
@@ -1373,6 +1400,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get authGoogleError =>
       'Couldn\'t sign in with Google. Try again or use your email.';
+
+  @override
+  String get authAppleError =>
+      'Couldn\'t sign in with Apple. Try again or use your email.';
 
   @override
   String get authSessionExpired =>

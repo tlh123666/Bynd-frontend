@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:new_jcvital/core/auth/auth_api.dart';
+import 'package:new_jcvital/core/auth/apple_identity.dart';
 import 'package:new_jcvital/core/auth/auth_controller.dart';
 import 'package:new_jcvital/core/auth/auth_session.dart';
 import 'package:new_jcvital/core/auth/auth_tokens.dart';
@@ -95,6 +96,7 @@ class AuthHarness {
   AuthHarness({
     Future<http.Response> Function(http.Request)? handler,
     GoogleIdentity? google,
+    AppleIdentity? apple,
     DateTime Function()? clock,
   }) {
     client = ApiClient(
@@ -108,7 +110,10 @@ class AuthHarness {
               if (r.url.path.endsWith('/email/code')) {
                 return response({'expiresIn': 600, 'newUser': newUser});
               }
-              return response(loginTokens(now: clock?.call()).toJson());
+              return response({
+                ...loginTokens(now: clock?.call()).toJson(),
+                if (r.url.path.endsWith('/apple')) 'appleUserId': 'apple-user',
+              });
             },
       ),
     );
@@ -118,6 +123,7 @@ class AuthHarness {
       session: session,
       clock: clock,
       google: google,
+      apple: apple,
     );
   }
   final access = MemoryAccessStorage();
@@ -132,5 +138,28 @@ class AuthHarness {
     _disposed = true;
     auth.dispose();
     session.dispose();
+  }
+}
+
+class FakeAppleIdentity implements AppleIdentity {
+  AppleIdentityCredential? credential = const AppleIdentityCredential(
+    idToken: 'apple-token',
+    authorizationCode: 'apple-code',
+    nonce: 'nonce',
+    name: 'Person',
+  );
+  Completer<AppleIdentityCredential?>? pending;
+  @override
+  bool get supported => true;
+  @override
+  Future<AppleIdentityCredential?> getCredential() async =>
+      pending == null ? credential : await pending!.future;
+  bool authorized = true;
+  bool failCheck = false;
+  Completer<bool>? checking;
+  @override
+  Future<bool> isAuthorized(String userIdentifier) async {
+    if (failCheck) throw StateError('OS temporarily unavailable');
+    return checking == null ? authorized : await checking!.future;
   }
 }
