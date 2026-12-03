@@ -6886,6 +6886,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get liveGpsRetry => 'Tentar GPS novamente';
+
+  @override
+  String get activityMapLoadFailed =>
+      'O mapa não carregou por completo. Verifique sua conexão.';
+
+  @override
+  String get activityRetryMap => 'Recarregar mapa';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -13770,4 +13777,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get liveGpsRetry => 'Tentar GPS novamente';
+
+  @override
+  String get activityMapLoadFailed =>
+      'O mapa não carregou por completo. Verifique sua conexão.';
+
+  @override
+  String get activityRetryMap => 'Recarregar mapa';
 }

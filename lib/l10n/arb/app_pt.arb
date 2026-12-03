@@ -2485,5 +2485,7 @@
   "liveLocalOnly": "Sessão local · não salva",
   "liveZone": "ZONA",
   "liveMinutes": "min",
-  "liveGpsRetry": "Tentar GPS novamente"
+  "liveGpsRetry": "Tentar GPS novamente",
+  "activityMapLoadFailed": "O mapa não carregou por completo. Verifique sua conexão.",
+  "activityRetryMap": "Recarregar mapa"
 }
