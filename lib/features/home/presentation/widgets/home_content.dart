@@ -33,12 +33,14 @@ class HomeContent extends StatelessWidget {
     required this.onProfile,
     required this.onDevice,
     required this.onMapa,
+    this.onRefresh,
     this.onDestinationSelected,
     super.key,
   });
   final HomeController controller;
   final ValueChanged<int>? onDestinationSelected;
   final VoidCallback onMenu, onProfile, onDevice, onMapa;
+  final RefreshCallback? onRefresh;
   // 标题与日期带始终固定；滚动只为它们后方渐进叠加玻璃背景。
   static const _pinnedHeaderHeight = 92.0;
   final ValueNotifier<double> _glass = ValueNotifier(0);
@@ -86,7 +88,7 @@ class HomeContent extends StatelessWidget {
                 return false;
               },
               child: RefreshIndicator(
-                onRefresh: controller.reload,
+                onRefresh: onRefresh ?? controller.reload,
                 color: AppColors.sky,
                 backgroundColor: AppColors.surface,
                 child: SingleChildScrollView(

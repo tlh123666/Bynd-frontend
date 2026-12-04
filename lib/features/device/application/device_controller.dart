@@ -23,6 +23,7 @@ class DeviceController extends ChangeNotifier {
   String? error;
   String? operationLabel;
   double? progress;
+  int healthHistoryRevision = 0;
   Future<void>? _initialization;
   static final _random = Random.secure();
   String _requestId() =>
@@ -77,7 +78,30 @@ class DeviceController extends ChangeNotifier {
     }
   }
 
-  Future<T> _run<T>(String label, Future<T> Function() action) async {
+  Future<T> syncHealthHistory<T>(
+    String label,
+    Future<T> Function(DeviceSnapshot device) sync,
+  ) => _run(label, () async {
+    final current = device;
+    if (current == null || !current.connected || current.transportId == null) {
+      throw const DeviceFailure(
+        'Connect your linked band before syncing',
+        code: 'device_not_connected',
+      );
+    }
+    try {
+      return await sync(current);
+    } finally {
+      // A partially completed sync may already have saved records.
+      healthHistoryRevision++;
+    }
+  }, reportFailure: false);
+
+  Future<T> _run<T>(
+    String label,
+    Future<T> Function() action, {
+    bool reportFailure = true,
+  }) async {
     if (busy || loading) {
       throw const DeviceFailure(
         'Aguarde a operação atual terminar.',
@@ -92,6 +116,7 @@ class DeviceController extends ChangeNotifier {
     try {
       return await action();
     } catch (cause) {
+      if (!reportFailure) rethrow;
       final failure = _failure(cause);
       error = failure.message;
       throw failure;

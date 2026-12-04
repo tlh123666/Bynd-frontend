@@ -79,6 +79,7 @@ class BandSleepSync {
         final data = await client.request(
           'POST',
           '/me/sleep/sessions',
+          expectedAccessToken: token,
           body: {
             'deviceId': device.id,
             'deviceSerial': device.serialNumber,
