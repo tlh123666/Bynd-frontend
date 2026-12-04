@@ -1,4 +1,5 @@
 import '../domain/home_models.dart';
+import '../domain/home_feed.dart';
 import '../domain/home_repository.dart';
 
 /// Explicit config/demo.json only. Samples mirror the reference prototype.
@@ -8,6 +9,25 @@ class DemoHomeRepository implements HomeRepository {
   Future<HomeSnapshot> fetch(DateTime date, String locale) async {
     final past = homeDay(date).isBefore(homeDay(DateTime.now()));
     final en = locale.startsWith('en');
+    final temperature = [
+      -.2,
+      0.0,
+      -.2,
+      -.1,
+      -.2,
+      0.0,
+      -.1,
+      .0,
+      .0,
+      .1,
+      .1,
+      .2,
+      .4,
+      .2,
+      .2,
+      .2,
+      .3,
+    ];
     const values = [
       462,
       6240,
@@ -45,19 +65,46 @@ class DemoHomeRepository implements HomeRepository {
       userId: 'demo',
       firstName: 'Clara',
       patterns: past ? null : 3,
+      alert: HomeAlert(
+        'short_sleep',
+        en ? 'Resting heart rate' : 'FC em repouso',
+        'mild',
+      ),
+      feed: HomeFeed(
+        sleepTarget: 480,
+        stepTarget: 8000,
+        activeTarget: 45,
+        bedtime: const HomeBedtimePlan(23, 15),
+        cycle: HomeCyclePreview(
+          demo: true,
+          settings: const {
+            'trackingEnabled': true,
+            'temperatureTracking': true,
+            'typicalCycleDays': 28,
+            'typicalPeriodDays': 5,
+          },
+          periodStarts: [homeDay(date, 20)],
+          temperatures: [
+            for (final (i, value) in temperature.indexed)
+              (date: homeDay(date, 16 - i), value: value),
+          ],
+        ),
+      ),
       title: en
           ? (past
-                ? 'The direction was to recover.'
-                : 'The direction is to recover.')
-          : (past ? 'A direção era recuperar.' : 'A direção é recuperar.'),
+                ? 'The short night took a toll.'
+                : 'Your body is asking for a lighter day.')
+          : (past
+                ? 'A noite curta cobrou o dia.'
+                : 'Seu corpo pede um dia leve hoje.'),
       paragraphs: [
         en
             ? (past
                   ? 'Recovery was 51 (your normal is 67 to 85), after 6h14 of sleep with a score of 72. You trained legs and glutes at 07:15 (55 min), took 5,944 steps and had your stress peak at 14:00. The next day, recovery rose to 57.'
-                  : 'It was a light day, as your body needed: 6,240 steps by the afternoon and just a short workout. Tonight counts the most: over the last 3 nights you missed 4h04 of sleep. Slow down now and go to bed at 23h. If you do, tomorrow recovery should be close to 66.')
+                  : 'You had your best night of the week (7h42, score 82), and recovery rose from 51 to 57. It is still below your usual range of 67 to 85, with HRV below normal for five nights. Three hard workouts and two short nights may be weighing on you. Today, keep training light and use the morning for work that takes focus.')
             : (past
                   ? 'A recuperação veio em 51 (seu normal é 67 a 85), depois de 6h14 de sono com nota 72. Você fez força · pernas e glúteos às 07:15 (55 min), deu 5.944 passos, teve o pico de estresse às 14:00. No dia seguinte, a recuperação subiu para 57.'
-                  : 'O dia foi leve, como o corpo pedia: 6.240 passos até a tarde e só um treino curto. Esta noite é a que mais conta: nas últimas 3 noites faltaram 4h04 de sono. Desacelere agora e deite às 23h. Se fizer isso, amanhã a recuperação deve ficar perto de 66.'),
+                  : 'Você teve a melhor noite da semana (7h42, nota 82), e a recuperação subiu de 51 para 57. Ainda fica abaixo da sua faixa habitual, de 67 a 85, e a VFC está há 5 noites abaixo do seu normal. Três treinos fortes e duas noites curtas podem estar pesando nisso. Hoje, prefira um treino leve e use a manhã, das 9h às 12h, para o que exige mais da cabeça.'),
       ],
       recommendation: en
           ? 'Slow down now and go to bed at 23h.'
@@ -68,6 +115,13 @@ class DemoHomeRepository implements HomeRepository {
             signal,
             value: values[signal.index],
             caption: signal.index < 6 ? captions[signal.index] : '',
+            statusLabel: switch (signal) {
+              HomeSignal.rhr => en ? 'Above normal' : 'Acima do normal',
+              HomeSignal.hrv => en ? 'Below normal' : 'Abaixo do normal',
+              HomeSignal.oxygen => en ? 'Good' : 'Bom',
+              HomeSignal.vo2 => en ? 'Great' : 'Ótimo',
+              _ => '',
+            },
             status:
                 [
                   HomeSignal.steps,

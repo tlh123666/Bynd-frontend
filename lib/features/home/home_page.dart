@@ -414,11 +414,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             children: [
               HomeContent(
                 controller: _home,
+                config: widget.config,
                 onRefresh: _refreshHealth,
                 onMenu: () => setState(() => _menuOpen = true),
                 onProfile: _openSettings,
                 onDevice: _openDevice,
-                onMapa: _openMapa,
                 onDestinationSelected: _featureDestination,
               ),
               HomeAccountGuard(controller: _home, child: const CommunityPage()),

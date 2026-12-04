@@ -1089,6 +1089,239 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeSignals => 'Your signals';
 
   @override
+  String get homeCycle => 'Women’s health';
+
+  @override
+  String get homeCycleTracking => 'Track my cycle';
+
+  @override
+  String get homeCycleStart => 'Period started';
+
+  @override
+  String get homeCycleRecord => 'Log period start';
+
+  @override
+  String get homeCycleTemperature => 'Skin temperature';
+
+  @override
+  String get homeCycleTemperatureEmpty =>
+      'Nighttime temperature changes appear here after syncing.';
+
+  @override
+  String get homeCycleLogHint =>
+      'Log the first day of each period to follow your history.';
+
+  @override
+  String get homeCycleSaved => 'Cycle updated.';
+
+  @override
+  String homeCycleDay(int day) {
+    return 'Cycle day $day';
+  }
+
+  @override
+  String get homeCycleExpected => 'Estimated next period';
+
+  @override
+  String get homeCycleHistory => 'Cycle history';
+
+  @override
+  String get homeTrackTemperature => 'Track temperature';
+
+  @override
+  String get homeGoalTitle => 'For today';
+
+  @override
+  String get homeGoalSleep => 'Sleep goal';
+
+  @override
+  String homeGoalBedtime(String time) {
+    return 'Go to bed by $time';
+  }
+
+  @override
+  String get homeGoalBedtimeHint => 'The band records when you fall asleep.';
+
+  @override
+  String homeGoalWeek(int week) {
+    return 'Week $week';
+  }
+
+  @override
+  String get homeGoalNoData =>
+      'Set a sleep plan or update your goals to follow your progress.';
+
+  @override
+  String get homeGoalReached => 'Goal reached';
+
+  @override
+  String homeGoalRemaining(String value) {
+    return '$value remaining';
+  }
+
+  @override
+  String homeGoalPercent(int percent) {
+    return '$percent% of goal';
+  }
+
+  @override
+  String get homeDiaryQuestion => 'What has happened today?';
+
+  @override
+  String homeDiaryProgress(int done, int total) {
+    return '$done of $total';
+  }
+
+  @override
+  String get homeDiaryAlcohol => 'Alcohol';
+
+  @override
+  String get homeDiaryAlcoholQuestion => 'Did you drink alcohol last night?';
+
+  @override
+  String get homeBeyond => 'Beyond the data';
+
+  @override
+  String get homePremiumKicker => 'BYND Premium · Body Mind';
+
+  @override
+  String get homePremiumTitle => 'Body and mind, understood together';
+
+  @override
+  String get homePremiumBody =>
+      'Atlas compares your mood and stress with what the band measures and shows how they relate.';
+
+  @override
+  String get homePremiumAction => 'Learn more';
+
+  @override
+  String homeReadingKicker(int count) {
+    return 'Readings · $count articles';
+  }
+
+  @override
+  String get homeReadingTitle => 'What’s behind your numbers';
+
+  @override
+  String get homeReadingBody =>
+      'Short reads on sleep, recovery, workouts and strength, based on what your band measures.';
+
+  @override
+  String get homeReadingTime => '2 min each';
+
+  @override
+  String get homeReadingAction => 'Browse readings';
+
+  @override
+  String get homeSiteKicker => 'BYND · Official site';
+
+  @override
+  String get homeSiteTitle => 'Explore the BYND website';
+
+  @override
+  String get homeSiteBody =>
+      'News, how the band measures and answers to common questions.';
+
+  @override
+  String get homeSiteAction => 'Open website';
+
+  @override
+  String get homeBodyAlert => 'Body alert';
+
+  @override
+  String get homeDetectedActivity => 'Activity detected';
+
+  @override
+  String get homeDetectedReview => 'tap to review';
+
+  @override
+  String get homeDetectedRun => 'Run';
+
+  @override
+  String get homeStatusGood => 'Good';
+
+  @override
+  String get homeStatusAttention => 'Attention';
+
+  @override
+  String get homeClose => 'Close';
+
+  @override
+  String get homeSyncGoal => 'Sync your band to follow this goal.';
+
+  @override
+  String get homeSupportGoal => 'Step goal';
+
+  @override
+  String get homeMoveGoal => 'Active time goal';
+
+  @override
+  String get homeGoalConfigure => 'Set up a sleep plan';
+
+  @override
+  String get homePremiumDemoPrice => '29.90 per month';
+
+  @override
+  String homeCycleDayCount(int day, int total) {
+    return 'Day $day of $total';
+  }
+
+  @override
+  String homeCycleUntil(int days) {
+    return 'Period expected in $days days.';
+  }
+
+  @override
+  String get homeCyclePeriodPhase => 'Period';
+
+  @override
+  String get homeCycleFollicular => 'Follicular';
+
+  @override
+  String get homeCycleOvulation => 'Ovulation';
+
+  @override
+  String get homeCycleLuteal => 'Luteal';
+
+  @override
+  String get homeCycleEstimate => 'An estimate based on your records.';
+
+  @override
+  String get homeCycleSaveError => 'Could not save the record. Try again.';
+
+  @override
+  String get homeTipDay => 'Your day';
+
+  @override
+  String get homeTipDayBody =>
+      'Every day Atlas explains how your body is doing and what to focus on. Tap Show more to read the full note.';
+
+  @override
+  String get homeTipNotices => 'Alerts and records';
+
+  @override
+  String get homeTipNoticesBody =>
+      'Tap an alert to see its context, or review an activity your band detected.';
+
+  @override
+  String get homeTipSignalsBody =>
+      'Your numbers for the day. Swipe sideways to see them all, then tap any signal to open it.';
+
+  @override
+  String homeTipNumber(int step, int total) {
+    return 'Tip $step of $total';
+  }
+
+  @override
+  String get homeTipSkip => 'Skip tips';
+
+  @override
+  String get homeTipNext => 'Next';
+
+  @override
+  String get homeTipDone => 'Got it';
+
+  @override
   String get homeAllSignals => 'View all ›';
 
   @override

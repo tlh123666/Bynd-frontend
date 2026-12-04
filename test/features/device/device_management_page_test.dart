@@ -8,6 +8,19 @@ import 'package:new_jcvital/features/device/presentation/pages/device_management
 import 'device_test_support.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+Future<void> _skipHomeTips(
+  WidgetTester tester, {
+  bool expectShown = false,
+}) async {
+  await tester.pumpAndSettle();
+  final skip = find.text('Pular dicas');
+  if (expectShown) expect(skip, findsOneWidget);
+  if (skip.evaluate().isEmpty) return;
+  await tester.ensureVisible(skip);
+  await tester.tap(skip);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
   testWidgets('侧栏进入状态页，高级操作取消不执行，确认解绑后可重新配对', (tester) async {
@@ -33,6 +46,7 @@ void main() {
         ),
       ),
     );
+    await _skipHomeTips(tester, expectShown: true);
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('BYND ONE'));
@@ -90,6 +104,7 @@ void main() {
         ),
       ),
     );
+    await _skipHomeTips(tester);
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('BYND ONE'));

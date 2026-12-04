@@ -1,7 +1,9 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/local_timezone.dart';
 import '../domain/home_models.dart';
+import '../domain/home_feed.dart';
 import '../domain/home_repository.dart';
+import 'remote_home_feed.dart';
 
 /// Reuses the authenticated APIs already shared with JCVital. No prototype
 /// numbers, reference ranges or health judgements are invented in this adapter.
@@ -45,32 +47,41 @@ class RemoteHomeRepository implements HomeRepository {
       }
     }
 
-    final responses = await Future.wait([
-      client.request(
-        'GET',
-        '/me/health-data/today-direction',
-        queryParameters: _query(date, locale),
-      ),
-      _summary(date),
-      optional(client.request('GET', '/me/profile')),
-      optional(
+    final feedFuture = RemoteHomeFeed(client).load(date);
+    final results = await Future.wait([
+      feedFuture,
+      Future.wait([
         client.request(
           'GET',
-          '/me/sleep/experience',
-          queryParameters: {'date': homeDateKey(date)},
+          '/me/health-data/today-direction',
+          queryParameters: _query(date, locale),
         ),
-      ),
-      optional(
-        client.request(
-          'GET',
-          '/me/heart-rate/experience',
-          queryParameters: {'date': homeDateKey(date), 'timezone': _timezone()},
+        _summary(date),
+        optional(client.request('GET', '/me/profile')),
+        optional(
+          client.request(
+            'GET',
+            '/me/sleep/experience',
+            queryParameters: {'date': homeDateKey(date)},
+          ),
         ),
-      ),
-      // Mapa describes current relationships, not a historical day's snapshot.
-      if (homeDay(date) == homeDay(DateTime.now()))
-        optional(client.request('GET', '/mapa/overview')),
+        optional(
+          client.request(
+            'GET',
+            '/me/heart-rate/experience',
+            queryParameters: {
+              'date': homeDateKey(date),
+              'timezone': _timezone(),
+            },
+          ),
+        ),
+        // Mapa describes current relationships, not a historical day's snapshot.
+        if (homeDay(date) == homeDay(DateTime.now()))
+          optional(client.request('GET', '/mapa/overview')),
+      ]),
     ]);
+    final feed = results[0] as HomeFeed;
+    final responses = results[1] as List<Map<String, dynamic>>;
     final direction = responses[0],
         summary = responses[1],
         profile = responses[2];
@@ -103,6 +114,13 @@ class RemoteHomeRepository implements HomeRepository {
         signal,
         value: value is num && value.isFinite ? value : null,
         caption: message,
+        status: signal == HomeSignal.rhr
+            ? HomeSignalStatus.neutral
+            : switch (description?['status']) {
+                'good' || 'normal' || 'optimal' => HomeSignalStatus.good,
+                'attention' || 'low' || 'high' => HomeSignalStatus.attention,
+                _ => HomeSignalStatus.neutral,
+              },
       );
     }
     final mapa = responses.length == 6 ? responses[5] : <String, dynamic>{};
@@ -124,6 +142,8 @@ class RemoteHomeRepository implements HomeRepository {
       avatarUrl: profile['avatarUrl'] as String?,
       patterns: relationships is List ? relationships.length : null,
       partial: partial,
+      feed: feed,
+      alert: HomeAlert.fromJson(direction['alert']),
     );
   }
 
