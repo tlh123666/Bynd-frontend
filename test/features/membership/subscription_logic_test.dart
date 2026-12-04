@@ -10,6 +10,47 @@ import 'subscription_fakes.dart';
 
 void main() {
   group('store key selection', () {
+    test(
+      'simultaneous startup and paywall initialization configure once',
+      () async {
+        final gateway = FakePurchasesGateway();
+        final service = SubscriptionService(
+          config: testAppConfig(),
+          repository: FakeMembershipRepository(),
+          gateway: gateway,
+          isIOS: false,
+          supported: true,
+        );
+        await Future.wait([
+          service.initialize(),
+          service.initialize(),
+          service.initialize(),
+        ]);
+        expect(gateway.configureCalls, 1);
+        expect(service.isAvailable, isTrue);
+      },
+    );
+
+    test('purchase retries a temporary initialization failure', () async {
+      final gateway = FakePurchasesGateway()..configureFailures = 1;
+      final service = SubscriptionService(
+        sessionProvider: testPurchaseSession,
+        config: testAppConfig(),
+        repository: FakeMembershipRepository()
+          ..backend = (premium: true, planKey: 'premium_monthly'),
+        gateway: gateway,
+        isIOS: false,
+        supported: true,
+      );
+      await service.initialize();
+      expect(service.isAvailable, isFalse);
+      final outcome = await service.purchase(
+        const PaywallPlan(key: 'premium_monthly', billingPeriod: 'monthly'),
+      );
+      expect(outcome.success, isTrue);
+      expect(gateway.configureCalls, 2);
+      expect(gateway.purchasedProducts, ['byndhealth_monthly']);
+    });
     test('iOS accepts appl_ and Android accepts goog_', () {
       final config = testAppConfig();
       expect(

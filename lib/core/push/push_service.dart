@@ -85,9 +85,11 @@ class PushService {
       final token = _currentToken;
       if (token != null) {
         try {
-          await _client.request('DELETE', ApiEndpoints.pushToken, body: {
-            'token': token,
-          });
+          await _client.request(
+            'DELETE',
+            ApiEndpoints.pushToken,
+            body: {'token': token},
+          );
         } catch (e) {
           debugPrint('BYND push: token removal failed ($e).');
         }
@@ -98,6 +100,9 @@ class PushService {
       // register() 触发注册，onRegistered 监听后续轮换；token 已缓存且
       // 未变化时 onRegistered 不会再发，所以完成后再显式读一次当前值。
       await FirebaseMessaging.instance.register();
+      // The backend currently accepts legacy FCM tokens. Retain the remote
+      // compatibility read until direct-send FID delivery is migrated together.
+      // ignore: deprecated_member_use
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null) await _registerToken(token);
     } catch (e) {
@@ -109,11 +114,15 @@ class PushService {
     _currentToken = token;
     if (!_session.isAuthenticated) return;
     try {
-      await _client.request('POST', ApiEndpoints.pushToken, body: {
-        'token': token,
-        'platform': Platform.isIOS ? 'ios' : 'android',
-        'locale': AppLocaleController.instance.value.toLanguageTag(),
-      });
+      await _client.request(
+        'POST',
+        ApiEndpoints.pushToken,
+        body: {
+          'token': token,
+          'platform': Platform.isIOS ? 'ios' : 'android',
+          'locale': AppLocaleController.instance.value.toLanguageTag(),
+        },
+      );
     } catch (e) {
       debugPrint('BYND push: token registration failed ($e).');
     }

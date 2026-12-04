@@ -25,3 +25,8 @@ abstract interface class DeviceRepository {
   });
   void close();
 }
+
+abstract interface class OfflineDeviceRepository {
+  Future<DeviceSnapshot?> restoreLocal();
+  Future<void> cacheSnapshot(DeviceSnapshot snapshot);
+}

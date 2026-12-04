@@ -90,7 +90,9 @@ class FakePurchasesGateway implements PurchasesGateway {
     'byndhealth_yearly': r'R$ 358,80',
   };
   @override
-  Future<Map<String, String>> prices() async => storePrices;
+  Future<Map<String, String>> prices() async => configured ? storePrices : {};
+  int configureCalls = 0;
+  int configureFailures = 0;
   bool configured = false;
   bool activeEntitlement = false;
   PurchaseOutcome purchaseResult = const PurchaseOutcome.success();
@@ -102,6 +104,11 @@ class FakePurchasesGateway implements PurchasesGateway {
 
   @override
   Future<void> configure(String apiKey, {required bool debugLogs}) async {
+    configureCalls++;
+    if (configureFailures > 0) {
+      configureFailures--;
+      throw StateError('Store temporarily unavailable');
+    }
     configured = true;
   }
 

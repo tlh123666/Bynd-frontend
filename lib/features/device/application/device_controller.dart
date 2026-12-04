@@ -54,21 +54,53 @@ class DeviceController extends ChangeNotifier {
     loading = true;
     error = null;
     _emit();
+    final localRepository = repository is OfflineDeviceRepository
+        ? repository as OfflineDeviceRepository
+        : null;
+    Future<DeviceSnapshot> readBand(DeviceSnapshot target) async {
+      try {
+        final live = await gateway.read(target);
+        await localRepository?.cacheSnapshot(live);
+        return live;
+      } on DeviceFailure {
+        if (throwOnFailure) rethrow;
+        return target.copyWith(connected: false);
+      }
+    }
+
     try {
-      device = await repository.restore();
+      device ??= await localRepository?.restoreLocal();
       if (!isDemo && device?.transportId != null) {
+        device = await readBand(device!);
+        _emit(); // Publish local Bluetooth data before any cloud request.
+      }
+      final restored = await repository.restore();
+      if (restored == null) {
+        device = null;
+      } else if (isDemo ||
+          device?.id != restored.id ||
+          device?.connected != true) {
+        device = restored;
+        if (!isDemo && restored.transportId != null) {
+          device = await readBand(restored);
+        }
+      }
+      if (!isDemo && device != null) {
         try {
-          device = await gateway.read(device!);
           await repository.saveTelemetry(device!);
-        } on DeviceFailure {
-          if (throwOnFailure) rethrow;
-          device = device!.copyWith(connected: false);
+        } on ApiException catch (cause) {
+          if (cause.code == 'authentication_required' ||
+              cause.statusCode == 403) {
+            rethrow;
+          }
+          // The local reading is valid even while the server is unreachable.
         }
       }
     } catch (cause) {
       error = _failure(cause).message;
+      device ??= previous;
       if (throwOnFailure) {
-        device = previous;
+        if (localRepository == null) device = previous;
         rethrow;
       }
     } finally {

@@ -69,9 +69,9 @@ dart run tool/flutter_env.dart build prod appbundle --build-number=26
 
 ## 覆盖顺序与配置边界
 
-优先级：`--dart-define`/`--dart-define-from-file` > 可选 `assets/config/.env` > 原项目默认值。`DEVICE_DEMO` 未设置时继承旧开关 `MAPA_USE_DEMO_DATA`，默认关闭。生产环境必须使用 HTTPS、关闭演示数据，并强制关闭网络日志。
+优先级：`--dart-define`/`--dart-define-from-file` > 可选 `assets/config/.env` > 随包的 `assets/config/store-public.env`（仅商店公开 SDK 参数）> 原项目默认值。普通 `flutter run` 也会加载 Android/iOS 的商店配置，无需额外指定 dev 文件。新增或修改随包配置后应停止并重新运行，热重载不会重新执行启动配置。`DEVICE_DEMO` 未设置时继承旧开关 `MAPA_USE_DEMO_DATA`，默认关闭。生产环境必须使用 HTTPS、关闭演示数据，并强制关闭网络日志。
 
-本机已将原 `.env` 中 CARTO、RevenueCat 等公开客户端项按白名单迁入忽略的 `.env`；Google 客户端 ID、Android Firebase 配置保持原值。新检出仓库可从 `.env.example` 创建本机配置，文件缺失不影响启动。客户端配置会进入安装包，只放公开 SDK 参数；原 ARK 服务端密钥不迁入客户端。
+RevenueCat 的 Android/iOS 公开 SDK key 和 entitlement ID 在 `store-public.env` 中统一提供；CARTO 等可选本机参数可从 `.env.example` 创建忽略的 `.env`。Google 客户端 ID、Android Firebase 配置保持原值。客户端配置会进入安装包，只放公开 SDK 参数；RevenueCat 服务端密钥、Webhook 凭证及 ARK 服务端密钥不迁入客户端。
 
 会话在启动时从安全存储恢复，沿用原键。HTTP 客户端每次请求读取当前令牌与语言，401 清除对应旧会话；迟到的旧请求不会清掉刚登录的新会话。登录模块可以调用 `AuthSession.instance.setAccessToken(token)`，登出调用 `signOut()`，不通过编译参数传访问令牌。语言优先恢复 `app_locale`，其次系统语言（pt/zh/en），再回退葡语；现有页面的业务文案按页面迁移。
 

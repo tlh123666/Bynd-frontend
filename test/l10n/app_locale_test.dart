@@ -16,7 +16,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('语言偏好可恢复并持久化', () async {
-    SharedPreferences.setMockInitialValues({'bynd_locale': 'en'});
+    SharedPreferences.setMockInitialValues({
+      'home.feed.tips.v1.demo': true,
+      'bynd_locale': 'en',
+    });
     final controller = AppLocaleController();
     await controller.load();
     expect(controller.locale, const Locale('en'));
@@ -51,7 +54,7 @@ void main() {
   });
 
   testWidgets('侧边栏语言入口可切换整棵应用树', (tester) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'home.feed.tips.v1.demo': true});
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(() {
@@ -147,7 +150,10 @@ void main() {
   });
 
   testWidgets('英文模式下活动入口和运动目录完整使用英文文案', (tester) async {
-    SharedPreferences.setMockInitialValues({'bynd_locale': 'en'});
+    SharedPreferences.setMockInitialValues({
+      'home.feed.tips.v1.demo': true,
+      'bynd_locale': 'en',
+    });
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(() {

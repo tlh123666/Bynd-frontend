@@ -182,13 +182,15 @@ class _AtlasOverlayHost extends StatefulWidget {
 
 class _AtlasOverlayHostState extends State<_AtlasOverlayHost> {
   String? _origin;
+  String? _initialQuestion;
   var _session = 0;
   var _visible = false;
   var _backgroundBlurFactor = 1.0;
 
-  void _open(String origin) {
+  void _open(String origin, [String? question]) {
     setState(() {
       _origin = origin;
+      _initialQuestion = question;
       _session++;
       _visible = false;
       _backgroundBlurFactor = 1;
@@ -220,6 +222,7 @@ class _AtlasOverlayHostState extends State<_AtlasOverlayHost> {
       },
       child: AtlasOverlayScope(
         open: _open,
+        openQuestion: (origin, question) => _open(origin, question),
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -239,6 +242,7 @@ class _AtlasOverlayHostState extends State<_AtlasOverlayHost> {
                 child: AtlasChatPage(
                   key: ValueKey('atlas-overlay-$_session'),
                   origin: _origin!,
+                  initialQuestion: _initialQuestion,
                   onClose: _close,
                   onBackgroundBlurChanged: _setBackgroundBlur,
                 ),

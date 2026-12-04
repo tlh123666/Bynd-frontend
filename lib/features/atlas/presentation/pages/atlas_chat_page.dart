@@ -37,11 +37,20 @@ import 'system_gesture_zone.dart';
 class AtlasOverlayScope extends InheritedWidget {
   const AtlasOverlayScope({
     required this.open,
+    this.openQuestion,
     required super.child,
     super.key,
   });
 
   final ValueChanged<String> open;
+  final void Function(String origin, String question)? openQuestion;
+
+  static bool ask(BuildContext context, String question) {
+    final scope = context.getInheritedWidgetOfExactType<AtlasOverlayScope>();
+    if (scope?.openQuestion == null) return false;
+    scope!.openQuestion!('home', question);
+    return true;
+  }
 
   static void show(BuildContext context, {String origin = 'home'}) {
     final scope = context
@@ -129,6 +138,7 @@ class _AtlasGlassSurface extends StatelessWidget {
 class AtlasChatPage extends StatefulWidget {
   const AtlasChatPage({
     this.origin = 'home',
+    this.initialQuestion,
     this.onClose,
     this.onBackgroundBlurChanged,
     super.key,
@@ -136,6 +146,7 @@ class AtlasChatPage extends StatefulWidget {
 
   /// 打开来源：决定开场白按哪个页面的上下文生成。
   final String origin;
+  final String? initialQuestion;
   final VoidCallback? onClose;
   final ValueChanged<double>? onBackgroundBlurChanged;
 
@@ -289,6 +300,12 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
         origin: widget.origin,
       );
       _controllerReady = true;
+      final question = widget.initialQuestion;
+      if (question != null && question.trim().isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _sendText(question);
+        });
+      }
       // 「继续上次对话」：打开浮层时取一次最近会话（轻量 GET，失败静默）。
       _recentConversations = _controller.loadHistory().catchError((_) {
         return const <AtlasConversation>[];
@@ -562,8 +579,7 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
                     final repository = AtlasScope.of(context);
                     Navigator.of(context).push<void>(
                       MaterialPageRoute<void>(
-                        builder: (_) =>
-                            InsightsPage(repository: repository),
+                        builder: (_) => InsightsPage(repository: repository),
                       ),
                     );
                   },

@@ -20,8 +20,9 @@ void main() {
     final hosts = <String>[];
     final client = MockClient((request) async {
       hosts.add(request.url.host);
-      if (request.url.host == 'services.arcgisonline.com')
+      if (request.url.host == 'services.arcgisonline.com') {
         return http.Response('', 403);
+      }
       return http.Response.bytes(TileProvider.transparentImage, 200);
     });
     await tester.pumpWidget(

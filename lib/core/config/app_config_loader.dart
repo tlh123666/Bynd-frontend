@@ -12,6 +12,19 @@ abstract final class AppConfigLoader {
     );
     final manifest = await AssetManifest.loadFromAssetBundle(assetBundle);
     final local = <String, String>{};
+    // Public store SDK keys belong to this app, and must also be present when
+    // launched with plain `flutter run` (without an environment define file).
+    final store = DotEnv();
+    store.testLoad(
+      fileInput: await assetBundle.loadString('assets/config/store-public.env'),
+    );
+    for (final key in const [
+      'REVENUECAT_GOOGLE_API_KEY',
+      'REVENUECAT_APPLE_API_KEY',
+      'REVENUECAT_ENTITLEMENT_ID',
+    ]) {
+      if (store.env[key] case final value?) local[key] = value;
+    }
     if (manifest.listAssets().contains(path)) {
       final env = DotEnv();
       env.testLoad(fileInput: await assetBundle.loadString(path));

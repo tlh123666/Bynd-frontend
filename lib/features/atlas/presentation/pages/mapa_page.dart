@@ -12,17 +12,9 @@ import 'atlas_chat_page.dart';
 import 'mapa_charts.dart';
 import 'mapa_content.dart';
 
-/// Mapa 页 —— 1:1 还原设计原型 bynd-app.vercel.app（bynd-app · MapaNovo）。
-///
-/// 页面自上而下 9 块：山景 Hero（评分/徽章/标题句/证据句）、Hoje à noite
-/// 行动区、Marcar no Diário、Seus padrões、Em teste、O que vem aí、
-/// Só a pulseira vê，外加顶栏与列表折叠交互。
-///
-/// 数据层与页面解耦：[content] 不为空时直接渲染（widget 测试用），
-/// [useDemoData] 为 true 时用 [MapaDemoContent] 预览原型效果；
-/// 两者都不设时从 `GET /mapa/overview` 加载真实数据，经
-/// `MapaContent.fromOverview` 转换，并处理加载、失败与全空态；
-/// 样本不足时页面照常显示，但统一标注 PRELIMINAR。
+/// Mapa 主发现与关系列表，对照网站当前的弧光版本。
+/// 正式入口读取 /mapa/overview；content 和 useDemoData 供离线预览及测试。
+/// 读数不足时明确展示初步状态，不补入网站演示账户的数字。
 class MapaPage extends StatefulWidget {
   const MapaPage({super.key, this.content, this.useDemoData = false});
 
@@ -178,13 +170,39 @@ class _MapaPageState extends State<MapaPage> {
     if (!_openItems.remove(id)) _openItems.add(id);
   });
 
+  void revealItem(BuildContext rowContext) {
+    if (!mounted || !rowContext.mounted || !_scrollController.hasClients) {
+      return;
+    }
+    final box = rowContext.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final media = MediaQuery.of(context);
+    final bottomInset = media.padding.bottom > AppSizes.navBottomInset
+        ? media.padding.bottom
+        : AppSizes.navBottomInset;
+    final visibleBottom = media.size.height - bottomInset - 56 - 12;
+    final overflow =
+        box.localToGlobal(Offset(0, box.size.height)).dy - visibleBottom;
+    if (overflow <= 0) return;
+    unawaited(
+      _scrollController.animateTo(
+        (_scrollController.offset + overflow).clamp(
+          0.0,
+          _scrollController.position.maxScrollExtent,
+        ),
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final copy = MapaCopy.of(context);
     if (_loading) {
       return _MapaStatusPage(copy: copy, loading: true, onRetry: _load);
     }
-    if (_loadFailed) {
+    if (_loadFailed && _remote == null && widget.content == null) {
       return _MapaStatusPage(copy: copy, loading: false, onRetry: _load);
     }
     final data =
@@ -198,15 +216,18 @@ class _MapaPageState extends State<MapaPage> {
       return _MapaEmptyPage(copy: copy, onRefresh: _load);
     }
     final media = MediaQuery.of(context);
-    final topInset = media.padding.top;
+    final topInset = media.padding.top < 50 ? 62.0 : media.padding.top + 12;
     final screenHeight = media.size.height;
+    final dockInset = media.padding.bottom > AppSizes.navBottomInset
+        ? media.padding.bottom
+        : AppSizes.navBottomInset;
 
     // 原型：.page padding-top = safe-top，.sn-cab ≈ 100px，.ax-hero margin-top 56px。
-    const headerHeight = 100.0;
-    final topBarHeight = topInset + 56.0;
-    final heroTop = topInset + headerHeight + 56.0;
+    const headerHeight = 48.0;
+    final topBarHeight = topInset + headerHeight;
+    final heroTop = topInset + headerHeight + 66.0;
     // .ax-hero 的 min-height: calc(100svh - safe-top - 385px)，撑出首屏留白。
-    final heroMinHeight = (screenHeight - topInset - 385.0).clamp(280.0, 520.0);
+    final heroMinHeight = (screenHeight - topInset - 406.0).clamp(280.0, 900.0);
     // .ax-foto 的 height: calc(100svh * .9)。
     final photoHeight = screenHeight * 0.9;
 
@@ -223,10 +244,10 @@ class _MapaPageState extends State<MapaPage> {
                   end: Alignment.bottomCenter,
                   stops: [0, 0.22, 0.5, 1],
                   colors: [
-                    Color(0xFF222C38),
-                    Color(0xFF1A2029),
-                    Color(0xFF121418),
-                    Color(0xFF121418),
+                    Color(0xFF182026),
+                    Color(0xFF172027),
+                    Color(0xFF151B20),
+                    Color(0xFF111519),
                   ],
                 ),
               ),
@@ -258,14 +279,10 @@ class _MapaPageState extends State<MapaPage> {
                     if (mounted) setState(() {});
                   },
             child: SingleChildScrollView(
+              key: const ValueKey('mapa-scroll'),
               controller: _scrollController,
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                heroTop,
-                AppSpacing.md,
-                150,
-              ),
+              padding: EdgeInsets.fromLTRB(6, heroTop, 6, 56 + dockInset + 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -273,7 +290,10 @@ class _MapaPageState extends State<MapaPage> {
                   // 说明行与建议统一标成 PRELIMINAR（见 _Hero / _Tonight）。
                   ConstrainedBox(
                     constraints: BoxConstraints(minHeight: heroMinHeight),
-                    child: _Hero(copy: copy, data: data),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: _Hero(copy: copy, data: data),
+                    ),
                   ),
                   _Tonight(
                     copy: copy,
@@ -286,7 +306,14 @@ class _MapaPageState extends State<MapaPage> {
                   _DiaryEntry(copy: copy, subtitle: data.diarySubText),
                   _ListSection(
                     sectionKey: 'pad',
-                    title: copy.t('patterns'),
+                    title: copy.t('discoveries'),
+                    collapsible: false,
+                    bottomSpacing:
+                        data.testing.isEmpty &&
+                            data.forecasts.isEmpty &&
+                            data.earlySignal == null
+                        ? 0
+                        : 36,
                     icon: 'grafo',
                     copy: copy,
                     expanded: _expanded,
@@ -299,6 +326,10 @@ class _MapaPageState extends State<MapaPage> {
                   _ListSection(
                     sectionKey: 'tst',
                     title: copy.t('testing'),
+                    bottomSpacing:
+                        data.forecasts.isEmpty && data.earlySignal == null
+                        ? 0
+                        : 36,
                     icon: 'raio',
                     copy: copy,
                     expanded: _expanded,
@@ -311,6 +342,7 @@ class _MapaPageState extends State<MapaPage> {
                   _ListSection(
                     sectionKey: 'prx',
                     title: copy.t('forecasts'),
+                    bottomSpacing: data.earlySignal == null ? 0 : 36,
                     icon: 'sol',
                     copy: copy,
                     expanded: _expanded,
@@ -322,7 +354,6 @@ class _MapaPageState extends State<MapaPage> {
                   ),
                   if (data.earlySignal != null)
                     _EarlySignal(copy: copy, signal: data.earlySignal!),
-                  const SizedBox(height: 40),
                 ],
               ),
             ),
@@ -408,6 +439,12 @@ class _MapaPageState extends State<MapaPage> {
   );
 
   void _showExplain(BuildContext context, MapaCopy copy, MapaContent data) {
+    final question =
+        data.explainQuestionText ??
+        (data.heroTime.isEmpty
+            ? copy.t('whyGeneric')
+            : copy.t('why', {'time': data.heroTime}));
+    if (AtlasOverlayScope.ask(context, question)) return;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -578,11 +615,11 @@ class _MapaTopBar extends StatelessWidget {
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          stops: const [0, 0.6, 1],
+                          stops: const [0, 0.85, 1],
                           colors: [
-                            Color.fromRGBO(0, 0, 0, 0.50 * t),
-                            Color.fromRGBO(0, 0, 0, 0.32 * t),
-                            Color.fromRGBO(0, 0, 0, 0.0),
+                            Color.fromRGBO(18, 22, 32, 0.94 * t),
+                            Color.fromRGBO(18, 22, 32, 0.90 * t),
+                            Color.fromRGBO(18, 22, 32, 0.0),
                           ],
                         ),
                       ),
@@ -611,7 +648,10 @@ class _MapaTopBar extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: IconButton(
                       onPressed: () => Navigator.maybePop(context),
-                      icon: const Icon(Icons.chevron_left, size: 24),
+                      icon: const Icon(
+                        Icons.arrow_back_ios_new_rounded,
+                        size: 18,
+                      ),
                       color: AppColors.textPrimary,
                       padding: const EdgeInsets.only(left: 12),
                       constraints: const BoxConstraints(),
@@ -627,7 +667,7 @@ class _MapaTopBar extends StatelessWidget {
   );
 }
 
-/// .ax-foto：夜色山景 + 顶部压暗渐变 + 65% 后 mask 渐隐。
+/// 弧光原图随页面滚动，并渐隐到蓝灰色页面背景。
 class _MapaPhoto extends StatelessWidget {
   const _MapaPhoto({required this.height});
 
@@ -644,6 +684,7 @@ class _MapaPhoto extends StatelessWidget {
       colors: [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
     ).createShader(rect),
     child: Container(
+      color: Colors.black,
       foregroundDecoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -652,19 +693,22 @@ class _MapaPhoto extends StatelessWidget {
           colors: [
             Color(0x610E1118),
             Color(0x1A0E1118),
-            Color(0x4010141E),
-            Color(0xCC121620),
+            Color(0xB3121620),
+            Color(0xE6121620),
             Color(0xFF121620),
           ],
         ),
       ),
-      child: Image.asset(
-        'assets/images/mapa-noite-azul.webp',
-        width: double.infinity,
-        height: height,
-        fit: BoxFit.cover,
-        alignment: Alignment.topCenter,
-        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      child: Transform.translate(
+        offset: const Offset(0, -48),
+        child: Image.asset(
+          'assets/images/reading/mapa-arco-luz.jpg',
+          width: double.infinity,
+          height: height,
+          fit: BoxFit.fitWidth,
+          alignment: Alignment.topCenter,
+          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+        ),
       ),
     ),
   );
@@ -672,7 +716,7 @@ class _MapaPhoto extends StatelessWidget {
 
 // ── 1. Hero ─────────────────────────────────────────────────────────────────
 
-/// 原型的 68px 分数 + "em 10" + 状态徽章。
+/// 主发现的数字、样本单位和状态徽章。
 /// preliminary 时读数照常显示，但徽章换成琥珀色 PRELIMINAR、补一行带
 /// 样本量的说明；没有样本时数字位用破折号，不显示虚构的「0 em 10」。
 class _Hero extends StatelessWidget {
@@ -717,6 +761,17 @@ class _Hero extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Text(
+          copy.t('heroKicker'),
+          style: const TextStyle(
+            fontFamily: AppFontFamilies.urbanist,
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            letterSpacing: 1.54,
+            color: Color(0x99F4F5F7),
+          ),
+        ),
+        const SizedBox(height: 6),
         // .ax-hero-l：68px 数字 + "em 10" + 绿色 selo 同行，全部左对齐。
         // 用 Wrap 而不是 Row：大字号/窄屏时 selo 自动换到下一行，不溢出。
         Wrap(
@@ -728,7 +783,7 @@ class _Hero extends StatelessWidget {
               score,
               style: const TextStyle(
                 fontFamily: AppFontFamilies.urbanist,
-                fontSize: 68,
+                fontSize: 56,
                 fontWeight: FontWeight.w300,
                 height: 1,
                 color: AppColors.textPrimary,
@@ -783,8 +838,8 @@ class _Hero extends StatelessWidget {
         Text(
           evidence,
           style: const TextStyle(
-            fontSize: 17,
-            height: 1.55,
+            fontSize: 15,
+            height: 1.75,
             color: AppColors.textSecondary,
           ),
         ),
@@ -840,16 +895,22 @@ class _Tonight extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      _SectionIconLabel(icon: 'lua', label: copy.t('tonight'), onPhoto: true),
-      const SizedBox(height: AppSpacing.sm),
       LayoutBuilder(
         builder: (context, constraints) {
-          // 原型 .ax-bt-b：左 .ax-acao-ini（白色实心的「Lembrar」），
-          // 右 .ax-acao-reg（玻璃次按钮「Por que」），gap 8、b 字号 15。
+          // 网站当前顺序：解释问题在左，白色提醒按钮在右。
           final maxPill = (constraints.maxWidth - 8) / 2;
           return Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              _ActionPill(
+                label: data.heroTime.isEmpty
+                    ? copy.t('whyGeneric')
+                    : copy.t('why', {'time': data.heroTime}),
+                primary: false,
+                maxWidth: maxPill,
+                onPressed: onExplain,
+              ),
+              const SizedBox(width: 8),
               _ActionPill(
                 label: data.reminderTime.isEmpty
                     ? copy.t(
@@ -861,15 +922,6 @@ class _Tonight extends StatelessWidget {
                 primary: true,
                 maxWidth: maxPill,
                 onPressed: onReminder,
-              ),
-              const SizedBox(width: 8),
-              _ActionPill(
-                label: data.heroTime.isEmpty
-                    ? copy.t('whyGeneric')
-                    : copy.t('why', {'time': data.heroTime}),
-                primary: false,
-                maxWidth: maxPill,
-                onPressed: onExplain,
               ),
             ],
           );
@@ -907,31 +959,35 @@ class _ActionPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ConstrainedBox(
     constraints: BoxConstraints(maxWidth: maxWidth),
-    child: Material(
-      color: primary ? AppColors.brandLight : const Color(0x5714181E),
-      borderRadius: AppRadii.pillBorder,
-      child: InkWell(
-        onTap: onPressed,
+    child: IntrinsicWidth(
+      child: Material(
+        color: primary ? AppColors.brandLight : const Color(0x5714181E),
         borderRadius: AppRadii.pillBorder,
-        child: Container(
-          height: 48,
-          padding: EdgeInsets.symmetric(horizontal: primary ? 26 : 22),
-          alignment: Alignment.center,
-          decoration: primary
-              ? null
-              : BoxDecoration(
-                  borderRadius: AppRadii.pillBorder,
-                  border: Border.all(color: const Color(0x1AFFFFFF)),
-                ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: primary ? FontWeight.w500 : FontWeight.w400,
-              color: primary ? const Color(0xFF121418) : AppColors.textPrimary,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: AppRadii.pillBorder,
+          child: Container(
+            height: 48,
+            padding: EdgeInsets.symmetric(horizontal: primary ? 30 : 22),
+            alignment: Alignment.center,
+            decoration: primary
+                ? null
+                : BoxDecoration(
+                    borderRadius: AppRadii.pillBorder,
+                    border: Border.all(color: const Color(0x1AFFFFFF)),
+                  ),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: primary ? FontWeight.w500 : FontWeight.w400,
+                color: primary
+                    ? const Color(0xFF121418)
+                    : AppColors.textPrimary,
+              ),
             ),
           ),
         ),
@@ -988,8 +1044,10 @@ class _DiaryEntry extends StatelessWidget {
                       (subtitle != null && subtitle!.isNotEmpty)
                           ? subtitle!
                           : copy.t('diarySub'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: 12,
                         color: Color(0x99F4F5F7),
                       ),
                     ),
@@ -1044,6 +1102,8 @@ class _ListSection extends StatelessWidget {
     required this.expanded,
     required this.openItems,
     required this.items,
+    this.collapsible = true,
+    this.bottomSpacing = 36,
   });
 
   final String sectionKey;
@@ -1053,14 +1113,16 @@ class _ListSection extends StatelessWidget {
   final Set<String> expanded;
   final Set<String> openItems;
   final List<_RowItem> items;
+  final bool collapsible;
+  final double bottomSpacing;
 
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) return const SizedBox.shrink();
-    final isExpanded = expanded.contains(sectionKey);
+    final isExpanded = !collapsible || expanded.contains(sectionKey);
     final visible = isExpanded ? items : items.take(3).toList();
     return Padding(
-      padding: const EdgeInsets.only(bottom: 36),
+      padding: EdgeInsets.fromLTRB(14, 0, 14, bottomSpacing),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1069,8 +1131,9 @@ class _ListSection extends StatelessWidget {
               Expanded(
                 child: _SectionIconLabel(icon: icon, label: title),
               ),
-              if (items.length > 3)
-                Flexible(
+              if (collapsible && items.length > 3)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 110),
                   child: TextButton(
                     onPressed: () => _toggleSection(context, sectionKey),
                     style: TextButton.styleFrom(
@@ -1109,10 +1172,13 @@ class _ListSection extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           for (final item in visible)
-            _RowCard(
-              item: item,
-              open: openItems.contains(item.id),
-              onToggle: () => _toggleItem(context, item.id),
+            Builder(
+              builder: (rowContext) => _RowCard(
+                key: ValueKey('mapa-row-${item.id}'),
+                item: item,
+                open: openItems.contains(item.id),
+                onToggle: () => _toggleItem(rowContext, item.id),
+              ),
             ),
         ],
       ),
@@ -1124,30 +1190,28 @@ class _ListSection extends StatelessWidget {
   }
 
   void _toggleItem(BuildContext context, String id) {
-    context.findAncestorStateOfType<_MapaPageState>()?.toggleItem(id);
+    final state = context.findAncestorStateOfType<_MapaPageState>();
+    final opening = !openItems.contains(id);
+    state?.toggleItem(id);
+    if (opening) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) state?.revealItem(context);
+      });
+    }
   }
 }
 
 class _SectionIconLabel extends StatelessWidget {
-  const _SectionIconLabel({
-    required this.icon,
-    required this.label,
-    this.onPhoto = false,
-  });
+  const _SectionIconLabel({required this.icon, required this.label});
 
   final String icon;
   final String label;
-  final bool onPhoto;
 
   @override
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      AppSvgIcon(
-        _MapaIcons.of(icon),
-        size: 18,
-        color: onPhoto ? AppColors.textPrimary : AppColors.textSecondary,
-      ),
+      AppSvgIcon(_MapaIcons.of(icon), size: 18, color: AppColors.textSecondary),
       const SizedBox(width: 8),
       Flexible(
         child: Text(
@@ -1156,7 +1220,7 @@ class _SectionIconLabel extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontFamily: AppFontFamilies.urbanist,
-            fontSize: 22,
+            fontSize: 20,
             fontWeight: FontWeight.w300,
             color: AppColors.textPrimary,
           ),
@@ -1168,6 +1232,7 @@ class _SectionIconLabel extends StatelessWidget {
 
 class _RowCard extends StatelessWidget {
   const _RowCard({
+    super.key,
     required this.item,
     required this.open,
     required this.onToggle,
@@ -1183,8 +1248,8 @@ class _RowCard extends StatelessWidget {
     child: InkWell(
       onTap: item.evidence == null ? null : onToggle,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 74),
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        constraints: const BoxConstraints(minHeight: 72),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: const BoxDecoration(
           border: Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
         ),
@@ -1238,13 +1303,33 @@ class _RowCard extends StatelessWidget {
                 ),
                 if (item.value.isNotEmpty) ...[
                   const SizedBox(width: 8),
-                  Text(
-                    item.value,
-                    style: TextStyle(
-                      fontFamily: AppFontFamilies.urbanist,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w300,
-                      color: item.valueColor,
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.sizeOf(context).width * .34,
+                    ),
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: item.value.split(' ').first),
+                          if (item.value.contains(' '))
+                            TextSpan(
+                              text:
+                                  ' ${item.value.split(' ').skip(1).join(' ')}',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: Color(0x66F4F5F7),
+                              ),
+                            ),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: AppFontFamilies.urbanist,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w300,
+                        color: item.valueColor,
+                      ),
                     ),
                   ),
                 ],
@@ -1274,13 +1359,9 @@ class _CircleIcon extends StatelessWidget {
   final String icon;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: 40,
-    height: 40,
-    decoration: const BoxDecoration(
-      color: AppColors.glass,
-      shape: BoxShape.circle,
-    ),
+  Widget build(BuildContext context) => SizedBox(
+    width: 24,
+    height: 24,
     child: Center(
       child: AppSvgIcon(
         _MapaIcons.of(icon),
@@ -1508,6 +1589,8 @@ abstract final class _MapaIcons {
   static const _base = 'assets/icons/site/';
 
   static String of(String key) {
+    if (key == 'grafo') return '${_base}mapa-discoveries.svg';
+    if (key == 'ciclo') return '${_base}mapa-cycle.svg';
     final name = switch (key) {
       'taca' => 'taca',
       'cafe' => 'cafe',
@@ -1520,7 +1603,7 @@ abstract final class _MapaIcons {
       'olho' => 'mente',
       'grafo' => 'grafo',
       'raio' => 'raio',
-      'diary' => 'livro',
+      'diary' => 'nota',
       _ => 'nota',
     };
     return '${_base}diary-$name.svg';

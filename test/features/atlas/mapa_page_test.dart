@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:new_jcvital/design_system/design_system.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_jcvital/features/atlas/data/models/mapa.dart';
 import 'package:new_jcvital/features/atlas/presentation/pages/mapa_content.dart';
 import 'package:new_jcvital/features/atlas/presentation/pages/mapa_page.dart';
+import 'package:new_jcvital/features/atlas/presentation/pages/atlas_chat_page.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 
 void main() {
@@ -21,44 +23,114 @@ void main() {
     home: MapaPage(content: MapaDemoContent.instance),
   );
 
+  testWidgets('主发现按网站顺序排列，问题交给真实 Atlas 浮层', (tester) async {
+    String? question;
+    await tester.pumpWidget(
+      AtlasOverlayScope(
+        open: (_) {},
+        openQuestion: (_, value) => question = value,
+        child: wrap(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final why = find.text('Por que 23h15?');
+    final reminder = find.text('Lembrar às 22h30');
+    expect(tester.getCenter(why).dx, lessThan(tester.getCenter(reminder).dx));
+    await tester.tap(why);
+    await tester.pumpAndSettle();
+    expect(question, 'Por que 23h15?');
+    expect(find.text('Perguntar ao Atlas'), findsNothing);
+  });
+
   testWidgets('Mapa 页还原原型的全部区块与 Hero 数字', (tester) async {
     await tester.pumpWidget(wrap());
     await tester.pumpAndSettle();
 
     expect(find.text('7'), findsOneWidget);
-    expect(find.text('em 10'), findsOneWidget);
+    expect(find.text('em 10 noites'), findsOneWidget);
     expect(find.text('CONFIRMADO'), findsWidgets);
-    expect(find.text('Hoje à noite'), findsOneWidget);
+    expect(find.text('Hoje à noite'), findsNothing);
+    expect(find.text('O QUE MAIS MEXE EM VOCÊ'), findsOneWidget);
     expect(find.text('Marcar no Diário'), findsOneWidget);
-    expect(find.text('Seus padrões'), findsOneWidget);
+    expect(find.text('Outras descobertas'), findsOneWidget);
     expect(find.text('Em teste'), findsOneWidget);
     expect(find.text('O que vem aí'), findsOneWidget);
     expect(find.text('Só a pulseira vê'), findsOneWidget);
     expect(
-      find.text('Deitando até 23h15, você acorda melhor.'),
+      find.text('Deitar até 23h15 é o que mais recupera você.'),
       findsOneWidget,
     );
   });
 
-  testWidgets('Ver todos 展开后显示第五条模式，Ver menos 可收起', (tester) async {
-    // 整页内容较长，给足视口让折叠按钮落在可点击区域中部。
-    tester.view.physicalSize = const Size(1000, 3000);
+  testWidgets('其他发现默认展示全部，最后一项及展开证据不被导航遮挡', (tester) async {
+    tester.view.physicalSize = const Size(375, 812);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(wrap());
-    await tester.pumpAndSettle();
-
-    expect(find.text('Vinho no domingo'), findsOneWidget);
-    expect(find.text('Na fase lútea, a recuperação cai'), findsNothing);
-
-    await tester.tap(find.text('Ver todos (5)'));
+    final demo = MapaDemoContent.instance;
+    final content = MapaContent(
+      heroScore: demo.heroScore,
+      heroTime: demo.heroTime,
+      heroMatching: demo.heroMatching,
+      heroTotal: demo.heroTotal,
+      heroThreshold: demo.heroThreshold,
+      reminderTime: demo.reminderTime,
+      confirmedCount: demo.confirmedCount,
+      patterns: demo.patterns,
+      testing: const [],
+      forecasts: const [],
+      earlySignal: null,
+      previewPoints: const [],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(padding: const EdgeInsets.only(top: 40, bottom: 34)),
+          child: child!,
+        ),
+        home: MapaPage(content: content),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Na fase lútea, a recuperação cai'), findsOneWidget);
-    expect(find.text('Ver menos'), findsWidgets);
-
-    await tester.tap(find.text('Ver menos').first);
+    expect(find.text('Ver todos (5)'), findsNothing);
+    final scroll = tester
+        .widget<SingleChildScrollView>(
+          find.byKey(const ValueKey('mapa-scroll')),
+        )
+        .controller!;
+    scroll.jumpTo(scroll.position.maxScrollExtent);
     await tester.pumpAndSettle();
-    expect(find.text('Na fase lútea, a recuperação cai'), findsNothing);
+    final last = find.byKey(const ValueKey('mapa-row-pad4'));
+    final nav = find.byType(AppBottomNav);
+    expect(tester.getBottomRight(last).dy, lessThan(tester.getTopLeft(nav).dy));
+    expect(
+      tester.getTopLeft(nav).dy - tester.getBottomRight(last).dy,
+      lessThanOrEqualTo(32),
+    );
+    // Put the last row just above the floating dock, then expand its evidence.
+    final delta =
+        tester.getTopLeft(nav).dy - tester.getBottomRight(last).dy - 8;
+    scroll.jumpTo(
+      (scroll.offset - delta).clamp(0, scroll.position.maxScrollExtent),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(last);
+    await tester.pumpAndSettle();
+    final proof = find.textContaining('3 de 4 ocorrências');
+    expect(proof, findsOneWidget);
+    expect(
+      tester.getBottomRight(proof).dy,
+      lessThan(tester.getTopLeft(nav).dy),
+    );
+    await tester.tap(last);
+    await tester.pumpAndSettle();
+    expect(proof, findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('提醒按钮在两种状态间切换并持久化', (tester) async {
@@ -367,7 +439,7 @@ void main() {
     expect(find.textContaining('Leitura preliminar'), findsWidgets);
     expect(find.text('O Mapa ainda está aprendendo'), findsNothing);
     expect(find.text('Café depois das 15h'), findsOneWidget);
-    expect(find.text('Seus padrões'), findsOneWidget);
+    expect(find.text('Outras descobertas'), findsOneWidget);
   });
 
   testWidgets('后端 state=preliminary 时显示真实分数并标注样本量', (tester) async {

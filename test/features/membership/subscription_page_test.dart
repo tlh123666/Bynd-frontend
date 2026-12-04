@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:new_jcvital/core/config/app_config.dart';
+import 'package:new_jcvital/core/config/app_config_loader.dart';
 import 'package:new_jcvital/features/membership/data/subscription_service.dart';
 import 'package:new_jcvital/features/membership/presentation/pages/subscription_page.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
@@ -49,36 +51,81 @@ Future<void> _goToPlans(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('intro -> details -> plans renders CMS plans without a weekly plan', (
+  testWidgets(
+    'missing store prices explain the disabled button and retry recovers checkout',
+    (tester) async {
+      _useTallViewport(tester);
+      final gateway = FakePurchasesGateway()..storePrices = {};
+      final service = _service(
+        repository: FakeMembershipRepository(),
+        gateway: gateway,
+      );
+      await tester.pumpWidget(_app(SubscriptionPage(service: service)));
+      await tester.pumpAndSettle();
+      await _goToPlans(tester);
+      expect(
+        find.text(
+          'Não foi possível carregar este plano na loja. Tente novamente.',
+        ),
+        findsOneWidget,
+      );
+      expect(gateway.purchaseCalls, 0);
+      gateway.storePrices = {'byndhealth_yearly': r'R$ 358,80'};
+      await tester.ensureVisible(find.text('Tentar novamente'));
+      await tester.tap(find.text('Tentar novamente'));
+      await tester.pumpAndSettle();
+      expect(find.text('Assinaturas indisponíveis'), findsNothing);
+      await tester.ensureVisible(find.text('Assinar'));
+      await tester.tap(find.text('Assinar'));
+      await tester.pumpAndSettle();
+      expect(gateway.purchasedProducts, ['byndhealth_yearly']);
+    },
+  );
+
+  testWidgets(
+    'plain flutter run loads bundled store config and enables Android purchase',
+    (tester) async {
+      _useTallViewport(tester);
+      final previous = AppConfig.current;
+      addTearDown(() => AppConfig.configure(previous));
+      final config = await AppConfigLoader.load();
+      expect(config.revenueCatGoogleApiKey, startsWith('goog_'));
+      expect(config.revenueCatAppleApiKey, startsWith('appl_'));
+      final gateway = FakePurchasesGateway();
+      final service = SubscriptionService(
+        sessionProvider: testPurchaseSession,
+        config: config,
+        repository: FakeMembershipRepository(),
+        gateway: gateway,
+        isIOS: false,
+        supported: true,
+      );
+      await tester.pumpWidget(_app(SubscriptionPage(service: service)));
+      await tester.pumpAndSettle();
+      await _goToPlans(tester);
+      expect(find.text('Assinaturas indisponíveis'), findsNothing);
+      await tester.ensureVisible(find.text('Assinar'));
+      await tester.tap(find.text('Assinar'));
+      await tester.pumpAndSettle();
+      expect(gateway.purchaseCalls, 1);
+    },
+  );
+
+  testWidgets('retry enables purchase after store initialization fails once', (
     tester,
   ) async {
     _useTallViewport(tester);
-    final repository = FakeMembershipRepository();
-    final gateway = FakePurchasesGateway();
-    final service = _service(repository: repository, gateway: gateway);
-
+    final gateway = FakePurchasesGateway()..configureFailures = 3;
+    final service = _service(
+      repository: FakeMembershipRepository(),
+      gateway: gateway,
+    );
     await tester.pumpWidget(_app(SubscriptionPage(service: service)));
     await tester.pumpAndSettle();
-
-    // 第 1 层：宣传页没有价格和购买按钮。
-    expect(service.isAvailable, isTrue, reason: 'appl_ key must initialize');
-    expect(find.text('Entenda o porquê, não só o que aconteceu.'), findsOneWidget);
-    expect(find.text('Mensal'), findsNothing);
-    expect(find.text('Assinar'), findsNothing);
-
-    // 第 2 层：功能详情写清免费边界与真实支付渠道。
-    await _goToDetails(tester);
-    expect(find.text('Insights com IA'), findsOneWidget);
-    expect(find.text('O que continua grátis'), findsOneWidget);
-    expect(
-      find.textContaining('Pix, boleto e parcelamento em 12x'),
-      findsOneWidget,
-    );
-    expect(find.text('Sem contagem regressiva e sem preço por tempo limitado.'),
-        findsOneWidget);
-
-    // 第 3 层：套餐选择。
-    await tester.tap(find.byKey(const ValueKey('subscription-details-next')));
+    await _goToPlans(tester);
+    expect(find.text('Assinaturas indisponíveis'), findsOneWidget);
+    await tester.ensureVisible(find.text('Tentar novamente'));
+    await tester.tap(find.text('Tentar novamente'));
     await tester.pumpAndSettle();
     expect(find.text('Mensal'), findsOneWidget);
     expect(find.text('Anual'), findsOneWidget);
@@ -88,7 +135,55 @@ void main() {
     expect(find.text('Semanal'), findsNothing);
     expect(find.text('Assinar'), findsOneWidget);
     expect(find.text('Assinaturas indisponíveis'), findsNothing);
+    await tester.ensureVisible(find.text('Assinar'));
+    await tester.tap(find.text('Assinar'));
+    await tester.pumpAndSettle();
+    expect(gateway.configureCalls, 4);
+    expect(gateway.purchaseCalls, 1);
   });
+  testWidgets(
+    'intro -> details -> plans renders CMS plans without a weekly plan',
+    (tester) async {
+      _useTallViewport(tester);
+      final repository = FakeMembershipRepository();
+      final gateway = FakePurchasesGateway();
+      final service = _service(repository: repository, gateway: gateway);
+
+      await tester.pumpWidget(_app(SubscriptionPage(service: service)));
+      await tester.pumpAndSettle();
+
+      // 第 1 层：宣传页没有价格和购买按钮。
+      expect(service.isAvailable, isTrue, reason: 'appl_ key must initialize');
+      expect(
+        find.text('Entenda o porquê, não só o que aconteceu.'),
+        findsOneWidget,
+      );
+      expect(find.text('Mensal'), findsNothing);
+      expect(find.text('Assinar'), findsNothing);
+
+      // 第 2 层：功能详情写清免费边界与真实支付渠道。
+      await _goToDetails(tester);
+      expect(find.text('Insights com IA'), findsOneWidget);
+      expect(find.text('O que continua grátis'), findsOneWidget);
+      expect(
+        find.textContaining('Pix, boleto e parcelamento em 12x'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Sem contagem regressiva e sem preço por tempo limitado.'),
+        findsOneWidget,
+      );
+
+      // 第 3 层：套餐选择。
+      await tester.tap(find.byKey(const ValueKey('subscription-details-next')));
+      await tester.pumpAndSettle();
+      expect(find.text('Mensal'), findsOneWidget);
+      expect(find.text('Anual'), findsOneWidget);
+      expect(find.text('Semanal'), findsNothing);
+      expect(find.text('Assinar'), findsOneWidget);
+      expect(find.text('Assinaturas indisponíveis'), findsNothing);
+    },
+  );
 
   testWidgets('a Play key on iOS disables purchases without hiding plans', (
     tester,
@@ -150,24 +245,28 @@ void main() {
     expect(repository.syncedPlanKeys.last, 'premium_yearly');
   });
 
-  testWidgets('header back walks the three layers instead of leaving the page', (
-    tester,
-  ) async {
-    _useTallViewport(tester);
-    final service = _service(
-      repository: FakeMembershipRepository(),
-      gateway: FakePurchasesGateway(),
-    );
-    await tester.pumpWidget(_app(SubscriptionPage(service: service)));
-    await tester.pumpAndSettle();
-    await _goToPlans(tester);
+  testWidgets(
+    'header back walks the three layers instead of leaving the page',
+    (tester) async {
+      _useTallViewport(tester);
+      final service = _service(
+        repository: FakeMembershipRepository(),
+        gateway: FakePurchasesGateway(),
+      );
+      await tester.pumpWidget(_app(SubscriptionPage(service: service)));
+      await tester.pumpAndSettle();
+      await _goToPlans(tester);
 
-    await tester.tap(find.byKey(const ValueKey('subscription-back')));
-    await tester.pumpAndSettle();
-    expect(find.text('O que continua grátis'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('subscription-back')));
+      await tester.pumpAndSettle();
+      expect(find.text('O que continua grátis'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('subscription-back')));
-    await tester.pumpAndSettle();
-    expect(find.text('Entenda o porquê, não só o que aconteceu.'), findsOneWidget);
-  });
+      await tester.tap(find.byKey(const ValueKey('subscription-back')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Entenda o porquê, não só o que aconteceu.'),
+        findsOneWidget,
+      );
+    },
+  );
 }
