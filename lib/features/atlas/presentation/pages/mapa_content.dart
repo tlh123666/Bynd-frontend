@@ -657,9 +657,19 @@ const Map<String, Map<String, String>> _strings = {
     'en': 'Why is this reading preliminary?',
     'zh': '为什么这是初步读数？',
   },
-  'heroOutOf': {'pt': 'em 10', 'en': 'out of 10', 'zh': '/ 10'},
+  'heroOutOf': {'pt': 'em 10 noites', 'en': 'out of 10 nights', 'zh': '/ 10 晚'},
+  'heroKicker': {
+    'pt': 'O QUE MAIS MEXE EM VOCÊ',
+    'en': 'WHAT AFFECTS YOU MOST',
+    'zh': '对你影响最大的因素',
+  },
+  'discoveries': {
+    'pt': 'Outras descobertas',
+    'en': 'Other discoveries',
+    'zh': '其他发现',
+  },
   'heroHeadline': {
-    'pt': 'Deitando até {time}, você acorda melhor.',
+    'pt': 'Deitar até {time} é o que mais recupera você.',
     'en': 'Going to bed by {time}, you wake up feeling better.',
     'zh': '在 {time} 前入睡，你醒来状态更好。',
   },
@@ -689,7 +699,7 @@ const Map<String, Map<String, String>> _strings = {
   'why': {'pt': 'Por que {time}?', 'en': 'Why {time}?', 'zh': '为什么是 {time}？'},
   'diaryTitle': {'pt': 'Marcar no Diário', 'en': 'Log in Diary', 'zh': '记入日记'},
   'diarySub': {
-    'pt': 'Café da tarde e como foi o dia',
+    'pt': 'Quanto mais você marca, mais a BYND descobre',
     'en': 'Afternoon coffee and how your day went',
     'zh': '下午的咖啡，以及今天过得如何',
   },

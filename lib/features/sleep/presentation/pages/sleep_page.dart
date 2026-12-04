@@ -114,7 +114,10 @@ class _SleepPageState extends State<SleepPage> {
     try {
       _syncClient ??= ApiClient.configured(config: widget.config);
       _sync ??= BandSleepSync(_syncClient!);
-      final n = await _sync!.sync(devices.device!);
+      final n = await devices.syncHealthHistory(
+        sleepText(context, 'Sincronizando pulseira', 'Syncing band'),
+        _sync!.sync,
+      );
       if (!mounted) return;
       await _controller.load(locale: _locale!);
       if (mounted) {

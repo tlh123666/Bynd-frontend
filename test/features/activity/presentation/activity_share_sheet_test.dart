@@ -6,6 +6,27 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_share_sheet.dart';
 
+/// Wait for the actual PNG/native operation to finish, rather than assuming
+/// a fixed encoding time. Timeout still fails if the operation gets stuck.
+Future<void> _tapShareAction(WidgetTester tester, Finder target) async {
+  final control = find
+      .ancestor(of: target, matching: find.byType(InkWell))
+      .first;
+  expect(tester.widget<InkWell>(control).onTap, isNotNull);
+  await tester.tap(target);
+  await tester.pump();
+  final elapsed = Stopwatch()..start();
+  while (tester.widget<InkWell>(control).onTap == null) {
+    if (elapsed.elapsed > const Duration(seconds: 10)) {
+      fail('Share action did not finish within ten seconds');
+    }
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 16)),
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+}
+
 void main() {
   const channel = MethodChannel('com.bynd.activity/share_image');
   testWidgets('更多应用及 iOS 社交入口把 PNG 交给系统分享接口', (tester) async {
@@ -76,20 +97,11 @@ void main() {
     await tester.tap(find.text('Outros'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Mais apps'));
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Mais apps'));
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-    });
+    await _tapShareAction(tester, find.text('Mais apps'));
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      await tester.tap(find.text('WhatsApp'));
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-    });
+    await _tapShareAction(tester, find.text('WhatsApp'));
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Instagram'));
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-    });
+    await _tapShareAction(tester, find.text('Instagram'));
     await tester.pumpAndSettle();
     expect(createdFiles.length, 3);
     expect(tester.takeException(), isNull);
@@ -120,10 +132,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Salvar'));
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
+    await _tapShareAction(tester, find.text('Salvar'));
     await tester.pumpAndSettle();
     expect(
       find.text(
@@ -203,10 +212,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     for (final label in ['Instagram', 'WhatsApp', 'Salvar']) {
-      await tester.runAsync(() async {
-        await tester.tap(find.text(label));
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-      });
+      await _tapShareAction(tester, find.text(label));
       await tester.pumpAndSettle();
     }
     expect(methods, ['instagram', 'whatsapp', 'save']);
@@ -264,10 +270,7 @@ void main() {
     await tester.tap(find.text('Outros'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Copiar imagem'));
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Copiar imagem'));
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
+    await _tapShareAction(tester, find.text('Copiar imagem'));
     await tester.pumpAndSettle();
     expect(png, isNotNull);
     expect(find.text('Imagem copiada.'), findsOneWidget);
@@ -313,10 +316,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('—'), findsWidgets);
-    await tester.runAsync(() async {
-      await tester.tap(find.text('WhatsApp'));
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
+    await _tapShareAction(tester, find.text('WhatsApp'));
     await tester.pumpAndSettle();
     expect(
       find.text('Aplicativo não encontrado ou não aceita imagens.'),

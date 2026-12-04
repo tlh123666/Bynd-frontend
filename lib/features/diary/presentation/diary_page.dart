@@ -26,6 +26,7 @@ class DiaryPage extends StatefulWidget {
     this.openRecord = false,
     this.timeline = false,
     this.initialTracker,
+    this.onChanged,
     super.key,
   });
   final DiaryRepository? repository;
@@ -33,6 +34,9 @@ class DiaryPage extends StatefulWidget {
   final bool openRecord;
   final bool timeline;
   final String? initialTracker;
+
+  /// Notifies a parent reading only after a persisted diary revision changes.
+  final VoidCallback? onChanged;
   @override
   State<DiaryPage> createState() => _DiaryPageState();
 }
@@ -148,6 +152,9 @@ class _DiaryPageState extends State<DiaryPage> {
       ),
     );
     if (!mounted || result == null) return;
+    if (result.revision != _data?.revision) {
+      widget.onChanged?.call();
+    }
     setState(() {
       _data = result;
       _generation++;
@@ -218,6 +225,7 @@ class _DiaryPageState extends State<DiaryPage> {
                               repository: _repo,
                               date: _date,
                               timeline: true,
+                              onChanged: widget.onChanged,
                             ),
                           ),
                         );
@@ -386,6 +394,9 @@ class _DiaryPageState extends State<DiaryPage> {
                                       }
                                     },
                                     onSaved: (day) {
+                                      if (day.revision != _data?.revision) {
+                                        widget.onChanged?.call();
+                                      }
                                       if (mounted) setState(() => _data = day);
                                     },
                                   ),

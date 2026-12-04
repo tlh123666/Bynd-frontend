@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../../../../l10n/app_localizations_context.dart';
+import '../../../../design_system/components/app_notice.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../application/atlas_scope.dart';
+import '../../data/atlas_repository.dart';
+import '../../data/models/memory.dart';
 import 'system_gesture_zone.dart';
 
 /// Memória 子层 —— 按客户源码复刻（Assistente.jsx 的 `at-tela at-sub` 区 +
@@ -21,15 +26,21 @@ import 'system_gesture_zone.dart';
 /// * 记忆卡 `.at-lem`：标题 + X 删除、状态行（Atual 绿 / Passou 灰 ·
 ///   Você contou / O Atlas percebeu · desde 日期）、正文 60% 灰。
 ///
-/// ⚠️ 数据现状：后端尚无记忆端点，这里用与原型 Clara 场景一致的演示
-/// 夹具撑起 UI；端点就绪后把 [_fixture] 换成接口数据即可，界面不动。
+/// 数据来自后端 `/me/ai/memories`：六个分类由后端 `categories` 给出，
+/// 卡片字段对应 `MemoryData`（title/detail/displayState/source/since）。
+/// 候选记忆（O Atlas percebeu）带确认按钮，与已确认事实明确区分。
 class AtlasMemoryLayer extends StatefulWidget {
   const AtlasMemoryLayer({
     required this.onClose,
     this.onDragMove,
     this.onDragEnd,
+    this.repository,
     super.key,
   });
+
+  /// 显式注入仓储；测试或从非 AtlasScope 的子树打开时传入。
+  /// 正常由宿主从 AtlasScope 取同一份实例。
+  final AtlasRepository? repository;
 
   /// 返回对话（‹ 按钮）。
   final VoidCallback onClose;
@@ -46,110 +57,86 @@ class AtlasMemoryLayer extends StatefulWidget {
   State<AtlasMemoryLayer> createState() => _AtlasMemoryLayerState();
 }
 
-class _MemoryItem {
-  const _MemoryItem(
-    this.title,
-    this.detail, {
-    required this.since,
-    this.passou = false,
-    this.percebeu = false,
-  });
-
-  final String title;
-  final String detail;
-  final String since;
-  final bool passou;
-  final bool percebeu;
-}
-
-/// 演示夹具：结构与源码 MEMORIA 完全一致（title, detail, date, passou,
-/// percebeu）。日期格式按原型（dd MMM yyyy，葡语缩写）。
-final Map<String, List<_MemoryItem>> _fixture = {
-  'Rotina': [
-    _MemoryItem(
-      'Trabalha das 9h às 19h',
-      'Quase sempre sentada; se mexe mais no fim de semana e na segunda.',
-      since: '15 set 2026',
-    ),
-    _MemoryItem(
-      'Reunião de status toda sexta às 14h',
-      'É o pico de estresse da semana.',
-      since: '18 set 2026',
-    ),
-    _MemoryItem(
-      'Dorme perto das 23h',
-      'Acorda às 6h40 nos dias de trabalho; dorme em média 7h05.',
-      since: '22 set 2026',
-      percebeu: true,
-    ),
-  ],
-  'Treino': [
-    _MemoryItem(
-      'Força de segunda a sexta',
-      'Às 7h15; sábado corrida às 7h30, domingo de descanso.',
-      since: '31 ago 2026',
-    ),
-    _MemoryItem(
-      'Corre melhor depois de noites boas',
-      'Corridas de sábado em média 13,1 km.',
-      since: '19 set 2026',
-      percebeu: true,
-    ),
-  ],
-  'Objetivos': [
-    _MemoryItem(
-      'Perder gordura sem perder massa',
-      'Déficit de cerca de 350 kcal e 120 g de proteína por dia.',
-      since: '31 ago 2026',
-    ),
-  ],
-  'Saúde': [
-    _MemoryItem(
-      'Resfriado em setembro',
-      'Garganta e nariz de 14 a 17/09; a pulseira viu 2 dias antes.',
-      since: '14 set 2026',
-      passou: true,
-    ),
-  ],
-  'Humor': [
-    _MemoryItem(
-      'Entrega de projeto na sexta, 30/10',
-      'Tem deitado mais tarde por causa dela.',
-      since: '26 out 2026',
-    ),
-    _MemoryItem(
-      'A semana de entrega de outubro foi a mais pesada',
-      'De 5 a 9/10: 5h47 de sono por noite e 4 cafés por dia.',
-      since: '6 out 2026',
-      passou: true,
-    ),
-    _MemoryItem(
-      'Estresse sobe com sono curto',
-      'Depois de noites abaixo de 6h30, o foco cai 22 pontos.',
-      since: '12 out 2026',
-      percebeu: true,
-    ),
-  ],
-  'Seu jeito': [
-    _MemoryItem(
-      'Respostas curtas, com números',
-      'Quer entender o porquê antes de mudar um hábito.',
-      since: '31 ago 2026',
-    ),
-    _MemoryItem(
-      'Vinho só no fim de semana',
-      'Nos 6 sábados com vinho, a recuperação de domingo caiu em média 21 pontos.',
-      since: '27 set 2026',
-      percebeu: true,
-    ),
-  ],
+/// 后端展示分类 key → 界面标签。顺序由 [AtlasMemoryList.categoryTabs] 决定。
+String _categoryLabel(String key, AppLocalizations s) => switch (key) {
+  'routine' => s.memoriaCategoryRoutine,
+  'training' => s.memoriaCategoryTraining,
+  'goals' => s.memoriaCategoryGoals,
+  'health' => s.memoriaCategoryHealth,
+  'mood' => s.memoriaCategoryMood,
+  'personal' => s.memoriaCategoryPersonal,
+  _ => key,
 };
 
 class _AtlasMemoryLayerState extends State<AtlasMemoryLayer> {
-  late final List<String> _tabs = _fixture.keys.toList();
-  final Map<String, Set<String>> _removed = {};
+  AtlasMemoryList _data = const AtlasMemoryList();
+  bool _loading = true;
+  String? _error;
+  final Set<String> _pending = {};
+
+  /// 六个展示分类固定顺序；数量以后端 categories 为准，缺省 0。
+  List<AtlasMemoryCategory> get _tabs => _data.categoryTabs;
+
   final ScrollController _tabScroll = ScrollController();
   int _active = 0;
+
+  late final AtlasRepository _repository;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 只在首次拿到依赖时装配：AtlasScope 在应用生命周期内不变。
+    if (!_repositoryReady) {
+      _repository = widget.repository ?? AtlasScope.of(context);
+      _repositoryReady = true;
+      _load();
+    }
+  }
+
+  bool _repositoryReady = false;
+
+  Future<void> _load() async {
+    try {
+      final items = <String, AtlasMemory>{};
+      final cursors = <String>{};
+      String? cursor;
+      late AtlasMemoryList page;
+      do {
+        page = await _repository.fetchMemories(
+          includeCandidates: true,
+          includeHistory: true,
+          limit: 200,
+          cursor: cursor,
+        );
+        for (final item in page.items) {
+          items[item.id] = item;
+        }
+        cursor = page.nextCursor;
+        if (page.hasMore && (cursor == null || !cursors.add(cursor))) {
+          throw StateError('Invalid memory pagination cursor');
+        }
+      } while (page.hasMore);
+      final result = AtlasMemoryList(
+        items: items.values.toList(),
+        categories: page.categories,
+        memoryEnabled: page.memoryEnabled,
+        settingsVersion: page.settingsVersion,
+      );
+      if (!mounted) return;
+      setState(() {
+        _data = result;
+        _error = null;
+        _loading = false;
+        if (_active >= _tabs.length) _active = 0;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = context.l10n.memoriaLoadError;
+        _loading = false;
+      });
+    }
+  }
 
   // ── 下滑关闭（拖拽量上移给宿主，整卡跟手）──────────────────────────
   // 用裸 Listener 而不是手势 arena：内层 ListView 的纵向滚动不与之竞争。
@@ -268,9 +255,57 @@ class _AtlasMemoryLayerState extends State<AtlasMemoryLayer> {
     if (index != _active) setState(() => _active = index);
   }
 
-  void _remove(String tab, _MemoryItem item) {
-    setState(() => _removed.putIfAbsent(tab, () => {}).add(item.title));
+  Future<void> _remove(AtlasMemory item) async {
+    if (_pending.contains(item.id)) return;
+    setState(() => _pending.add(item.id));
+    try {
+      await _repository.deleteMemory(item.id);
+      if (!mounted) return;
+      setState(() {
+        _data = AtlasMemoryList(
+          items: _data.items.where((m) => m.id != item.id).toList(),
+          categories: [
+            for (final category in _data.categories)
+              AtlasMemoryCategory(
+                key: category.key,
+                count: category.key == item.category && category.count > 0
+                    ? category.count - 1
+                    : category.count,
+              ),
+          ],
+          hasMore: _data.hasMore,
+          nextCursor: _data.nextCursor,
+          memoryEnabled: _data.memoryEnabled,
+          settingsVersion: _data.settingsVersion,
+        );
+        _pending.remove(item.id);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      // 删除失败不静默假装成功：条目保留，用户可重试。
+      setState(() => _pending.remove(item.id));
+      AppNotice.error(context, context.l10n.memoriaLoadError);
+    }
   }
+
+  Future<void> _confirm(AtlasMemory item) async {
+    if (_pending.contains(item.id)) return;
+    setState(() => _pending.add(item.id));
+    try {
+      await _repository.confirmMemory(item.id);
+      if (!mounted) return;
+      // 确认后重新拉列表：状态从 candidate 变 current，计数也随之变化。
+      _pending.remove(item.id);
+      await _load();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _pending.remove(item.id));
+      AppNotice.error(context, context.l10n.memoriaLoadError);
+    }
+  }
+
+  List<AtlasMemory> _visibleItems(String categoryKey) =>
+      _data.items.where((item) => item.category == categoryKey).toList();
 
   @override
   Widget build(BuildContext context) {
@@ -339,18 +374,54 @@ class _AtlasMemoryLayerState extends State<AtlasMemoryLayer> {
                         ),
                       ),
                       _buildTabs(strings),
-                      for (final item in _visibleItems(_tabs[_active]))
-                        _MemoryCard(
-                          item: item,
-                          onDelete: () => _remove(_tabs[_active], item),
-                        ),
-                      if (_visibleItems(_tabs[_active]).isEmpty)
+                      if (_loading)
                         const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 24),
+                          padding: EdgeInsets.symmetric(vertical: 32),
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: _MemCss.text3,
+                            ),
+                          ),
+                        ),
+                      if (_error != null && !_loading)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 24),
+                          child: Column(
+                            children: [
+                              Text(
+                                _error!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: _MemCss.text3,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: _load,
+                                child: Text(strings.vitalityRetry),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (!_loading && _error == null)
+                        for (final item in _visibleItems(_tabs[_active].key))
+                          _MemoryCard(
+                            item: item,
+                            pending: _pending.contains(item.id),
+                            onDelete: () => _remove(item),
+                            onConfirm: item.isCandidate
+                                ? () => _confirm(item)
+                                : null,
+                          ),
+                      if (!_loading &&
+                          _error == null &&
+                          _visibleItems(_tabs[_active].key).isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 24),
                           child: Text(
-                            'Nada guardado aqui.',
+                            strings.memoriaEmpty,
                             textAlign: TextAlign.center,
-                            style: TextStyle(
+                            style: const TextStyle(
                               color: _MemCss.text3,
                               fontSize: 14,
                             ),
@@ -402,10 +473,6 @@ class _AtlasMemoryLayerState extends State<AtlasMemoryLayer> {
     );
   }
 
-  List<_MemoryItem> _visibleItems(String tab) => (_fixture[tab] ?? const [])
-      .where((item) => !(_removed[tab]?.contains(item.title) ?? false))
-      .toList();
-
   /// `.at-faixa`：tab 条——可横向滑动 + scroll-snap（源码 trilho），但
   /// **marca 固定居中永不移动**。布局按源码：两端各 1/3 宽的 `<i>` spacer、
   /// 每个 tab 也占 1/3 宽、snap 对中。点 tab → 条带横向滑把它带到正中；
@@ -448,7 +515,7 @@ class _AtlasMemoryLayerState extends State<AtlasMemoryLayer> {
                             alignment: Alignment.topCenter,
                             padding: const EdgeInsets.only(top: 10),
                             child: Text(
-                              _tabs[i],
+                              _categoryLabel(_tabs[i].key, strings),
                               style: TextStyle(
                                 color: i == _active
                                     ? _MemCss.textFull
@@ -571,14 +638,22 @@ class _TabSnapPhysics extends ScrollPhysics {
 
 /// `.at-lem`：记忆卡片。
 class _MemoryCard extends StatelessWidget {
-  const _MemoryCard({required this.item, required this.onDelete});
+  const _MemoryCard({
+    required this.item,
+    required this.onDelete,
+    this.onConfirm,
+    this.pending = false,
+  });
 
-  final _MemoryItem item;
+  final AtlasMemory item;
   final VoidCallback onDelete;
+  final VoidCallback? onConfirm;
+  final bool pending;
 
   @override
   Widget build(BuildContext context) {
     final strings = context.l10n;
+    final since = _formatSince(item.since, strings.localeName);
     return Container(
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(16),
@@ -606,36 +681,55 @@ class _MemoryCard extends StatelessWidget {
                 ),
               ),
               // .at-lem-x：删除
-              GestureDetector(
-                onTap: onDelete,
-                child: const Icon(Icons.close, size: 18, color: _MemCss.text2),
-              ),
+              if (!pending)
+                GestureDetector(
+                  onTap: onDelete,
+                  child: const Icon(
+                    Icons.close,
+                    size: 18,
+                    color: _MemCss.text2,
+                  ),
+                )
+              else
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: _MemCss.text3,
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 2),
-          // 状态行：Atual/Passou · Você contou/O Atlas percebeu · desde 日期
+          // 状态行：Atual/Passou/Em teste · Você contou/O Atlas percebeu · desde 日期
           Text.rich(
             TextSpan(
               style: const TextStyle(fontSize: 12, color: _MemCss.text42),
               children: [
                 TextSpan(
-                  text: item.passou
-                      ? strings.memoriaPast
-                      : strings.memoriaCurrent,
+                  text: item.isCandidate
+                      ? strings.memoriaCandidate
+                      : item.isScheduled
+                      ? strings.memoriaScheduled
+                      : (item.isPast
+                            ? strings.memoriaPast
+                            : strings.memoriaCurrent),
                   style: TextStyle(
                     fontWeight: FontWeight.w500,
-                    color: item.passou
+                    color: item.isPast
                         ? _MemCss.text42
                         : const Color(0xFF86D4A3),
                   ),
                 ),
                 const TextSpan(text: ' · '),
                 TextSpan(
-                  text: item.percebeu
+                  text: item.isModelInferred
                       ? strings.memoriaPerceived
                       : strings.memoriaTold,
                 ),
-                TextSpan(text: ' · ${strings.memoriaSince} ${item.since}'),
+                if (since.isNotEmpty)
+                  TextSpan(text: ' · ${strings.memoriaSince} $since'),
               ],
             ),
           ),
@@ -648,9 +742,43 @@ class _MemoryCard extends StatelessWidget {
               height: 1.5,
             ),
           ),
+          // 候选记忆不是已确认事实：给出显式确认入口，不把它当成事实呈现。
+          if (onConfirm != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: OutlinedButton(
+                onPressed: pending ? null : onConfirm,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _MemCss.textFull,
+                  side: const BorderSide(color: _MemCss.text42),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: Text(strings.memoriaConfirm),
+              ),
+            ),
         ],
       ),
     );
+  }
+}
+
+/// 后端 since 是 ISO 时间戳（可能是日期前缀）。格式化失败时原样返回，
+/// 绝不编造日期。
+String _formatSince(String value, String locale) {
+  if (value.isEmpty) return '';
+  DateTime? parsed;
+  try {
+    parsed = DateTime.tryParse(value);
+  } catch (_) {
+    parsed = null;
+  }
+  if (parsed == null) return value;
+  try {
+    return DateFormat('d MMM y', locale).format(parsed.toLocal());
+  } catch (_) {
+    return value;
   }
 }
 

@@ -11,6 +11,7 @@ import 'package:new_jcvital/features/home/data/demo_home_repository.dart';
 import 'package:new_jcvital/features/home/domain/home_models.dart';
 import 'package:new_jcvital/features/home/presentation/widgets/home_content.dart';
 import 'package:new_jcvital/features/home/presentation/widgets/home_customize_sheet.dart';
+import 'package:new_jcvital/features/home/presentation/widgets/home_diary_section.dart';
 import 'package:new_jcvital/features/sleep/presentation/pages/sleep_page.dart';
 import 'package:new_jcvital/features/home/presentation/pages/home_diary_page.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
@@ -67,7 +68,6 @@ Future<HomeController> mount(
             onMenu: () {},
             onProfile: () {},
             onDevice: () {},
-            onMapa: () {},
           ),
         ),
       ),
@@ -148,58 +148,61 @@ void main() {
       expect(find.text('Continuar com e-mail'), findsOneWidget);
     },
   );
-  testWidgets(
-    'Home renders six signals and a photo change, customization enforces six and persists',
-    (tester) async {
-      final controller = await mount(tester);
-      expect(find.text('A direção é recuperar.'), findsOneWidget);
-      expect(find.byType(AppSignalCard), findsNWidgets(6));
-      await tester.tap(find.text('1/25'));
-      await tester.pumpAndSettle();
-      expect(controller.photo, 2);
-      await Scrollable.ensureVisible(
-        tester.element(find.byTooltip('Personalizar a Home')),
-        alignment: 0.5,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Personalizar a Home'));
-      await tester.pumpAndSettle();
-      final sheet = find.byType(HomeCustomizeSheet);
-      final checkboxes = find.descendant(
-        of: sheet,
-        matching: find.byType(Checkbox),
-      );
-      await tester.tap(checkboxes.first);
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<IconButton>(
-              find.ancestor(
-                of: find.byTooltip('Salvar'),
-                matching: find.byType(IconButton),
-              ),
-            )
-            .onPressed,
-        isNull,
-      );
-      final distance = find.descendant(
-        of: sheet,
-        matching: find.text('Distância'),
-      );
-      await tester.ensureVisible(distance);
-      await tester.tap(distance);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Salvar'));
-      await tester.pumpAndSettle();
-      expect(controller.signals.length, 6);
-      expect(controller.signals.contains(HomeSignal.sleep), false);
-      expect(controller.signals.last, HomeSignal.distance);
-      await controller.reload();
-      await tester.pumpAndSettle();
-      expect(controller.signals.last, HomeSignal.distance);
-      expect(tester.takeException(), isNull);
-    },
-  );
+  testWidgets('Home shows six swipeable signals and customization persists', (
+    tester,
+  ) async {
+    final controller = await mount(tester);
+    expect(find.text('Seu corpo pede um dia leve hoje.'), findsOneWidget);
+    expect(controller.signals, hasLength(6));
+    expect(find.text('1/25'), findsNothing);
+    final carousel = find.byKey(const PageStorageKey('home-signals-carousel'));
+    await tester.ensureVisible(carousel);
+    await tester.pumpAndSettle();
+    await tester.drag(carousel, const Offset(-680, 0));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-signal-vo2')), findsOneWidget);
+    await Scrollable.ensureVisible(
+      tester.element(find.byTooltip('Personalizar a Home')),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Personalizar a Home'));
+    await tester.pumpAndSettle();
+    final sheet = find.byType(HomeCustomizeSheet);
+    final checkboxes = find.descendant(
+      of: sheet,
+      matching: find.byType(Checkbox),
+    );
+    await tester.tap(checkboxes.first);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<IconButton>(
+            find.ancestor(
+              of: find.byTooltip('Salvar'),
+              matching: find.byType(IconButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+    final distance = find.descendant(
+      of: sheet,
+      matching: find.text('Distância'),
+    );
+    await tester.ensureVisible(distance);
+    await tester.tap(distance);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Salvar'));
+    await tester.pumpAndSettle();
+    expect(controller.signals.length, 6);
+    expect(controller.signals.contains(HomeSignal.sleep), false);
+    expect(controller.signals.last, HomeSignal.distance);
+    await controller.reload();
+    await tester.pumpAndSettle();
+    expect(controller.signals.last, HomeSignal.distance);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('signal card opens history and closes back to the same Home', (
     tester,
   ) async {
@@ -223,10 +226,15 @@ void main() {
     (tester) async {
       final controller = await mount(tester);
       // The visible Home link keeps the selected day when navigating.
-      final link = find.textContaining('registro +');
-      await tester.ensureVisible(link);
-      await tester.tap(link);
+      final link = find.descendant(
+        of: find.byType(HomeDiarySection),
+        matching: find.widgetWithText(TextButton, 'Ver todos ›'),
+      );
+      await Scrollable.ensureVisible(tester.element(link), alignment: .45);
       await tester.pumpAndSettle();
+      await tester.tap(link);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
       expect(find.byType(HomeDiaryPage), findsOneWidget);
       expect(
         tester.widget<HomeDiaryPage>(find.byType(HomeDiaryPage)).controller,
@@ -239,7 +247,7 @@ void main() {
     'compact screen and large text remain scrollable without overflow',
     (tester) async {
       await mount(tester, size: const Size(320, 600), scale: 1.5);
-      await tester.ensureVisible(find.text('Adicionar registro +'));
+      await tester.ensureVisible(find.widgetWithText(AppButton, 'Abrir site'));
       await tester.pumpAndSettle();
       expect(find.byType(HomeContent), findsOneWidget);
       expect(tester.takeException(), isNull);

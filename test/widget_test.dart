@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:new_jcvital/design_system/design_system.dart';
 import 'package:new_jcvital/main.dart';
+import 'package:new_jcvital/features/home/presentation/widgets/home_tips_sheet.dart';
 import 'package:new_jcvital/features/profile/profile_page.dart';
 import 'package:new_jcvital/features/home/presentation/widgets/home_content.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_overview_page.dart';
@@ -14,7 +15,37 @@ import 'package:new_jcvital/shared/navigation/app_side_menu.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(
+    () => SharedPreferences.setMockInitialValues({
+      'home.feed.tips.v1.demo': true,
+    }),
+  );
+  testWidgets('首次首页引导可跳过，关闭后快捷菜单可操作', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      ByndApp(
+        config: AppConfig.resolve(
+          defines: const {'MAPA_USE_DEMO_DATA': 'true'},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeTipsSheet), findsOneWidget);
+    await tester.tap(find.text('Pular dicas'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeTipsSheet), findsNothing);
+    expect(
+      (await SharedPreferences.getInstance()).getBool('home.feed.tips.v1.demo'),
+      isTrue,
+    );
+    await tester.tap(find.bySemanticsLabel('Ações rápidas'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppQuickActionsOverlay), findsOneWidget);
+    await tester.tap(find.byKey(const Key('quick-close-button')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppQuickActionsOverlay), findsNothing);
+  });
+
   testWidgets('主页显示底部导航并更新选中入口', (tester) async {
     await tester.pumpWidget(
       ByndApp(
@@ -323,8 +354,11 @@ void main() {
 
     expect(find.byType(ProfilePage), findsOneWidget);
     expect(find.text('Perfil'), findsOneWidget);
-    expect(find.text('Clara Nunes'), findsOneWidget);
-    expect(find.byType(AppBottomNav), findsOneWidget);
+    // The real profile waits for the account's data, rather than rendering
+    // the website's sample identity. It uses the shared refresh container.
+    expect(find.text('Clara Nunes'), findsNothing);
+    expect(find.byType(ElasticRefreshContainer), findsOneWidget);
+    expect(find.byType(AppBottomNav), findsNothing);
 
     await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();

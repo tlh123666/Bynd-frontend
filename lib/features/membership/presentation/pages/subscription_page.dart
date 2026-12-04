@@ -167,27 +167,37 @@ class _SubscriptionPageState extends State<SubscriptionPage>
         : outcome.message == 'No previous purchases found.'
         ? copy.t('restoreEmpty')
         : copy.t('purchaseFailed');
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    AppNotice.show(
+      context,
+      kind: outcome.success
+          ? AppNoticeKind.success
+          : outcome.cancelled || outcome.pending
+          ? AppNoticeKind.info
+          : AppNoticeKind.error,
+      message: message,
+    );
   }
 
   Future<void> _openManagement() async {
     final url = _controller.entitlement.managementUrl;
     final copy = SubscriptionCopy.of(context);
     if (url == null || url.isEmpty) {
-      ScaffoldMessenger.of(
+      AppNotice.show(
         context,
-      ).showSnackBar(SnackBar(content: Text(copy.t('manageNote'))));
+        kind: AppNoticeKind.info,
+        message: copy.t('manageNote'),
+      );
       return;
     }
     final uri = Uri.tryParse(url);
     if (uri == null ||
         !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      AppNotice.show(
         context,
-      ).showSnackBar(SnackBar(content: Text(copy.t('manageNote'))));
+        kind: AppNoticeKind.info,
+        message: copy.t('manageNote'),
+      );
     }
   }
 }
@@ -571,7 +581,17 @@ class _PlansStep extends StatelessWidget {
         if (controller.purchasePending)
           Text(copy.t('purchasePending'))
         else if (!controller.canPurchase)
-          _Unavailable(copy: copy),
+          _Unavailable(
+            copy: copy,
+            bodyKey: !controller.service.hasAccount
+                ? 'notSignedIn'
+                : controller.service.isAvailable
+                ? 'storePlanUnavailable'
+                : 'unavailableBody',
+            onRetry: controller.busy
+                ? null
+                : () => unawaited(controller.load()),
+          ),
         const SizedBox(height: 18),
         AppButton(
           label: copy.t('buy'),
@@ -917,8 +937,14 @@ class _PlanCard extends StatelessWidget {
 }
 
 class _Unavailable extends StatelessWidget {
-  const _Unavailable({required this.copy});
+  const _Unavailable({
+    required this.copy,
+    this.onRetry,
+    this.bodyKey = 'unavailableBody',
+  });
   final SubscriptionCopy copy;
+  final VoidCallback? onRetry;
+  final String bodyKey;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -936,13 +962,14 @@ class _Unavailable extends StatelessWidget {
         ),
         const SizedBox(height: 5),
         Text(
-          copy.t('unavailableBody'),
+          copy.t(bodyKey),
           style: const TextStyle(
             fontSize: 12.5,
             height: 1.45,
             color: AppColors.textDim,
           ),
         ),
+        TextButton(onPressed: onRetry, child: Text(copy.t('retry'))),
       ],
     ),
   );

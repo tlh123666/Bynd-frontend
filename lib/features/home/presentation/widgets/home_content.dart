@@ -1,478 +1,443 @@
-import '../../../vitality/presentation/widgets/vitality_entries.dart';
-import '../../../travel/presentation/travel_page.dart';
-import '../../../reading/data/reading_metrics.dart';
-import '../../../reading/presentation/reading_home_section.dart';
-import '../home_reading_destination.dart';
-import '../home_signal_destination.dart';
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
-import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../../core/auth/auth_scope.dart';
+import '../../../../core/config/app_config.dart';
 import '../../../../design_system/design_system.dart';
+import '../../../../design_system/tokens/app_home_style.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../../../shared/widgets/day_strip.dart';
+import '../../../vitality/domain/vitality_models.dart';
+import '../../../vitality/presentation/pages/vitality_page.dart';
 import '../../application/home_controller.dart';
 import '../../domain/home_models.dart';
 import '../../home_sky_background.dart';
+import '../home_signal_destination.dart';
 import '../pages/home_signals_page.dart';
-import '../pages/home_diary_page.dart';
+import 'home_account_guard.dart';
+import 'home_beyond_section.dart';
+import 'home_customize_sheet.dart';
+import 'home_cycle_section.dart';
+import 'home_diary_section.dart';
 import 'home_direction_hero.dart';
 import 'home_direction_sheet.dart';
+import 'home_goal_section.dart';
+import 'home_notice_carousel.dart';
 import 'home_signals_section.dart';
-import 'home_customize_sheet.dart';
-import 'home_explore_section.dart';
-import 'home_account_guard.dart';
+import 'home_tips_sheet.dart';
 
-class HomeContent extends StatelessWidget {
-  HomeContent({
+class HomeContent extends StatefulWidget {
+  const HomeContent({
     required this.controller,
     required this.onMenu,
     required this.onProfile,
     required this.onDevice,
-    required this.onMapa,
+    this.config,
+    this.onRefresh,
     this.onDestinationSelected,
     super.key,
   });
+
   final HomeController controller;
   final ValueChanged<int>? onDestinationSelected;
-  final VoidCallback onMenu, onProfile, onDevice, onMapa;
-  // 标题与日期带始终固定；滚动只为它们后方渐进叠加玻璃背景。
-  static const _pinnedHeaderHeight = 92.0;
-  final ValueNotifier<double> _glass = ValueNotifier(0);
+  final VoidCallback onMenu, onProfile, onDevice;
+  final RefreshCallback? onRefresh;
+  final AppConfig? config;
 
-  Future<void> _photo(BuildContext context) async {
-    try {
-      await controller.nextPhoto();
-    } catch (_) {
-      if (context.mounted) {
-        AppNotice.show(
+  @override
+  State<HomeContent> createState() => _HomeContentState();
+}
+
+class _HomeContentState extends State<HomeContent> {
+  static const _headerHeight = 90.0;
+  final _scroll = ScrollController();
+  final _glass = ValueNotifier<double>(0);
+  final _noticeAnchor = GlobalKey();
+  final _signalsAnchor = GlobalKey();
+  String? _tipsAccount;
+
+  HomeController get controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_scrolled);
+  }
+
+  void _scrolled() {
+    _glass.value = (_scroll.offset / 105).clamp(0.0, 1.0);
+  }
+
+  void _offerTips(String? account, bool hasNotices) {
+    if (account == null || account.isEmpty || _tipsAccount == account) return;
+    _tipsAccount = account;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      try {
+        final preferences = await SharedPreferences.getInstance();
+        final key = 'home.feed.tips.v1.$account';
+        if (!mounted ||
+            _tipsAccount != account ||
+            preferences.getBool(key) == true ||
+            ModalRoute.isCurrentOf(context) != true) {
+          return;
+        }
+        await showAppContentSheet<void>(
           context,
-          kind: AppNoticeKind.error,
-          message: context.l10n.homePreferenceFailed,
+          (_) => HomeTipsSheet(hasNotices: hasNotices, onTip: _scrollToTip),
+          glass: true,
+          heightFactor: .38,
         );
+        await preferences.setBool(key, true);
+        if (mounted && _tipsAccount == account && _scroll.hasClients) {
+          _scroll.jumpTo(0);
+        }
+      } catch (_) {
+        // The guide never prevents access to the feed.
       }
-    }
+    });
+  }
+
+  void _scrollToTip(HomeTip tip) {
+    final anchor = switch (tip) {
+      HomeTip.direction => null,
+      HomeTip.notices => _noticeAnchor.currentContext,
+      HomeTip.signals => _signalsAnchor.currentContext,
+    };
+    if (anchor == null) return;
+    Scrollable.ensureVisible(
+      anchor,
+      alignment: .24,
+      duration: AppMotion.enabled(context)
+          ? AppMotion.homeExpand
+          : Duration.zero,
+      curve: AppMotion.pageCurve,
+    );
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: controller,
-    builder: (context, _) {
-      final s = context.l10n;
-      final userId = AuthScope.maybeOf(context)?.userId;
-      final snapshot = controller.snapshot;
-      final viewport = MediaQuery.sizeOf(context);
-      // Browser metrics can briefly be 1×1 while the engine initializes.
-      if (viewport.width < 120 || viewport.height < 120) {
-        return const ColoredBox(color: AppColors.homeCanvas);
-      }
-      final safeTop = math.max(20.0, MediaQuery.paddingOf(context).top);
-      return Stack(
-        children: [
-          ColoredBox(
-            color: AppColors.homeCanvas,
-            child: NotificationListener<ScrollNotification>(
-              onNotification: (notification) {
-                if (notification.depth == 0 &&
-                    notification.metrics.axis == Axis.vertical) {
-                  _glass.value = (notification.metrics.pixels / 80).clamp(
-                    0.0,
-                    1.0,
-                  );
-                }
-                return false;
-              },
-              child: RefreshIndicator(
-                onRefresh: controller.reload,
-                color: AppColors.sky,
-                backgroundColor: AppColors.surface,
-                child: SingleChildScrollView(
-                  key: const PageStorageKey('home-scroll'),
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        height: viewport.height,
-                        child: HomeSkyBackground(
-                          photo: controller.photo,
-                          now: controller.now,
+  void dispose() {
+    _scroll.dispose();
+    _glass.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open(Widget child) => Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => HomeAccountGuard(controller: controller, child: child),
+    ),
+  );
+
+  void _openSignal(HomeSignal signal) => _open(
+    homeSignalDestination(
+      controller,
+      signal,
+      onDestinationSelected: widget.onDestinationSelected,
+    ),
+  );
+
+  void _openEnergy() => _open(
+    VitalityPage(
+      kind: VitalityKind.energy,
+      date: controller.date,
+      demo: controller.demoData,
+      onDestinationSelected: widget.onDestinationSelected,
+    ),
+  );
+
+  void _customize() => showAppContentSheet<void>(
+    context,
+    (_) => HomeAccountGuard(
+      controller: controller,
+      child: HomeCustomizeSheet(controller: controller),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final viewport = MediaQuery.sizeOf(context);
+    if (viewport.width < 120 || viewport.height < 120) {
+      return const ColoredBox(color: AppHomeStyle.canvas);
+    }
+    final safeTop = math.max(18.0, MediaQuery.paddingOf(context).top);
+    final header = safeTop + _headerHeight;
+    final auth = AuthScope.maybeOf(context);
+    final userId = auth?.userId;
+    return ColoredBox(
+      color: AppHomeStyle.canvas,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) {
+              final snapshot = controller.snapshot;
+              if (auth != null && snapshot != null) {
+                _offerTips(
+                  userId ?? snapshot.userId,
+                  snapshot.alert != null || controller.demoData,
+                );
+              }
+              return Stack(
+                children: [
+                  RefreshIndicator(
+                    onRefresh: widget.onRefresh ?? controller.reload,
+                    color: AppColors.textPrimary,
+                    backgroundColor: AppColors.surface,
+                    child: SingleChildScrollView(
+                      controller: _scroll,
+                      key: const PageStorageKey('home-scroll'),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      child: DecoratedBox(
+                        decoration: const BoxDecoration(
+                          gradient: AppHomeStyle.feedGradient,
                         ),
-                      ),
-                      Column(
-                        children: [
-                          SizedBox(height: safeTop + _pinnedHeaderHeight),
-                          if (controller.loading && snapshot == null)
-                            SizedBox(
-                              height: math.max(180, viewport.height - 116),
-                              child: const Center(child: AppLoadingIndicator()),
-                            )
-                          else if (snapshot == null)
-                            SizedBox(
-                              height: math.max(280, viewport.height - 116),
-                              child: Center(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(32),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        controller.error?.code ==
-                                                'authentication_required'
-                                            ? s.homeSignIn
-                                            : s.homeUnavailable,
-                                        textAlign: TextAlign.center,
-                                        style: AppTypography.section,
-                                      ),
-                                      const SizedBox(height: 16),
-                                      Text(
-                                        s.homeSync,
-                                        textAlign: TextAlign.center,
-                                        style: AppTypography.body.copyWith(
-                                          color: AppColors.textSecondary,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 24),
-                                      AppButton(
-                                        label: s.homeRetry,
-                                        onPressed: controller.reload,
-                                      ),
-                                      const SizedBox(height: 10),
-                                      TextButton(
-                                        onPressed: onDevice,
-                                        child: Text(s.homeOpenDevice),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            )
-                          else ...[
-                            if (snapshot.partial)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  22,
-                                  22,
-                                  22,
-                                  0,
-                                ),
-                                child: Text(
-                                  s.homePartial,
-                                  style: AppTypography.caption.copyWith(
-                                    color: AppColors.signalAttention,
-                                  ),
-                                ),
-                              ),
-                            TweenAnimationBuilder<double>(
-                              key: ValueKey(
-                                'direction-${controller.day}-${controller.locale}',
-                              ),
-                              tween: Tween(begin: 0, end: 1),
-                              duration: AppMotion.enabled(context)
-                                  ? AppMotion.homeEnter
-                                  : Duration.zero,
-                              curve: AppMotion.pageCurve,
-                              builder: (context, value, child) => Opacity(
-                                opacity: value,
-                                child: Transform.translate(
-                                  offset: Offset(0, 12 * (1 - value)),
-                                  child: child,
-                                ),
-                              ),
-                              child: HomeDirectionHero(
-                                snapshot: snapshot,
-                                now: controller.now,
-                                viewportHeight: viewport.height,
-                                onDirection: () => showAppContentSheet<void>(
-                                  context,
-                                  (_) => HomeAccountGuard(
-                                    controller: controller,
-                                    child: HomeDirectionSheet(
-                                      snapshot: snapshot,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                        child: Stack(
+                          children: [
+                            Positioned(
+                              top: 0,
+                              left: 0,
+                              right: 0,
+                              height: viewport.height * .9,
+                              child: const HomeSkyBackground(),
                             ),
-                            if (controller.day == 0)
-                              const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 22),
-                                child: TravelHomeCard(),
-                              ),
-                            VitalityEntries(
-                              date: controller.date,
-                              demo: controller.demoData,
-                              onDestinationSelected: onDestinationSelected,
-                            ),
-                            HomeSignalsSection(
-                              snapshot: snapshot,
-                              signals: controller.signals,
-                              onSignal: (signal) => Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(
-                                  builder: (_) => HomeAccountGuard(
-                                    controller: controller,
-                                    child: homeSignalDestination(
-                                      controller,
-                                      signal,
-                                      onDestinationSelected:
-                                          onDestinationSelected,
-                                    ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SizedBox(height: header),
+                                if (snapshot == null)
+                                  _loadingOrError(viewport.height - header)
+                                else
+                                  ..._sections(
+                                    context,
+                                    snapshot,
+                                    viewport.height,
                                   ),
-                                ),
-                              ),
-                              onCustomize: () => showAppContentSheet<void>(
-                                context,
-                                (_) => HomeAccountGuard(
+                                const SizedBox(height: AppHomeStyle.sectionGap),
+                                HomeBeyondSection(
                                   controller: controller,
-                                  child: HomeCustomizeSheet(
-                                    controller: controller,
-                                  ),
+                                  userId: userId,
+                                  onDestinationSelected:
+                                      widget.onDestinationSelected,
                                 ),
-                              ),
-                              onAll: () => Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(
-                                  builder: (_) => HomeAccountGuard(
-                                    controller: controller,
-                                    child: HomeSignalsPage(
-                                      controller: controller,
-                                      onDestinationSelected:
-                                          onDestinationSelected,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            HomeExploreSection(
-                              patterns: snapshot.patterns,
-                              onMapa: onMapa,
-                              onDiary: () => Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(
-                                  builder: (_) => HomeAccountGuard(
-                                    controller: controller,
-                                    child: HomeDiaryPage(
-                                      controller: controller,
-                                      openRecord: true,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                                const SizedBox(height: 112),
+                              ],
                             ),
                           ],
-                          ReadingHomeSection(
-                            onDestination: (routeContext, destination) =>
-                                openHomeReadingDestination(
-                                  routeContext,
-                                  controller,
-                                  destination,
-                                  onDestinationSelected: onDestinationSelected,
-                                ),
-                            loadMetric: (metric) => ReadingMetrics.load(
-                              metric,
-                              date: controller.now,
-                              userId: userId,
-                              demo: controller.demoData,
-                            ),
-                            wrapRoute: (child) => HomeAccountGuard(
-                              controller: controller,
-                              child: child,
-                            ),
-                          ),
-                          const SizedBox(height: 120),
-                        ],
-                      ),
-                      Positioned(
-                        top: safeTop + 104,
-                        right: 14,
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            onTap: () => unawaited(_photo(context)),
-                            borderRadius: BorderRadius.circular(999),
-                            child: Semantics(
-                              button: true,
-                              label: s.homePhoto,
-                              child: Container(
-                                height: 30,
-                                padding: const EdgeInsets.only(
-                                  left: 9,
-                                  right: 11,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.homePhotoChip,
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color: AppColors.homePhotoBorder,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const AppSvgIcon(
-                                      AppSvgAssets.photoCounter,
-                                      size: 16,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      '${controller.photo}/25',
-                                      style: AppTypography.caption.copyWith(
-                                        height: 1,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
-            ),
-          ),
-          _pinnedHeader(
-            context,
-            safeTop: safeTop,
-            glass: _glass,
-            controller: controller,
-            snapshot: snapshot,
-            onMenu: onMenu,
-            onProfile: onProfile,
-          ),
-        ],
-      );
-    },
-  );
-}
-
-Widget _homeHeader(
-  BuildContext context, {
-  required HomeSnapshot? snapshot,
-  required VoidCallback onMenu,
-  required VoidCallback onProfile,
-}) {
-  return AppPageHeader(
-    height: 40,
-    padding: EdgeInsets.zero,
-    leading: SizedBox.square(
-      dimension: 40,
-      child: IconButton(
-        onPressed: onMenu,
-        tooltip: context.l10n.menu,
-        padding: EdgeInsets.zero,
-        alignment: Alignment.centerLeft,
-        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-        icon: const AppSvgIcon(AppSvgAssets.menu, size: 22),
-      ),
-    ),
-    title: const AppSvgIcon(
-      AppSvgAssets.logo,
-      label: 'BYND',
-      width: 72.5,
-      height: 15,
-    ),
-    trailing: Semantics(
-      button: true,
-      label: context.l10n.profile,
-      child: InkWell(
-        onTap: onProfile,
-        customBorder: const CircleBorder(),
-        child: Container(
-          width: 37,
-          height: 37,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.homePhotoBorder),
-          ),
-          child: ClipOval(
-            child: snapshot?.avatarUrl?.startsWith('https://') == true
-                ? Image.network(
-                    snapshot!.avatarUrl!,
-                    fit: BoxFit.cover,
-                    webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
-                    errorBuilder: (_, _, _) =>
-                        const Icon(Icons.person_outline, size: 22),
-                  )
-                : snapshot?.userId == 'demo'
-                ? Image.asset('assets/images/avatar.webp', fit: BoxFit.cover)
-                : const Icon(
-                    Icons.person_outline,
-                    size: 22,
-                    color: AppColors.textSecondary,
-                  ),
+                  _header(context, safeTop, header),
+                ],
+              );
+            },
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
-Widget _pinnedHeader(
-  BuildContext context, {
-  required double safeTop,
-  required ValueListenable<double> glass,
-  required HomeController controller,
-  required HomeSnapshot? snapshot,
-  required VoidCallback onMenu,
-  required VoidCallback onProfile,
-}) {
-  return Positioned(
-    top: 0,
-    left: 0,
-    right: 0,
-    child: SizedBox(
-      height: safeTop + HomeContent._pinnedHeaderHeight,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          IgnorePointer(
-            child: ValueListenableBuilder<double>(
-              valueListenable: glass,
-              builder: (context, opacity, child) =>
-                  Opacity(opacity: opacity, child: child),
-              child: ClipRect(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                  child: const SizedBox.expand(),
+  List<Widget> _sections(
+    BuildContext context,
+    HomeSnapshot snapshot,
+    double viewportHeight,
+  ) {
+    final l = context.l10n;
+    final hasNotice = snapshot.alert != null || controller.demoData;
+    return [
+      TweenAnimationBuilder<double>(
+        key: ValueKey((snapshot.date, controller.locale)),
+        tween: Tween(begin: 0, end: 1),
+        duration: AppMotion.enabled(context)
+            ? AppMotion.homeEnter
+            : Duration.zero,
+        curve: AppMotion.pageCurve,
+        builder: (context, value, child) => Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(0, 10 * (1 - value)),
+            child: child,
+          ),
+        ),
+        child: HomeDirectionHero(
+          snapshot: snapshot,
+          viewportHeight: viewportHeight,
+          onDirection: () => showAppContentSheet<void>(
+            context,
+            (_) => HomeAccountGuard(
+              controller: controller,
+              child: HomeDirectionSheet(snapshot: snapshot),
+            ),
+          ),
+          notices: hasNotice
+              ? HomeNoticeCarousel(
+                  key: _noticeAnchor,
+                  snapshot: snapshot,
+                  demo: controller.demoData,
+                  config: widget.config,
+                )
+              : null,
+        ),
+      ),
+      const SizedBox(height: 12),
+      if (snapshot.partial)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppHomeStyle.gutter,
+            0,
+            AppHomeStyle.gutter,
+            10,
+          ),
+          child: Text(l.homePartial, style: AppHomeStyle.label),
+        ),
+      HomeSignalsSection(
+        key: _signalsAnchor,
+        snapshot: snapshot,
+        signals: controller.signals,
+        onSignal: _openSignal,
+        onCustomize: _customize,
+        onAll: () => _open(
+          HomeSignalsPage(
+            controller: controller,
+            onDestinationSelected: widget.onDestinationSelected,
+          ),
+        ),
+      ),
+      const SizedBox(height: AppHomeStyle.sectionGap),
+      HomeCycleSection(
+        key: ValueKey((snapshot.userId, snapshot.date)),
+        preview: snapshot.feed.cycle,
+        date: snapshot.date,
+        today: controller.now,
+        config: widget.config,
+        onChanged: controller.reload,
+      ),
+      const SizedBox(height: AppHomeStyle.sectionGap),
+      HomeDiarySection(
+        key: ValueKey('diary-${controller.accountRevision}'),
+        controller: controller,
+        date: snapshot.date,
+        config: widget.config,
+      ),
+      const SizedBox(height: AppHomeStyle.sectionGap),
+      HomeGoalSection(
+        snapshot: snapshot,
+        onOpenSleep: () => _openSignal(HomeSignal.sleep),
+        onOpenEnergy: _openEnergy,
+      ),
+    ];
+  }
+
+  Widget _loadingOrError(double height) {
+    final l = context.l10n;
+    return SizedBox(
+      height: math.max(250.0, height),
+      child: Center(
+        child: controller.loading
+            ? const AppLoadingIndicator()
+            : Padding(
+                padding: const EdgeInsets.all(AppHomeStyle.gutter),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      controller.error?.code == 'authentication_required'
+                          ? l.homeSignIn
+                          : l.homeUnavailable,
+                      textAlign: TextAlign.center,
+                      style: AppHomeStyle.section,
+                    ),
+                    const SizedBox(height: 13),
+                    AppButton(label: l.homeRetry, onPressed: controller.reload),
+                    TextButton(
+                      onPressed: widget.onDevice,
+                      child: Text(l.homeOpenDevice),
+                    ),
+                  ],
                 ),
               ),
-            ),
-          ),
-          SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                const SizedBox(height: 4),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 22),
-                  child: _homeHeader(
-                    context,
-                    snapshot: snapshot,
-                    onMenu: onMenu,
-                    onProfile: onProfile,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Expanded(
-                  child: DayStrip(
-                    day: controller.day,
-                    onDayChanged: controller.setDay,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _header(BuildContext context, double safeTop, double header) =>
+      Positioned(
+        top: 0,
+        left: 0,
+        right: 0,
+        child: ValueListenableBuilder<double>(
+          valueListenable: _glass,
+          builder: (context, progress, _) => Column(
+            children: [
+              ClipRect(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(
+                    sigmaX: 12 * progress,
+                    sigmaY: 12 * progress,
+                  ),
+                  child: ColoredBox(
+                    color: AppHomeStyle.headerScrim.withValues(
+                      alpha: .9 * progress,
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        AppHomeStyle.gutter,
+                        safeTop,
+                        AppHomeStyle.gutter,
+                        3,
+                      ),
+                      child: AppPageHeader(
+                        height: 40,
+                        padding: EdgeInsets.zero,
+                        leading: IconButton(
+                          onPressed: widget.onMenu,
+                          tooltip: context.l10n.menu,
+                          padding: EdgeInsets.zero,
+                          alignment: Alignment.centerLeft,
+                          icon: const AppSvgIcon(AppSvgAssets.menu, size: 22),
+                        ),
+                        title: const AppSvgIcon(
+                          AppSvgAssets.logo,
+                          label: 'BYND',
+                          width: 72.5,
+                          height: 15,
+                        ),
+                        trailing: IconButton(
+                          tooltip: context.l10n.profile,
+                          onPressed: widget.onProfile,
+                          padding: EdgeInsets.zero,
+                          alignment: Alignment.centerRight,
+                          icon: const AppSvgIcon(
+                            'assets/icons/site/home-profile.svg',
+                            size: 24,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (progress < 1)
+                IgnorePointer(
+                  ignoring: progress > .55,
+                  child: Opacity(
+                    opacity: 1 - progress,
+                    child: SizedBox(
+                      height: header - safeTop - 43,
+                      child: DayStrip(
+                        day: controller.day,
+                        onDayChanged: controller.setDay,
+                        showCalendarIcon: true,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
 }

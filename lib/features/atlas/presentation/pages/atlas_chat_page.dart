@@ -4,7 +4,6 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
@@ -24,7 +23,7 @@ import 'system_gesture_zone.dart';
 /// * 底部 Tab 的 Atlas 不切页，而是从底部滑出一张浮层卡片
 ///   （`.page.chat.folha`）：顶部与安全区之间留 34px 间距、圆角 28、
 ///   底后景被 `.atlas-embaca` 毛玻璃遮罩盖住（含首页 tabbar）；
-/// * 头部：X 关闭（左）/ Atlas（中）/ Insights + Memória 脑图标（右），可下滑关闭；
+/// * 头部：X 关闭（左）/ Atlas（中）/ Insights + Memória 记事本图标（右），可下滑关闭；
 /// * 背景 `.page.chat`：linear-gradient(#222C38 → #1A2029 → #121418)；
 /// * AI 回复无卡片（正文 #F4F5F7 92%、15.5 行高 1.6），流式末尾蓝点光标；
 /// * 用户气泡 `.bubble-me`：#2B2E33、圆角 16/16/5/16；
@@ -37,11 +36,20 @@ import 'system_gesture_zone.dart';
 class AtlasOverlayScope extends InheritedWidget {
   const AtlasOverlayScope({
     required this.open,
+    this.openQuestion,
     required super.child,
     super.key,
   });
 
   final ValueChanged<String> open;
+  final void Function(String origin, String question)? openQuestion;
+
+  static bool ask(BuildContext context, String question) {
+    final scope = context.getInheritedWidgetOfExactType<AtlasOverlayScope>();
+    if (scope?.openQuestion == null) return false;
+    scope!.openQuestion!('home', question);
+    return true;
+  }
 
   static void show(BuildContext context, {String origin = 'home'}) {
     final scope = context
@@ -55,16 +63,6 @@ class AtlasOverlayScope extends InheritedWidget {
   @override
   bool updateShouldNotify(AtlasOverlayScope oldWidget) => false;
 }
-
-/// 源码的 Memória 脑图标（Assistente.jsx `IC.lampada`，24 viewBox 描边）。
-const String _memoriaBrainSvg =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"'
-    ' stroke="#F4F5F7" stroke-width="1.7" stroke-linecap="round"'
-    ' stroke-linejoin="round"><path d="M12 5.2a3 3 0 0 0-5.7 1.3A3 3 0 0 0 '
-    '4.2 11a3.2 3.2 0 0 0 1.6 5.4A3 3 0 0 0 12 18.4z"/><path d="M12 5.2a3 3 '
-    '0 0 1 5.7 1.3 3 3 0 0 1 2.1 4.5 3.2 3.2 0 0 1-1.6 5.4A3 3 0 0 1 12 '
-    '18.4z"/><path d="M12 5.2v13.2M8.3 9.6c.9 0 1.6.6 1.6 1.4M15.7 9.6c-.9 0 '
-    '-1.6.6-1.6 1.4M7.6 14.2h1.6M14.8 14.2h1.6"/></svg>';
 
 /// 客户源码里的定稿色值（atlas-caixa.css），集中放这里避免散落的魔法数。
 class _AtlasCss {
@@ -129,6 +127,7 @@ class _AtlasGlassSurface extends StatelessWidget {
 class AtlasChatPage extends StatefulWidget {
   const AtlasChatPage({
     this.origin = 'home',
+    this.initialQuestion,
     this.onClose,
     this.onBackgroundBlurChanged,
     super.key,
@@ -136,6 +135,7 @@ class AtlasChatPage extends StatefulWidget {
 
   /// 打开来源：决定开场白按哪个页面的上下文生成。
   final String origin;
+  final String? initialQuestion;
   final VoidCallback? onClose;
   final ValueChanged<double>? onBackgroundBlurChanged;
 
@@ -155,7 +155,7 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
   /// 取最近更新的一段；没有历史时该入口不渲染。
   Future<List<AtlasConversation>>? _recentConversations;
 
-  /// Memória 子层是否展开（脑图标切换；‹/下滑收回）。
+  /// Memória 子层是否展开（记事本图标切换；‹/下滑收回）。
   bool _memoryOpen = false;
 
   /// Conversas anteriores uses the same in-place sub-screen treatment as
@@ -289,6 +289,12 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
         origin: widget.origin,
       );
       _controllerReady = true;
+      final question = widget.initialQuestion;
+      if (question != null && question.trim().isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _sendText(question);
+        });
+      }
       // 「继续上次对话」：打开浮层时取一次最近会话（轻量 GET，失败静默）。
       _recentConversations = _controller.loadHistory().catchError((_) {
         return const <AtlasConversation>[];
@@ -425,6 +431,7 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
                                     setState(() => _memoryOpen = false),
                                 onDragMove: _memoryDragMove,
                                 onDragEnd: _memoryDragEnd,
+                                repository: AtlasScope.of(context),
                               ),
                             ),
                           ),
@@ -562,8 +569,7 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
                     final repository = AtlasScope.of(context);
                     Navigator.of(context).push<void>(
                       MaterialPageRoute<void>(
-                        builder: (_) =>
-                            InsightsPage(repository: repository),
+                        builder: (_) => InsightsPage(repository: repository),
                       ),
                     );
                   },
@@ -576,16 +582,18 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
                 // .at-mem：Memória 子层开关（与源码一致：setTela(['mem'])，
                 // 子层在浮层内从右滑入）
                 IconButton(
+                  key: const ValueKey('atlas-memory-button'),
                   tooltip: strings.memoriaTitle,
                   onPressed: () => setState(() => _memoryOpen = true),
-                  icon: SvgPicture.string(
-                    _memoriaBrainSvg,
-                    width: 24,
-                    height: 24,
-                    colorFilter: const ColorFilter.mode(
-                      Color(0xD9F4F5F7),
-                      BlendMode.srcIn,
-                    ),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 44,
+                    height: 44,
+                  ),
+                  padding: const EdgeInsets.all(12),
+                  icon: const AppSvgIcon(
+                    'assets/icons/site/atlas-memory.svg',
+                    size: 20,
+                    color: Color(0xD9F4F5F7),
                   ),
                 ),
               ],

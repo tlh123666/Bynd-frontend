@@ -19,6 +19,36 @@ class _RefreshFailRepository extends TestDeviceRepository {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('history imports share the band and release it after failure', () async {
+    final controller = DeviceController(
+      repository: TestDeviceRepository(testDeviceStore()),
+      gateway: TestDeviceGateway(),
+      isDemo: true,
+    );
+    addTearDown(controller.dispose);
+    await controller.initialize();
+    final result = Completer<int>();
+    final sync = controller.syncHealthHistory('Syncing band', (band) {
+      expect(band.id, controller.device!.id);
+      return result.future;
+    });
+    expect(controller.busy, isTrue);
+    await expectLater(
+      controller.syncHealthHistory('Syncing band', (_) async => 0),
+      throwsA(isA<DeviceFailure>()),
+    );
+    final error = StateError('partial upload');
+    final failed = expectLater(sync, throwsA(same(error)));
+    result.completeError(error);
+    await failed;
+    expect(controller.busy, isFalse);
+    expect(controller.healthHistoryRevision, 1);
+    expect(
+      await controller.syncHealthHistory('Syncing band', (_) async => 1),
+      1,
+    );
+    expect(controller.healthHistoryRevision, 2);
+  });
   test('换绑失败保留旧设备，并关闭刚连上的新设备', () async {
     final repository = TestDeviceRepository(testDeviceStore())..failBind = true;
     final gateway = TestDeviceGateway();

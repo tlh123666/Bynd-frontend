@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../../design_system/design_system.dart';
+import '../../../../design_system/tokens/app_home_style.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../domain/home_models.dart';
+import 'home_section_header.dart';
 
 class HomeSignalsSection extends StatelessWidget {
   const HomeSignalsSection({
@@ -12,106 +14,87 @@ class HomeSignalsSection extends StatelessWidget {
     required this.onAll,
     super.key,
   });
+
   final HomeSnapshot snapshot;
   final List<HomeSignal> signals;
   final ValueChanged<HomeSignal> onSignal;
   final VoidCallback onCustomize, onAll;
+
   @override
   Widget build(BuildContext context) {
     final strings = context.l10n;
+    final scale = MediaQuery.textScalerOf(context).scale(15) / 15;
+    final cardWidth =
+        (MediaQuery.sizeOf(context).width * .43 * scale.clamp(1, 1.35)).clamp(
+          144.0,
+          240.0,
+        );
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 32, 8, 7),
-          child: Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: onAll,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Text(
-                      strings.homeSignals,
-                      style: AppTypography.section,
-                    ),
-                  ),
-                ),
-              ),
-              IconButton(
-                constraints: const BoxConstraints.tightFor(
-                  width: 44,
-                  height: 44,
-                ),
-                onPressed: onCustomize,
-                tooltip: strings.homeCustomize,
-                icon: const AppSvgIcon(
-                  AppSvgAssets.homeCustomize,
-                  size: 18,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
+        HomeSectionHeader(
+          title: strings.homeSignals,
+          iconAsset: 'assets/icons/site/home-signals-title.svg',
+          onViewAll: onAll,
+          onCustomize: onCustomize,
         ),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final textScale =
-                MediaQuery.textScalerOf(context).scale(14.5) / 14.5;
-            final height =
-                AppSizes.signalHeight + (textScale - 1).clamp(0, 3) * 56;
-            return GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
-              itemCount: signals.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: constraints.maxWidth < 300 ? 1 : 2,
-                mainAxisExtent: height,
-                mainAxisSpacing: AppSizes.signalGap,
-                crossAxisSpacing: AppSizes.signalGap,
-              ),
-              itemBuilder: (context, i) {
-                final measurement = snapshot.measurement(signals[i]);
-                return AppSignalCard(
-                  key: ValueKey('home-signal-${signals[i].name}'),
-                  label: signals[i].label(strings.localeName),
-                  iconAsset: signals[i].iconAsset,
-                  value: signals[i].format(
-                    measurement.value,
-                    strings.localeName,
-                  ),
-                  unit: measurement.value == null ? '' : signals[i].unit,
+        const SizedBox(height: 7),
+        SizedBox(
+          height: 142 + (scale - 1).clamp(0, 3).toDouble() * 61,
+          child: ListView.separated(
+            key: const PageStorageKey('home-signals-carousel'),
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppHomeStyle.edge),
+            itemCount: signals.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 6),
+            itemBuilder: (context, i) {
+              final signal = signals[i];
+              final measurement = snapshot.measurement(signal);
+              final target = switch (signal) {
+                HomeSignal.sleep => snapshot.feed.sleepTarget,
+                HomeSignal.steps => snapshot.feed.stepTarget,
+                HomeSignal.activeMinutes => snapshot.feed.activeTarget,
+                _ => null,
+              };
+              final value = measurement.value;
+              final hasProgress = target != null && value != null;
+              final reached = hasProgress && value >= target;
+              return SizedBox(
+                width: cardWidth.toDouble(),
+                child: AppSignalCard(
+                  key: ValueKey('home-signal-${signal.name}'),
+                  compact: true,
+                  label: signal.label(strings.localeName),
+                  iconAsset: signal.iconAsset,
+                  value: signal.format(measurement.value, strings.localeName),
+                  unit: measurement.value == null ? '' : signal.unit,
                   caption: measurement.value == null
                       ? strings.homeNoMeasurement
+                      : hasProgress && !reached
+                      ? strings.homeGoalRemaining(
+                          signal.format(target - value, strings.localeName),
+                        )
                       : measurement.caption,
-                  captionColor: measurement.value == null
-                      ? AppColors.textMuted
+                  statusLabel: value == null
+                      ? ''
+                      : reached
+                      ? strings.homeGoalReached
+                      : hasProgress
+                      ? strings.homeGoalPercent((100 * value / target).round())
+                      : measurement.statusLabel,
+                  captionColor: hasProgress
+                      ? reached
+                            ? AppColors.sage
+                            : AppColors.signalAttention
                       : switch (measurement.status) {
                           HomeSignalStatus.good => AppColors.sage,
                           HomeSignalStatus.attention =>
                             AppColors.signalAttention,
-                          HomeSignalStatus.neutral => AppColors.textMuted,
+                          HomeSignalStatus.neutral => AppColors.textSecondary,
                         },
-                  onPressed: () => onSignal(signals[i]),
-                );
-              },
-            );
-          },
-        ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Padding(
-            padding: const EdgeInsets.only(right: 20, top: 10),
-            child: TextButton(
-              onPressed: onAll,
-              child: Text(
-                strings.homeAllSignals,
-                style: AppTypography.label.copyWith(
-                  color: AppColors.textSecondary,
-                  fontSize: 13,
+                  onPressed: () => onSignal(signal),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ],

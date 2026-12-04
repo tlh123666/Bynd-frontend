@@ -57,16 +57,21 @@ class HomeSignalsPage extends StatelessWidget {
             return Column(
               children: [
                 // .barra：54px、标题 17 居中
-                SizedBox(
+                AppPageHeader(
                   height: 54,
-                  child: Center(
-                    child: Text(
-                      strings.health,
-                      style: const TextStyle(
-                        color: _SinaisCss.text,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w500,
-                      ),
+                  leading: showClose
+                      ? IconButton(
+                          tooltip: strings.homeClose,
+                          onPressed: () => Navigator.maybePop(context),
+                          icon: const Icon(Icons.close, size: 20),
+                        )
+                      : null,
+                  title: Text(
+                    strings.health,
+                    style: const TextStyle(
+                      color: _SinaisCss.text,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ),

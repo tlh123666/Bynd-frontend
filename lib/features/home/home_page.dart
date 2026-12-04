@@ -1,8 +1,10 @@
 import '../../shared/navigation/app_quick_action_navigation.dart';
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../core/config/app_config.dart';
 import '../../core/auth/auth_scope.dart';
+import '../../core/network/api_client.dart';
 
 import '../../design_system/design_system.dart';
 import '../../shared/navigation/app_side_menu.dart';
@@ -22,6 +24,11 @@ import '../atlas/application/atlas_scope.dart';
 import '../atlas/presentation/pages/atlas_chat_page.dart';
 import 'presentation/pages/home_signals_page.dart';
 import '../device/presentation/pages/device_management_page.dart';
+import '../device/application/device_controller.dart';
+import '../device/application/device_scope.dart';
+import '../heart/application/heart_history_sync.dart';
+import '../heart/data/heart_band_gateway.dart';
+import '../sleep/application/band_sleep_sync.dart';
 
 /// Home owns navigation; content and data live in the home feature layers.
 class HomePage extends StatefulWidget {
@@ -38,6 +45,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int _selectedIndex = 0;
   late final HomeController _home;
   String? _homeLocale;
+  DeviceController? _devices;
+  int _healthHistoryRevision = 0;
+  bool _syncingBand = false;
+  DateTime? _lastBandSync;
+  String? _lastBandId;
+  bool _lastSyncComplete = false;
 
   @override
   void initState() {
@@ -50,6 +63,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _devices = DeviceScope.maybeOf(context);
+    final revision = _devices?.healthHistoryRevision ?? 0;
+    if (revision != _healthHistoryRevision) {
+      _healthHistoryRevision = revision;
+      scheduleMicrotask(() {
+        if (mounted) unawaited(_home.reload());
+      });
+    }
+    if (_devices?.device?.connected == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_syncBand());
+      });
+    }
     final locale = context.l10n.localeName;
     if (_homeLocale == locale) return;
     _homeLocale = locale;
@@ -81,7 +107,104 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_home.reload());
+    if (state != AppLifecycleState.resumed) return;
+    unawaited(_home.reload());
+    unawaited(_syncBand(reconnect: true));
+  }
+
+  bool get _canSyncBand =>
+      mounted &&
+      (WidgetsBinding.instance.lifecycleState == null ||
+          WidgetsBinding.instance.lifecycleState ==
+              AppLifecycleState.resumed) &&
+      ModalRoute.isCurrentOf(context) != false &&
+      (_selectedIndex == 0 || _selectedIndex == 3) &&
+      !_menuOpen &&
+      !_quickActionsOpen;
+
+  Future<void> _refreshHealth() async {
+    await _home.reload();
+    await _syncBand(reconnect: true, force: true);
+  }
+
+  Future<void> _syncBand({bool reconnect = false, bool force = false}) async {
+    final devices = _devices;
+    final device = devices?.device;
+    if (_syncingBand ||
+        kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android ||
+        _home.demoData ||
+        devices == null ||
+        devices.isDemo ||
+        devices.busy ||
+        devices.loading ||
+        device == null ||
+        device.transportId == null ||
+        !_canSyncBand ||
+        AuthScope.maybeOf(context)?.isAuthenticated != true ||
+        (!reconnect && !device.connected)) {
+      return;
+    }
+    final now = DateTime.now();
+    final last = _lastBandSync;
+    final interval = Duration(minutes: _lastSyncComplete ? 30 : 3);
+    if (!force &&
+        last != null &&
+        _lastBandId == device.id &&
+        DateUtils.isSameDay(last, now) &&
+        !now.isBefore(last) &&
+        now.difference(last) < interval) {
+      return;
+    }
+    _syncingBand = true;
+    _lastBandSync = now;
+    _lastBandId = device.id;
+    _lastSyncComplete = false;
+    try {
+      if (!device.connected) await devices.refresh();
+      if (!mounted ||
+          !_canSyncBand ||
+          devices.busy ||
+          devices.loading ||
+          devices.device?.id != device.id ||
+          devices.device?.connected != true) {
+        return;
+      }
+      final client = ApiClient.configured(config: widget.config);
+      final gateway = NativeHeartBandGateway();
+      final label = context.l10n.localeName.startsWith('pt')
+          ? 'Sincronizando pulseira'
+          : 'Syncing band';
+      try {
+        await devices.syncHealthHistory(label, (current) async {
+          // Complete the two imports independently. Some bands report one
+          // kind of history even when another stream is empty or times out.
+          final sleep = await _importHistory(
+            () => BandSleepSync(client).sync(current),
+          );
+          if (!_canSyncBand) return;
+          final heart = await _importHistory(
+            () => HeartHistorySync(client, gateway).sync(current),
+          );
+          _lastSyncComplete = sleep && heart;
+        });
+      } finally {
+        gateway.dispose();
+        client.close();
+      }
+    } finally {
+      _syncingBand = false;
+    }
+  }
+
+  Future<bool> _importHistory(Future<int> Function() sync) async {
+    try {
+      await sync();
+      return true;
+    } catch (e) {
+      debugPrint('Band history sync did not finish: ${e.runtimeType}');
+      return false;
+    }
   }
 
   bool _quickActionsOpen = false;
@@ -129,6 +252,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(builder: (_) => const DeviceManagementPage()),
     );
+    if (mounted) unawaited(_syncBand(reconnect: true));
   }
 
   Future<void> _openMapa() async {
@@ -290,10 +414,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             children: [
               HomeContent(
                 controller: _home,
+                config: widget.config,
+                onRefresh: _refreshHealth,
                 onMenu: () => setState(() => _menuOpen = true),
                 onProfile: _openSettings,
                 onDevice: _openDevice,
-                onMapa: _openMapa,
                 onDestinationSelected: _featureDestination,
               ),
               HomeAccountGuard(controller: _home, child: const CommunityPage()),

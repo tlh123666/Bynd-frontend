@@ -1,3 +1,5 @@
+import 'home_feed.dart';
+
 /// The reference's 13 Home signals. A missing measurement stays null, including
 /// metrics not yet collected by a device or uploaded by its source.
 enum HomeSignal {
@@ -73,10 +75,11 @@ class HomeMeasurement {
     this.value,
     this.caption = '',
     this.status = HomeSignalStatus.neutral,
+    this.statusLabel = '',
   });
   final HomeSignal signal;
   final num? value;
-  final String caption;
+  final String caption, statusLabel;
   final HomeSignalStatus status;
 }
 
@@ -92,6 +95,8 @@ class HomeSnapshot {
     this.patterns,
     this.recommendation = '',
     this.partial = false,
+    this.feed = const HomeFeed(),
+    this.alert,
   });
   final DateTime date;
   final String userId, firstName, title, recommendation;
@@ -100,6 +105,8 @@ class HomeSnapshot {
   final Map<HomeSignal, HomeMeasurement> measurements;
   final int? patterns;
   final bool partial;
+  final HomeFeed feed;
+  final HomeAlert? alert;
   HomeMeasurement measurement(HomeSignal signal) =>
       measurements[signal] ?? HomeMeasurement(signal);
 }

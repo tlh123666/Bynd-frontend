@@ -93,12 +93,7 @@ class RevenueCatPurchasesGateway implements PurchasesGateway {
   Future<Map<String, String>> prices() async {
     if (!_configured) return {};
     final offerings = await Purchases.getOfferings();
-    final packages =
-        offerings.current?.availablePackages ??
-        <Package>[
-          for (final offering in offerings.all.values)
-            ...offering.availablePackages,
-        ];
+    final packages = packagesForOfferings(offerings);
     return {
       for (final sku in _packageByProduct.keys)
         if (selectPackage(packages, sku) case final package?)
@@ -116,6 +111,17 @@ class RevenueCatPurchasesGateway implements PurchasesGateway {
       if (package.identifier == _packageByProduct[productId]) return package;
     }
     return matching.firstOrNull;
+  }
+
+  /// Price loading and checkout must use the same catalog. An empty current
+  /// offering must not hide products that are available in another offering.
+  static List<Package> packagesForOfferings(Offerings offerings) {
+    final current = offerings.current?.availablePackages;
+    if (current != null && current.isNotEmpty) return current;
+    return [
+      for (final offering in offerings.all.values)
+        ...offering.availablePackages,
+    ];
   }
 
   @override
@@ -155,13 +161,7 @@ class RevenueCatPurchasesGateway implements PurchasesGateway {
     }
     try {
       final offerings = await Purchases.getOfferings();
-      var packages = offerings.current?.availablePackages ?? const <Package>[];
-      if (packages.isEmpty) {
-        packages = <Package>[
-          for (final offering in offerings.all.values)
-            ...offering.availablePackages,
-        ];
-      }
+      final packages = packagesForOfferings(offerings);
       final target = selectPackage(packages, productId);
       if (target == null) {
         return const PurchaseOutcome.failed('Product not found in offerings.');

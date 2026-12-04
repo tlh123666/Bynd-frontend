@@ -92,45 +92,28 @@ void main() {
     );
   });
 
-  testWidgets('从资料页进入活动后点首页会正确返回根页面', (tester) async {
+  testWidgets('资料页使用独立页头返回首页，不保留主导航', (tester) async {
     await pumpHome(tester);
-
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
-    // 侧菜单在加入 ATLAS 会话与洞察入口后条目超出首屏，「Ajustes」
-    // 需要滚动到可视区才能点到。
     await tester.scrollUntilVisible(
       find.text('Ajustes'),
       120,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Ajustes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('Ações rápidas'));
+    expect(find.byType(ProfilePage), findsOneWidget);
+    expect(find.byType(AppBottomNav), findsNothing);
+    expect(find.bySemanticsLabel('Ações rápidas'), findsNothing);
+    await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Iniciar\natividade'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Fechar'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AppBottomNav),
-        matching: find.bySemanticsLabel('Hoje'),
-      ),
-    );
-    await tester.pumpAndSettle();
-
     expect(find.byType(ProfilePage), findsNothing);
-    expect(find.byType(ActivityOverviewPage), findsNothing);
-    expect(
-      tester.widget<AppBottomNav>(find.byType(AppBottomNav)).selectedIndex,
-      0,
-    );
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byType(AppBottomNav), findsOneWidget);
   });
 
-  testWidgets('首页背景覆盖完整手机视口且没有渲染异常', (tester) async {
+  testWidgets('首页画布覆盖手机视口，山景按远端设计占九成高度', (tester) async {
     tester.view.physicalSize = const Size(456, 990);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -140,8 +123,9 @@ void main() {
 
     expect(
       tester.getSize(find.byType(HomeSkyBackground)),
-      const Size(456, 990),
+      const Size(456, 891),
     );
+    expect(tester.getSize(find.byType(HomePage)), const Size(456, 990));
     expect(tester.takeException(), isNull);
   });
 
@@ -195,7 +179,7 @@ void main() {
     expect(find.text('Registrar o percurso'), findsOneWidget);
   });
 
-  testWidgets('资料页快捷入口复用目录并进入准备页', (tester) async {
+  testWidgets('从资料页返回后可用首页快捷入口进入准备页', (tester) async {
     await pumpHome(tester);
 
     await tester.tap(find.byTooltip('Menu'));
@@ -209,6 +193,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ajustes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Ações rápidas'));
     await tester.pumpAndSettle();

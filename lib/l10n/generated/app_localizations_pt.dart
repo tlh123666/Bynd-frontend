@@ -1096,6 +1096,240 @@ class AppLocalizationsPt extends AppLocalizations {
   String get homeSignals => 'Seus sinais';
 
   @override
+  String get homeCycle => 'Saúde da mulher';
+
+  @override
+  String get homeCycleTracking => 'Acompanhar meu ciclo';
+
+  @override
+  String get homeCycleStart => 'Início da menstruação';
+
+  @override
+  String get homeCycleRecord => 'Registrar início';
+
+  @override
+  String get homeCycleTemperature => 'Temperatura da pele';
+
+  @override
+  String get homeCycleTemperatureEmpty =>
+      'As variações noturnas aparecem aqui após a sincronização.';
+
+  @override
+  String get homeCycleLogHint =>
+      'Registre o primeiro dia de cada menstruação para acompanhar seu histórico.';
+
+  @override
+  String get homeCycleSaved => 'Ciclo atualizado.';
+
+  @override
+  String homeCycleDay(int day) {
+    return 'Dia $day do ciclo';
+  }
+
+  @override
+  String get homeCycleExpected => 'Próxima menstruação estimada';
+
+  @override
+  String get homeCycleHistory => 'Histórico do ciclo';
+
+  @override
+  String get homeTrackTemperature => 'Acompanhar temperatura';
+
+  @override
+  String get homeGoalTitle => 'Para hoje';
+
+  @override
+  String get homeGoalSleep => 'Meta de sono';
+
+  @override
+  String homeGoalBedtime(String time) {
+    return 'Deitar até $time';
+  }
+
+  @override
+  String get homeGoalBedtimeHint => 'A pulseira lê quando você dormir.';
+
+  @override
+  String homeGoalWeek(int week) {
+    return 'Semana $week';
+  }
+
+  @override
+  String get homeGoalNoData =>
+      'Ative um plano de sono ou ajuste suas metas para acompanhar o progresso.';
+
+  @override
+  String get homeGoalReached => 'Meta atingida';
+
+  @override
+  String homeGoalRemaining(String value) {
+    return 'faltam $value';
+  }
+
+  @override
+  String homeGoalPercent(int percent) {
+    return '$percent% da meta';
+  }
+
+  @override
+  String get homeDiaryQuestion => 'O que já aconteceu hoje?';
+
+  @override
+  String homeDiaryProgress(int done, int total) {
+    return '$done de $total';
+  }
+
+  @override
+  String get homeDiaryAlcohol => 'Álcool';
+
+  @override
+  String get homeDiaryAlcoholQuestion => 'Bebeu álcool ontem à noite?';
+
+  @override
+  String get homeBeyond => 'Além dos dados';
+
+  @override
+  String get homePremiumKicker => 'BYND Premium · Body Mind';
+
+  @override
+  String get homePremiumTitle => 'Corpo e mente lidos juntos';
+
+  @override
+  String get homePremiumBody =>
+      'O Atlas cruza o seu humor e o estresse com o que a pulseira mede, e mostra o que muda um no outro.';
+
+  @override
+  String get homePremiumAction => 'Conhecer';
+
+  @override
+  String homeReadingKicker(int count) {
+    return 'Leituras · $count textos';
+  }
+
+  @override
+  String get homeReadingTitle => 'O que está por trás dos seus números';
+
+  @override
+  String get homeReadingBody =>
+      'Textos curtos sobre sono, recuperação, treino e força, escritos a partir do que a pulseira mede.';
+
+  @override
+  String get homeReadingTime => '2 min cada';
+
+  @override
+  String get homeReadingAction => 'Ver leituras';
+
+  @override
+  String get homeSiteKicker => 'BYND · Site oficial';
+
+  @override
+  String get homeSiteTitle => 'Conheça o site da BYND';
+
+  @override
+  String get homeSiteBody =>
+      'Novidades, como a pulseira mede e as respostas para as dúvidas.';
+
+  @override
+  String get homeSiteAction => 'Abrir site';
+
+  @override
+  String get homeBodyAlert => 'Alerta do corpo';
+
+  @override
+  String get homeDetectedActivity => 'Atividade detectada';
+
+  @override
+  String get homeDetectedReview => 'toque para confirmar';
+
+  @override
+  String get homeDetectedRun => 'Corrida';
+
+  @override
+  String get homeStatusGood => 'Bom';
+
+  @override
+  String get homeStatusAttention => 'Atenção';
+
+  @override
+  String get homeClose => 'Fechar';
+
+  @override
+  String get homeSyncGoal => 'Sincronize a pulseira para acompanhar esta meta.';
+
+  @override
+  String get homeSupportGoal => 'Meta de passos';
+
+  @override
+  String get homeMoveGoal => 'Meta de tempo ativo';
+
+  @override
+  String get homeGoalConfigure => 'Configurar plano de sono';
+
+  @override
+  String get homePremiumDemoPrice => '29,90 por mês';
+
+  @override
+  String homeCycleDayCount(int day, int total) {
+    return 'Dia $day de $total';
+  }
+
+  @override
+  String homeCycleUntil(int days) {
+    return 'Menstruação em $days dias.';
+  }
+
+  @override
+  String get homeCyclePeriodPhase => 'Menstruação';
+
+  @override
+  String get homeCycleFollicular => 'Folicular';
+
+  @override
+  String get homeCycleOvulation => 'Ovulação';
+
+  @override
+  String get homeCycleLuteal => 'Lútea';
+
+  @override
+  String get homeCycleEstimate => 'Uma estimativa a partir dos seus registros.';
+
+  @override
+  String get homeCycleSaveError =>
+      'Não foi possível salvar o registro. Tente novamente.';
+
+  @override
+  String get homeTipDay => 'Seu dia';
+
+  @override
+  String get homeTipDayBody =>
+      'Todo dia o Atlas escreve aqui como está o seu corpo e o que fazer hoje. Toque em Mostrar mais para ler tudo.';
+
+  @override
+  String get homeTipNotices => 'Alertas e registros';
+
+  @override
+  String get homeTipNoticesBody =>
+      'Toque em um alerta para ver o contexto ou revise uma atividade que a pulseira detectou.';
+
+  @override
+  String get homeTipSignalsBody =>
+      'Os seus números do dia. Deslize para o lado para ver todos e toque em um para abrir a página dele.';
+
+  @override
+  String homeTipNumber(int step, int total) {
+    return 'Dica $step de $total';
+  }
+
+  @override
+  String get homeTipSkip => 'Pular dicas';
+
+  @override
+  String get homeTipNext => 'Próxima';
+
+  @override
+  String get homeTipDone => 'Entendi';
+
+  @override
   String get homeAllSignals => 'Ver todos ›';
 
   @override
@@ -1872,6 +2106,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get memoriaKicker => 'O que ele guardou';
 
   @override
+  String get memoriaScheduled => 'Agendada';
+
+  @override
   String get memoriaCurrent => 'Atual';
 
   @override
@@ -1885,6 +2122,36 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get memoriaSince => 'desde';
+
+  @override
+  String get memoriaCategoryRoutine => 'Rotina';
+
+  @override
+  String get memoriaCategoryTraining => 'Treino';
+
+  @override
+  String get memoriaCategoryGoals => 'Objetivos';
+
+  @override
+  String get memoriaCategoryHealth => 'Saúde';
+
+  @override
+  String get memoriaCategoryMood => 'Humor';
+
+  @override
+  String get memoriaCategoryPersonal => 'Seu jeito';
+
+  @override
+  String get memoriaCandidate => 'Em teste';
+
+  @override
+  String get memoriaConfirm => 'Confirmar';
+
+  @override
+  String get memoriaEmpty => 'Nada guardado aqui.';
+
+  @override
+  String get memoriaLoadError => 'Não foi possível carregar suas memórias.';
 
   @override
   String get diaryCatalogAguaLabel => 'Beber água';
@@ -8140,6 +8407,240 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get homeSignals => 'Seus sinais';
 
   @override
+  String get homeCycle => 'Saúde da mulher';
+
+  @override
+  String get homeCycleTracking => 'Acompanhar meu ciclo';
+
+  @override
+  String get homeCycleStart => 'Início da menstruação';
+
+  @override
+  String get homeCycleRecord => 'Registrar início';
+
+  @override
+  String get homeCycleTemperature => 'Temperatura da pele';
+
+  @override
+  String get homeCycleTemperatureEmpty =>
+      'As variações noturnas aparecem aqui após a sincronização.';
+
+  @override
+  String get homeCycleLogHint =>
+      'Registre o primeiro dia de cada menstruação para acompanhar seu histórico.';
+
+  @override
+  String get homeCycleSaved => 'Ciclo atualizado.';
+
+  @override
+  String homeCycleDay(int day) {
+    return 'Dia $day do ciclo';
+  }
+
+  @override
+  String get homeCycleExpected => 'Próxima menstruação estimada';
+
+  @override
+  String get homeCycleHistory => 'Histórico do ciclo';
+
+  @override
+  String get homeTrackTemperature => 'Acompanhar temperatura';
+
+  @override
+  String get homeGoalTitle => 'Para hoje';
+
+  @override
+  String get homeGoalSleep => 'Meta de sono';
+
+  @override
+  String homeGoalBedtime(String time) {
+    return 'Deitar até $time';
+  }
+
+  @override
+  String get homeGoalBedtimeHint => 'A pulseira lê quando você dormir.';
+
+  @override
+  String homeGoalWeek(int week) {
+    return 'Semana $week';
+  }
+
+  @override
+  String get homeGoalNoData =>
+      'Ative um plano de sono ou ajuste suas metas para acompanhar o progresso.';
+
+  @override
+  String get homeGoalReached => 'Meta atingida';
+
+  @override
+  String homeGoalRemaining(String value) {
+    return 'faltam $value';
+  }
+
+  @override
+  String homeGoalPercent(int percent) {
+    return '$percent% da meta';
+  }
+
+  @override
+  String get homeDiaryQuestion => 'O que já aconteceu hoje?';
+
+  @override
+  String homeDiaryProgress(int done, int total) {
+    return '$done de $total';
+  }
+
+  @override
+  String get homeDiaryAlcohol => 'Álcool';
+
+  @override
+  String get homeDiaryAlcoholQuestion => 'Bebeu álcool ontem à noite?';
+
+  @override
+  String get homeBeyond => 'Além dos dados';
+
+  @override
+  String get homePremiumKicker => 'BYND Premium · Body Mind';
+
+  @override
+  String get homePremiumTitle => 'Corpo e mente lidos juntos';
+
+  @override
+  String get homePremiumBody =>
+      'O Atlas cruza o seu humor e o estresse com o que a pulseira mede, e mostra o que muda um no outro.';
+
+  @override
+  String get homePremiumAction => 'Conhecer';
+
+  @override
+  String homeReadingKicker(int count) {
+    return 'Leituras · $count textos';
+  }
+
+  @override
+  String get homeReadingTitle => 'O que está por trás dos seus números';
+
+  @override
+  String get homeReadingBody =>
+      'Textos curtos sobre sono, recuperação, treino e força, escritos a partir do que a pulseira mede.';
+
+  @override
+  String get homeReadingTime => '2 min cada';
+
+  @override
+  String get homeReadingAction => 'Ver leituras';
+
+  @override
+  String get homeSiteKicker => 'BYND · Site oficial';
+
+  @override
+  String get homeSiteTitle => 'Conheça o site da BYND';
+
+  @override
+  String get homeSiteBody =>
+      'Novidades, como a pulseira mede e as respostas para as dúvidas.';
+
+  @override
+  String get homeSiteAction => 'Abrir site';
+
+  @override
+  String get homeBodyAlert => 'Alerta do corpo';
+
+  @override
+  String get homeDetectedActivity => 'Atividade detectada';
+
+  @override
+  String get homeDetectedReview => 'toque para confirmar';
+
+  @override
+  String get homeDetectedRun => 'Corrida';
+
+  @override
+  String get homeStatusGood => 'Bom';
+
+  @override
+  String get homeStatusAttention => 'Atenção';
+
+  @override
+  String get homeClose => 'Fechar';
+
+  @override
+  String get homeSyncGoal => 'Sincronize a pulseira para acompanhar esta meta.';
+
+  @override
+  String get homeSupportGoal => 'Meta de passos';
+
+  @override
+  String get homeMoveGoal => 'Meta de tempo ativo';
+
+  @override
+  String get homeGoalConfigure => 'Configurar plano de sono';
+
+  @override
+  String get homePremiumDemoPrice => '29,90 por mês';
+
+  @override
+  String homeCycleDayCount(int day, int total) {
+    return 'Dia $day de $total';
+  }
+
+  @override
+  String homeCycleUntil(int days) {
+    return 'Menstruação em $days dias.';
+  }
+
+  @override
+  String get homeCyclePeriodPhase => 'Menstruação';
+
+  @override
+  String get homeCycleFollicular => 'Folicular';
+
+  @override
+  String get homeCycleOvulation => 'Ovulação';
+
+  @override
+  String get homeCycleLuteal => 'Lútea';
+
+  @override
+  String get homeCycleEstimate => 'Uma estimativa a partir dos seus registros.';
+
+  @override
+  String get homeCycleSaveError =>
+      'Não foi possível salvar o registro. Tente novamente.';
+
+  @override
+  String get homeTipDay => 'Seu dia';
+
+  @override
+  String get homeTipDayBody =>
+      'Todo dia o Atlas escreve aqui como está o seu corpo e o que fazer hoje. Toque em Mostrar mais para ler tudo.';
+
+  @override
+  String get homeTipNotices => 'Alertas e registros';
+
+  @override
+  String get homeTipNoticesBody =>
+      'Toque em um alerta para ver o contexto ou revise uma atividade que a pulseira detectou.';
+
+  @override
+  String get homeTipSignalsBody =>
+      'Os seus números do dia. Deslize para o lado para ver todos e toque em um para abrir a página dele.';
+
+  @override
+  String homeTipNumber(int step, int total) {
+    return 'Dica $step de $total';
+  }
+
+  @override
+  String get homeTipSkip => 'Pular dicas';
+
+  @override
+  String get homeTipNext => 'Próxima';
+
+  @override
+  String get homeTipDone => 'Entendi';
+
+  @override
   String get homeAllSignals => 'Ver todos ›';
 
   @override
@@ -8916,6 +9417,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get memoriaKicker => 'O que ele guardou';
 
   @override
+  String get memoriaScheduled => 'Agendada';
+
+  @override
   String get memoriaCurrent => 'Atual';
 
   @override
@@ -8929,6 +9433,36 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get memoriaSince => 'desde';
+
+  @override
+  String get memoriaCategoryRoutine => 'Rotina';
+
+  @override
+  String get memoriaCategoryTraining => 'Treino';
+
+  @override
+  String get memoriaCategoryGoals => 'Objetivos';
+
+  @override
+  String get memoriaCategoryHealth => 'Saúde';
+
+  @override
+  String get memoriaCategoryMood => 'Humor';
+
+  @override
+  String get memoriaCategoryPersonal => 'Seu jeito';
+
+  @override
+  String get memoriaCandidate => 'Em teste';
+
+  @override
+  String get memoriaConfirm => 'Confirmar';
+
+  @override
+  String get memoriaEmpty => 'Nada guardado aqui.';
+
+  @override
+  String get memoriaLoadError => 'Não foi possível carregar suas memórias.';
 
   @override
   String get diaryCatalogAguaLabel => 'Beber água';

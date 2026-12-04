@@ -1,19 +1,72 @@
 import 'dart:convert';
 import '../../../core/network/api_client.dart';
+import '../../../core/storage/account_cache.dart';
 import '../domain/device_models.dart';
 import '../domain/device_repository.dart';
 import 'device_store.dart';
 
-class RemoteDeviceRepository implements DeviceRepository {
-  RemoteDeviceRepository(this.api, this.store);
+class RemoteDeviceRepository
+    implements DeviceRepository, OfflineDeviceRepository {
+  RemoteDeviceRepository(this.api, this.store, {String? cacheAccountId})
+    : _scope = AccountCache(
+        'device',
+        accountId: cacheAccountId,
+        backend: api.baseUrl.toString(),
+      ).key;
+  final String? _scope;
   final ApiClient api;
   final DeviceStore store;
-  static const _transportKey = 'bynd.device.transport.v1';
-  static const _outboxKey = 'bynd.device.receipts.v1';
-  final Map<String, Map<String, dynamic>> _receipts = {};
+  String get _transportKey =>
+      _scope == null ? 'bynd.device.transport.v1' : '$_scope.transport';
+  String get _outboxKey =>
+      _scope == null ? 'bynd.device.receipts.v1' : '$_scope.receipts';
+  String get _snapshotKey => '${_scope ?? 'bynd.device'}.snapshot.v1';
+  DeviceSnapshot? _local;
+
+  @override
+  Future<DeviceSnapshot?> restoreLocal() async {
+    if (_scope == null) return null;
+    if (_local != null) return _local;
+    try {
+      final raw = await store.read(_snapshotKey);
+      if (raw == null || raw.isEmpty) return null;
+      return _local = DeviceSnapshot.fromJson(
+        Map<String, dynamic>.from(jsonDecode(raw) as Map),
+      ).copyWith(connected: false);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> cacheSnapshot(DeviceSnapshot snapshot) async {
+    if (_scope == null) return;
+    final cached = snapshot.copyWith(connected: false);
+    _local = cached;
+    try {
+      await store.write(_snapshotKey, jsonEncode(cached.toJson()));
+    } catch (_) {
+      /* Keep the current BLE reading in memory. */
+    }
+  }
 
   @override
   Future<DeviceSnapshot?> restore() async {
+    try {
+      return await _restoreOnline();
+    } on ApiException catch (error) {
+      if (error.statusCode == null && error.code != 'authentication_required' ||
+          (error.statusCode ?? 0) >= 500) {
+        final cached = await restoreLocal();
+        if (cached != null) return cached;
+      }
+      rethrow;
+    }
+  }
+
+  final Map<String, Map<String, dynamic>> _receipts = {};
+
+  Future<DeviceSnapshot?> _restoreOnline() async {
     final storedReceipts = await store.read(_outboxKey);
     if (storedReceipts != null) {
       for (final entry in (jsonDecode(storedReceipts) as Map).entries) {
@@ -35,7 +88,11 @@ class RemoteDeviceRepository implements DeviceRepository {
     await _saveReceipts();
     final list = await api.request('GET', '/me/devices');
     final devices = (list['items'] as List).cast<Map<String, dynamic>>();
-    if (devices.isEmpty) return null;
+    if (devices.isEmpty) {
+      _local = null;
+      await store.write(_snapshotKey, '');
+      return null;
+    }
     final primary = devices.firstWhere(
       (d) => d['isPrimary'] == true,
       orElse: () => devices.first,
@@ -48,13 +105,20 @@ class RemoteDeviceRepository implements DeviceRepository {
     final telemetry =
         (data['telemetry'] as Map?)?.cast<String, dynamic>() ?? {};
     final transports =
-        jsonDecode(await store.read(_transportKey) ?? '{}') as Map;
-    return DeviceSnapshot.fromJson({
+        jsonDecode(
+              await store.read(_transportKey) ??
+                  await store.read('bynd.device.transport.v1') ??
+                  '{}',
+            )
+            as Map;
+    final snapshot = DeviceSnapshot.fromJson({
       ...device,
       ...telemetry,
       'connected': false,
       'transportId': transports[device['deviceId']],
     });
+    await cacheSnapshot(snapshot);
+    return snapshot;
   }
 
   @override
@@ -89,12 +153,17 @@ class RemoteDeviceRepository implements DeviceRepository {
     } catch (_) {
       /* Re-pairing can recover the local transport address. */
     }
+    await cacheSnapshot(result);
     return result;
   }
 
   @override
   Future<void> unbind(String deviceId) async {
     await api.request('DELETE', '/me/devices/$deviceId');
+    if (_local?.id == deviceId) {
+      _local = null;
+      await store.write(_snapshotKey, '');
+    }
     try {
       final transports =
           jsonDecode(await store.read(_transportKey) ?? '{}') as Map;
@@ -107,6 +176,7 @@ class RemoteDeviceRepository implements DeviceRepository {
 
   @override
   Future<void> saveTelemetry(DeviceSnapshot snapshot) async {
+    await cacheSnapshot(snapshot);
     await api.request(
       'PUT',
       '/me/devices/${snapshot.id}/telemetry',

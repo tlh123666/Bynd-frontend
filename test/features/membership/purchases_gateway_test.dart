@@ -10,6 +10,18 @@ Package package(String id, String sku) => Package(
 );
 
 void main() {
+  test('empty current offering falls back to the available store catalog', () {
+    final annual = package(r'$rc_annual', 'byndhealth_yearly:annual');
+    final offerings = Offerings({
+      'main': Offering('main', '', const {}, [annual]),
+    }, current: const Offering('empty', '', {}, []));
+    final packages = RevenueCatPurchasesGateway.packagesForOfferings(offerings);
+    expect(
+      RevenueCatPurchasesGateway.selectPackage(packages, 'byndhealth_yearly'),
+      same(annual),
+    );
+  });
+
   test('a misconfigured annual package cannot charge a monthly product', () {
     final wrong = package(r'$rc_annual', 'byndhealth_monthly');
     expect(

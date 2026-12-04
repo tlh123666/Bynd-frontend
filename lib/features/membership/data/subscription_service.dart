@@ -245,6 +245,7 @@ class SubscriptionService {
   }
 
   Future<PurchaseOutcome> _purchase(PaywallPlan plan) async {
+    await initialize();
     if (!isAvailable) {
       return const PurchaseOutcome.failed('Purchases are not available.');
     }
@@ -295,6 +296,7 @@ class SubscriptionService {
       if (requestedSession == null || _sessionProvider() != requestedSession) {
         return const PurchaseOutcome.failed("Account changed.");
       }
+      await initialize();
       if (!isAvailable) {
         return const PurchaseOutcome.failed('Purchases are not available.');
       }
