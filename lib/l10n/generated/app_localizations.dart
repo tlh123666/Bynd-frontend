@@ -3925,6 +3925,12 @@ abstract class AppLocalizations {
   /// **'O que ele guardou'**
   String get memoriaKicker;
 
+  /// No description provided for @memoriaScheduled.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Agendada'**
+  String get memoriaScheduled;
+
   /// No description provided for @memoriaCurrent.
   ///
   /// In pt_BR, this message translates to:

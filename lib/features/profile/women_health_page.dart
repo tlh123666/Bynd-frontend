@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../core/network/api_client.dart';
+import '../../core/localization/app_locale_controller.dart';
 import '../../core/network/api_endpoints.dart';
 import '../../core/utils/local_timezone.dart';
 import '../../design_system/design_system.dart';
@@ -8,14 +9,18 @@ import '../diary/presentation/diary_page.dart';
 import 'profile_edit_widgets.dart';
 
 class WomenHealthPage extends StatefulWidget {
-  const WomenHealthPage({super.key, required this.onSettings});
+  const WomenHealthPage({super.key, required this.onSettings, this.api});
+  final ApiClient? api;
   final Future<bool> Function() onSettings;
   @override
   State<WomenHealthPage> createState() => _WomenHealthPageState();
 }
 
 class _WomenHealthPageState extends State<WomenHealthPage> {
-  final _api = ApiClient.configured();
+  late final _api = widget.api ?? ApiClient.configured();
+  Map<String, dynamic> _overview = {};
+  String? _lastLoadedDate;
+  List<Map<String, dynamic>> _symptoms = [];
   Map<String, dynamic> _settings = {},
       _trends = {},
       _insight = {},
@@ -52,6 +57,97 @@ class _WomenHealthPageState extends State<WomenHealthPage> {
     setState(() {
       _loading = true;
       _error = null;
+      if (_lastLoadedDate != _key(date)) {
+        _summary = {};
+        _history = [];
+        _symptoms = [];
+        _overview = {};
+        _direction = {};
+        _trends = {};
+      }
+    });
+    try {
+      final result = await _api.request(
+        'GET',
+        ApiEndpoints.cycleOverview,
+        queryParameters: {
+          'statDate': _key(date),
+          'timezone': localIanaTimezone(),
+          'days': '14',
+        },
+      );
+      if (!mounted || generation != _generation) return;
+      Map<String, dynamic> object(Object? value) =>
+          value is Map ? Map<String, dynamic>.from(value) : {};
+      final history = (result['history'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      setState(() {
+        _lastLoadedDate = _key(date);
+        _overview = result;
+        _settings = object(result['settings']);
+        _trends = object(result['trends']);
+        _insight = object(result['temperatureInsight']);
+        _summary = object(result['reading']);
+        _history = history;
+        _symptoms = (result['symptoms'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        for (final entry
+            in (result['diaryObservations'] as List? ?? []).whereType<Map>()) {
+          final label = entry['label']?.toString() ?? '';
+          if (label.isNotEmpty) _symptoms.add({'symptom': label});
+        }
+        _selectedTemperatureIndex = null;
+        _loading = false;
+      });
+      try {
+        final direction = await _api.request(
+          'GET',
+          '/api/v1/me/health-data/today-direction',
+          queryParameters: {
+            'statDate': _key(date),
+            'timezone': localIanaTimezone(),
+            'locale': AppLocaleController.instance.value.toLanguageTag(),
+          },
+        );
+        if (mounted && generation == _generation) {
+          setState(() => _direction = direction);
+        }
+      } catch (_) {
+        if (mounted && generation == _generation) {
+          setState(() => _direction = {});
+        }
+      }
+    } on ApiException catch (error) {
+      if (!mounted || generation != _generation) return;
+      if (error.statusCode == 404) {
+        _overview = {};
+        await _loadLegacy();
+        return;
+      }
+      setState(() {
+        _loading = false;
+        _error = error.toString();
+      });
+    } catch (error) {
+      if (mounted && generation == _generation) {
+        setState(() {
+          _loading = false;
+          _error = error.toString();
+        });
+      }
+    }
+  }
+
+  Future<void> _loadLegacy() async {
+    final generation = ++_generation;
+    final date = _date;
+    setState(() {
+      _loading = true;
+      _error = null;
     });
     String? partialError;
     Future<Map<String, dynamic>> get(
@@ -83,7 +179,7 @@ class _WomenHealthPageState extends State<WomenHealthPage> {
         query: {
           'statDate': _key(date),
           'timezone': localIanaTimezone(),
-          'locale': 'pt-BR',
+          'locale': AppLocaleController.instance.value.toLanguageTag(),
         },
       ),
     ]);
@@ -147,6 +243,9 @@ class _WomenHealthPageState extends State<WomenHealthPage> {
       ].contains(_settings['contraceptiveMethod'] ?? 'none');
 
   int? get _cycleDay {
+    if (_overview.containsKey('cycleDay')) {
+      return (_overview['cycleDay'] as num?)?.toInt();
+    }
     if (_cyclePaused) return null;
     if (_settings['trackingEnabled'] != true) return null;
     final last = DateTime.tryParse(
@@ -172,12 +271,28 @@ class _WomenHealthPageState extends State<WomenHealthPage> {
     color: color,
     height: height,
   );
-  Future<void> _diary() => Navigator.push(
-    context,
-    MaterialPageRoute<void>(
-      builder: (_) => DiaryPage(date: _date, openRecord: true),
-    ),
-  );
+  Future<void> _diary() async {
+    var changed = false;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => DiaryPage(
+          date: _date,
+          openRecord: true,
+          onChanged: () => changed = true,
+        ),
+      ),
+    );
+    if (mounted && changed) {
+      _summaryCache.clear();
+      await _load();
+    }
+  }
+
+  String get _phaseLabel => switch (_overview['phase']) {
+    'menstrual_recorded' || 'menstruation_reported' => 'MENSTRUAÇÃO REGISTRADA',
+    _ => _cycleDay == null ? 'SEM REGISTRO' : 'DIA DO CICLO',
+  };
 
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
@@ -347,9 +462,7 @@ class _WomenHealthPageState extends State<WomenHealthPage> {
                             Padding(
                               padding: const EdgeInsets.only(bottom: 10),
                               child: Text(
-                                _cycleDay == null
-                                    ? 'SEM REGISTRO'
-                                    : 'DIA DO CICLO',
+                                _phaseLabel,
                                 style: _style(
                                   12,
                                   color: const Color(0xFFAD91FF),
@@ -418,8 +531,12 @@ class _WomenHealthPageState extends State<WomenHealthPage> {
                         ),
                         _row(
                           'Regularidade',
-                          'Requer histórico suficiente de ciclos',
-                          '—',
+                          _trends['cycleVariationDays'] is num
+                              ? 'Variação observada: ${_number(_trends['cycleVariationDays'])} dias'
+                              : 'Requer histórico suficiente de ciclos',
+                          _trends['minCycleDays'] is num
+                              ? '${_number(_trends['minCycleDays'])}–${_number(_trends['maxCycleDays'])} dias'
+                              : '—',
                         ),
                         if (_showFertile)
                           _row(
@@ -428,9 +545,14 @@ class _WomenHealthPageState extends State<WomenHealthPage> {
                             '—',
                           ),
                         _row(
-                          'Possíveis sintomas hoje',
-                          'Registre seus sintomas no Diário',
-                          '—',
+                          'Sintomas registrados',
+                          'Registros deste dia no acompanhamento',
+                          _symptoms.isEmpty
+                              ? '—'
+                              : _symptoms
+                                    .map((e) => e['symptom']?.toString() ?? '')
+                                    .where((e) => e.isNotEmpty)
+                                    .join(', '),
                         ),
                         if (_all) ...[
                           _row(
@@ -480,7 +602,7 @@ class _WomenHealthPageState extends State<WomenHealthPage> {
                             style: _style(30),
                             children: [
                               TextSpan(
-                                text: ' °C acima da sua base',
+                                text: ' °C em relação à sua base',
                                 style: _style(13, color: profileMuted),
                               ),
                             ],
@@ -540,7 +662,7 @@ class _WomenHealthPageState extends State<WomenHealthPage> {
                         ),
                         const SizedBox(height: 20),
                         Text(
-                          '▮ temperatura   ▮ menstruação   ▮ folicular\n▮ ovulação   ▮ lútea',
+                          '▮ temperatura registrada',
                           style: _style(11, color: profileMuted, height: 1.8),
                         ),
                         const SizedBox(height: 56),

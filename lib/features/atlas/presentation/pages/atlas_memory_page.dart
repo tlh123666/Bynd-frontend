@@ -3,6 +3,7 @@ import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
 import 'package:intl/intl.dart' show DateFormat;
 
 import '../../../../l10n/app_localizations_context.dart';
+import '../../../../design_system/components/app_notice.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../application/atlas_scope.dart';
 import '../../data/atlas_repository.dart';
@@ -96,10 +97,30 @@ class _AtlasMemoryLayerState extends State<AtlasMemoryLayer> {
 
   Future<void> _load() async {
     try {
-      final result = await _repository.fetchMemories(
-        includeCandidates: true,
-        includeHistory: false,
-        limit: 200,
+      final items = <String, AtlasMemory>{};
+      final cursors = <String>{};
+      String? cursor;
+      late AtlasMemoryList page;
+      do {
+        page = await _repository.fetchMemories(
+          includeCandidates: true,
+          includeHistory: true,
+          limit: 200,
+          cursor: cursor,
+        );
+        for (final item in page.items) {
+          items[item.id] = item;
+        }
+        cursor = page.nextCursor;
+        if (page.hasMore && (cursor == null || !cursors.add(cursor))) {
+          throw StateError('Invalid memory pagination cursor');
+        }
+      } while (page.hasMore);
+      final result = AtlasMemoryList(
+        items: items.values.toList(),
+        categories: page.categories,
+        memoryEnabled: page.memoryEnabled,
+        settingsVersion: page.settingsVersion,
       );
       if (!mounted) return;
       setState(() {
@@ -243,7 +264,15 @@ class _AtlasMemoryLayerState extends State<AtlasMemoryLayer> {
       setState(() {
         _data = AtlasMemoryList(
           items: _data.items.where((m) => m.id != item.id).toList(),
-          categories: _data.categories,
+          categories: [
+            for (final category in _data.categories)
+              AtlasMemoryCategory(
+                key: category.key,
+                count: category.key == item.category && category.count > 0
+                    ? category.count - 1
+                    : category.count,
+              ),
+          ],
           hasMore: _data.hasMore,
           nextCursor: _data.nextCursor,
           memoryEnabled: _data.memoryEnabled,
@@ -255,9 +284,7 @@ class _AtlasMemoryLayerState extends State<AtlasMemoryLayer> {
       if (!mounted) return;
       // 删除失败不静默假装成功：条目保留，用户可重试。
       setState(() => _pending.remove(item.id));
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(SnackBar(content: Text(context.l10n.memoriaLoadError)));
+      AppNotice.error(context, context.l10n.memoriaLoadError);
     }
   }
 
@@ -273,9 +300,7 @@ class _AtlasMemoryLayerState extends State<AtlasMemoryLayer> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _pending.remove(item.id));
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(SnackBar(content: Text(context.l10n.memoriaLoadError)));
+      AppNotice.error(context, context.l10n.memoriaLoadError);
     }
   }
 
@@ -685,6 +710,8 @@ class _MemoryCard extends StatelessWidget {
                 TextSpan(
                   text: item.isCandidate
                       ? strings.memoriaCandidate
+                      : item.isScheduled
+                      ? strings.memoriaScheduled
                       : (item.isPast
                             ? strings.memoriaPast
                             : strings.memoriaCurrent),

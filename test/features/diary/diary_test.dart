@@ -77,6 +77,7 @@ Future<void> mount(
   Size size = const Size(390, 844),
   double scale = 1,
   String? initialTracker,
+  VoidCallback? onChanged,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -107,6 +108,7 @@ Future<void> mount(
           repository: repo,
           openRecord: initialTracker != null,
           initialTracker: initialTracker,
+          onChanged: onChanged,
         ),
       ),
     ),
@@ -298,6 +300,27 @@ void main() {
     expect(repo.saves, 0);
     expect(repo.day.note, isEmpty);
   });
+  testWidgets(
+    'parent reading is notified only after a diary revision is saved',
+    (tester) async {
+      final repo = MemoryDiary()..failSave = true;
+      var changes = 0;
+      await mount(tester, repo, onChanged: () => changes++);
+      expect(changes, 0);
+      await tester.tap(find.byTooltip('Marcar Vitaminas'));
+      await tester.pumpAndSettle();
+      expect(
+        changes,
+        0,
+        reason: 'An unsaved edit must not refresh the cycle page',
+      );
+      repo.failSave = false;
+      await tester.tap(find.text('Tentar novamente'));
+      await tester.pumpAndSettle();
+      expect(changes, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets(
     'nested rating closes into draft and saving keeps 1 to 10 score',
     (tester) async {

@@ -2095,6 +2095,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get memoriaKicker => 'What it stored';
 
   @override
+  String get memoriaScheduled => 'Scheduled';
+
+  @override
   String get memoriaCurrent => 'Current';
 
   @override

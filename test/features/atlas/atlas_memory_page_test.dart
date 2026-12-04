@@ -78,6 +78,57 @@ Widget _app(Widget home) => MaterialApp(
 );
 
 void main() {
+  testWidgets('loads subsequent memory pages and labels scheduled entries', (
+    tester,
+  ) async {
+    final seen = <http.Request>[];
+    final api = ApiClient(
+      baseUrl: Uri.parse('https://example.org/api/v1'),
+      tokenProvider: () async => 'token',
+      client: MockClient((request) async {
+        seen.add(request);
+        final second = request.url.queryParameters['cursor'] == 'page-2';
+        return http.Response(
+          jsonEncode({
+            'code': 200,
+            'data': {
+              'items': [
+                {
+                  'id': second ? 'second' : 'first',
+                  'category': 'routine',
+                  'title': second ? 'Second page' : 'Scheduled memory',
+                  'detail': 'Stored text',
+                  'displayState': second ? 'current' : 'scheduled',
+                  'since': '2027-01-01T00:00:00Z',
+                  'requiresConfirmation': false,
+                  'source': 'user_stated',
+                },
+              ],
+              'categories': [
+                {'key': 'routine', 'count': 2},
+              ],
+              'hasMore': !second,
+              'nextCursor': second ? null : 'page-2',
+              'memoryEnabled': true,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+    final repo = AtlasRepository(api);
+    addTearDown(repo.dispose);
+    await tester.pumpWidget(
+      _app(AtlasMemoryLayer(onClose: () {}, repository: repo)),
+    );
+    await tester.pumpAndSettle();
+    expect(seen.length, 2);
+    expect(seen.last.url.queryParameters['cursor'], 'page-2');
+    expect(find.text('Second page'), findsOneWidget);
+    expect(find.textContaining('Agendada'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('记忆页显示后端真实数据与候选确认按钮，而不是演示夹具', (tester) async {
     final seen = <http.Request>[];
     final repo = _repository(seen);

@@ -47,6 +47,26 @@ void main() {
     expect(writes, 0);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('temperature summary can be explicitly enabled and saved', (
+    tester,
+  ) async {
+    Map<String, dynamic>? saved;
+    await open(tester, (value) async {
+      saved = value;
+      return value;
+    });
+    await tester.tap(find.text('Seu ciclo'));
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey('cycle-temperature-tracking'));
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: toggle, matching: find.byType(GestureDetector)).first,
+    );
+    await tester.pumpAndSettle();
+    expect(saved?['temperatureTracking'], isTrue);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('pregnancy is persisted and hides cycle and reminders', (
     tester,
   ) async {

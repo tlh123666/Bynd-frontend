@@ -2106,6 +2106,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get memoriaKicker => 'O que ele guardou';
 
   @override
+  String get memoriaScheduled => 'Agendada';
+
+  @override
   String get memoriaCurrent => 'Atual';
 
   @override
@@ -9358,6 +9361,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get memoriaKicker => 'O que ele guardou';
+
+  @override
+  String get memoriaScheduled => 'Agendada';
 
   @override
   String get memoriaCurrent => 'Atual';

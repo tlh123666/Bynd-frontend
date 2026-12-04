@@ -316,6 +316,27 @@ class _SettingsView extends StatelessWidget {
                 ],
               ),
             ],
+            if (active) ...[
+              const _Heading('Temperatura'),
+              _Card(
+                children: [
+                  _Row(
+                    label: 'Resumo da temperatura',
+                    subtitle:
+                        'usar as leituras registradas neste acompanhamento',
+                    trailing: KeyedSubtree(
+                      key: const ValueKey('cycle-temperature-tracking'),
+                      child: _Toggle(
+                        value: data['temperatureTracking'] == true,
+                        onChanged: (value) => settings.save(context, {
+                          'temperatureTracking': value,
+                        }),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ]);
         case 'notices':
           children.addAll([
