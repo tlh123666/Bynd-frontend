@@ -5,6 +5,7 @@ import 'models/conversation.dart';
 import 'models/greeting.dart';
 import 'models/insight.dart';
 import 'models/mapa.dart';
+import 'models/memory.dart';
 import 'models/workspace.dart';
 
 /// ATLAS 读接口。
@@ -208,6 +209,41 @@ class AtlasRepository {
         .whereType<Map<String, dynamic>>()
         .map(AtlasMessage.fromJson)
         .toList();
+  }
+
+  /// ATLAS「Memória」列表。六个展示分类用 `category`，推理分类用 `type`，
+  /// 两者不能混用；候选默认不展示，只有管理页才显式打开。
+  Future<AtlasMemoryList> fetchMemories({
+    String? category,
+    bool includeCandidates = true,
+    bool includeHistory = false,
+    int limit = 200,
+    String? cursor,
+  }) async {
+    final data = await _get(
+      ApiEndpoints.assistantMemories,
+      query: {
+        'category': category,
+        'includeCandidates': includeCandidates ? true : null,
+        'includeHistory': includeHistory ? true : null,
+        'limit': limit,
+        'cursor': cursor,
+      },
+    );
+    // ApiClient 把 `data:null` 归一成空 map，按空列表解析而不是抛错。
+    return data.isEmpty
+        ? const AtlasMemoryList()
+        : AtlasMemoryList.fromJson(data);
+  }
+
+  /// 删除一条记忆。后端留墓碑阻止晚到的提取任务把它写回。
+  Future<void> deleteMemory(String id) async {
+    await _client.request('DELETE', ApiEndpoints.assistantMemory(id));
+  }
+
+  /// 把一条候选（O Atlas percebeu）确认为用户认可的事实。
+  Future<void> confirmMemory(String id) async {
+    await _client.request('POST', ApiEndpoints.assistantMemoryConfirm(id));
   }
 
   Stream<String> sendMessageSse({

@@ -3955,6 +3955,66 @@ abstract class AppLocalizations {
   /// **'desde'**
   String get memoriaSince;
 
+  /// No description provided for @memoriaCategoryRoutine.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Rotina'**
+  String get memoriaCategoryRoutine;
+
+  /// No description provided for @memoriaCategoryTraining.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Treino'**
+  String get memoriaCategoryTraining;
+
+  /// No description provided for @memoriaCategoryGoals.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Objetivos'**
+  String get memoriaCategoryGoals;
+
+  /// No description provided for @memoriaCategoryHealth.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Saúde'**
+  String get memoriaCategoryHealth;
+
+  /// No description provided for @memoriaCategoryMood.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Humor'**
+  String get memoriaCategoryMood;
+
+  /// No description provided for @memoriaCategoryPersonal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seu jeito'**
+  String get memoriaCategoryPersonal;
+
+  /// No description provided for @memoriaCandidate.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Em teste'**
+  String get memoriaCandidate;
+
+  /// No description provided for @memoriaConfirm.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Confirmar'**
+  String get memoriaConfirm;
+
+  /// No description provided for @memoriaEmpty.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nada guardado aqui.'**
+  String get memoriaEmpty;
+
+  /// No description provided for @memoriaLoadError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível carregar suas memórias.'**
+  String get memoriaLoadError;
+
   /// No description provided for @diaryCatalogAguaLabel.
   ///
   /// In pt_BR, this message translates to:

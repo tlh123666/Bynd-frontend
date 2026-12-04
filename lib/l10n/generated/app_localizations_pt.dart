@@ -2121,6 +2121,36 @@ class AppLocalizationsPt extends AppLocalizations {
   String get memoriaSince => 'desde';
 
   @override
+  String get memoriaCategoryRoutine => 'Rotina';
+
+  @override
+  String get memoriaCategoryTraining => 'Treino';
+
+  @override
+  String get memoriaCategoryGoals => 'Objetivos';
+
+  @override
+  String get memoriaCategoryHealth => 'Saúde';
+
+  @override
+  String get memoriaCategoryMood => 'Humor';
+
+  @override
+  String get memoriaCategoryPersonal => 'Seu jeito';
+
+  @override
+  String get memoriaCandidate => 'Em teste';
+
+  @override
+  String get memoriaConfirm => 'Confirmar';
+
+  @override
+  String get memoriaEmpty => 'Nada guardado aqui.';
+
+  @override
+  String get memoriaLoadError => 'Não foi possível carregar suas memórias.';
+
+  @override
   String get diaryCatalogAguaLabel => 'Beber água';
 
   @override
@@ -9343,6 +9373,36 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get memoriaSince => 'desde';
+
+  @override
+  String get memoriaCategoryRoutine => 'Rotina';
+
+  @override
+  String get memoriaCategoryTraining => 'Treino';
+
+  @override
+  String get memoriaCategoryGoals => 'Objetivos';
+
+  @override
+  String get memoriaCategoryHealth => 'Saúde';
+
+  @override
+  String get memoriaCategoryMood => 'Humor';
+
+  @override
+  String get memoriaCategoryPersonal => 'Seu jeito';
+
+  @override
+  String get memoriaCandidate => 'Em teste';
+
+  @override
+  String get memoriaConfirm => 'Confirmar';
+
+  @override
+  String get memoriaEmpty => 'Nada guardado aqui.';
+
+  @override
+  String get memoriaLoadError => 'Não foi possível carregar suas memórias.';
 
   @override
   String get diaryCatalogAguaLabel => 'Beber água';

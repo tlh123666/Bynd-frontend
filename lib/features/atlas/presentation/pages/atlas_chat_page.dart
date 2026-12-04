@@ -442,6 +442,7 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
                                     setState(() => _memoryOpen = false),
                                 onDragMove: _memoryDragMove,
                                 onDragEnd: _memoryDragEnd,
+                                repository: AtlasScope.of(context),
                               ),
                             ),
                           ),

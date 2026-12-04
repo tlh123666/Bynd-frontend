@@ -2110,6 +2110,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get memoriaSince => 'since';
 
   @override
+  String get memoriaCategoryRoutine => 'Routine';
+
+  @override
+  String get memoriaCategoryTraining => 'Training';
+
+  @override
+  String get memoriaCategoryGoals => 'Goals';
+
+  @override
+  String get memoriaCategoryHealth => 'Health';
+
+  @override
+  String get memoriaCategoryMood => 'Mood';
+
+  @override
+  String get memoriaCategoryPersonal => 'Your way';
+
+  @override
+  String get memoriaCandidate => 'In testing';
+
+  @override
+  String get memoriaConfirm => 'Confirm';
+
+  @override
+  String get memoriaEmpty => 'Nothing saved here.';
+
+  @override
+  String get memoriaLoadError => 'Could not load your memories.';
+
+  @override
   String get diaryCatalogAguaLabel => 'Drink water';
 
   @override
