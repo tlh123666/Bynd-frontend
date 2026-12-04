@@ -119,6 +119,73 @@ void main() {
     },
   );
   test(
+    'Home loads scheduled goals and uses only recorded cycle temperatures',
+    () async {
+      final day = DateTime(2026, 12, 4);
+      final remote = repository((request) async {
+        final path = request.url.path;
+        if (path.endsWith('cycle/settings')) {
+          return response({
+            'trackingEnabled': true,
+            'temperatureTracking': true,
+            'typicalCycleDays': 28,
+          });
+        }
+        if (path.endsWith('cycle/records')) {
+          return response({
+            'items': [
+              {'startedOn': '2026-11-14'},
+            ],
+          });
+        }
+        if (path.endsWith('health-data/readings')) {
+          expect(request.url.queryParameters['metricType'], 'skin_temperature');
+          return response({
+            'readings': [
+              {'statDate': '2026-12-01', 'value': 33.0},
+              {'statDate': '2026-12-03', 'value': 33.5},
+              {'statDate': '2026-12-04', 'value': 34.0},
+              {'statDate': '2026-12-05', 'value': 33.0},
+            ],
+          });
+        }
+        if (path.endsWith('sleep/preferences')) {
+          return response({'targetSleepMinutes': 480});
+        }
+        if (path.endsWith('vitality/preferences')) {
+          return response({'stepGoal': 8000, 'activeMinutesGoal': 30});
+        }
+        if (path.endsWith('sleep-plans')) {
+          return response({
+            'items': [
+              {
+                'enabled': false,
+                'week': 127,
+                'bedtimeHour': 20,
+                'bedtimeMinute': 0,
+              },
+              {
+                'enabled': true,
+                'week': 127,
+                'bedtimeHour': 23,
+                'bedtimeMinute': 15,
+              },
+            ],
+          });
+        }
+        return response({});
+      });
+      addTearDown(remote.dispose);
+      final home = await remote.fetch(day, 'pt-BR');
+      expect(home.feed.sleepTarget, 480);
+      expect(home.feed.stepTarget, 8000);
+      expect(home.feed.bedtime?.hour, 23);
+      expect(home.feed.cycle?.dayOfCycle(day), 21);
+      expect(home.feed.cycle?.temperatures.map((p) => p.date.day), [1, 3, 4]);
+      expect(home.feed.cycle?.temperatures.map((p) => p.value), [-.5, 0.0, .5]);
+    },
+  );
+  test(
     'history retains gaps and zero, rather than joining missing days as measurements',
     () async {
       final remote = repository((request) async {

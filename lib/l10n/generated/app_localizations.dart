@@ -2101,6 +2101,414 @@ abstract class AppLocalizations {
   /// **'Seus sinais'**
   String get homeSignals;
 
+  /// No description provided for @homeCycle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Saúde da mulher'**
+  String get homeCycle;
+
+  /// No description provided for @homeCycleTracking.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Acompanhar meu ciclo'**
+  String get homeCycleTracking;
+
+  /// No description provided for @homeCycleStart.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Início da menstruação'**
+  String get homeCycleStart;
+
+  /// No description provided for @homeCycleRecord.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registrar início'**
+  String get homeCycleRecord;
+
+  /// No description provided for @homeCycleTemperature.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Temperatura da pele'**
+  String get homeCycleTemperature;
+
+  /// No description provided for @homeCycleTemperatureEmpty.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'As variações noturnas aparecem aqui após a sincronização.'**
+  String get homeCycleTemperatureEmpty;
+
+  /// No description provided for @homeCycleLogHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registre o primeiro dia de cada menstruação para acompanhar seu histórico.'**
+  String get homeCycleLogHint;
+
+  /// No description provided for @homeCycleSaved.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ciclo atualizado.'**
+  String get homeCycleSaved;
+
+  /// No description provided for @homeCycleDay.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dia {day} do ciclo'**
+  String homeCycleDay(int day);
+
+  /// No description provided for @homeCycleExpected.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Próxima menstruação estimada'**
+  String get homeCycleExpected;
+
+  /// No description provided for @homeCycleHistory.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Histórico do ciclo'**
+  String get homeCycleHistory;
+
+  /// No description provided for @homeTrackTemperature.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Acompanhar temperatura'**
+  String get homeTrackTemperature;
+
+  /// No description provided for @homeGoalTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Para hoje'**
+  String get homeGoalTitle;
+
+  /// No description provided for @homeGoalSleep.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Meta de sono'**
+  String get homeGoalSleep;
+
+  /// No description provided for @homeGoalBedtime.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Deitar até {time}'**
+  String homeGoalBedtime(String time);
+
+  /// No description provided for @homeGoalBedtimeHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A pulseira lê quando você dormir.'**
+  String get homeGoalBedtimeHint;
+
+  /// No description provided for @homeGoalWeek.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Semana {week}'**
+  String homeGoalWeek(int week);
+
+  /// No description provided for @homeGoalNoData.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ative um plano de sono ou ajuste suas metas para acompanhar o progresso.'**
+  String get homeGoalNoData;
+
+  /// No description provided for @homeGoalReached.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Meta atingida'**
+  String get homeGoalReached;
+
+  /// No description provided for @homeGoalRemaining.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'faltam {value}'**
+  String homeGoalRemaining(String value);
+
+  /// No description provided for @homeGoalPercent.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{percent}% da meta'**
+  String homeGoalPercent(int percent);
+
+  /// No description provided for @homeDiaryQuestion.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O que já aconteceu hoje?'**
+  String get homeDiaryQuestion;
+
+  /// No description provided for @homeDiaryProgress.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{done} de {total}'**
+  String homeDiaryProgress(int done, int total);
+
+  /// No description provided for @homeDiaryAlcohol.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Álcool'**
+  String get homeDiaryAlcohol;
+
+  /// No description provided for @homeDiaryAlcoholQuestion.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Bebeu álcool ontem à noite?'**
+  String get homeDiaryAlcoholQuestion;
+
+  /// No description provided for @homeBeyond.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Além dos dados'**
+  String get homeBeyond;
+
+  /// No description provided for @homePremiumKicker.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'BYND Premium · Body Mind'**
+  String get homePremiumKicker;
+
+  /// No description provided for @homePremiumTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Corpo e mente lidos juntos'**
+  String get homePremiumTitle;
+
+  /// No description provided for @homePremiumBody.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O Atlas cruza o seu humor e o estresse com o que a pulseira mede, e mostra o que muda um no outro.'**
+  String get homePremiumBody;
+
+  /// No description provided for @homePremiumAction.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Conhecer'**
+  String get homePremiumAction;
+
+  /// No description provided for @homeReadingKicker.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Leituras · {count} textos'**
+  String homeReadingKicker(int count);
+
+  /// No description provided for @homeReadingTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O que está por trás dos seus números'**
+  String get homeReadingTitle;
+
+  /// No description provided for @homeReadingBody.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Textos curtos sobre sono, recuperação, treino e força, escritos a partir do que a pulseira mede.'**
+  String get homeReadingBody;
+
+  /// No description provided for @homeReadingTime.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'2 min cada'**
+  String get homeReadingTime;
+
+  /// No description provided for @homeReadingAction.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ver leituras'**
+  String get homeReadingAction;
+
+  /// No description provided for @homeSiteKicker.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'BYND · Site oficial'**
+  String get homeSiteKicker;
+
+  /// No description provided for @homeSiteTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Conheça o site da BYND'**
+  String get homeSiteTitle;
+
+  /// No description provided for @homeSiteBody.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Novidades, como a pulseira mede e as respostas para as dúvidas.'**
+  String get homeSiteBody;
+
+  /// No description provided for @homeSiteAction.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Abrir site'**
+  String get homeSiteAction;
+
+  /// No description provided for @homeBodyAlert.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Alerta do corpo'**
+  String get homeBodyAlert;
+
+  /// No description provided for @homeDetectedActivity.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Atividade detectada'**
+  String get homeDetectedActivity;
+
+  /// No description provided for @homeDetectedReview.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'toque para confirmar'**
+  String get homeDetectedReview;
+
+  /// No description provided for @homeDetectedRun.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Corrida'**
+  String get homeDetectedRun;
+
+  /// No description provided for @homeStatusGood.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Bom'**
+  String get homeStatusGood;
+
+  /// No description provided for @homeStatusAttention.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Atenção'**
+  String get homeStatusAttention;
+
+  /// No description provided for @homeClose.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Fechar'**
+  String get homeClose;
+
+  /// No description provided for @homeSyncGoal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sincronize a pulseira para acompanhar esta meta.'**
+  String get homeSyncGoal;
+
+  /// No description provided for @homeSupportGoal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Meta de passos'**
+  String get homeSupportGoal;
+
+  /// No description provided for @homeMoveGoal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Meta de tempo ativo'**
+  String get homeMoveGoal;
+
+  /// No description provided for @homeGoalConfigure.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Configurar plano de sono'**
+  String get homeGoalConfigure;
+
+  /// No description provided for @homePremiumDemoPrice.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'29,90 por mês'**
+  String get homePremiumDemoPrice;
+
+  /// No description provided for @homeCycleDayCount.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dia {day} de {total}'**
+  String homeCycleDayCount(int day, int total);
+
+  /// No description provided for @homeCycleUntil.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Menstruação em {days} dias.'**
+  String homeCycleUntil(int days);
+
+  /// No description provided for @homeCyclePeriodPhase.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Menstruação'**
+  String get homeCyclePeriodPhase;
+
+  /// No description provided for @homeCycleFollicular.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Folicular'**
+  String get homeCycleFollicular;
+
+  /// No description provided for @homeCycleOvulation.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ovulação'**
+  String get homeCycleOvulation;
+
+  /// No description provided for @homeCycleLuteal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Lútea'**
+  String get homeCycleLuteal;
+
+  /// No description provided for @homeCycleEstimate.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Uma estimativa a partir dos seus registros.'**
+  String get homeCycleEstimate;
+
+  /// No description provided for @homeCycleSaveError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível salvar o registro. Tente novamente.'**
+  String get homeCycleSaveError;
+
+  /// No description provided for @homeTipDay.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seu dia'**
+  String get homeTipDay;
+
+  /// No description provided for @homeTipDayBody.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Todo dia o Atlas escreve aqui como está o seu corpo e o que fazer hoje. Toque em Mostrar mais para ler tudo.'**
+  String get homeTipDayBody;
+
+  /// No description provided for @homeTipNotices.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Alertas e registros'**
+  String get homeTipNotices;
+
+  /// No description provided for @homeTipNoticesBody.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Toque em um alerta para ver o contexto ou revise uma atividade que a pulseira detectou.'**
+  String get homeTipNoticesBody;
+
+  /// No description provided for @homeTipSignalsBody.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Os seus números do dia. Deslize para o lado para ver todos e toque em um para abrir a página dele.'**
+  String get homeTipSignalsBody;
+
+  /// No description provided for @homeTipNumber.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dica {step} de {total}'**
+  String homeTipNumber(int step, int total);
+
+  /// No description provided for @homeTipSkip.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pular dicas'**
+  String get homeTipSkip;
+
+  /// No description provided for @homeTipNext.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Próxima'**
+  String get homeTipNext;
+
+  /// No description provided for @homeTipDone.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Entendi'**
+  String get homeTipDone;
+
   /// No description provided for @homeAllSignals.
   ///
   /// In pt_BR, this message translates to:

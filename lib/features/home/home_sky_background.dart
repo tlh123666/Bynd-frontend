@@ -1,62 +1,52 @@
 import 'package:flutter/material.dart';
-import '../../design_system/design_system.dart';
-import 'data/home_photo_assets.dart';
 
-/// .hn-fundo.hn-hero: original image + CSS overlay + bottom mask.
+import '../../design_system/tokens/app_home_style.dart';
+
+/// The mountain image and dark overlay are from the current Home stylesheet.
 class HomeSkyBackground extends StatelessWidget {
-  const HomeSkyBackground({this.photo = 1, this.now, super.key});
-  final int photo;
-  final DateTime? now;
+  const HomeSkyBackground({super.key});
+
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final top = MediaQuery.paddingOf(context).top.clamp(20.0, 80.0);
-      return OverflowBox(
-        alignment: Alignment.bottomCenter,
-        maxHeight: constraints.maxHeight + top,
-        child: SizedBox(
-          height: constraints.maxHeight + top,
-          child: ShaderMask(
-            blendMode: BlendMode.dstIn,
-            shaderCallback: (bounds) => const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Colors.white, Colors.white, Colors.transparent],
-              stops: [0, .82, 1],
-            ).createShader(bounds),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                AnimatedSwitcher(
-                  duration: AppMotion.enabled(context)
-                      ? AppMotion.homeEnter
-                      : Duration.zero,
-                  child: SizedBox.expand(
-                    key: ValueKey(photo),
-                    child: Image.asset(
-                      HomePhotoAssets.path(photo, now ?? DateTime.now()),
-                      fit: BoxFit.cover,
-                      alignment: Alignment.topCenter,
-                      errorBuilder: (_, _, _) =>
-                          const ColoredBox(color: AppColors.brandSlate),
-                    ),
-                  ),
-                ),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: AppColors.homePhotoShade,
-                      stops: [0, .22, .5, .78, 1],
-                    ),
-                  ),
-                ),
-              ],
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (bounds) => const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white, Colors.white, Colors.transparent],
+          stops: [0, .65, 1],
+        ).createShader(bounds),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              'assets/images/home-azul-montanha.webp',
+              fit: BoxFit.cover,
+              alignment: Alignment.topCenter,
+              color: const Color(0xD1FFFFFF),
+              colorBlendMode: BlendMode.modulate,
             ),
-          ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0x610E1118),
+                    Color(0x1A0E1118),
+                    Color(0x4010141E),
+                    Color(0xCC121620),
+                    AppHomeStyle.canvas,
+                  ],
+                  stops: [0, .2, .45, .71, 1],
+                ),
+              ),
+            ),
+          ],
         ),
-      );
-    },
+      ),
+    ],
   );
 }

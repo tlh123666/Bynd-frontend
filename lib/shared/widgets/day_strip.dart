@@ -15,6 +15,7 @@ class DayStrip extends StatefulWidget {
     required this.onDayChanged,
     this.daysCount = 30,
     this.tone = DayStripTone.neutral,
+    this.showCalendarIcon = false,
     super.key,
   }) : assert(daysCount > 1),
        assert(day >= 0 && day < daysCount);
@@ -23,6 +24,7 @@ class DayStrip extends StatefulWidget {
   final ValueChanged<int> onDayChanged;
   final int daysCount;
   final DayStripTone tone;
+  final bool showCalendarIcon;
 
   @override
   State<DayStrip> createState() => _DayStripState();
@@ -46,6 +48,7 @@ class _DayStripState extends State<DayStrip> {
           width: itemWidth,
           day: day,
           selected: day == widget.day,
+          showCalendarIcon: widget.showCalendarIcon,
         );
       },
     );
@@ -76,12 +79,14 @@ class _DayOption extends StatelessWidget {
     required this.width,
     required this.day,
     required this.selected,
+    required this.showCalendarIcon,
     super.key,
   });
 
   final double width;
   final int day;
   final bool selected;
+  final bool showCalendarIcon;
 
   String label(BuildContext context) {
     final strings = context.l10n;
@@ -134,20 +139,34 @@ class _DayOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final text = Text(
+      label(context),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTypography.body.copyWith(
+        fontSize: 15,
+        color: selected ? AppColors.textPrimary : const Color(0x73F4F5F7),
+      ),
+    );
     return SizedBox(
       width: width,
       child: Padding(
         padding: const EdgeInsets.only(top: 4, bottom: 14),
         child: Center(
-          child: Text(
-            label(context),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.body.copyWith(
-              fontSize: 15,
-              color: selected ? AppColors.textPrimary : const Color(0x73F4F5F7),
-            ),
-          ),
+          child: showCalendarIcon && selected
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(child: text),
+                    const SizedBox(width: 5),
+                    const Icon(
+                      Icons.calendar_today_outlined,
+                      size: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ],
+                )
+              : text,
         ),
       ),
     );
