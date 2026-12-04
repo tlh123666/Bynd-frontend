@@ -277,7 +277,10 @@ Future<void> _pumpSelectionSheet(WidgetTester tester) async {
       home: Builder(
         builder: (context) => Scaffold(
           body: TextButton(
-            onPressed: () => ActivitySelectionSheet.show(context),
+            onPressed: () => ActivitySelectionSheet.show(
+              context,
+              recentIds: const ['musculacao', 'corrida', 'caminhada', 'sauna'],
+            ),
             child: const Text('Abrir'),
           ),
         ),

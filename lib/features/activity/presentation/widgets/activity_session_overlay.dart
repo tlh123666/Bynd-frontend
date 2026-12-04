@@ -7,6 +7,7 @@ import '../../../../design_system/tokens/app_dimensions.dart';
 import '../../application/activity_location_controller.dart';
 import '../../data/local_workout_store.dart';
 import '../../domain/models/activity_type.dart';
+import '../../domain/models/activity_type_catalog.dart';
 import '../pages/activity_live_session_page.dart';
 import '../format_activity_time.dart';
 import 'activity_type_icon.dart';
@@ -21,6 +22,34 @@ class ActivitySessionOverlay {
 
   static void restore() => _key?.currentState?.restore();
 
+  static Future<void> restoreActive(
+    BuildContext context,
+    Map<String, dynamic> session,
+    String? ownerUserId,
+  ) async {
+    final activity = ActivityTypeCatalog.findById(
+      '${session['activityId'] ?? ''}',
+    );
+    if (activity == null) throw const FormatException('Unknown activity');
+    final workout = await LocalWorkoutPlan.fromJson(session['workout']);
+    if (!context.mounted) return;
+    final location = ActivityLocationController();
+    show(
+      context,
+      location: location,
+      recordRoute: session['recordRoute'] == true,
+      activityName: session['activityName'] is String
+          ? session['activityName'] as String
+          : activity.id,
+      activity: activity,
+      workout: workout,
+      ownerUserId: ownerUserId,
+      initialSession: session,
+      onMinimized: () {},
+      onDisposed: location.dispose,
+    );
+  }
+
   static void show(
     BuildContext context, {
     required ActivityLocationController location,
@@ -28,6 +57,8 @@ class ActivitySessionOverlay {
     required String activityName,
     required ActivityType activity,
     required LocalWorkoutPlan? workout,
+    String? ownerUserId,
+    Map<String, dynamic>? initialSession,
     required VoidCallback onMinimized,
     required VoidCallback onDisposed,
   }) {
@@ -47,6 +78,8 @@ class ActivitySessionOverlay {
         activityName: activityName,
         activity: activity,
         workout: workout,
+        ownerUserId: ownerUserId,
+        initialSession: initialSession,
         rootNavigator: rootNavigator,
         raiseEntry: () {
           if (identical(_entry, entry) && overlay.mounted) {
@@ -87,6 +120,8 @@ class _SessionOverlay extends StatefulWidget {
     required this.activityName,
     required this.activity,
     required this.workout,
+    required this.ownerUserId,
+    required this.initialSession,
     required this.rootNavigator,
     required this.raiseEntry,
     required this.onMinimized,
@@ -98,6 +133,8 @@ class _SessionOverlay extends StatefulWidget {
   final String activityName;
   final ActivityType activity;
   final LocalWorkoutPlan? workout;
+  final String? ownerUserId;
+  final Map<String, dynamic>? initialSession;
   final NavigatorState rootNavigator;
   final VoidCallback raiseEntry;
   final VoidCallback onMinimized, onEnd, onDisposed;
@@ -109,8 +146,12 @@ class _SessionOverlayState extends State<_SessionOverlay> {
   final _navigatorKey = GlobalKey<NavigatorState>();
   Route<void>? _backRoute;
   bool _open = true;
-  Duration _elapsed = Duration.zero;
-  bool _running = true;
+  late Duration _elapsed = Duration(
+    milliseconds: widget.initialSession?['elapsedMilliseconds'] is int
+        ? widget.initialSession!['elapsedMilliseconds'] as int
+        : 0,
+  );
+  late bool _running = widget.initialSession == null;
 
   @override
   void initState() {
@@ -191,6 +232,8 @@ class _SessionOverlayState extends State<_SessionOverlay> {
                     activityName: widget.activityName,
                     activity: widget.activity,
                     workout: widget.workout,
+                    ownerUserId: widget.ownerUserId,
+                    initialSession: widget.initialSession,
                     onMinimize: _minimize,
                     onSessionEnded: widget.onEnd,
                     onSessionChanged: (elapsed, running) {

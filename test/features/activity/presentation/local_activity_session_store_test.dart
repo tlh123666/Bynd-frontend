@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_jcvital/features/activity/data/local_activity_session_store.dart';
@@ -39,8 +41,14 @@ void main() {
   });
   test('重复的旧记录不能被错误更新或删除', () async {
     final store = LocalActivitySessionStore('alice');
-    await store.save({'activityName': 'A'});
-    await store.save({'activityName': 'A'});
+    final prefs = await SharedPreferences.getInstance();
+    final identity = base64Url.encode(utf8.encode('user:alice'));
+    final key = 'activity.sessions.v1.$identity';
+    final legacySession = {'activityName': 'A'};
+    await prefs.setString(
+      key,
+      '[${jsonEncode(legacySession)},${jsonEncode(legacySession)}]',
+    );
     final original = (await store.load()).first;
     await expectLater(
       store.update(original, {'activityName': 'B'}),

@@ -11,6 +11,7 @@ import 'package:new_jcvital/design_system/components/app_frosted_modal_sheet.dar
 import 'package:new_jcvital/design_system/components/app_frosted_surface.dart';
 import 'package:new_jcvital/design_system/tokens/app_colors.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/workout_builder_sheet.dart';
+import 'package:new_jcvital/features/activity/presentation/models/exercise_catalog_item.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 
 void main() {
@@ -23,6 +24,8 @@ void main() {
     ValueChanged<LocalWorkoutPlan?> onResult, {
     LocalWorkoutStore? store,
   }) async {
+    final catalog = await tester.runAsync(ExerciseCatalogItem.load);
+    expect(catalog, hasLength(218));
     tester.view.physicalSize = const Size(400, 804);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);

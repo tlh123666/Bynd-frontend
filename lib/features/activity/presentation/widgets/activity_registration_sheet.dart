@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
@@ -9,6 +10,7 @@ import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../../../shared/widgets/day_calendar.dart';
 import '../../data/local_activity_session_store.dart';
+import '../../data/activity_workout_upload_service.dart';
 import '../../domain/models/activity_type.dart';
 import '../../domain/models/activity_type_catalog.dart';
 import '../localization/activity_type_localizations.dart';
@@ -61,6 +63,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
       start % 60,
     );
     final elapsed = Duration(minutes: duration);
+    final ownerUserId = AuthScope.maybeOf(context)?.userId;
     final session = <String, Object?>{
       'activityId': type.id,
       'activityName': activityTypeLocalizedName(type, context.l10n),
@@ -72,12 +75,13 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     setState(() => _saving = true);
     final registrationRoute = ModalRoute.of(context);
     try {
-      await LocalActivitySessionStore(
-        AuthScope.maybeOf(context)?.userId,
-      ).save(session);
+      final saved = await LocalActivitySessionStore(ownerUserId).save(session);
+      if (mounted && AuthScope.maybeOf(context)?.userId == ownerUserId) {
+        unawaited(ActivityWorkoutUploadService().syncPending(ownerUserId));
+      }
       // 保存期间若用户已通过遮罩关闭面板，不能误关闭下层页面。
       if (mounted && registrationRoute?.isCurrent == true) {
-        Navigator.of(context).pop(session);
+        Navigator.of(context).pop(saved);
       }
     } catch (_) {
       if (!mounted) return;

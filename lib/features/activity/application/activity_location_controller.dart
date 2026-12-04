@@ -22,13 +22,39 @@ class GeolocatorActivityLocationSource implements ActivityLocationSource {
   Future<LocationPermission> requestPermission() =>
       Geolocator.requestPermission();
   @override
-  Stream<Position> positions() => Geolocator.getPositionStream(
-    locationSettings: const LocationSettings(
-      accuracy: LocationAccuracy.high,
-      // 静止时也需要位置更新，以判断定位是否仍然有效。
-      distanceFilter: 0,
-    ),
-  );
+  Stream<Position> positions() {
+    final LocationSettings settings;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      settings = AndroidSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 0,
+        intervalDuration: const Duration(seconds: 1),
+        foregroundNotificationConfig: const ForegroundNotificationConfig(
+          notificationTitle: 'BYND workout tracking',
+          notificationText: 'Your workout is in progress.',
+          notificationChannelName: 'Workout tracking',
+          enableWakeLock: true,
+          setOngoing: true,
+        ),
+      );
+    } else if (defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS) {
+      settings = AppleSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 0,
+        activityType: ActivityType.fitness,
+        pauseLocationUpdatesAutomatically: false,
+        allowBackgroundLocationUpdates: true,
+        showBackgroundLocationIndicator: true,
+      );
+    } else {
+      settings = const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 0,
+      );
+    }
+    return Geolocator.getPositionStream(locationSettings: settings);
+  }
 }
 
 /// 定位采样、有效期和距离过滤的统一配置。
@@ -239,6 +265,65 @@ class ActivityLocationController extends ChangeNotifier {
     _update();
   }
 
+  /// Restores the last durable route points after an interrupted session.
+  /// Recording remains paused until the user explicitly resumes the workout.
+  void restoreRecording(Object? rawSegments, Object? rawDistanceMeters) {
+    _segments.clear();
+    _recording = false;
+    _newSegment = true;
+    if (rawSegments is List) {
+      for (final rawSegment in rawSegments) {
+        if (rawSegment is! List) continue;
+        final segment = <Position>[];
+        for (final rawPoint in rawSegment) {
+          if (rawPoint is! Map) continue;
+          final latitude = rawPoint['latitude'];
+          final longitude = rawPoint['longitude'];
+          final timestamp = DateTime.tryParse('${rawPoint['timestamp'] ?? ''}');
+          if (latitude is! num ||
+              longitude is! num ||
+              timestamp == null ||
+              !latitude.isFinite ||
+              !longitude.isFinite ||
+              latitude < -90 ||
+              latitude > 90 ||
+              longitude < -180 ||
+              longitude > 180) {
+            continue;
+          }
+          final accuracy = rawPoint['accuracyMeters'];
+          final altitude = rawPoint['altitudeMeters'];
+          final speed = rawPoint['speedMetersPerSecond'];
+          segment.add(
+            Position(
+              latitude: latitude.toDouble(),
+              longitude: longitude.toDouble(),
+              timestamp: timestamp,
+              accuracy: accuracy is num ? accuracy.toDouble() : 0,
+              altitude: altitude is num ? altitude.toDouble() : 0,
+              altitudeAccuracy: 0,
+              heading: 0,
+              headingAccuracy: 0,
+              speed: speed is num ? speed.toDouble() : 0,
+              speedAccuracy: 0,
+            ),
+          );
+        }
+        if (segment.isNotEmpty) _segments.add(segment);
+      }
+    }
+    final points = route;
+    position = points.isEmpty ? null : points.last;
+    _lastKnownPosition = position;
+    distanceMeters =
+        rawDistanceMeters is num &&
+            rawDistanceMeters.isFinite &&
+            rawDistanceMeters >= 0
+        ? rawDistanceMeters.toDouble()
+        : 0;
+    _update();
+  }
+
   void pauseRecording() {
     _recording = false;
     _newSegment = true;
@@ -246,6 +331,7 @@ class ActivityLocationController extends ChangeNotifier {
 
   void resumeRecording() {
     _recording = true;
+    _newSegment = true;
   }
 
   Future<void> disable() async {

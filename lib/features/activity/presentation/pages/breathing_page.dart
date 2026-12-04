@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -5,10 +6,12 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/auth/auth_scope.dart';
+import '../../../../core/utils/local_timezone.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../../../shared/widgets/app_sheet_controls.dart';
 import '../../data/local_activity_session_store.dart';
+import '../../data/activity_workout_upload_service.dart';
 import '../widgets/activity_saved_session_sheet.dart';
 
 const _hills = 'assets/images/resp-colinas.webp';
@@ -264,6 +267,10 @@ class _BreathingSessionState extends State<_BreathingSession>
     animationBehavior: AnimationBehavior.preserve,
   );
   final _startedAt = DateTime.now();
+  DateTime? _activeSegmentStartedAt;
+  String _activeSegmentStartReason = 'start';
+  final List<Map<String, Object?>> _timingSegments = [];
+  bool _wasInterrupted = false;
   bool _paused = false;
   bool _finishing = false;
   _BreathPhase? _lastPhase;
@@ -291,6 +298,7 @@ class _BreathingSessionState extends State<_BreathingSession>
   @override
   void initState() {
     super.initState();
+    _activeSegmentStartedAt = _startedAt;
     WidgetsBinding.instance.addObserver(this);
     _timer.addListener(() {
       final phase = _state.$1;
@@ -307,12 +315,29 @@ class _BreathingSessionState extends State<_BreathingSession>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed && _timer.isAnimating) _pause();
+    if (state != AppLifecycleState.resumed && _timer.isAnimating) {
+      _pause(reason: 'interruption');
+      _wasInterrupted = true;
+    }
   }
 
-  void _pause() {
+  void _pause({String reason = 'pause'}) {
     _timer.stop();
+    _closeTimingSegment(DateTime.now(), reason);
     if (mounted) setState(() => _paused = true);
+  }
+
+  void _closeTimingSegment(DateTime endedAt, String reason) {
+    final startedAt = _activeSegmentStartedAt;
+    if (startedAt == null || !endedAt.isAfter(startedAt)) return;
+    _timingSegments.add({
+      'index': _timingSegments.length,
+      'startAt': startedAt.toUtc().toIso8601String(),
+      'endAt': endedAt.toUtc().toIso8601String(),
+      'startReason': _activeSegmentStartReason,
+      'endReason': reason,
+    });
+    _activeSegmentStartedAt = null;
   }
 
   @override
@@ -330,16 +355,23 @@ class _BreathingSessionState extends State<_BreathingSession>
     final paused = _paused;
     final elapsed = (_seconds * 1000).round();
     final complete = _timer.isCompleted;
+    if (_activeSegmentStartedAt != null) {
+      _closeTimingSegment(DateTime.now(), 'finish');
+    }
     _timer.stop();
     setState(() => _finishing = true);
-    final store = LocalActivitySessionStore(AuthScope.maybeOf(context)?.userId);
+    final ownerUserId = AuthScope.maybeOf(context)?.userId;
+    final store = LocalActivitySessionStore(ownerUserId);
     final session = <String, Object?>{
       'activityId': 'respiracao',
       'activityName': widget.mode.title(context),
       'startedAt': _startedAt.toUtc().toIso8601String(),
       'endedAt': DateTime.now().toUtc().toIso8601String(),
       'durationMilliseconds': elapsed,
+      'timezone': localIanaTimezone(_startedAt),
+      'segments': List<Map<String, Object?>>.unmodifiable(_timingSegments),
     };
+    Map<String, dynamic>? savedSession;
     final result = await AppFrostedModalSheet.show<bool>(
       context,
       barrierDismissible: !complete,
@@ -431,7 +463,15 @@ class _BreathingSessionState extends State<_BreathingSession>
                                   failed = false;
                                 });
                                 try {
-                                  await store.save(session);
+                                  savedSession = await store.save(session);
+                                  if (mounted &&
+                                      AuthScope.maybeOf(context)?.userId ==
+                                          ownerUserId) {
+                                    unawaited(
+                                      ActivityWorkoutUploadService()
+                                          .syncPending(ownerUserId),
+                                    );
+                                  }
                                   if (sheet.mounted) Navigator.pop(sheet, true);
                                 } catch (_) {
                                   if (sheet.mounted) {
@@ -454,7 +494,7 @@ class _BreathingSessionState extends State<_BreathingSession>
     );
     if (!mounted) return;
     if (result != null) {
-      Navigator.of(context).pop(result ? session : null);
+      Navigator.of(context).pop(result ? savedSession : null);
     } else {
       setState(() => _finishing = false);
       if (!paused && !complete) _timer.forward();
@@ -584,6 +624,11 @@ class _BreathingSessionState extends State<_BreathingSession>
                             onPressed: () {
                               if (_paused) {
                                 setState(() => _paused = false);
+                                _activeSegmentStartedAt = DateTime.now();
+                                _activeSegmentStartReason = _wasInterrupted
+                                    ? 'recovery_resume'
+                                    : 'manual_resume';
+                                _wasInterrupted = false;
                                 _timer.forward();
                               } else {
                                 _pause();

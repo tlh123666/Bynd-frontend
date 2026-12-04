@@ -7,9 +7,26 @@ import 'package:new_jcvital/features/activity/domain/models/activity_type_catalo
 import 'package:new_jcvital/features/activity/presentation/pages/activity_live_session_page.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_effort_scale.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_end_session_sheet.dart';
+import 'package:new_jcvital/features/activity/presentation/models/exercise_catalog_item.dart';
 import 'package:new_jcvital/design_system/design_system.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  Future<void> pumpUntilText(WidgetTester tester, String value) async {
+    final finder = find.text(value);
+    for (var i = 0; i < 100 && finder.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  Future<void> flushPendingWork(WidgetTester tester) async {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('倒计时结束后进入本地会话，结束前需要确认', (tester) async {
     final location = ActivityLocationController();
     addTearDown(location.dispose);
@@ -88,8 +105,11 @@ void main() {
     final rect = tester.getRect(find.byType(ActivityEffortScale));
     await tester.tapAt(Offset(rect.left + rect.width * .75, rect.center.dy));
     await tester.pump();
+    await tester.ensureVisible(find.text('Salvar treino'));
     await tester.tap(find.text('Salvar treino'));
     await tester.pumpAndSettle();
+    await flushPendingWork(tester);
+    await pumpUntilText(tester, 'Treino salvo neste dispositivo');
     expect(find.text('Treino salvo neste dispositivo'), findsOneWidget);
     // 结果弹层展示期间，底层会话必须已经停止计时和记录。
     expect(find.text('Continuar', skipOffstage: false), findsOneWidget);
@@ -129,6 +149,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 750));
     await tester.tap(find.text('Encerrar'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Salvar treino'));
     await tester.tap(find.text('Salvar treino'));
     await tester.pumpAndSettle();
     expect(
@@ -141,6 +162,7 @@ void main() {
   });
 
   testWidgets('完成的训练组和动作随会话保存', (tester) async {
+    await tester.runAsync(ExerciseCatalogItem.load);
     tester.view.physicalSize = const Size(400, 840);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -186,6 +208,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Salvar treino'));
     await tester.pumpAndSettle();
+    await flushPendingWork(tester);
+    await pumpUntilText(tester, 'Treino salvo neste dispositivo');
     expect(
       find.text('Não foi possível salvar. Tente novamente.'),
       findsNothing,
@@ -210,6 +234,7 @@ void main() {
   });
 
   testWidgets('结束弹层丢弃会话后返回上级页面', (tester) async {
+    SharedPreferences.setMockInitialValues({});
     final location = ActivityLocationController();
     addTearDown(location.dispose);
     await tester.pumpWidget(
@@ -240,8 +265,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 750));
     await tester.tap(find.text('Encerrar'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Descartar'));
     await tester.tap(find.text('Descartar'));
     await tester.pumpAndSettle();
+    await flushPendingWork(tester);
     expect(find.text('Abrir'), findsOneWidget);
     expect(find.byType(ActivityLiveSessionPage), findsNothing);
     expect(tester.takeException(), isNull);
@@ -297,7 +324,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('后台暂停后回到前台提示并允许手动恢复', (tester) async {
+  testWidgets('切到后台时会话继续计时，回前台无需恢复', (tester) async {
     final location = ActivityLocationController();
     addTearDown(location.dispose);
     await tester.pumpWidget(
@@ -314,14 +341,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 900));
     await tester.pump(const Duration(milliseconds: 750));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump(const Duration(seconds: 2));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump();
-    expect(
-      find.text('Pausado em segundo plano · toque em Continuar'),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Continuar'));
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(
       find.text('Pausado em segundo plano · toque em Continuar'),
       findsNothing,

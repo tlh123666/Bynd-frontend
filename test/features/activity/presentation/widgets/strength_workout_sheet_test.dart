@@ -20,7 +20,22 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
+
+  Future<void> tapStrengthActivity(
+    WidgetTester tester, {
+    required String label,
+  }) async {
+    final search = find.descendant(
+      of: find.byType(ActivitySelectionSheet),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(search, label);
+    await tester.pumpAndSettle();
+    final option = find.text(label).last;
+    await tester.tap(option);
+  }
   testWidgets('运动列表退出后才打开训练磨砂叶片，无计划开始进入准备页', (tester) async {
+    await tester.runAsync(ExerciseCatalogItem.load);
     tester.view.physicalSize = const Size(400, 804);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -42,7 +57,7 @@ void main() {
     );
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Musculação').first);
+    await tapStrengthActivity(tester, label: 'Musculação');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byType(ActivitySelectionSheet), findsOneWidget);
@@ -72,6 +87,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets('窄屏取消力量训练面板后不会进入准备页', (tester) async {
+    await tester.runAsync(ExerciseCatalogItem.load);
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -93,7 +109,7 @@ void main() {
     );
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Strength training').first);
+    await tapStrengthActivity(tester, label: 'Strength training');
     await tester.pumpAndSettle();
     expect(find.text('Demo templates · not saved workouts'), findsOneWidget);
     await tester.binding.handlePopRoute();
@@ -104,6 +120,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets('新建训练等待列表退出，空训练禁用保存并可返回列表', (tester) async {
+    await tester.runAsync(ExerciseCatalogItem.load);
     tester.view.physicalSize = const Size(400, 804);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -125,7 +142,7 @@ void main() {
     );
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Musculação').first);
+    await tapStrengthActivity(tester, label: 'Musculação');
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Montar treino novo'),
@@ -243,6 +260,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets('保存后列表可重新选择，并将计划带到准备页', (tester) async {
+    await tester.runAsync(ExerciseCatalogItem.load);
     tester.view.physicalSize = const Size(400, 804);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -264,7 +282,7 @@ void main() {
     );
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Musculação').first);
+    await tapStrengthActivity(tester, label: 'Musculação');
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Montar treino novo'),
@@ -305,7 +323,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets('本地训练菜单支持编辑、复制及取消或确认删除', (tester) async {
-    final exercise = (await ExerciseCatalogItem.load()).first;
+    final exercise = (await tester.runAsync(ExerciseCatalogItem.load))!.first;
     final store = LocalWorkoutStore(null);
     await store.add(
       LocalWorkoutPlan(
@@ -334,7 +352,7 @@ void main() {
     );
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Musculação').first);
+    await tapStrengthActivity(tester, label: 'Musculação');
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.more_horiz).first);
     await tester.pumpAndSettle();
@@ -406,7 +424,7 @@ void main() {
     );
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Musculação').first);
+    await tapStrengthActivity(tester, label: 'Musculação');
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.more_horiz).first);
     await tester.pumpAndSettle();
@@ -439,14 +457,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Musculação').first);
+    await tapStrengthActivity(tester, label: 'Musculação');
     await tester.pumpAndSettle();
     expect(find.text('Demonstração'), findsNothing);
     expect(find.text('Modelo alterado (2)'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets('编辑已有训练显示删除和动作区排序，确认删除后返回列表', (tester) async {
-    final exercise = (await ExerciseCatalogItem.load()).first;
+    final exercise = (await tester.runAsync(ExerciseCatalogItem.load))!.first;
     final store = LocalWorkoutStore(null);
     await store.add(
       LocalWorkoutPlan(
@@ -475,7 +493,7 @@ void main() {
     );
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Musculação').first);
+    await tapStrengthActivity(tester, label: 'Musculação');
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.more_horiz).first);
     await tester.pumpAndSettle();
@@ -513,7 +531,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets('拖动手柄调整动作顺序并保存，退出编辑后恢复菜单', (tester) async {
-    final catalog = await ExerciseCatalogItem.load();
+    final catalog = (await tester.runAsync(ExerciseCatalogItem.load))!;
     final store = LocalWorkoutStore(null);
     final plan = LocalWorkoutPlan(
       name: 'Treino para ordenar',
@@ -578,7 +596,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets('动作较多时拖动至列表边缘会自动滚动', (tester) async {
-    final catalog = await ExerciseCatalogItem.load();
+    final catalog = (await tester.runAsync(ExerciseCatalogItem.load))!;
     final plan = LocalWorkoutPlan(
       name: 'Treino longo',
       exercises: [
@@ -668,6 +686,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets('复制示例及其副本后按原型置顶并保留组数', (tester) async {
+    await tester.runAsync(ExerciseCatalogItem.load);
     tester.view.physicalSize = const Size(400, 804);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -689,7 +708,7 @@ void main() {
     );
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Musculação').first);
+    await tapStrengthActivity(tester, label: 'Musculação');
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.more_horiz).at(1));
     await tester.pumpAndSettle();
@@ -714,7 +733,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Musculação').first);
+    await tapStrengthActivity(tester, label: 'Musculação');
     await tester.pumpAndSettle();
     expect(find.text('Pernas e glúteos (2) (2)'), findsOneWidget);
     expect(find.text('Pernas e glúteos (2)'), findsOneWidget);

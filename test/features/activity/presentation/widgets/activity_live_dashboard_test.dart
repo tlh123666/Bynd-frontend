@@ -13,6 +13,13 @@ import 'package:new_jcvital/features/activity/domain/models/activity_type_catalo
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_live_dashboard.dart';
 
 void main() {
+  Future<List<ExerciseCatalogItem>> loadExerciseCatalog(
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(ExerciseCatalogItem.load);
+    return ExerciseCatalogItem.load();
+  }
+
   testWidgets('共享页面展示缺失数据，拳击使用标记清楚的回合演示', (tester) async {
     tester.view.physicalSize = const Size(400, 840);
     tester.view.devicePixelRatio = 1;
@@ -57,7 +64,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final location = ActivityLocationController();
     addTearDown(location.dispose);
-    final catalog = await ExerciseCatalogItem.load();
+    final catalog = await loadExerciseCatalog(tester);
     final first = catalog.firstWhere(
       (item) => item.unit == 'reps' && !item.bodyweight,
     );
@@ -130,7 +137,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final location = ActivityLocationController();
     addTearDown(location.dispose);
-    final catalog = await ExerciseCatalogItem.load();
+    final catalog = await loadExerciseCatalog(tester);
     final exercise = catalog.firstWhere(
       (item) => item.unit == 'reps' && !item.bodyweight,
     );
@@ -350,7 +357,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final location = ActivityLocationController();
     addTearDown(location.dispose);
-    final catalog = await ExerciseCatalogItem.load();
+    final catalog = await loadExerciseCatalog(tester);
     final exercise = catalog.firstWhere((item) => item.unit == 'seg');
     final plan = LocalWorkoutPlan(
       name: 'Local',
@@ -394,7 +401,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final location = ActivityLocationController();
     addTearDown(location.dispose);
-    final catalog = await ExerciseCatalogItem.load();
+    final catalog = await loadExerciseCatalog(tester);
     final exercise = catalog.firstWhere((item) => item.unit == 'reps');
     final plan = LocalWorkoutPlan(
       name: 'Local',
@@ -514,7 +521,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final location = ActivityLocationController();
     addTearDown(location.dispose);
-    final catalog = await ExerciseCatalogItem.load();
+    final catalog = await loadExerciseCatalog(tester);
     final plan = LocalWorkoutPlan(
       name: 'Local',
       exercises: [WorkoutDraftExercise(catalog.first)],

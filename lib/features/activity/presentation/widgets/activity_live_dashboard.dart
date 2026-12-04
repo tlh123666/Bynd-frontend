@@ -47,6 +47,7 @@ class ActivityLiveDashboard extends StatefulWidget {
     required this.elapsed,
     required this.running,
     required this.pausedInBackground,
+    this.initialCompletedSets = 0,
     required this.onFinish,
     this.onClose,
     required this.onPause,
@@ -61,6 +62,7 @@ class ActivityLiveDashboard extends StatefulWidget {
   final Duration elapsed;
   final bool running;
   final bool pausedInBackground;
+  final int initialCompletedSets;
   final VoidCallback onFinish;
   final VoidCallback? onClose;
   final VoidCallback onPause;
@@ -81,12 +83,31 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
   double _runningFooterHeight = 200;
   int _strengthExercise = 0;
   int _strengthSet = 0;
-  int _completedSets = 0;
+  late int _completedSets = widget.initialCompletedSets;
   Timer? _setTapCooldown;
   bool _setTapLocked = false;
   Duration? _restDeadline;
   int _restSetNumber = 0;
   int _restSetTotal = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    var remaining = _completedSets;
+    final plan = _liveWorkout;
+    if (plan == null) return;
+    for (var index = 0; index < plan.exercises.length; index++) {
+      final setCount = plan.exercises[index].sets.length;
+      if (remaining >= setCount) {
+        remaining -= setCount;
+        _strengthExercise = index + 1;
+      } else {
+        _strengthExercise = index;
+        _strengthSet = remaining;
+        return;
+      }
+    }
+  }
 
   @override
   void didUpdateWidget(covariant ActivityLiveDashboard oldWidget) {

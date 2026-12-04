@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:new_jcvital/features/device/application/device_controller.dart';
 import 'package:new_jcvital/features/device/application/device_scope.dart';
@@ -14,6 +15,8 @@ import 'package:new_jcvital/features/activity/presentation/pages/activity_prepar
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_session_overlay.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   for (final bottomInset in [0.0, 24.0, 34.0]) {
     testWidgets('准备面板铺满底部并避让 $bottomInset 安全区', (tester) async {
       tester.view.physicalSize = const Size(400, 900);

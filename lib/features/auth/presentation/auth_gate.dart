@@ -17,6 +17,7 @@ import '../../atlas/presentation/pages/atlas_chat_page.dart';
 import '../../membership/data/subscription_service.dart';
 import 'login_page.dart';
 import '../../sleep/application/sleep_reminder_scope.dart';
+import '../../activity/presentation/widgets/activity_session_recovery_host.dart';
 
 /// Changing accounts replaces the complete inner navigation stack. Private
 /// pages and forms cannot survive logout underneath a new login screen.
@@ -162,7 +163,9 @@ class _AuthenticatedServicesState extends State<_AuthenticatedServices> {
       repository: _atlas,
       child: SleepReminderScope(
         config: widget.config,
-        child: _AtlasOverlayHost(child: widget.child),
+        child: ActivitySessionRecoveryHost(
+          child: _AtlasOverlayHost(child: widget.child),
+        ),
       ),
     ),
   );

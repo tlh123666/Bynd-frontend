@@ -9,6 +9,7 @@ import '../../../../design_system/design_system.dart';
 import '../../../../core/auth/auth_scope.dart';
 import '../../data/local_activity_session_store.dart';
 import '../../data/local_workout_store.dart';
+import '../../data/activity_workout_upload_service.dart';
 import '../../domain/models/activity_type_catalog.dart';
 import '../../domain/services/activity_route_splits.dart';
 import '../../../../l10n/app_localizations_context.dart';
