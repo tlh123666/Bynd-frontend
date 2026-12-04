@@ -53,6 +53,20 @@ class RemoteHomeRepository implements HomeRepository {
       ),
       _summary(date),
       optional(client.request('GET', '/me/profile')),
+      optional(
+        client.request(
+          'GET',
+          '/me/sleep/experience',
+          queryParameters: {'date': homeDateKey(date)},
+        ),
+      ),
+      optional(
+        client.request(
+          'GET',
+          '/me/heart-rate/experience',
+          queryParameters: {'date': homeDateKey(date), 'timezone': _timezone()},
+        ),
+      ),
       // Mapa describes current relationships, not a historical day's snapshot.
       if (homeDay(date) == homeDay(DateTime.now()))
         optional(client.request('GET', '/mapa/overview')),
@@ -60,6 +74,8 @@ class RemoteHomeRepository implements HomeRepository {
     final direction = responses[0],
         summary = responses[1],
         profile = responses[2];
+    final sleep = responses[3]['summary'];
+    final heart = responses[4]['summary'];
     final descriptions = <String, Map<String, dynamic>>{};
     for (final raw in direction['healthMetrics'] as List? ?? []) {
       if (raw is Map<String, dynamic>) descriptions['${raw['type']}'] = raw;
@@ -70,7 +86,13 @@ class RemoteHomeRepository implements HomeRepository {
       HomeSignal.oxygen: 'blood_oxygen',
     };
     for (final signal in HomeSignal.values) {
-      final value = summary[signal.jsonKey];
+      final value = switch (signal) {
+        HomeSignal.sleep when sleep is Map && sleep['hasData'] == true =>
+          sleep['sleepMinutes'] ?? summary[signal.jsonKey],
+        HomeSignal.rhr when heart is Map =>
+          heart['restingHeartRate'] ?? summary[signal.jsonKey],
+        _ => summary[signal.jsonKey],
+      };
       final description = descriptions[aliases[signal] ?? signal.name];
       // Heart-rate analysis can concern average HR, not resting HR. Do not
       // attach that status to the resting measurement.
@@ -83,7 +105,7 @@ class RemoteHomeRepository implements HomeRepository {
         caption: message,
       );
     }
-    final mapa = responses.length == 4 ? responses[3] : <String, dynamic>{};
+    final mapa = responses.length == 6 ? responses[5] : <String, dynamic>{};
     final relationships = mapa['display_relationships'];
     return HomeSnapshot(
       date: date,

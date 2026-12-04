@@ -253,20 +253,23 @@ class _HeartPageState extends State<HeartPage> {
 
   Future<void> _sync() async {
     if (_busy) return;
-    final device = DeviceScope.maybeOf(context)?.device;
-    if (device?.connected != true) {
+    final devices = DeviceScope.maybeOf(context);
+    if (devices?.device?.connected != true) {
       await Navigator.push(
         context,
         MaterialPageRoute<void>(builder: (_) => const DeviceManagementPage()),
       );
       return;
     }
-    if (DeviceScope.maybeOf(context)?.busy == true) return;
+    if (devices!.busy || devices.loading) return;
     setState(() => _syncing = true);
     try {
       _syncClient ??= ApiClient.configured(config: widget.config);
       _syncGateway ??= NativeHeartBandGateway();
-      await HeartHistorySync(_syncClient!, _syncGateway!).sync(device!);
+      await devices.syncHealthHistory(
+        heartText(context, 'Sincronizando pulseira', 'Syncing band'),
+        HeartHistorySync(_syncClient!, _syncGateway!).sync,
+      );
       if (mounted) {
         await _controller.load(locale: _locale!);
         if (mounted) {
