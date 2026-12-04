@@ -1,0 +1,425 @@
+import 'dart:async';
+
+import '../../../core/auth/auth_session.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/network/api_endpoints.dart';
+import 'local_activity_session_store.dart';
+
+/// Uploads finished local records as an idempotent backend outbox.
+class ActivityWorkoutUploadService {
+  static Future<void> _syncQueue = Future.value();
+
+  ActivityWorkoutUploadService({ApiClient? client})
+    : _client = client ?? ApiClient.configured();
+
+  final ApiClient _client;
+
+  /// Refreshes the authoritative exercise/set snapshot before opening the
+  /// editor for a workout that has already reached the backend.
+  Future<Map<String, dynamic>?> refreshSessionDetails(
+    String? ownerUserId,
+    Map<String, dynamic> session,
+  ) => _exclusiveResult<Map<String, dynamic>?>(() async {
+    if (ownerUserId == null || ownerUserId.isEmpty) return null;
+    final remoteId = session['remoteWorkoutId'];
+    final requestId = session['clientRequestId'] ?? session['sessionId'];
+    final token = AuthSession.instance.accessToken;
+    if (remoteId is! String ||
+        remoteId.isEmpty ||
+        requestId is! String ||
+        requestId.isEmpty ||
+        token == null ||
+        token.isEmpty) {
+      return null;
+    }
+    final store = LocalActivitySessionStore(ownerUserId);
+    final rows = await store.load();
+    final matches = rows.where(
+      (row) =>
+          row['clientRequestId'] == requestId || row['sessionId'] == requestId,
+    );
+    if (matches.length != 1) return null;
+    final current = matches.single;
+    final data = await _client.request(
+      'GET',
+      ApiEndpoints.workout(remoteId),
+      expectedAccessToken: token,
+    );
+    final rawWorkout = data['workout'];
+    if (rawWorkout is! Map) return null;
+    final next = <String, Object?>{
+      ...current,
+      'workout': Map<String, dynamic>.from(rawWorkout),
+      if (data['completedSets'] is int)
+        'completedSets': data['completedSets'] as int,
+      if (data['effort'] is int) 'effort': data['effort'] as int,
+    };
+    await store.update(current, next);
+    return Map<String, dynamic>.from(next);
+  });
+
+  Future<void> syncPending(String? ownerUserId) => _exclusive(() async {
+    if (ownerUserId == null || ownerUserId.isEmpty) return;
+    final token = AuthSession.instance.accessToken;
+    if (token == null || token.isEmpty) return;
+    final store = LocalActivitySessionStore(ownerUserId);
+    final sessions = await store.load();
+    for (final session in sessions) {
+      if (session['schemaVersion'] != 2 ||
+          session['syncStatus'] == 'uploaded') {
+        continue;
+      }
+      await _uploadOne(store, session, token);
+    }
+  });
+
+  Future<void> syncOne(String? ownerUserId, Map<String, dynamic> session) =>
+      _exclusive(() async {
+        if (ownerUserId == null || ownerUserId.isEmpty) return;
+        final token = AuthSession.instance.accessToken;
+        if (token == null || token.isEmpty) return;
+        final store = LocalActivitySessionStore(ownerUserId);
+        final requestId = session['clientRequestId'] ?? session['sessionId'];
+        final rows = await store.load();
+        final saved = rows.where(
+          (row) =>
+              row['clientRequestId'] == requestId ||
+              row['sessionId'] == requestId,
+        );
+        if (saved.length == 1) await _uploadOne(store, saved.single, token);
+      });
+
+  /// Applies the saved-activity editor to the local outbox and, when the
+  /// record already exists remotely, replaces its editable backend snapshot.
+  Future<void> updateSession(
+    String? ownerUserId,
+    Map<String, dynamic> original,
+    Map<String, Object?> next,
+  ) async {
+    await _exclusive(() async {
+      if (ownerUserId != null && ownerUserId.isEmpty) {
+        throw StateError('Activity owner is unavailable');
+      }
+      final store = LocalActivitySessionStore(ownerUserId);
+      final requestIdValue =
+          original['clientRequestId'] ?? original['sessionId'];
+      if (requestIdValue is! String || requestIdValue.isEmpty) {
+        throw StateError('Activity request ID is unavailable');
+      }
+      final requestId = requestIdValue;
+      final rows = await store.load();
+      final matches = rows.where(
+        (row) =>
+            row['clientRequestId'] == requestId ||
+            row['sessionId'] == requestId,
+      );
+      if (matches.length != 1) {
+        throw StateError('Activity record is unavailable');
+      }
+      final current = matches.single;
+      final remoteId = current['remoteWorkoutId'];
+      final token = AuthSession.instance.accessToken;
+      if (remoteId is String && remoteId.isNotEmpty) {
+        if (ownerUserId == null) {
+          throw StateError('Activity owner is unavailable');
+        }
+        if (token == null || token.isEmpty) {
+          throw StateError('Authentication is required');
+        }
+        final data = await _client.request(
+          'PUT',
+          ApiEndpoints.workout(remoteId),
+          expectedAccessToken: token,
+          body: _editableBody(next, requestId),
+        );
+        next['syncStatus'] = 'uploaded';
+        next['remoteWorkoutId'] = remoteId;
+        next['syncUpdatedAt'] = DateTime.now().toUtc().toIso8601String();
+        next['syncError'] = null;
+        if (data['updatedAt'] is String) {
+          next['remoteUpdatedAt'] = data['updatedAt'];
+        }
+      } else {
+        // Not uploaded yet: update the queued snapshot so the first POST
+        // contains the edited data and retains the original idempotency key.
+        next['syncStatus'] = current['syncStatus'] ?? 'pending';
+        next['remoteWorkoutId'] = null;
+      }
+      await store.update(current, next);
+    });
+    if (ownerUserId != null && next['remoteWorkoutId'] == null) {
+      await syncOne(ownerUserId, Map<String, dynamic>.from(next));
+    }
+  }
+
+  /// Deletes a saved record remotely before removing its local snapshot. The
+  /// upload queue is shared with sync operations so an in-flight upload cannot
+  /// race and recreate a record while it is being deleted.
+  Future<void> deleteSession(
+    String? ownerUserId,
+    Map<String, dynamic> session,
+  ) => _exclusive(() async {
+    if (ownerUserId != null && ownerUserId.isEmpty) {
+      throw StateError('Activity owner is unavailable');
+    }
+    final requestId = session['clientRequestId'] ?? session['sessionId'];
+    if (requestId is! String || requestId.isEmpty) {
+      throw StateError('Activity request ID is unavailable');
+    }
+    final store = LocalActivitySessionStore(ownerUserId);
+    final rows = await store.load();
+    final matches = rows.where(
+      (row) =>
+          row['clientRequestId'] == requestId || row['sessionId'] == requestId,
+    );
+    if (matches.length != 1) {
+      throw StateError('Activity record is unavailable or ambiguous');
+    }
+    var current = matches.single;
+    var remoteId = current['remoteWorkoutId'];
+    final attempts = current['syncAttempts'] is int
+        ? current['syncAttempts'] as int
+        : 0;
+    if ((remoteId is! String || remoteId.isEmpty) && attempts > 0) {
+      // A previous POST may have reached the server even if its response was
+      // lost. Retry with the same idempotency key first so deletion can target
+      // the canonical remote row instead of orphaning it.
+      final token = AuthSession.instance.accessToken;
+      if (token == null || token.isEmpty) {
+        throw StateError('Authentication is required to resolve the upload');
+      }
+      await _uploadOne(store, current, token);
+      final refreshedRows = await store.load();
+      final refreshedMatches = refreshedRows.where(
+        (row) =>
+            row['clientRequestId'] == requestId ||
+            row['sessionId'] == requestId,
+      );
+      if (refreshedMatches.length != 1) {
+        throw StateError('Activity record is unavailable or ambiguous');
+      }
+      current = refreshedMatches.single;
+      remoteId = current['remoteWorkoutId'];
+      if (remoteId is! String || remoteId.isEmpty) {
+        throw StateError(
+          'Unable to verify the remote activity before deletion',
+        );
+      }
+    }
+    if (remoteId is String && remoteId.isNotEmpty) {
+      if (ownerUserId == null) {
+        throw StateError('Activity owner is unavailable');
+      }
+      final token = AuthSession.instance.accessToken;
+      if (token == null || token.isEmpty) {
+        throw StateError('Authentication is required');
+      }
+      await _client.request(
+        'DELETE',
+        ApiEndpoints.workout(remoteId),
+        expectedAccessToken: token,
+      );
+    }
+    await store.delete(current);
+  });
+
+  Future<void> _exclusive(Future<void> Function() task) {
+    final result = _syncQueue.then((_) => task());
+    _syncQueue = result.catchError((Object _) {});
+    return result;
+  }
+
+  Future<T> _exclusiveResult<T>(Future<T> Function() task) {
+    final completer = Completer<T>();
+    final result = _syncQueue.then((_) async {
+      try {
+        completer.complete(await task());
+      } catch (error, stack) {
+        completer.completeError(error, stack);
+      }
+    });
+    _syncQueue = result;
+    return completer.future;
+  }
+
+  Future<void> _uploadOne(
+    LocalActivitySessionStore store,
+    Map<String, dynamic> original,
+    String token,
+  ) async {
+    final requestId = original['clientRequestId'];
+    final startAt = original['startedAt'];
+    final endAt = original['endedAt'];
+    final activityId = original['activityId'];
+    final rawSegments = original['segments'];
+    if (requestId is! String ||
+        startAt is! String ||
+        endAt is! String ||
+        activityId is! String ||
+        rawSegments is! List ||
+        rawSegments.isEmpty) {
+      await _markFailed(store, original, 'Workout record is incomplete.');
+      return;
+    }
+
+    final attempts = original['syncAttempts'] is int
+        ? original['syncAttempts'] as int
+        : 0;
+    final uploading = <String, Object?>{
+      ...original,
+      'syncStatus': 'uploading',
+      'syncAttempts': attempts + 1,
+      'syncUpdatedAt': DateTime.now().toUtc().toIso8601String(),
+      'syncError': null,
+    };
+    await store.update(original, uploading);
+    try {
+      final segments = rawSegments
+          .whereType<Map>()
+          .map(
+            (segment) => <String, Object?>{
+              'index': segment['index'],
+              'startAt': segment['startAt'],
+              'endAt': segment['endAt'],
+              'startReason': segment['startReason'],
+              'endReason': segment['endReason'],
+            },
+          )
+          .toList();
+      final routePoints = _routePoints(original['routeSegments'], segments);
+      final rawDistance = original['distanceMeters'];
+      final distance = rawDistance is num ? rawDistance.round() : null;
+      final effort = original['effort'];
+      final completedSets = original['completedSets'];
+      final data = await _client.request(
+        'POST',
+        ApiEndpoints.workouts,
+        expectedAccessToken: token,
+        body: {
+          'schemaVersion': 2,
+          'clientRequestId': requestId,
+          'activityId': activityId,
+          'startAt': startAt,
+          'endAt': endAt,
+          'durationMilliseconds': original['durationMilliseconds'],
+          'timezone': original['timezone'],
+          'source': 'app',
+          'distanceMeters': ?distance,
+          'distanceSource': ?(distance == null ? null : 'gps'),
+          if (effort is int) 'effort': effort,
+          if (completedSets is int) 'completedSets': completedSets,
+          if (original['workout'] is Map) 'workout': original['workout'],
+          'segments': segments,
+          'routePoints': routePoints,
+        },
+      );
+      final uploaded = <String, Object?>{
+        ...uploading,
+        'syncStatus': 'uploaded',
+        'remoteWorkoutId': data['id'],
+        'syncUpdatedAt': DateTime.now().toUtc().toIso8601String(),
+        'syncError': null,
+      };
+      await store.update(uploading, uploaded);
+    } catch (error) {
+      await _markFailed(store, uploading, '$error');
+    }
+  }
+
+  Map<String, Object?> _editableBody(
+    Map<String, Object?> session,
+    String requestId,
+  ) {
+    final rawSegments = session['segments'];
+    if (rawSegments is! List || rawSegments.isEmpty) {
+      throw StateError('Workout record is missing active segments');
+    }
+    final segments = rawSegments
+        .whereType<Map>()
+        .map(
+          (segment) => <String, Object?>{
+            'index': segment['index'],
+            'startAt': segment['startAt'],
+            'endAt': segment['endAt'],
+            'startReason': segment['startReason'],
+            'endReason': segment['endReason'],
+          },
+        )
+        .toList();
+    final distance = session['distanceMeters'];
+    final rawDistance = distance is num ? distance.round() : null;
+    return {
+      'schemaVersion': 2,
+      'clientRequestId': requestId,
+      'activityId': session['activityId'],
+      'startAt': session['startedAt'],
+      'endAt': session['endedAt'],
+      'timezone': session['timezone'],
+      'durationMilliseconds': session['durationMilliseconds'],
+      'distanceMeters': ?rawDistance,
+      'distanceSource': ?(rawDistance == null ? null : 'gps'),
+      if (session['effort'] is int) 'effort': session['effort'],
+      if (session['completedSets'] is int)
+        'completedSets': session['completedSets'],
+      if (session['workout'] is Map) 'workout': session['workout'],
+      'segments': segments,
+      'routePoints': _routePoints(session['routeSegments'], segments),
+    };
+  }
+
+  List<Map<String, Object?>> _routePoints(
+    Object? rawRouteSegments,
+    List<Map<String, Object?>> timingSegments,
+  ) {
+    if (rawRouteSegments is! List) return const [];
+    final points = <Map<String, Object?>>[];
+    for (var partIndex = 0; partIndex < rawRouteSegments.length; partIndex++) {
+      final part = rawRouteSegments[partIndex];
+      if (part is! List) continue;
+      for (final raw in part) {
+        if (raw is! Map) continue;
+        final timestamp = raw['timestamp'];
+        if (timestamp is! String) continue;
+        final at = DateTime.tryParse(timestamp)?.toUtc();
+        if (at == null) continue;
+        final owner = timingSegments.indexWhere((segment) {
+          final start = DateTime.tryParse('${segment['startAt']}')?.toUtc();
+          final end = DateTime.tryParse('${segment['endAt']}')?.toUtc();
+          return start != null &&
+              end != null &&
+              !at.isBefore(start) &&
+              at.isBefore(end);
+        });
+        if (owner < 0) continue;
+        points.add({
+          'seq': points.length,
+          'segmentIndex': owner,
+          'routePartIndex': partIndex,
+          'recordedAt': timestamp,
+          'latitude': raw['latitude'],
+          'longitude': raw['longitude'],
+          if (raw['accuracyMeters'] is num)
+            'accuracyMeters': raw['accuracyMeters'],
+          if (raw['altitudeMeters'] is num)
+            'altitudeMeters': raw['altitudeMeters'],
+          if (raw['speedMetersPerSecond'] is num)
+            'speedMps': raw['speedMetersPerSecond'],
+        });
+      }
+    }
+    return points;
+  }
+
+  Future<void> _markFailed(
+    LocalActivitySessionStore store,
+    Map<String, dynamic> current,
+    String message,
+  ) async {
+    await store.update(current, {
+      ...current,
+      'syncStatus': 'failed',
+      'syncUpdatedAt': DateTime.now().toUtc().toIso8601String(),
+      'syncError': message,
+    });
+  }
+}

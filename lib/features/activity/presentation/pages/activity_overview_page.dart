@@ -4,11 +4,17 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../../../design_system/design_system.dart';
+import '../../../../core/auth/auth_scope.dart';
 import '../../../diary/presentation/diary_page.dart';
 import '../../../../shared/widgets/day_calendar.dart';
 import '../../../../shared/widgets/day_strip.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../activity_selection_flow.dart';
+import '../../data/activity_workout_history_service.dart';
+import '../../data/local_activity_session_store.dart';
+import '../../domain/models/activity_type_catalog.dart';
+import '../localization/activity_type_localizations.dart';
+import '../widgets/activity_type_icon.dart';
 import 'activity_history_page.dart';
 import '../widgets/activity_registration_sheet.dart';
 
@@ -109,6 +115,8 @@ class _ActivityOverviewPageState extends State<ActivityOverviewPage> {
                           128,
                         ),
                         child: _DailySummary(
+                          key: ValueKey(_selectedDay),
+                          initialDay: _selectedDay,
                           onStart: () => openActivitySelection(context),
                           onRegister: () => ActivityRegistrationSheet.show(
                             context,
@@ -335,113 +343,467 @@ class _ActivityHeader extends StatelessWidget {
   }
 }
 
-class _DailySummary extends StatelessWidget {
-  const _DailySummary({required this.onStart, required this.onRegister});
+class _DailySummary extends StatefulWidget {
+  const _DailySummary({
+    required this.onStart,
+    required this.onRegister,
+    required this.initialDay,
+    super.key,
+  });
 
   final VoidCallback onStart;
   final VoidCallback onRegister;
+  final int initialDay;
+
+  @override
+  State<_DailySummary> createState() => _DailySummaryState();
+}
+
+class _DailySummaryState extends State<_DailySummary> {
+  final _history = ActivityWorkoutHistoryService();
+  late Future<_OverviewData> _data;
+  String? _ownerId;
+  bool _initialized = false;
+
+  Future<_OverviewData> _load(String? ownerId) async {
+    final selected = DateTime.now().subtract(Duration(days: widget.initialDay));
+    final dayStart = DateTime(selected.year, selected.month, selected.day);
+    final results = await Future.wait<Object?>(
+      [
+        _history.fetchPage(startDate: dayStart, endDate: dayStart),
+        _history.fetchRecentActivities(),
+        LocalActivitySessionStore(ownerId).load(),
+      ].map((future) async {
+        try {
+          return await future;
+        } catch (error) {
+          return error;
+        }
+      }),
+    );
+    final page = results[0] is ActivityWorkoutHistoryPage
+        ? results[0] as ActivityWorkoutHistoryPage
+        : null;
+    final recent = results[1] is List<ActivityRecentWorkoutType>
+        ? results[1] as List<ActivityRecentWorkoutType>
+        : const <ActivityRecentWorkoutType>[];
+    final sessions = results[2] is List<Map<String, dynamic>>
+        ? results[2] as List<Map<String, dynamic>>
+        : const <Map<String, dynamic>>[];
+    final remoteIds = page?.items.map((item) => item.id).toSet() ?? <String>{};
+    final localRows = sessions.where((session) {
+      final start = DateTime.tryParse(
+        '${session['startedAt'] ?? ''}',
+      )?.toLocal();
+      if (start == null ||
+          start.year != dayStart.year ||
+          start.month != dayStart.month ||
+          start.day != dayStart.day) {
+        return false;
+      }
+      return session['syncStatus'] != 'uploaded' ||
+          !remoteIds.contains(session['remoteWorkoutId']);
+    }).toList();
+    return _OverviewData(
+      workouts: page?.items ?? const [],
+      localSessions: localRows,
+      recentActivityTypes: recent,
+      historyError: results[0] is! ActivityWorkoutHistoryPage
+          ? results[0]
+          : null,
+      recentError: results[1] is List<ActivityRecentWorkoutType>
+          ? null
+          : results[1],
+      localError: results[2] is List<Map<String, dynamic>> ? null : results[2],
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final owner = AuthScope.maybeOf(context)?.userId;
+    if (!_initialized || owner != _ownerId) {
+      _ownerId = owner;
+      _initialized = true;
+      _data = _load(owner);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _DailySummary oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialDay != widget.initialDay) _data = _load(_ownerId);
+  }
 
   @override
   Widget build(BuildContext context) {
     final strings = context.l10n;
-    const demoActivity = _DemoActivityData(
-      startTime: '07:50',
-      durationMinutes: 35,
-      heartRate: 97,
-      load: 28,
+    return FutureBuilder<_OverviewData>(
+      future: _data,
+      builder: (context, snapshot) {
+        final data = snapshot.connectionState == ConnectionState.waiting
+            ? null
+            : snapshot.data;
+        final count =
+            (data?.workouts.length ?? 0) + (data?.localSessions.length ?? 0);
+        final minutes =
+            ((data?.workouts.fold<int>(
+                      0,
+                      (sum, item) => sum + item.activeSeconds,
+                    ) ??
+                    0) +
+                (data?.localSessions.fold<int>(
+                      0,
+                      (sum, item) =>
+                          sum +
+                          ((item['durationMilliseconds'] as num?)?.toInt() ??
+                                  0) ~/
+                              1000,
+                    ) ??
+                    0)) ~/
+            60;
+        final entries = <_OverviewEntry>[
+          ...?data?.workouts.map((item) => _OverviewEntry.remote(item)),
+          ...?data?.localSessions.map((item) => _OverviewEntry.local(item)),
+        ]..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('$count', style: AppTypography.hero.copyWith(fontSize: 68)),
+            const SizedBox(height: 3),
+            Text(
+              strings.workoutHistorySessions,
+              style: AppTypography.kicker.copyWith(
+                color: AppColors.sage,
+                fontSize: 12,
+                letterSpacing: 1.3,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              strings.workoutHistoryTotalActiveMinutes(minutes),
+              style: AppTypography.homeTitle.copyWith(
+                fontSize: 34,
+                fontWeight: FontWeight.w400,
+                height: 1.12,
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (snapshot.connectionState == ConnectionState.waiting)
+              const LinearProgressIndicator(minHeight: 2)
+            else if (data?.historyError != null ||
+                data?.localError != null ||
+                data?.recentError != null)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      strings.workoutHistoryLoadError,
+                      style: AppTypography.caption.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => _data = _load(_ownerId)),
+                    child: Text(strings.workoutHistoryRetry),
+                  ),
+                ],
+              )
+            else if (count == 0)
+              Text(
+                strings.workoutHistoryEmpty,
+                style: AppTypography.homeBody.copyWith(
+                  fontSize: 15,
+                  color: AppColors.textSecondary,
+                  height: 1.5,
+                ),
+              ),
+            const SizedBox(height: 46),
+            _ActivityActions(
+              onStart: widget.onStart,
+              onRegister: widget.onRegister,
+            ),
+            const SizedBox(height: 36),
+            _OverviewSectionTitle(
+              strings.dayInNumbers,
+              icon: Icons.bolt_outlined,
+            ),
+            _RealActivityMetrics(
+              workouts: data?.workouts ?? const [],
+              local: data?.localSessions ?? const [],
+            ),
+            const SizedBox(height: 36),
+            _OverviewSectionTitle(
+              strings.modalities,
+              icon: Icons.apps_outlined,
+              actionLabel: strings.viewAll,
+              onAction: () => openActivitySelection(context),
+            ),
+            _RecentActivityTypes(types: data?.recentActivityTypes ?? const []),
+            const SizedBox(height: 36),
+            _OverviewSectionTitle(
+              strings.activities,
+              icon: Icons.history,
+              trailingLabel: strings.workoutHistoryTotalActiveMinutes(minutes),
+            ),
+            if (entries.isEmpty)
+              Text(
+                strings.workoutHistoryEmpty,
+                style: AppTypography.caption.copyWith(
+                  color: AppColors.textMuted,
+                ),
+              )
+            else
+              for (final entry in entries) _OverviewActivityRow(entry: entry),
+          ],
+        );
+      },
     );
-    return Column(
+  }
+}
+
+class _OverviewData {
+  const _OverviewData({
+    required this.workouts,
+    required this.localSessions,
+    required this.recentActivityTypes,
+    this.historyError,
+    this.recentError,
+    this.localError,
+  });
+  final List<ActivityWorkoutSummary> workouts;
+  final List<Map<String, dynamic>> localSessions;
+  final List<ActivityRecentWorkoutType> recentActivityTypes;
+  final Object? historyError;
+  final Object? recentError;
+  final Object? localError;
+}
+
+class _OverviewEntry {
+  const _OverviewEntry.remote(this.remote) : local = null;
+  const _OverviewEntry.local(this.local) : remote = null;
+  final ActivityWorkoutSummary? remote;
+  final Map<String, dynamic>? local;
+  DateTime get startedAt =>
+      remote?.startAt ??
+      DateTime.tryParse('${local?['startedAt'] ?? ''}') ??
+      DateTime.fromMillisecondsSinceEpoch(0);
+  String get activityId =>
+      remote?.activityId ?? '${local?['activityId'] ?? ''}';
+  int get seconds =>
+      remote?.activeSeconds ??
+      ((local?['durationMilliseconds'] as num?)?.toInt() ?? 0) ~/ 1000;
+}
+
+class _RealActivityMetrics extends StatelessWidget {
+  const _RealActivityMetrics({required this.workouts, required this.local});
+  final List<ActivityWorkoutSummary> workouts;
+  final List<Map<String, dynamic>> local;
+  @override
+  Widget build(BuildContext context) {
+    final distance =
+        workouts.fold<int>(0, (sum, item) => sum + (item.distanceMeters ?? 0)) +
+        local.fold<int>(
+          0,
+          (sum, item) => sum + ((item['distanceMeters'] as num?)?.round() ?? 0),
+        );
+    final calories = workouts.fold<int>(
+      0,
+      (sum, item) => sum + (item.calories ?? 0),
+    );
+    final hasCalories = workouts.any((item) => item.calories != null);
+    final hasDistance = distance > 0;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        _RealMetricCard(
+          icon: Icons.timer_outlined,
+          label: context.l10n.workoutHistoryActiveTime,
+          value:
+              '${(workouts.fold<int>(0, (sum, item) => sum + item.activeSeconds) + local.fold<int>(0, (sum, item) => sum + ((item['durationMilliseconds'] as num?)?.toInt() ?? 0) ~/ 1000)) ~/ 60}',
+          unit: 'min',
+        ),
+        _RealMetricCard(
+          icon: Icons.fitness_center,
+          label: context.l10n.workoutHistorySessions,
+          value: '${workouts.length + local.length}',
+          unit: '',
+        ),
+        _RealMetricCard(
+          icon: Icons.local_fire_department_outlined,
+          label: context.l10n.activityMetricActiveCalories,
+          value: hasCalories ? '$calories' : '—',
+          unit: hasCalories ? 'kcal' : '',
+        ),
+        _RealMetricCard(
+          icon: Icons.route_outlined,
+          label: context.l10n.workoutHistoryDistance,
+          value: hasDistance ? (distance / 1000).toStringAsFixed(1) : '—',
+          unit: hasDistance ? 'km' : '',
+        ),
+      ],
+    );
+  }
+}
+
+class _RealMetricCard extends StatelessWidget {
+  const _RealMetricCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.unit,
+  });
+  final IconData icon;
+  final String label;
+  final String value;
+  final String unit;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: (MediaQuery.sizeOf(context).width - 54) / 2,
+    height: 112,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: const Color(0xFF1F1B19),
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
           children: [
-            Text('28', style: AppTypography.hero.copyWith(fontSize: 68)),
-            const SizedBox(width: 14),
-            Flexible(
-              child: Text(
-                strings.activityTargetStatus,
-                style: AppTypography.kicker.copyWith(
-                  color: AppColors.sage,
-                  fontSize: 12,
-                  letterSpacing: 1.3,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 24),
-        Text(
-          strings.activityTargetTitle,
-          style: AppTypography.homeTitle.copyWith(
-            fontSize: 48,
-            fontWeight: FontWeight.w400,
-            height: 1.12,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          strings.activityTargetDescription,
-          style: AppTypography.homeBody.copyWith(
-            fontSize: 17,
-            color: AppColors.textSecondary,
-            height: 1.58,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 1),
-              child: Icon(
-                Icons.info_outline,
-                size: 14,
-                color: AppColors.textMuted,
-              ),
-            ),
-            const SizedBox(width: 8),
+            Icon(icon, size: 16, color: AppColors.textSecondary),
+            const SizedBox(width: 7),
             Expanded(
               child: Text(
-                strings.activityDemoLabel,
-                maxLines: 2,
+                label,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.caption.copyWith(
-                  color: AppColors.textMuted,
-                  fontSize: 12,
-                  height: 1.25,
+                  color: AppColors.textSecondary,
                 ),
               ),
             ),
           ],
         ),
-        // 原型中的操作区属于页面滚动内容；窄屏提示换行时自然保留更多间距。
-        const SizedBox(height: 107),
-        _ActivityActions(onStart: onStart, onRegister: onRegister),
-        const SizedBox(height: 36),
-        _OverviewSectionTitle(strings.dayInNumbers, icon: Icons.bolt_outlined),
-        const _DailyMetricsGrid(),
-        const SizedBox(height: 36),
-        _OverviewSectionTitle(
-          strings.modalities,
-          icon: Icons.apps_outlined,
-          actionLabel: strings.viewAll,
-          onAction: () => openActivitySelection(context),
-        ),
-        _RecentModalities(),
-        const SizedBox(height: 36),
-        _OverviewSectionTitle(
-          strings.todayActivities,
-          icon: Icons.history,
-          trailingLabel: strings.activityDemoSummary(
-            1,
-            demoActivity.durationMinutes,
+        const Spacer(),
+        Text.rich(
+          TextSpan(
+            text: value,
+            style: AppTypography.signalValue.copyWith(fontSize: 30),
+            children: [
+              if (unit.isNotEmpty)
+                TextSpan(
+                  text: ' $unit',
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+            ],
           ),
         ),
-        const _DemoActivityRow(activity: demoActivity),
       ],
+    ),
+  );
+}
+
+class _RecentActivityTypes extends StatelessWidget {
+  const _RecentActivityTypes({required this.types});
+  final List<ActivityRecentWorkoutType> types;
+  @override
+  Widget build(BuildContext context) {
+    if (types.isEmpty) {
+      return Text(
+        context.l10n.workoutHistoryEmpty,
+        style: AppTypography.caption.copyWith(color: AppColors.textMuted),
+      );
+    }
+    return SizedBox(
+      height: 112,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: types.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 6),
+        itemBuilder: (context, index) {
+          final type = types[index];
+          return Container(
+            width: 118,
+            padding: const EdgeInsets.fromLTRB(16, 14, 12, 13),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1F1B19),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Icon(
+                  _activityIconForKey(type.iconKey),
+                  size: 20,
+                  color: AppColors.textSecondary,
+                ),
+                Text(
+                  type.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.label,
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  IconData _activityIconForKey(String key) => switch (key) {
+    'runner' => Icons.directions_run,
+    'walking' => Icons.directions_walk,
+    'bike' => Icons.directions_bike,
+    'mountain' => Icons.terrain,
+    'elliptical' => Icons.sports_gymnastics,
+    'ball' => Icons.sports_volleyball,
+    'glove' => Icons.sports_mma,
+    'racket' => Icons.sports_tennis,
+    'home' => Icons.home_outlined,
+    'rowing' => Icons.rowing,
+    'surfboard' || 'waves' => Icons.surfing,
+    'snow' || 'ice' => Icons.ac_unit,
+    'pulse' => Icons.monitor_heart_outlined,
+    'kettlebell' || 'dumbbell' => Icons.fitness_center,
+    'functional' => Icons.sports_gymnastics,
+    'flame' => Icons.local_fire_department_outlined,
+    'swimming' => Icons.pool,
+    'dance' => Icons.music_note,
+    'lotus' || 'stretch' => Icons.self_improvement,
+    _ => Icons.sports,
+  };
+}
+
+class _OverviewActivityRow extends StatelessWidget {
+  const _OverviewActivityRow({required this.entry});
+  final _OverviewEntry entry;
+  @override
+  Widget build(BuildContext context) {
+    final type = ActivityTypeCatalog.findById(entry.activityId);
+    final title = entry.local?['activityName'] is String
+        ? entry.local!['activityName'] as String
+        : type == null
+        ? entry.activityId
+        : activityTypeLocalizedName(type, context.l10n);
+    final date = entry.startedAt.toLocal();
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: type == null
+          ? const Icon(Icons.fitness_center)
+          : ActivityTypeIcon(type: type, fallback: Icons.fitness_center),
+      title: Text(title, style: AppTypography.label),
+      subtitle: Text(
+        '${date.month}/${date.day} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')} · ${entry.seconds ~/ 60} min',
+        style: AppTypography.caption.copyWith(color: AppColors.textMuted),
+      ),
     );
   }
 }
@@ -525,359 +887,6 @@ class _OverviewSectionTitle extends StatelessWidget {
 }
 
 /// 仅用于还原网页原型的静态演示数据，不代表设备同步结果或正式算法输出。
-class _DailyMetricsGrid extends StatelessWidget {
-  const _DailyMetricsGrid();
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = context.l10n;
-    final metrics = <_DemoMetricData>[
-      _DemoMetricData(
-        icon: Icons.water_drop_outlined,
-        label: strings.activityMetricActiveCalories,
-        value: '399',
-        unit: 'kcal',
-        trend: strings.activityMetricAbove25,
-        trendColor: AppColors.sage,
-        normal: strings.activityMetricNormalCalories,
-      ),
-      _DemoMetricData(
-        icon: Icons.bolt_outlined,
-        label: strings.activityMetricActiveMinutes,
-        value: '46',
-        unit: 'min',
-        trend: strings.activityMetricWithinNormal,
-        trendColor: AppColors.sage,
-        normal: strings.activityMetricNormalMinutes,
-      ),
-      _DemoMetricData(
-        icon: Icons.directions_walk,
-        label: strings.activityMetricSteps,
-        value: strings.activityDemoStepsValue,
-        unit: '',
-        trend: strings.activityMetricAbove28,
-        trendColor: AppColors.sage,
-        normal: strings.activityMetricNormalSteps,
-      ),
-      _DemoMetricData(
-        icon: Icons.bed_outlined,
-        label: strings.activityMetricRestingTime,
-        value: strings.activityDemoRestingTimeValue,
-        unit: '',
-        trend: strings.activityMetricWithinNormal,
-        trendColor: AppColors.sage,
-        normal: strings.activityMetricNormalRest,
-      ),
-    ];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final cardWidth = (constraints.maxWidth - 6) / 2;
-        return Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final metric in metrics)
-              SizedBox(
-                width: cardWidth,
-                height: 150,
-                child: _DemoMetricCard(
-                  metric: metric,
-                  onPressed: () => AppNotice.show(
-                    context,
-                    kind: AppNoticeKind.info,
-                    message: strings.sectionComingSoon,
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _DemoMetricData {
-  const _DemoMetricData({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.unit,
-    required this.trend,
-    required this.trendColor,
-    required this.normal,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final String unit;
-  final String trend;
-  final Color trendColor;
-  final String normal;
-}
-
-class _DemoMetricCard extends StatelessWidget {
-  const _DemoMetricCard({required this.metric, required this.onPressed});
-
-  final _DemoMetricData metric;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: const Color(0xFF1F1B19),
-    borderRadius: const BorderRadius.all(Radius.circular(18)),
-    child: InkWell(
-      onTap: onPressed,
-      borderRadius: const BorderRadius.all(Radius.circular(18)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 14, 12, 13),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(metric.icon, size: 16, color: AppColors.textSecondary),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    metric.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.caption.copyWith(
-                      color: AppColors.textSecondary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-                const Icon(
-                  Icons.chevron_right,
-                  size: 18,
-                  color: AppColors.textMuted,
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text.rich(
-                TextSpan(
-                  text: metric.value,
-                  style: AppTypography.signalValue.copyWith(fontSize: 36),
-                  children: [
-                    if (metric.unit.isNotEmpty)
-                      TextSpan(
-                        text: ' ${metric.unit}',
-                        style: AppTypography.caption.copyWith(
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              metric.trend,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.label.copyWith(
-                color: metric.trendColor,
-                fontSize: 13,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              metric.normal,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.caption.copyWith(
-                color: AppColors.textMuted,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-class _RecentModalities extends StatelessWidget {
-  const _RecentModalities();
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = context.l10n;
-    final modalities = [
-      (
-        Icons.fitness_center,
-        strings.activityDemoStrength,
-        strings.activityDemoSetsAndWeight,
-      ),
-      (
-        Icons.directions_run,
-        strings.activityDemoRun,
-        strings.activityDemoWithGps,
-      ),
-      (
-        Icons.directions_walk,
-        strings.activityDemoWalk,
-        strings.activityDemoWithGps,
-      ),
-    ];
-    return SizedBox(
-      height: 112,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: modalities.length,
-        separatorBuilder: (context, index) => const SizedBox(width: 6),
-        itemBuilder: (context, index) {
-          final modality = modalities[index];
-          return Container(
-            width: 118,
-            padding: const EdgeInsets.fromLTRB(16, 14, 12, 13),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1F1B19),
-              borderRadius: const BorderRadius.all(Radius.circular(18)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Icon(modality.$1, size: 18, color: AppColors.textPrimary),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      modality.$2,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.label,
-                    ),
-                    Text(
-                      modality.$3,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.caption.copyWith(
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _DemoActivityData {
-  const _DemoActivityData({
-    required this.startTime,
-    required this.durationMinutes,
-    required this.heartRate,
-    required this.load,
-  });
-
-  final String startTime;
-  final int durationMinutes;
-  final int heartRate;
-  final int load;
-}
-
-/// 示例活动采用原型中的轻量信息行，不套用活动准备页的实心卡片样式。
-class _DemoActivityRow extends StatelessWidget {
-  const _DemoActivityRow({required this.activity});
-
-  final _DemoActivityData activity;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = context.l10n;
-    final metadataStyle = AppTypography.caption.copyWith(
-      color: AppColors.textMuted,
-      fontSize: 12,
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(
-            width: 24,
-            child: Padding(
-              padding: EdgeInsets.only(top: 2),
-              child: Icon(
-                Icons.fitness_center,
-                size: 16,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  strings.activityDemoStrength,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.label.copyWith(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 7,
-                  runSpacing: 3,
-                  children: [
-                    Text(activity.startTime, style: metadataStyle),
-                    Icon(
-                      Icons.schedule_outlined,
-                      size: 12,
-                      color: AppColors.textMuted,
-                    ),
-                    Text(
-                      '${activity.durationMinutes} min',
-                      style: metadataStyle,
-                    ),
-                    Icon(
-                      Icons.favorite_border,
-                      size: 12,
-                      color: AppColors.textMuted,
-                    ),
-                    Text('${activity.heartRate} bpm', style: metadataStyle),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Text.rich(
-            TextSpan(
-              text: '${activity.load}',
-              style: AppTypography.label.copyWith(fontSize: 15),
-              children: [
-                TextSpan(
-                  text: ' ${strings.activityDemoLoadLabel}',
-                  style: metadataStyle.copyWith(fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _ActivityActions extends StatelessWidget {
   const _ActivityActions({required this.onStart, required this.onRegister});
 

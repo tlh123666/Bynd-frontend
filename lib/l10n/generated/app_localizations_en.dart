@@ -6823,6 +6823,23 @@ class AppLocalizationsEn extends AppLocalizations {
       'The session and route will be discarded.';
 
   @override
+  String get activityRecoverTitle => 'Resume your workout?';
+
+  @override
+  String get activityRecoverMessage =>
+      'An unfinished workout from this account is saved on this device. It will resume paused at your last saved progress.';
+
+  @override
+  String get activityRecoverContinue => 'Resume';
+
+  @override
+  String get activityRecoverDiscard => 'Discard';
+
+  @override
+  String get activityRecoveryError =>
+      'Unable to restore the workout. Your saved progress is still on this device.';
+
+  @override
   String get activityCountdownGo => 'Go!';
 
   @override
@@ -7097,4 +7114,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get readingMetricUnavailable => 'No data available for this period.';
+
+  @override
+  String get workoutHistoryEmpty =>
+      'No workouts have been recorded for this period.';
+
+  @override
+  String get workoutHistoryLoadError =>
+      'Could not load workout records. Please try again.';
+
+  @override
+  String get workoutHistoryRetry => 'Retry';
+
+  @override
+  String get workoutHistoryLoadMore => 'Load more';
+
+  @override
+  String get workoutHistorySessions => 'workouts';
+
+  @override
+  String workoutHistoryTotalActiveMinutes(int minutes) {
+    return '$minutes active minutes';
+  }
+
+  @override
+  String get workoutHistoryPending => 'Waiting to sync';
+
+  @override
+  String get workoutHistoryUploadFailed => 'Sync failed';
+
+  @override
+  String get workoutHistoryActiveTime => 'Active time';
+
+  @override
+  String get workoutHistoryHeartRate => 'Average heart rate';
+
+  @override
+  String get workoutHistoryDistance => 'Distance';
 }

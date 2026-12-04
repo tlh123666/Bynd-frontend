@@ -43,7 +43,9 @@ void main() {
     final scale = find.byType(ActivityEffortScale);
     await tester.ensureVisible(scale);
     final bounds = tester.getRect(scale);
-    await tester.tapAt(Offset(bounds.left + bounds.width * .55, bounds.center.dy));
+    await tester.tapAt(
+      Offset(bounds.left + bounds.width * .55, bounds.center.dy),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();
@@ -52,10 +54,11 @@ void main() {
   });
   testWidgets('真实力量记录显示五项菜单并持久化编辑、模板和删除', (tester) async {
     SharedPreferences.setMockInitialValues({});
+    await tester.runAsync(ExerciseCatalogItem.load);
     final catalog = await ExerciseCatalogItem.load();
     final exercise = catalog.first;
     final additionalExercise = catalog[1];
-    final session = <String, dynamic>{
+    final rawSession = <String, dynamic>{
       'activityId': 'musculacao',
       'activityName': 'Musculação',
       'startedAt': '2026-12-01T10:00:00Z',
@@ -75,7 +78,7 @@ void main() {
       },
     };
     final store = LocalActivitySessionStore(null);
-    await store.save(session);
+    final session = await store.save(rawSession);
     tester.view.physicalSize = const Size(400, 840);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);

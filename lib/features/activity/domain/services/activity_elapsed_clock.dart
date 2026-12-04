@@ -69,4 +69,13 @@ class ActivityElapsedClock {
     _isRunning = true;
     return true;
   }
+
+  /// Restores a checkpoint as a paused session so downtime is not counted as
+  /// exercise time and the user chooses when tracking starts again.
+  void restorePaused(Duration elapsed) {
+    _accumulated = elapsed.isNegative ? Duration.zero : elapsed;
+    _segmentStartedAt = null;
+    _hasStarted = true;
+    _isRunning = false;
+  }
 }

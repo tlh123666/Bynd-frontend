@@ -2451,6 +2451,11 @@
   "activitySaveUnavailable": "Salvar ainda não está disponível; esta sessão não foi salva.",
   "activityDiscardTitle": "Finalizar esta sessão local?",
   "activityDiscardMessage": "A sessão e o percurso serão descartados.",
+  "activityRecoverTitle": "Retomar o treino?",
+  "activityRecoverMessage": "Um treino inacabado desta conta est\u00e1 salvo neste dispositivo. Ele ser\u00e1 retomado pausado, a partir do \u00faltimo progresso salvo.",
+  "activityRecoverContinue": "Retomar",
+  "activityRecoverDiscard": "Descartar",
+  "activityRecoveryError": "N\u00e3o foi poss\u00edvel restaurar o treino. O progresso salvo continua neste dispositivo.",
   "activityCountdownGo": "Vai!",
   "activityCancel": "Cancelar",
   "activityConfirm": "Finalizar",
@@ -2565,6 +2570,18 @@
     }
   },
   "readingMetricLoading": "Carregando seus dados…",
-  "readingMetricUnavailable": "Nenhum dado disponível neste período."
+  "readingMetricUnavailable": "Nenhum dado disponível neste período.",
+  "workoutHistoryEmpty": "Nenhum treino foi registrado neste período.",
+  "workoutHistoryLoadError": "Não foi possível carregar os treinos. Tente novamente.",
+  "workoutHistoryRetry": "Tentar novamente",
+  "workoutHistoryLoadMore": "Carregar mais",
+  "workoutHistorySessions": "treinos",
+  "workoutHistoryTotalActiveMinutes": "{minutes} minutos ativos",
+  "@workoutHistoryTotalActiveMinutes": { "placeholders": { "minutes": { "type": "int" } } },
+  "workoutHistoryPending": "Aguardando sincronização",
+  "workoutHistoryUploadFailed": "Falha na sincronização",
+  "workoutHistoryActiveTime": "Tempo ativo",
+  "workoutHistoryHeartRate": "Frequência cardíaca média",
+  "workoutHistoryDistance": "Distância"
 
 }

@@ -2,94 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_jcvital/design_system/components/app_frosted_surface.dart';
-import 'package:new_jcvital/design_system/components/app_frosted_modal_sheet.dart';
 import 'package:new_jcvital/design_system/tokens/app_colors.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_overview_page.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_history_page.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_detail_sheet.dart';
-import 'package:new_jcvital/features/activity/presentation/widgets/activity_share_sheet.dart';
 import 'package:new_jcvital/features/activity/presentation/models/demo_history_activity.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 import 'package:new_jcvital/design_system/components/app_page_header.dart';
 import 'package:new_jcvital/design_system/components/app_icon.dart';
 
 void main() {
-  testWidgets('示例详情菜单可分享、校验编辑和确认删除', (tester) async {
+  testWidgets('历史页展示真实历史状态，不注入演示记录或演示图表', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(400, 804);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
     await tester.pumpWidget(const MaterialApp(home: ActivityHistoryPage()));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Sauna'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('Sauna'));
-    await tester.pumpAndSettle();
-    expect(
-      tester.getTopLeft(find.byType(AppFrostedModalSheet).last).dy,
-      closeTo(54, .1),
-    );
-
-    await tester.tap(find.bySemanticsLabel('Opções'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Compartilhar'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ActivityShareSheet), findsOneWidget);
-    expect(find.text('Dados de exemplo'), findsWidgets);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.bySemanticsLabel('Opções'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Editar horário e duração'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, '25:00');
-    await tester.enterText(find.byType(TextField).last, '0');
-    await tester.tap(find.text('Salvar'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Informe um horário válido e uma duração de 1 a 720 minutos.'),
-      findsOneWidget,
-    );
-    await tester.enterText(find.byType(TextField).first, '20:05');
-    await tester.enterText(find.byType(TextField).last, '25');
-    await tester.tap(find.text('Salvar'));
-    await tester.pumpAndSettle();
-    expect(find.text('Ontem, 20:05 a 20:30'), findsOneWidget);
-
-    await tester.tap(
-      find.descendant(
-        of: find.byType(ActivityDetailSheet),
-        matching: find.bySemanticsLabel('Fechar'),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('ontem 20:05'), findsOneWidget);
-    await tester.tap(find.text('Sauna'));
-    await tester.pumpAndSettle();
-    expect(find.text('Ontem, 20:05 a 20:30'), findsOneWidget);
-
-    await tester.tap(find.bySemanticsLabel('Opções'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Apagar atividade'));
-    await tester.pumpAndSettle();
-    expect(find.text('Apagar este exemplo?'), findsOneWidget);
-    await tester.tap(find.text('Cancelar').last);
-    await tester.pumpAndSettle();
-    expect(find.byType(ActivityDetailSheet), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('Opções'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Apagar atividade'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Apagar atividade').last);
-    await tester.pumpAndSettle();
-    expect(find.byType(ActivityDetailSheet), findsNothing);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(ActivityHistoryPage), findsOneWidget);
+    expect(find.byKey(const ValueKey('activity-history-chart')), findsNothing);
     expect(find.text('Sauna'), findsNothing);
-    expect(find.text('1 atividade · 35 min no total'), findsOneWidget);
+    expect(find.text('Musculação'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -120,79 +54,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('历史入口打开演示历史，图表可拖动并返回活动页', (tester) async {
+  testWidgets('历史入口可以打开真实历史页', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 640);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
     await tester.pumpWidget(const MaterialApp(home: ActivityOverviewPage()));
-    await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('Histórico'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
+    final historyButton = find.descendant(
+      of: find.byType(AppPageHeader).first,
+      matching: find.byType(IconButton),
+    ).last;
+    expect(tester.widget<IconButton>(historyButton).onPressed, isNotNull);
+    await tester.tapAt(tester.getCenter(historyButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.byType(ActivityHistoryPage), findsOneWidget);
-    expect(
-      find.text('Dados ilustrativos de demonstração · não sincronizados'),
-      findsOneWidget,
-    );
-    final chart = find.byKey(const ValueKey('activity-history-chart'));
-    expect(tester.widget<Semantics>(chart).properties.label, endsWith('66'));
-    await tester.drag(chart, const Offset(100, 0));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<Semantics>(chart).properties.label,
-      isNot(endsWith('66')),
-    );
-    await tester.scrollUntilVisible(
-      find.text('Musculação'),
-      180,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('Musculação'));
-    await tester.pumpAndSettle();
-    var sheet = find.byType(ActivityDetailSheet);
-    expect(sheet, findsOneWidget);
-    expect(
-      tester.widget<ActivityDetailSheet>(sheet).activity.kind,
-      DemoActivityKind.strength,
-    );
-    expect(find.text('Exemplo · dados ilustrativos'), findsOneWidget);
-    await tester.tap(
-      find.descendant(of: sheet, matching: find.bySemanticsLabel('Fechar')),
-    );
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Sauna'),
-      180,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('Sauna'));
-    await tester.pumpAndSettle();
-    sheet = find.byType(ActivityDetailSheet);
-    expect(
-      tester.widget<ActivityDetailSheet>(sheet).activity.kind,
-      DemoActivityKind.sauna,
-    );
-    expect(find.text('Ontem, 19:40 a 20:00'), findsOneWidget);
-    expect(find.text('FC média'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Zona 5'),
-      180,
-      scrollable: find.descendant(of: sheet, matching: find.byType(Scrollable)),
-    );
-    expect(find.text('Zonas da FC'), findsOneWidget);
-    expect(find.text('Zona 5'), findsOneWidget);
-    await tester.tap(
-      find.descendant(of: sheet, matching: find.bySemanticsLabel('Fechar')),
-    );
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('activity-history-chart')), findsNothing);
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.bySemanticsLabel('Voltar').first);
-    await tester.pumpAndSettle();
-    expect(find.byType(ActivityHistoryPage), findsNothing);
-    expect(find.byType(ActivityOverviewPage), findsOneWidget);
   });
 
   testWidgets('活动行动区匹配原型的按钮尺寸、字级与玻璃高光', (tester) async {
@@ -202,7 +84,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     await tester.pumpWidget(const MaterialApp(home: ActivityOverviewPage()));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
 
     final actionRow = find.byKey(
       const ValueKey('activity-overview-action-row'),
@@ -257,7 +139,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     await tester.pumpWidget(const MaterialApp(home: ActivityOverviewPage()));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byType(AppPageHeader), findsOneWidget);
     final trackImage = find.byWidgetPredicate(
@@ -284,29 +166,9 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('ABAIXO DO ALVO'), findsOneWidget);
-    expect(find.text('Falta pouco para o alvo.'), findsOneWidget);
-    expect(
-      find.text('Dados ilustrativos de demonstração · não sincronizados'),
-      findsOneWidget,
-    );
-    expect(find.text('28'), findsOneWidget);
-    expect(find.textContaining('399'), findsOneWidget);
-    expect(find.textContaining('6.240'), findsOneWidget);
     expect(find.text('Ver todas'), findsOneWidget);
-    expect(find.text('1 treino · 35 min no total'), findsOneWidget);
-    expect(find.text('07:50'), findsOneWidget);
-    expect(find.text('97 bpm'), findsOneWidget);
-    expect(find.text('28 carga'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('O que vamos fazer hoje?')).dy,
-      lessThan(tester.getTopLeft(find.text('O dia em números')).dy),
-    );
-    await tester.drag(
-      find.text('Falta pouco para o alvo.'),
-      const Offset(0, -260),
-    );
-    await tester.pumpAndSettle();
+    await tester.drag(find.text('Registrar'), const Offset(0, -260));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(tester.getTopLeft(trackImage).dy, lessThan(initialTrackTop));
     expect(tester.getTopLeft(header).dy, initialHeaderTop);
     expect(
@@ -328,23 +190,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('活动总览在窄屏仍可滚动查看示例指标且无布局异常', (tester) async {
+  testWidgets('活动总览在窄屏仍可滚动且无布局异常', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 640);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
     await tester.pumpWidget(const MaterialApp(home: ActivityOverviewPage()));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
 
-    await tester.scrollUntilVisible(
-      find.text('Atividades de hoje'),
-      300,
-      scrollable: find.byType(Scrollable).first,
+    await tester.drag(
+      find.byType(SingleChildScrollView).first,
+      const Offset(0, -400),
     );
-    expect(find.text('Musculação'), findsWidgets);
-    expect(find.text('Atividades de hoje'), findsOneWidget);
-    expect(find.text('4h44'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 500));
     expect(tester.takeException(), isNull);
   });
 }

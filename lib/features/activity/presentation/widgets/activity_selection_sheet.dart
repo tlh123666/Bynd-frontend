@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
+import '../../data/activity_workout_history_service.dart';
 import '../../domain/models/activity_type.dart';
 import '../../domain/models/activity_type_catalog.dart';
 import '../localization/activity_type_localizations.dart';
@@ -55,18 +56,47 @@ class ActivitySelectionSheet extends StatefulWidget {
 }
 
 class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
-  // 活动历史尚未接入时，使用原型中的示例顺序。
-  static const _recentActivityIds = [
-    'musculacao',
-    'corrida',
-    'caminhada',
-    'sauna',
-  ];
-
   final _searchController = TextEditingController();
+  List<String> _recentActivityIds = const [];
+  List<ActivityRecentWorkoutType> _recentActivityTypes = const [];
   String _query = '';
   double _dragOffset = 0;
   bool _isDragging = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.recentIds != null) {
+      _recentActivityIds = widget.recentIds!;
+    } else {
+      _loadRecentActivities();
+    }
+  }
+
+  Future<void> _loadRecentActivities() async {
+    try {
+      final recent = await ActivityWorkoutHistoryService()
+          .fetchRecentActivities();
+      if (!mounted || widget.recentIds != null) return;
+      setState(() {
+        _recentActivityTypes = recent;
+        _recentActivityIds = recent.map((item) => item.activityId).toList();
+      });
+    } catch (_) {
+      // The catalog remains usable offline; omit the recent section when it
+      // cannot be loaded instead of substituting fixed example modalities.
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ActivitySelectionSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.recentIds != widget.recentIds) {
+      _recentActivityIds = widget.recentIds ?? const [];
+      _recentActivityTypes = const [];
+      if (widget.recentIds == null) _loadRecentActivities();
+    }
+  }
 
   @override
   void dispose() {
@@ -197,6 +227,8 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
           if (ActivityTypeCatalog.findById(recentIds[index]) case final type?)
             _ActivityOption(
               type: type,
+              title: _recentTitle(type.id),
+              iconKey: _recentIconKey(type.id),
               subtitle: activityTypeLocalizedHint(type, context.l10n),
               selected: type.id == widget.selectedId,
               showTopDivider: index > 0,
@@ -206,6 +238,16 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
       ],
     );
   }
+
+  String? _recentTitle(String id) => _recentActivityTypes
+      .where((item) => item.activityId == id)
+      .firstOrNull
+      ?.name;
+
+  String? _recentIconKey(String id) => _recentActivityTypes
+      .where((item) => item.activityId == id)
+      .firstOrNull
+      ?.iconKey;
 
   Iterable<Widget> _buildCategorySections() sync* {
     for (final category in ActivityCategory.values) {
@@ -557,6 +599,8 @@ class _ActivityOption extends StatelessWidget {
   const _ActivityOption({
     required this.type,
     required this.subtitle,
+    this.title,
+    this.iconKey,
     this.showTopDivider = false,
     this.selected = false,
     required this.onTap,
@@ -564,15 +608,18 @@ class _ActivityOption extends StatelessWidget {
 
   final ActivityType type;
   final String subtitle;
+  final String? title;
+  final String? iconKey;
   final bool showTopDivider;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final displayTitle = title ?? activityTypeLocalizedName(type, context.l10n);
     return Semantics(
       button: true,
-      label: activityTypeLocalizedName(type, context.l10n),
+      label: displayTitle,
       child: InkWell(
         onTap: onTap,
         borderRadius: AppRadii.controlBorder,
@@ -596,11 +643,17 @@ class _ActivityOption extends StatelessWidget {
               children: [
                 SizedBox(
                   width: 24,
-                  child: ActivityTypeIcon(
-                    type: type,
-                    fallback: _iconForType(type),
-                    size: 20,
-                  ),
+                  child: iconKey == null
+                      ? ActivityTypeIcon(
+                          type: type,
+                          fallback: _iconForType(type),
+                          size: 20,
+                        )
+                      : Icon(
+                          _iconForKey(iconKey!),
+                          size: 20,
+                          color: AppColors.textSecondary,
+                        ),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -609,7 +662,7 @@ class _ActivityOption extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        activityTypeLocalizedName(type, context.l10n),
+                        displayTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.listItem.copyWith(
@@ -674,6 +727,29 @@ class _ActivityOption extends StatelessWidget {
 
     return _iconForCategory(type.category);
   }
+
+  IconData _iconForKey(String key) => switch (key) {
+    'runner' => Icons.directions_run,
+    'walking' => Icons.directions_walk,
+    'bike' => Icons.directions_bike,
+    'mountain' => Icons.terrain,
+    'elliptical' => Icons.sports_gymnastics,
+    'ball' => Icons.sports_volleyball,
+    'glove' => Icons.sports_mma,
+    'racket' => Icons.sports_tennis,
+    'home' => Icons.home_outlined,
+    'rowing' => Icons.rowing,
+    'surfboard' || 'waves' => Icons.surfing,
+    'snow' || 'ice' => Icons.ac_unit,
+    'pulse' => Icons.monitor_heart_outlined,
+    'kettlebell' || 'dumbbell' => Icons.fitness_center,
+    'functional' => Icons.sports_gymnastics,
+    'flame' => Icons.local_fire_department_outlined,
+    'swimming' => Icons.pool,
+    'dance' => Icons.music_note,
+    'lotus' || 'stretch' => Icons.self_improvement,
+    _ => Icons.sports,
+  };
 
   IconData _iconForCategory(ActivityCategory category) => switch (category) {
     ActivityCategory.cardio => Icons.directions_run,

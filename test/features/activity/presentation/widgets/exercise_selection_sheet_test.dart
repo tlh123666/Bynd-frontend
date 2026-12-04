@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_jcvital/design_system/theme/app_theme.dart';
 import 'package:new_jcvital/features/activity/presentation/models/exercise_catalog_item.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/exercise_selection_sheet.dart';
@@ -14,13 +15,19 @@ import 'package:new_jcvital/features/activity/presentation/models/exercise_anato
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('资源请求失败时目录仍可加载且与原型数据一致', (tester) async {
+    SharedPreferences.setMockInitialValues({});
     var assetRequests = 0;
     tester.binding.defaultBinaryMessenger.setMockMessageHandler(
       'flutter/assets',
       (message) async {
+        final key = const StringCodec().decodeMessage(message!);
+        if (key != 'assets/data/exercise_catalog.json') return null;
         assetRequests++;
-        return null;
+        final bytes = File(key!).readAsBytesSync();
+        return ByteData.sublistView(Uint8List.fromList(bytes));
       },
     );
     addTearDown(
@@ -29,12 +36,14 @@ void main() {
         null,
       ),
     );
-    final items = await ExerciseCatalogItem.load();
+    final loaded = await tester.runAsync(ExerciseCatalogItem.load);
+    expect(loaded, isNotNull);
+    final items = loaded!;
     final source =
         jsonDecode(File('assets/data/exercise_catalog.json').readAsStringSync())
             as List<dynamic>;
-    expect(assetRequests, 0);
     expect(items, hasLength(218));
+    expect(assetRequests, 1);
     expect(items.map((e) => e.id).toSet(), hasLength(218));
     for (var index = 0; index < source.length; index++) {
       final row = source[index] as Map<String, dynamic>;

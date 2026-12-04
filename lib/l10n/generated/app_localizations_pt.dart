@@ -6717,6 +6717,23 @@ class AppLocalizationsPt extends AppLocalizations {
       'A sessão e o percurso serão descartados.';
 
   @override
+  String get activityRecoverTitle => 'Retomar o treino?';
+
+  @override
+  String get activityRecoverMessage =>
+      'Um treino inacabado desta conta está salvo neste dispositivo. Ele será retomado pausado, a partir do último progresso salvo.';
+
+  @override
+  String get activityRecoverContinue => 'Retomar';
+
+  @override
+  String get activityRecoverDiscard => 'Descartar';
+
+  @override
+  String get activityRecoveryError =>
+      'Não foi possível restaurar o treino. O progresso salvo continua neste dispositivo.';
+
+  @override
   String get activityCountdownGo => 'Vai!';
 
   @override
@@ -6992,6 +7009,43 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get readingMetricUnavailable =>
       'Nenhum dado disponível neste período.';
+
+  @override
+  String get workoutHistoryEmpty =>
+      'Nenhum treino foi registrado neste período.';
+
+  @override
+  String get workoutHistoryLoadError =>
+      'Não foi possível carregar os treinos. Tente novamente.';
+
+  @override
+  String get workoutHistoryRetry => 'Tentar novamente';
+
+  @override
+  String get workoutHistoryLoadMore => 'Carregar mais';
+
+  @override
+  String get workoutHistorySessions => 'treinos';
+
+  @override
+  String workoutHistoryTotalActiveMinutes(int minutes) {
+    return '$minutes minutos ativos';
+  }
+
+  @override
+  String get workoutHistoryPending => 'Aguardando sincronização';
+
+  @override
+  String get workoutHistoryUploadFailed => 'Falha na sincronização';
+
+  @override
+  String get workoutHistoryActiveTime => 'Tempo ativo';
+
+  @override
+  String get workoutHistoryHeartRate => 'Frequência cardíaca média';
+
+  @override
+  String get workoutHistoryDistance => 'Distância';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -13707,6 +13761,23 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'A sessão e o percurso serão descartados.';
 
   @override
+  String get activityRecoverTitle => 'Retomar o treino?';
+
+  @override
+  String get activityRecoverMessage =>
+      'Um treino inacabado desta conta está salvo neste dispositivo. Ele será retomado pausado, a partir do último progresso salvo.';
+
+  @override
+  String get activityRecoverContinue => 'Retomar';
+
+  @override
+  String get activityRecoverDiscard => 'Descartar';
+
+  @override
+  String get activityRecoveryError =>
+      'Não foi possível restaurar o treino. O progresso salvo continua neste dispositivo.';
+
+  @override
   String get activityCountdownGo => 'Vai!';
 
   @override
@@ -13982,4 +14053,41 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get readingMetricUnavailable =>
       'Nenhum dado disponível neste período.';
+
+  @override
+  String get workoutHistoryEmpty =>
+      'Nenhum treino foi registrado neste período.';
+
+  @override
+  String get workoutHistoryLoadError =>
+      'Não foi possível carregar os treinos. Tente novamente.';
+
+  @override
+  String get workoutHistoryRetry => 'Tentar novamente';
+
+  @override
+  String get workoutHistoryLoadMore => 'Carregar mais';
+
+  @override
+  String get workoutHistorySessions => 'treinos';
+
+  @override
+  String workoutHistoryTotalActiveMinutes(int minutes) {
+    return '$minutes minutos ativos';
+  }
+
+  @override
+  String get workoutHistoryPending => 'Aguardando sincronização';
+
+  @override
+  String get workoutHistoryUploadFailed => 'Falha na sincronização';
+
+  @override
+  String get workoutHistoryActiveTime => 'Tempo ativo';
+
+  @override
+  String get workoutHistoryHeartRate => 'Frequência cardíaca média';
+
+  @override
+  String get workoutHistoryDistance => 'Distância';
 }

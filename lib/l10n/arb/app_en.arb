@@ -2451,6 +2451,11 @@
   "activitySaveUnavailable": "Saving is not yet available; this session is not saved.",
   "activityDiscardTitle": "Finish this local session?",
   "activityDiscardMessage": "The session and route will be discarded.",
+  "activityRecoverTitle": "Resume your workout?",
+  "activityRecoverMessage": "An unfinished workout from this account is saved on this device. It will resume paused at your last saved progress.",
+  "activityRecoverContinue": "Resume",
+  "activityRecoverDiscard": "Discard",
+  "activityRecoveryError": "Unable to restore the workout. Your saved progress is still on this device.",
   "activityCountdownGo": "Go!",
   "activityCancel": "Cancel",
   "activityConfirm": "Finish",
@@ -2565,6 +2570,18 @@
     }
   },
   "readingMetricLoading": "Loading your data…",
-  "readingMetricUnavailable": "No data available for this period."
+  "readingMetricUnavailable": "No data available for this period.",
+  "workoutHistoryEmpty": "No workouts have been recorded for this period.",
+  "workoutHistoryLoadError": "Could not load workout records. Please try again.",
+  "workoutHistoryRetry": "Retry",
+  "workoutHistoryLoadMore": "Load more",
+  "workoutHistorySessions": "workouts",
+  "workoutHistoryTotalActiveMinutes": "{minutes} active minutes",
+  "@workoutHistoryTotalActiveMinutes": { "placeholders": { "minutes": { "type": "int" } } },
+  "workoutHistoryPending": "Waiting to sync",
+  "workoutHistoryUploadFailed": "Sync failed",
+  "workoutHistoryActiveTime": "Active time",
+  "workoutHistoryHeartRate": "Average heart rate",
+  "workoutHistoryDistance": "Distance"
 
 }

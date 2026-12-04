@@ -4,7 +4,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_jcvital/design_system/components/app_bottom_nav.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_overview_page.dart';
+import 'package:new_jcvital/features/activity/presentation/pages/activity_preparation_page.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_selection_sheet.dart';
+import 'package:new_jcvital/features/activity/presentation/widgets/strength_workout_sheet.dart';
+import 'package:new_jcvital/features/activity/presentation/models/exercise_catalog_item.dart';
 import 'package:new_jcvital/core/network/api_client.dart';
 import 'package:new_jcvital/features/atlas/application/atlas_scope.dart';
 import 'package:new_jcvital/features/atlas/data/atlas_repository.dart';
@@ -221,21 +224,44 @@ void main() {
   });
 
   testWidgets('选择肌肉训练先进入无计划/计划入口', (tester) async {
+    await tester.runAsync(ExerciseCatalogItem.load);
+    await tester.runAsync(ExerciseCatalogItem.load);
     await pumpHome(tester);
 
     await tester.tap(find.bySemanticsLabel('Ações rápidas'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Iniciar\natividade'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Musculação').last);
+    await tester.scrollUntilVisible(
+      find.text('Musculação'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(ActivitySelectionSheet),
+            matching: find.byType(Scrollable),
+          )
+          .last,
+    );
+    expect(find.byType(ActivitySelectionSheet), findsOneWidget);
+    expect(find.text('Musculação').last.hitTestable(), findsOneWidget);
+    await tester.tapAt(tester.getCenter(find.text('Musculação').last));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ActivitySelectionSheet), findsNothing);
+    expect(find.byType(ActivityPreparationPage), findsNothing);
+    expect(find.byType(StrengthWorkoutSheet), findsOneWidget);
 
+    expect(find.text('SEUS TREINOS'), findsOneWidget);
+    expect(find.text('Demonstração'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Modelos de demonstração · não são treinos salvos'),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(
       find.text('Modelos de demonstração · não são treinos salvos'),
       findsOneWidget,
     );
-    expect(find.text('SEUS TREINOS'), findsOneWidget);
-    expect(find.text('Demonstração'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Montar treino novo'),
       200,

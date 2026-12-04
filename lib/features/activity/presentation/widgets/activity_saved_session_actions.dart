@@ -57,7 +57,11 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
           if (!mounted || !_sameOwner) {
             throw StateError('Activity owner changed');
           }
-          await LocalActivitySessionStore(userId).update(session, next);
+          await ActivityWorkoutUploadService().updateSession(
+            userId,
+            session,
+            next,
+          );
         },
       );
       if (!mounted || edited == null) return;
@@ -102,7 +106,7 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
       }
       setState(() => _busy = true);
       try {
-        await LocalActivitySessionStore(userId).delete(session);
+        await ActivityWorkoutUploadService().deleteSession(userId, session);
         // 异步删除期间可能已打开其他叶片，不能误关闭新路由。
         if (mounted && ModalRoute.of(context)?.isCurrent == true) {
           Navigator.of(context).pop();
@@ -115,6 +119,17 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
       return;
     }
     if (action == ActivityDetailAction.editExercises) {
+      try {
+        final refreshed = await ActivityWorkoutUploadService()
+            .refreshSessionDetails(userId, session);
+        if (refreshed != null && mounted && _sameOwner) {
+          setState(() => session = refreshed);
+        }
+      } catch (_) {
+        if (mounted) _notice(s.activitySaveError);
+        return;
+      }
+      if (!mounted || !_sameOwner) return;
       final workout = session['workout'];
       if (workout != null &&
           (workout is! Map || workout['exercises'] is! List)) {
@@ -281,6 +296,7 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
               matching.single,
               LocalWorkoutPlan(
                 id: matching.single.id,
+                clientRequestId: matching.single.clientRequestId,
                 name: matching.single.name,
                 exercises: exercises,
               ),
@@ -316,7 +332,7 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
     }
     setState(() => _busy = true);
     try {
-      await LocalActivitySessionStore(userId).update(session, next);
+      await ActivityWorkoutUploadService().updateSession(userId, session, next);
       if (mounted) setState(() => session = Map<String, dynamic>.from(next));
     } catch (_) {
       if (mounted) _notice(context.l10n.activitySaveError);

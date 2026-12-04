@@ -1,13 +1,16 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../../../../l10n/app_localizations_context.dart';
 import '../../../../core/auth/auth_scope.dart';
+import '../../../../l10n/app_localizations_context.dart';
 import '../../data/local_activity_session_store.dart';
+import '../../data/activity_workout_upload_service.dart';
 import '../../application/activity_location_controller.dart';
 import '../../data/local_workout_store.dart';
 import '../../domain/services/activity_elapsed_clock.dart';
+import '../../../../core/utils/local_timezone.dart';
 import '../widgets/activity_live_dashboard.dart';
 import '../widgets/activity_end_session_sheet.dart';
 import '../widgets/activity_saved_session_sheet.dart';
@@ -20,8 +23,10 @@ class ActivityLiveSessionPage extends StatefulWidget {
     required this.location,
     required this.recordRoute,
     required this.activityName,
+    this.ownerUserId,
     this.activity,
     this.workout,
+    this.initialSession,
     this.onMinimize,
     this.onSessionEnded,
     this.onSessionChanged,
@@ -30,8 +35,10 @@ class ActivityLiveSessionPage extends StatefulWidget {
   final ActivityLocationController location;
   final bool recordRoute;
   final String activityName;
+  final String? ownerUserId;
   final ActivityType? activity;
   final LocalWorkoutPlan? workout;
+  final Map<String, dynamic>? initialSession;
   final VoidCallback? onMinimize;
   final VoidCallback? onSessionEnded;
   final void Function(Duration elapsed, bool running)? onSessionChanged;
@@ -46,6 +53,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
   final _clock = ActivityElapsedClock();
   Timer? _timer;
   Timer? _goTimer;
+  Timer? _checkpointTimer;
   int _count = 3;
   bool _showGo = false;
   bool _running = false;
@@ -54,14 +62,83 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
   LocalWorkoutPlan? _sessionWorkout;
   int _sessionCompletedSets = 0;
   DateTime? _startedAt;
+  DateTime? _activeSegmentStartedAt;
+  final List<Map<String, Object?>> _completedTimingSegments = [];
+  bool _recoveredFromInterruption = false;
   Map<String, dynamic>? _savedSnapshot;
+  bool _finished = false;
+  late final LocalActivitySessionStore _sessionStore =
+      LocalActivitySessionStore(widget.ownerUserId);
+  late String _sessionId;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final restored = widget.initialSession;
+    if (restored == null) {
+      _sessionId = _newSessionId();
+      unawaited(_persistActiveSession());
+    } else {
+      _sessionId = restored['sessionId'] is String
+          ? restored['sessionId'] as String
+          : _newSessionId();
+      _startedAt = DateTime.tryParse('${restored['startedAt'] ?? ''}');
+      final savedSegments = restored['segments'];
+      if (savedSegments is List) {
+        for (final segment in savedSegments) {
+          if (segment is Map) {
+            _completedTimingSegments.add(Map<String, Object?>.from(segment));
+          }
+        }
+      }
+      final openStart = DateTime.tryParse(
+        '${restored['activeSegmentStartedAt'] ?? ''}',
+      );
+      final checkpoint = DateTime.tryParse('${restored['updatedAt'] ?? ''}');
+      if (openStart != null &&
+          checkpoint != null &&
+          checkpoint.isAfter(openStart)) {
+        _completedTimingSegments.add({
+          'index': _completedTimingSegments.length,
+          'startAt': openStart.toUtc().toIso8601String(),
+          'endAt': checkpoint.toUtc().toIso8601String(),
+          'startReason': restored['activeSegmentStartReason'] ?? 'start',
+          'endReason': 'interruption',
+        });
+      }
+      _recoveredFromInterruption = true;
+      final elapsed = restored['elapsedMilliseconds'];
+      if (_startedAt != null) {
+        _clock.restorePaused(
+          Duration(milliseconds: elapsed is int && elapsed >= 0 ? elapsed : 0),
+        );
+      }
+      _count = _startedAt == null ? 3 : 0;
+      _sessionWorkout = widget.workout?.copy();
+      final completed = restored['completedSets'];
+      _sessionCompletedSets = completed is int && completed >= 0
+          ? completed
+          : 0;
+      if (widget.recordRoute) {
+        widget.location.restoreRecording(
+          restored['routeSegments'],
+          restored['distanceMeters'],
+        );
+        unawaited(widget.location.enable());
+      }
+      unawaited(_persistActiveSession());
+    }
+    _checkpointTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted) unawaited(_persistActiveSession());
+    });
     _timer = Timer.periodic(const Duration(milliseconds: 900), (_) {
       if (!mounted || !_foreground) return;
+      if (_count == 0 && !_showGo) {
+        setState(() {});
+        widget.onSessionChanged?.call(_clock.elapsed, _running);
+        return;
+      }
       if (_count > 1) {
         setState(() => _count--);
       } else if (_count == 1) {
@@ -71,12 +148,14 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         }
         _clock.start();
         _startedAt = DateTime.now();
+        _activeSegmentStartedAt = _startedAt;
         if (widget.recordRoute) widget.location.startRecording();
         setState(() {
           _count = 0;
           _showGo = true;
           _running = true;
         });
+        unawaited(_persistActiveSession());
         widget.onSessionChanged?.call(_clock.elapsed, true);
         // 会话在提示开始时计时；提示只覆盖界面，不延迟轨迹记录。
         _goTimer = Timer(const Duration(milliseconds: 750), () {
@@ -97,15 +176,9 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
-    if (!_foreground && _running) {
-      _clock.pause();
-      widget.location.pauseRecording();
-      setState(() {
-        _running = false;
-        _pausedInBackground = true;
-      });
-      widget.onSessionChanged?.call(_clock.elapsed, false);
-    }
+    // Lifecycle changes do not mean the user paused. Keep the elapsed clock
+    // and location stream running while the app is backgrounded.
+    if (!_foreground) unawaited(_persistActiveSession());
   }
 
   @override
@@ -113,13 +186,14 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _goTimer?.cancel();
+    _checkpointTimer?.cancel();
     widget.location.pauseRecording();
     super.dispose();
   }
 
   Future<void> _finish() async {
     if (_count > 0) {
-      _leaveSession();
+      await _leaveSession();
       return;
     }
     // 恢复及日常活动仍沿用现有结束确认，训练才展示主观努力刻度。
@@ -148,15 +222,21 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
               final wasRunning = _running;
               if (wasRunning) {
                 _clock.pause();
+                _closeTimingSegment(DateTime.now(), 'finish');
                 widget.location.pauseRecording();
                 setState(() => _running = false);
               }
               final snapshot = <String, Object?>{
+                'sessionId': _sessionId,
                 'activityId': widget.activity?.id,
                 'activityName': widget.activityName,
                 'startedAt': _startedAt?.toUtc().toIso8601String(),
                 'endedAt': DateTime.now().toUtc().toIso8601String(),
                 'durationMilliseconds': _clock.elapsed.inMilliseconds,
+                'timezone': localIanaTimezone(_startedAt),
+                'segments': List<Map<String, Object?>>.unmodifiable(
+                  _completedTimingSegments,
+                ),
                 'effort': effort,
                 'completedSets': _sessionCompletedSets,
                 'workout': (_sessionWorkout ?? widget.workout)?.toJson(),
@@ -180,11 +260,21 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
                     : null,
               };
               try {
-                await LocalActivitySessionStore(
-                  AuthScope.maybeOf(context)?.userId,
-                ).save(snapshot);
-                _savedSnapshot = snapshot;
+                final saved = await _sessionStore.save(snapshot);
+                _savedSnapshot = saved;
+                _finished = true;
+                await _sessionStore.clearActive();
+                if (mounted &&
+                    AuthScope.maybeOf(context)?.userId == widget.ownerUserId) {
+                  unawaited(
+                    ActivityWorkoutUploadService().syncOne(
+                      widget.ownerUserId,
+                      saved,
+                    ),
+                  );
+                }
               } catch (_) {
+                if (_finished) return;
                 // 写入失败时恢复之前的状态，后台时仍需用户主动继续。
                 if (mounted && wasRunning) {
                   if (_foreground) {
@@ -202,17 +292,24 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
     if (!mounted || confirmed == null) return;
     // 非训练活动的 false 是取消，训练弹层的 false 才是保存成功。
     if (widget.activity?.isTraining == false) {
-      if (confirmed) _leaveSession();
+      if (confirmed) await _leaveSession();
       return;
     }
     if (!confirmed) {
       await ActivitySavedSessionSheet.show(context, _savedSnapshot!);
       if (!mounted) return;
     }
-    _leaveSession();
+    await _leaveSession();
   }
 
-  void _leaveSession() {
+  Future<void> _leaveSession() async {
+    _finished = true;
+    try {
+      await _sessionStore.clearActive();
+    } catch (_) {
+      // Do not strand a completed or discarded workout on a storage failure.
+    }
+    if (!mounted) return;
     final end = widget.onSessionEnded;
     if (end != null) {
       end();
@@ -240,7 +337,8 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       child: ActivityLiveDashboard(
         activityName: widget.activityName,
         activity: widget.activity,
-        workout: widget.workout,
+        workout: _sessionWorkout ?? widget.workout,
+        initialCompletedSets: _sessionCompletedSets,
         location: widget.location,
         recordRoute: widget.recordRoute,
         elapsed: _clock.elapsed,
@@ -251,22 +349,103 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         onTrainingChanged: (workout, completed) {
           _sessionWorkout = workout;
           _sessionCompletedSets = completed;
+          unawaited(_persistActiveSession());
         },
         onPause: () {
           setState(() {
             if (_running) {
               _clock.pause();
+              _closeTimingSegment(DateTime.now(), 'pause');
               widget.location.pauseRecording();
             } else {
               _pausedInBackground = false;
               _clock.resume();
+              _activeSegmentStartedAt = DateTime.now();
+              _activeSegmentStartReason = _recoveredFromInterruption
+                  ? 'recovery_resume'
+                  : 'manual_resume';
+              _recoveredFromInterruption = false;
               if (widget.recordRoute) widget.location.resumeRecording();
             }
             _running = !_running;
           });
+          unawaited(_persistActiveSession());
           widget.onSessionChanged?.call(_clock.elapsed, _running);
         },
       ),
     );
+  }
+
+  String _newSessionId() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    return bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+  }
+
+  String _activeSegmentStartReason = 'start';
+
+  void _closeTimingSegment(DateTime endedAt, String reason) {
+    final startedAt = _activeSegmentStartedAt;
+    if (startedAt == null || !endedAt.isAfter(startedAt)) return;
+    _completedTimingSegments.add({
+      'index': _completedTimingSegments.length,
+      'startAt': startedAt.toUtc().toIso8601String(),
+      'endAt': endedAt.toUtc().toIso8601String(),
+      'startReason': _activeSegmentStartReason,
+      'endReason': reason,
+    });
+    _activeSegmentStartedAt = null;
+  }
+
+  Future<void> _persistActiveSession() async {
+    if (!mounted || _finished) return;
+    final elapsed = _clock.elapsed.inMilliseconds;
+    final session = <String, Object?>{
+      'schemaVersion': 1,
+      'sessionId': _sessionId,
+      'ownerUserId': widget.ownerUserId,
+      'activityId': widget.activity?.id,
+      'activityName': widget.activityName,
+      'recordRoute': widget.recordRoute,
+      'phase': _count > 0 ? 'countdown' : (_running ? 'running' : 'paused'),
+      'countdown': _count,
+      'startedAt': _startedAt?.toUtc().toIso8601String(),
+      'elapsedMilliseconds': elapsed,
+      'timezone': localIanaTimezone(_startedAt),
+      'segments': List<Map<String, Object?>>.unmodifiable(
+        _completedTimingSegments,
+      ),
+      'activeSegmentStartedAt': _activeSegmentStartedAt
+          ?.toUtc()
+          .toIso8601String(),
+      'activeSegmentStartReason': _activeSegmentStartReason,
+      'completedSets': _sessionCompletedSets,
+      'workout': (_sessionWorkout ?? widget.workout)?.toJson(),
+      'distanceMeters': widget.recordRoute
+          ? widget.location.distanceMeters
+          : null,
+      'routeSegments': widget.recordRoute
+          ? [
+              for (final segment in widget.location.segments)
+                [
+                  for (final point in segment)
+                    {
+                      'latitude': point.latitude,
+                      'longitude': point.longitude,
+                      'timestamp': point.timestamp.toUtc().toIso8601String(),
+                      'accuracyMeters': point.accuracy,
+                      'altitudeMeters': point.altitude,
+                      'speedMetersPerSecond': point.speed,
+                    },
+                ],
+            ]
+          : null,
+      'updatedAt': DateTime.now().toUtc().toIso8601String(),
+    };
+    try {
+      await _sessionStore.saveActive(session);
+    } catch (_) {
+      // Leave the in-memory workout usable; the next checkpoint retries.
+    }
   }
 }

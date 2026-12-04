@@ -148,6 +148,10 @@ class ApiEndpoints {
   // ── Workout ──
   // 目录对所有人一样；最近使用是个人数据，分两个接口。
   static const String workoutActivities = '/api/v1/workout-activities';
+  static const String exerciseCatalog = '/api/v1/exercise-catalog';
+  static const String workoutTemplates = '/api/v1/me/workout-templates';
+  static String workoutTemplate(String id) =>
+      '$workoutTemplates/${Uri.encodeComponent(id)}';
   static const String recentWorkoutActivities =
       '/api/v1/me/workouts/recent-activities';
 

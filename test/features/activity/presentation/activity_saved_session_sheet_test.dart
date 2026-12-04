@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_jcvital/features/activity/data/local_activity_session_store.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_saved_session_sheet.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_share_sheet.dart';
+import 'package:new_jcvital/features/activity/presentation/models/exercise_catalog_item.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -259,6 +260,8 @@ void main() {
   });
 
   testWidgets('真实结果展示已完成组，未完成组和缺失心率不伪造', (tester) async {
+    await tester.runAsync(ExerciseCatalogItem.load);
+    await tester.runAsync(ExerciseCatalogItem.load);
     tester.view.physicalSize = const Size(320, 480);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_jcvital/design_system/components/app_bottom_nav.dart';
 import 'package:new_jcvital/design_system/components/app_bottom_action_visibility.dart';
 import 'package:new_jcvital/features/activity/application/activity_location_controller.dart';
@@ -12,6 +13,8 @@ import '../application/activity_location_controller_test.dart'
     show FakeLocationSource, point;
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   test('实时页面和底部入口共用会话时长，只在分钟补零上不同', () {
     expect(formatActivityTime(const Duration(seconds: 27)), '00:27');
     expect(
@@ -114,14 +117,14 @@ void main() {
     await tester.pump();
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
-    expect(find.text('Continuar'), findsOneWidget);
+    expect(find.text('Continuar'), findsNothing);
     await tester.tap(find.text('Encerrar'));
     await tester.pumpAndSettle();
     // 返回先关闭会话内弹层，不能最小化或结束运动。
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Descartar'), findsNothing);
-    expect(find.text('Continuar'), findsOneWidget);
+    expect(find.text('Continuar'), findsNothing);
     expect(ActivitySessionOverlay.isActive, isTrue);
     await tester.tap(find.text('Encerrar'));
     await tester.pumpAndSettle();

@@ -20,11 +20,13 @@ class WorkoutBuilderSheet extends StatefulWidget {
     required this._draft,
     required this._store,
     this._initialId,
+    this._initialClientRequestId,
     this._initialName,
   });
   final _WorkoutDraft _draft;
   final LocalWorkoutStore _store;
   final String? _initialId;
+  final String? _initialClientRequestId;
   final String? _initialName;
 
   static Future<LocalWorkoutPlan?> show(
@@ -50,6 +52,7 @@ class WorkoutBuilderSheet extends StatefulWidget {
           draft: draft,
           store: localStore,
           initialId: initialPlan?.id,
+          initialClientRequestId: initialPlan?.clientRequestId,
           initialName: initialPlan?.name,
         ),
       );
@@ -106,6 +109,10 @@ String _suggestedName(BuildContext context, _WorkoutDraft draft) {
 
 class _WorkoutBuilderSheetState extends State<WorkoutBuilderSheet> {
   late final _name = TextEditingController(text: widget._draft.name);
+  late final String _draftClientRequestId = LocalWorkoutPlan(
+    name: '',
+    exercises: const [],
+  ).clientRequestId;
   bool _saving = false;
   String? _errorMessage;
   bool _reordering = false;
@@ -121,6 +128,7 @@ class _WorkoutBuilderSheetState extends State<WorkoutBuilderSheet> {
     final name = _name.text.trim();
     final plan = LocalWorkoutPlan(
       id: widget._initialId,
+      clientRequestId: widget._initialClientRequestId ?? _draftClientRequestId,
       name: name.isEmpty ? _suggestedName(context, widget._draft) : name,
       exercises: [for (final item in widget._draft.exercises) item.copy()],
     );

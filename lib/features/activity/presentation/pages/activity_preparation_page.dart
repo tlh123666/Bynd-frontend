@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/auth/auth_scope.dart';
 import '../../../../l10n/app_localizations_context.dart';
 
 import '../../../../design_system/components/elastic_refresh_container.dart';
@@ -62,7 +63,9 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!_routeRecordingEnabled) return;
+    // Once the live session takes ownership, its location stream must survive
+    // backgrounding; the preparation page no longer controls that lifecycle.
+    if (!_routeRecordingEnabled || _locationTransferred) return;
     if (state == AppLifecycleState.resumed &&
         _location.status == ActivityGpsStatus.off) {
       _location.enable();
@@ -110,6 +113,7 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
       activityName: activityTypeLocalizedName(_activity, context.l10n),
       activity: _activity,
       workout: _workout?.copy(),
+      ownerUserId: AuthScope.maybeOf(context)?.userId,
       onMinimized: () {
         // 准备页退出后由会话持有定位，悬浮入口回到开始运动前的页面。
         if (mounted &&

@@ -12804,6 +12804,36 @@ abstract class AppLocalizations {
   /// **'A sessão e o percurso serão descartados.'**
   String get activityDiscardMessage;
 
+  /// No description provided for @activityRecoverTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Retomar o treino?'**
+  String get activityRecoverTitle;
+
+  /// No description provided for @activityRecoverMessage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Um treino inacabado desta conta está salvo neste dispositivo. Ele será retomado pausado, a partir do último progresso salvo.'**
+  String get activityRecoverMessage;
+
+  /// No description provided for @activityRecoverContinue.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Retomar'**
+  String get activityRecoverContinue;
+
+  /// No description provided for @activityRecoverDiscard.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Descartar'**
+  String get activityRecoverDiscard;
+
+  /// No description provided for @activityRecoveryError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível restaurar o treino. O progresso salvo continua neste dispositivo.'**
+  String get activityRecoveryError;
+
   /// No description provided for @activityCountdownGo.
   ///
   /// In pt_BR, this message translates to:
@@ -13301,6 +13331,72 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Nenhum dado disponível neste período.'**
   String get readingMetricUnavailable;
+
+  /// No description provided for @workoutHistoryEmpty.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhum treino foi registrado neste período.'**
+  String get workoutHistoryEmpty;
+
+  /// No description provided for @workoutHistoryLoadError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível carregar os treinos. Tente novamente.'**
+  String get workoutHistoryLoadError;
+
+  /// No description provided for @workoutHistoryRetry.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tentar novamente'**
+  String get workoutHistoryRetry;
+
+  /// No description provided for @workoutHistoryLoadMore.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carregar mais'**
+  String get workoutHistoryLoadMore;
+
+  /// No description provided for @workoutHistorySessions.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'treinos'**
+  String get workoutHistorySessions;
+
+  /// No description provided for @workoutHistoryTotalActiveMinutes.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{minutes} minutos ativos'**
+  String workoutHistoryTotalActiveMinutes(int minutes);
+
+  /// No description provided for @workoutHistoryPending.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Aguardando sincronização'**
+  String get workoutHistoryPending;
+
+  /// No description provided for @workoutHistoryUploadFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Falha na sincronização'**
+  String get workoutHistoryUploadFailed;
+
+  /// No description provided for @workoutHistoryActiveTime.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tempo ativo'**
+  String get workoutHistoryActiveTime;
+
+  /// No description provided for @workoutHistoryHeartRate.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Frequência cardíaca média'**
+  String get workoutHistoryHeartRate;
+
+  /// No description provided for @workoutHistoryDistance.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Distância'**
+  String get workoutHistoryDistance;
 }
 
 class _AppLocalizationsDelegate
