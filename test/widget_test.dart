@@ -7,6 +7,7 @@ import 'package:new_jcvital/design_system/design_system.dart';
 import 'package:new_jcvital/main.dart';
 import 'package:new_jcvital/features/home/presentation/widgets/home_tips_sheet.dart';
 import 'package:new_jcvital/features/profile/profile_page.dart';
+import 'package:new_jcvital/features/profile/account_settings_page.dart';
 import 'package:new_jcvital/features/home/presentation/widgets/home_content.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_overview_page.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_preparation_page.dart';
@@ -319,7 +320,7 @@ void main() {
     expect(find.byType(AppBottomNav), findsOneWidget);
   });
 
-  testWidgets('侧边菜单滑入，设置关闭菜单后从右侧进入资料页', (tester) async {
+  testWidgets('侧栏设置和首页头像分别进入设置页和资料页', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(() {
@@ -346,12 +347,22 @@ void main() {
     await tester.tap(find.text('Ajustes'));
     await tester.pump(AppMotion.drawer);
     await tester.pump();
-    final enteringX = tester.getTopLeft(find.text('Perfil')).dx;
+    final settingsTitle = find.descendant(
+      of: find.byType(AccountSettingsPage),
+      matching: find.text('Ajustes'),
+    );
+    final enteringX = tester.getTopLeft(settingsTitle).dx;
     await tester.pump(const Duration(milliseconds: 150));
-    final movingPageX = tester.getTopLeft(find.text('Perfil')).dx;
+    final movingPageX = tester.getTopLeft(settingsTitle).dx;
     expect(movingPageX, lessThan(enteringX));
     await tester.pumpAndSettle();
 
+    expect(find.byType(AccountSettingsPage), findsOneWidget);
+    await tester.tap(find.byTooltip('Voltar'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Perfil'));
+    await tester.pumpAndSettle();
     expect(find.byType(ProfilePage), findsOneWidget);
     expect(find.text('Perfil'), findsOneWidget);
     // The real profile waits for the account's data, rather than rendering

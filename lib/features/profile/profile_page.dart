@@ -1,8 +1,5 @@
-import '../../design_system/components/app_reference_background.dart';
-import '../auth/presentation/account_deletion_button.dart';
-import '../membership/presentation/pages/subscription_page.dart';
-import '../membership/presentation/subscription_copy.dart';
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -10,6 +7,7 @@ import '../../core/network/api_client.dart';
 import '../../core/storage/account_cache.dart';
 import '../../core/network/api_endpoints.dart';
 import '../../core/utils/local_timezone.dart';
+import '../../design_system/components/app_reference_background.dart';
 import '../../design_system/design_system.dart';
 import '../../l10n/app_localizations_context.dart';
 import 'profile_edit_widgets.dart';
@@ -39,6 +37,7 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _cycleTracking = false;
   bool _loading = true;
   bool _saving = false;
+  bool _savingCycle = false;
   int _cycleSettingsRevision = 0;
   String? _loadError;
 
@@ -222,9 +221,12 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _toggleCycle(bool value) async {
-    if (value == _cycleTracking) return;
+    if (_loading || _savingCycle || value == _cycleTracking) return;
     final previous = _cycleTracking;
-    setState(() => _cycleTracking = value);
+    setState(() {
+      _cycleTracking = value;
+      _savingCycle = true;
+    });
     try {
       final saved = await _api.request(
         'PUT',
@@ -232,7 +234,14 @@ class _ProfilePageState extends State<ProfilePage> {
         body: {..._cycleSettings, 'trackingEnabled': value},
       );
       if (mounted) {
-        setState(() => _cycleSettings = saved);
+        setState(() {
+          _cycleSettings = {
+            ..._cycleSettings,
+            'trackingEnabled': value,
+            ...saved,
+          };
+          _cycleTracking = _cycleSettings['trackingEnabled'] == true;
+        });
         await _remember();
         if (!mounted) return;
         AppNotice.success(
@@ -245,6 +254,8 @@ class _ProfilePageState extends State<ProfilePage> {
         setState(() => _cycleTracking = previous);
         _notice(error.toString());
       }
+    } finally {
+      if (mounted) setState(() => _savingCycle = false);
     }
   }
 
@@ -346,7 +357,7 @@ class _ProfilePageState extends State<ProfilePage> {
     if (height) {
       final value = await showProfileNumberWheel(
         context,
-        title: 'Altura',
+        title: t('身高', 'Height', 'Altura'),
         initial: (_measurements['heightCm'] as num?)?.round() ?? 168,
         min: 100,
         max: 230,
@@ -387,6 +398,7 @@ class _ProfilePageState extends State<ProfilePage> {
       context,
       MaterialPageRoute<int>(
         builder: (_) => WomenHealthPage(
+          openSettingsInitially: true,
           onSettings: () async {
             final before = _cycleSettingsRevision;
             await _openCycleSettings();
@@ -463,308 +475,220 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget build(BuildContext context) {
     final name = (_profile['fullName'] as String?)?.trim();
     final avatar = _profile['avatarUrl'] as String?;
-    final height = _measurements['heightCm'] is num
-        ? (_measurements['heightCm'] as num) / 100
-        : null;
+    final height = _measurements['heightCm'];
     final weight = _measurements['weightKg'];
+    final insets = MediaQuery.viewPaddingOf(context);
+    final headerTop = math.max(AppSpacing.xl, insets.top);
+    final headerBottom = headerTop + AppSizes.touchTarget;
+
     return Scaffold(
       backgroundColor: profileBg,
-      body: Stack(
-        children: [
-          AppReferenceBackground(
-            child: SafeArea(
-              minimum: const EdgeInsets.only(top: 50),
-              child: Column(
+      body: AppReferenceBackground(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ElasticRefreshContainer(
+              controller: _refresh,
+              childIsScrollable: true,
+              onRefresh: () => _load(throwOnError: true),
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  headerBottom + AppSpacing.lg,
+                  AppSpacing.md,
+                  60 + insets.bottom,
+                ),
                 children: [
-                  const SizedBox(height: 12),
-                  ProfileReferenceHeader(
-                    title: t('\u4e2a\u4eba\u8d44\u6599', 'Profile', 'Perfil'),
-                    onBack: () => Navigator.of(context).maybePop(),
-                  ),
-                  Expanded(
-                    child: ElasticRefreshContainer(
-                      controller: _refresh,
-                      childIsScrollable: true,
-                      onRefresh: () => _load(throwOnError: true),
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 60),
+                  if (!_restored && _loading)
+                    const AppLoadingIndicator(size: 28, showLabel: false),
+                  if (_loadError != null && !_restored)
+                    _LoadError(message: _loadError!, onRetry: _load),
+                  if (_restored) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Row(
                         children: [
-                          if (!_restored && _loading)
-                            const AppLoadingIndicator(
-                              size: 28,
-                              showLabel: false,
-                            ),
-                          if (_loadError != null && !_restored)
-                            _LoadError(message: _loadError!, onRetry: _load),
-                          if (_restored) ...[
-                            const SizedBox(height: 14),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                              ),
-                              child: Row(
-                                children: [
-                                  GestureDetector(
-                                    onTap: _editName,
-                                    child: ProfileReferenceAvatar(
-                                      name: name ?? '',
-                                      photo: avatar,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 16),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          name?.isNotEmpty == true
-                                              ? name!
-                                              : 'BYND',
-                                          style: const TextStyle(
-                                            fontFamily:
-                                                AppFontFamilies.urbanist,
-                                            fontSize: 26,
-                                            fontWeight: FontWeight.w400,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          _memberSince(),
-                                          style: const TextStyle(
-                                            fontFamily:
-                                                AppFontFamilies.urbanist,
-                                            fontSize: 13,
-                                            color: profileMuted,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 24),
-                            Container(
-                              decoration: BoxDecoration(
-                                gradient: profileCardGradient,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              child: _ProfileRow(
-                                label: 'Nome e foto',
-                                value: '',
-                                icon: Icons.person_outline,
-                                onTap: _editName,
-                              ),
-                            ),
-                            const SizedBox(height: 34),
-                            _SectionTitle(t('身体资料', 'Your body', 'Seu corpo')),
-                            Container(
-                              decoration: BoxDecoration(
-                                gradient: profileCardGradient,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              child: Column(
-                                children: [
-                                  _ProfileRow(
-                                    label: t(
-                                      '出生日期',
-                                      'Birth date',
-                                      'Data de nascimento',
-                                    ),
-                                    value: _dateLabel(_profile['birthDate']),
-                                    subtitle: _age == null
-                                        ? null
-                                        : '$_age ${t('岁', 'years', 'anos')}',
-                                    icon: Icons.cake_outlined,
-                                    onTap: _editBirthDate,
-                                  ),
-                                  _ProfileRow(
-                                    label: t('身高', 'Height', 'Altura'),
-                                    value: height == null
-                                        ? t(
-                                            '添加身高',
-                                            'Add height',
-                                            'Adicionar altura',
-                                          )
-                                        : '${_decimal(height.toStringAsFixed(2))} m',
-                                    icon: Icons.straighten,
-                                    divider: true,
-                                    onTap: () => _editMeasurement(height: true),
-                                  ),
-                                  _ProfileRow(
-                                    label: t('体重', 'Weight', 'Peso'),
-                                    value: weight == null
-                                        ? t(
-                                            '添加体重',
-                                            'Add weight',
-                                            'Adicionar peso',
-                                          )
-                                        : '${_decimal((weight as num).toStringAsFixed(1))} kg',
-                                    subtitle: _weightUpdatedLabel(),
-                                    icon: Icons.monitor_weight_outlined,
-                                    divider: true,
-                                    onTap: () =>
-                                        _editMeasurement(height: false),
-                                  ),
-                                  _ProfileRow(
-                                    label: t(
-                                      '生理性别',
-                                      'Biological sex',
-                                      'Sexo biológico',
-                                    ),
-                                    value: _sexLabel(_profile['biologicalSex']),
-                                    icon: Icons.person_outline,
-                                    divider: true,
-                                    onTap: _editSex,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 34),
-                              child: Text(
-                                t(
-                                  '这些信息可帮助我们为你提供更准确的健康分析。',
-                                  'BYND uses these numbers to calculate calories, VO₂ max and your normal ranges.',
-                                  'A BYND usa esses números para calcular calorias, VO₂ máx. e as suas faixas do normal.',
-                                ),
-                                style: const TextStyle(
-                                  fontFamily: AppFontFamilies.urbanist,
-                                  fontSize: 13,
-                                  height: 1.45,
-                                  color: Color(0x80F4F5F7),
-                                ),
-                              ),
-                            ),
-                            if (_profile['biologicalSex'] == 'female') ...[
-                              _SectionTitle(
-                                t('女性健康', 'Women’s health', 'Saúde da mulher'),
-                              ),
-                              Container(
-                                decoration: BoxDecoration(
-                                  gradient: profileCardGradient,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
-                                child: Column(
-                                  children: [
-                                    SizedBox(
-                                      height: 52,
-                                      child: GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onTap: () =>
-                                            _toggleCycle(!_cycleTracking),
-                                        child: Row(
-                                          children: [
-                                            const ProfileReferenceIcon(
-                                              Icons.schedule_outlined,
-                                            ),
-                                            const SizedBox(width: 14),
-                                            const Expanded(
-                                              child: Text(
-                                                'Acompanhar o ciclo',
-                                                style: TextStyle(
-                                                  fontFamily:
-                                                      AppFontFamilies.urbanist,
-                                                  fontSize: 15,
-                                                  color: AppColors.textPrimary,
-                                                ),
-                                              ),
-                                            ),
-                                            _ProfileCycleSwitch(
-                                              value: _cycleTracking,
-                                              onChanged: _toggleCycle,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    _ProfileRow(
-                                      label: 'Ciclo e método',
-                                      value: '',
-                                      subtitle:
-                                          'nos Ajustes da Saúde da mulher',
-                                      icon: Icons.calendar_today_outlined,
-                                      divider: true,
-                                      onTap: _openWomenHealth,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  8,
-                                  16,
-                                  5,
-                                ),
-                                child: Text(
-                                  t(
-                                    '在女性健康设置中管理周期与避孕方式。',
-                                    'BYND uses this to predict your cycle phases. Mark its start in your Diary.',
-                                    'Com isso a BYND prevê as fases do ciclo. O dia em que ele começa você marca no Diário.',
-                                  ),
+                          ProfileReferenceAvatar(
+                            name: name ?? '',
+                            photo: avatar,
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  name?.isNotEmpty == true ? name! : 'BYND',
                                   style: const TextStyle(
                                     fontFamily: AppFontFamilies.urbanist,
-                                    fontSize: 13,
-                                    height: 1.45,
-                                    color: Color(0x80F4F5F7),
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.w400,
+                                    color: AppColors.textPrimary,
                                   ),
                                 ),
-                              ),
-                            ],
-                          ],
-                          const SizedBox(height: 24),
-                          _SectionTitle(context.l10n.account),
-                          Container(
-                            decoration: BoxDecoration(
-                              gradient: profileCardGradient,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: _ProfileRow(
-                              label: SubscriptionCopy.of(
-                                context,
-                              ).t('entryTitle'),
-                              value: '',
-                              subtitle: SubscriptionCopy.of(
-                                context,
-                              ).t('entrySubtitle'),
-                              icon: Icons.workspace_premium_outlined,
-                              onTap: () => Navigator.of(context).push<void>(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => const SubscriptionPage(),
-                                ),
-                              ),
+                                const SizedBox(height: 2),
+                                Text(_memberSince(), style: _profileCaption),
+                              ],
                             ),
                           ),
-                          const AccountDeletionButton(),
                         ],
                       ),
                     ),
-                  ),
+                    const SizedBox(height: AppSpacing.lg),
+                    _ProfileGroup(
+                      child: _ProfileRow(
+                        label: t('姓名和头像', 'Name and photo', 'Nome e foto'),
+                        icon: Icons.person_outline,
+                        onTap: _editName,
+                      ),
+                    ),
+                    _SectionTitle(t('身体资料', 'Your body', 'Seu corpo')),
+                    _ProfileGroup(
+                      child: Column(
+                        children: [
+                          _ProfileRow(
+                            label: t(
+                              '出生日期',
+                              'Birth date',
+                              'Data de nascimento',
+                            ),
+                            value: _dateLabel(_profile['birthDate']),
+                            subtitle: _age == null
+                                ? null
+                                : '$_age ${t('岁', 'years', 'anos')}',
+                            icon: Icons.cake_outlined,
+                            onTap: _editBirthDate,
+                          ),
+                          _ProfileRow(
+                            label: t('身高', 'Height', 'Altura'),
+                            value: height is! num
+                                ? t('添加身高', 'Add height', 'Adicionar altura')
+                                : '${_decimal((height / 100).toStringAsFixed(2))} m',
+                            icon: Icons.straighten,
+                            divider: true,
+                            onTap: () => _editMeasurement(height: true),
+                          ),
+                          _ProfileRow(
+                            label: t('体重', 'Weight', 'Peso'),
+                            value: weight is! num
+                                ? t('添加体重', 'Add weight', 'Adicionar peso')
+                                : '${_decimal(weight.toStringAsFixed(1))} kg',
+                            subtitle: _weightUpdatedLabel(),
+                            icon: Icons.monitor_weight_outlined,
+                            divider: true,
+                            onTap: () => _editMeasurement(height: false),
+                          ),
+                          _ProfileRow(
+                            label: t(
+                              '生理性别',
+                              'Biological sex',
+                              'Sexo biológico',
+                            ),
+                            value: _sexLabel(_profile['biologicalSex']),
+                            icon: Icons.person_outline,
+                            divider: true,
+                            onTap: _editSex,
+                          ),
+                        ],
+                      ),
+                    ),
+                    _ProfileFootnote(
+                      t(
+                        'BYND 使用这些数据计算热量、最大摄氧量和你的正常范围。',
+                        'BYND uses these numbers to calculate calories, VO₂ max and your normal ranges.',
+                        'A BYND usa esses números para calcular calorias, VO₂ máx. e as suas faixas do normal.',
+                      ),
+                    ),
+                    if (_profile['biologicalSex'] == 'female') ...[
+                      _SectionTitle(
+                        t('女性健康', 'Women’s health', 'Saúde da mulher'),
+                      ),
+                      _ProfileGroup(
+                        child: Column(
+                          children: [
+                            _ProfileRow(
+                              label: t(
+                                '跟踪月经周期',
+                                'Track your cycle',
+                                'Acompanhar o ciclo',
+                              ),
+                              icon: Icons.schedule_outlined,
+                              trailing: _ProfileCycleSwitch(
+                                label: t(
+                                  '跟踪月经周期',
+                                  'Track your cycle',
+                                  'Acompanhar o ciclo',
+                                ),
+                                value: _cycleTracking,
+                                onChanged: _loading || _savingCycle
+                                    ? null
+                                    : _toggleCycle,
+                              ),
+                            ),
+                            _ProfileRow(
+                              label: t(
+                                '周期与避孕方式',
+                                'Cycle and method',
+                                'Ciclo e método',
+                              ),
+                              subtitle: t(
+                                '在女性健康设置中管理',
+                                'In Women’s health settings',
+                                'nos Ajustes da Saúde da mulher',
+                              ),
+                              icon: Icons.calendar_today_outlined,
+                              divider: true,
+                              onTap: _savingCycle ? null : _openWomenHealth,
+                            ),
+                          ],
+                        ),
+                      ),
+                      _ProfileFootnote(
+                        t(
+                          'BYND 会据此预测周期阶段。你可以在日记中记录月经开始的日期。',
+                          'BYND uses this to predict your cycle phases. Mark its start in your Diary.',
+                          'Com isso a BYND prevê as fases do ciclo. O dia em que ele começa você marca no Diário.',
+                        ),
+                      ),
+                    ],
+                  ],
                 ],
               ),
             ),
-          ),
-          if (_saving)
-            const Positioned.fill(
-              child: IgnorePointer(
-                child: Center(
-                  child: AppLoadingIndicator(size: 32, showLabel: false),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: headerBottom + 34,
+              child: const IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0x80000000),
+                        Color(0x52000000),
+                        Colors.transparent,
+                      ],
+                      stops: [0, .6, 1],
+                    ),
+                  ),
                 ),
               ),
             ),
-        ],
+            Positioned(
+              top: headerTop,
+              left: 0,
+              right: 0,
+              child: ProfileReferenceHeader(
+                title: t('个人资料', 'Profile', 'Perfil'),
+                onBack: () => Navigator.of(context).maybePop(),
+                saving: _saving,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -803,53 +727,88 @@ class _SectionTitle extends StatelessWidget {
   final String title;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 0, 0, 8),
-    child: Text(
-      title,
-      style: const TextStyle(
-        fontFamily: AppFontFamilies.urbanist,
-        fontSize: 13,
-        letterSpacing: 0,
-        color: Color(0x80F4F5F7),
-        fontWeight: FontWeight.w400,
-      ),
+    padding: const EdgeInsets.fromLTRB(
+      AppSpacing.md,
+      34,
+      AppSpacing.md,
+      AppSpacing.xs,
     ),
+    child: Text(title, style: _profileCaption),
+  );
+}
+
+const _profileCaption = TextStyle(
+  fontFamily: AppFontFamilies.urbanist,
+  fontSize: 13,
+  fontWeight: FontWeight.w400,
+  color: AppColors.textHalf,
+);
+
+class _ProfileGroup extends StatelessWidget {
+  const _ProfileGroup({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: const BoxDecoration(
+      gradient: profileCardGradient,
+      borderRadius: AppRadii.detailCardBorder,
+    ),
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+    child: child,
+  );
+}
+
+class _ProfileFootnote extends StatelessWidget {
+  const _ProfileFootnote(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpacing.md,
+      AppSpacing.xs,
+      AppSpacing.md,
+      0,
+    ),
+    child: Text(text, style: _profileCaption.copyWith(height: 1.45)),
   );
 }
 
 class _ProfileRow extends StatelessWidget {
   const _ProfileRow({
     required this.label,
-    required this.value,
+    this.value,
     this.subtitle,
-    this.icon,
+    required this.icon,
     this.divider = false,
-    required this.onTap,
+    this.onTap,
+    this.trailing,
   });
   final String label;
-  final String value;
+  final String? value;
   final String? subtitle;
-  final IconData? icon;
+  final IconData icon;
   final bool divider;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final Widget? trailing;
   @override
   Widget build(BuildContext context) => Material(
     color: Colors.transparent,
     child: InkWell(
       onTap: onTap,
       child: Container(
-        constraints: BoxConstraints(minHeight: subtitle == null ? 52 : 62),
-        padding: EdgeInsets.symmetric(vertical: subtitle == null ? 0 : 12),
+        constraints: const BoxConstraints(minHeight: AppSizes.buttonRegular),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
         decoration: BoxDecoration(
           border: divider ? const Border(top: AppBorders.divider) : null,
         ),
         child: Row(
           children: [
-            if (icon != null)
-              Padding(
-                padding: const EdgeInsets.only(right: 14),
-                child: ProfileReferenceIcon(icon!),
-              ),
+            ProfileReferenceIcon(icon),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -870,18 +829,13 @@ class _ProfileRow extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 3),
                       child: Text(
                         subtitle!,
-                        style: const TextStyle(
-                          fontFamily: AppFontFamilies.urbanist,
-                          fontSize: 13,
-                          height: 1.2,
-                          color: Color(0x80F4F5F7),
-                        ),
+                        style: _profileCaption.copyWith(height: 1.3),
                       ),
                     ),
                 ],
               ),
             ),
-            if (value.isNotEmpty)
+            if (value case final value?)
               ConstrainedBox(
                 constraints: BoxConstraints(
                   maxWidth: MediaQuery.sizeOf(context).width * .45,
@@ -895,13 +849,18 @@ class _ProfileRow extends StatelessWidget {
                     fontFamily: AppFontFamilies.urbanist,
                     fontSize: 15,
                     height: 1.25,
-                    fontWeight: FontWeight.w300,
-                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w400,
+                    color: AppColors.textMuted,
                   ),
                 ),
               ),
-            const SizedBox(width: 6),
-            const ProfileReferenceGlyph('next'),
+            if (trailing != null) ...[
+              const SizedBox(width: AppSpacing.sm),
+              trailing!,
+            ] else ...[
+              const SizedBox(width: 6),
+              const ProfileReferenceGlyph('next'),
+            ],
           ],
         ),
       ),
@@ -910,17 +869,22 @@ class _ProfileRow extends StatelessWidget {
 }
 
 class _ProfileCycleSwitch extends StatelessWidget {
-  const _ProfileCycleSwitch({required this.value, required this.onChanged});
+  const _ProfileCycleSwitch({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+  final String label;
   final bool value;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Acompanhar o ciclo',
+    label: label,
     toggled: value,
-    button: true,
+    enabled: onChanged != null,
     child: GestureDetector(
-      onTap: () => onChanged(!value),
+      onTap: onChanged == null ? null : () => onChanged!(!value),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 350),
         width: 54,

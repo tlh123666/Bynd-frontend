@@ -11,6 +11,7 @@ import '../../shared/navigation/app_side_menu.dart';
 import '../../l10n/app_locale_controller.dart';
 import '../../l10n/app_localizations_context.dart';
 import '../../l10n/language_picker_sheet.dart';
+import '../profile/account_settings_page.dart';
 import 'application/home_controller.dart';
 import 'presentation/widgets/home_content.dart';
 import '../activity/presentation/pages/activity_overview_page.dart';
@@ -48,6 +49,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   DeviceController? _devices;
   int _healthHistoryRevision = 0;
   bool _syncingBand = false;
+  bool _devicePageOpen = false;
   DateTime? _lastBandSync;
   String? _lastBandId;
   bool _lastSyncComplete = false;
@@ -119,6 +121,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               AppLifecycleState.resumed) &&
       ModalRoute.isCurrentOf(context) != false &&
       (_selectedIndex == 0 || _selectedIndex == 3) &&
+      !_devicePageOpen &&
       !_menuOpen &&
       !_quickActionsOpen;
 
@@ -238,6 +241,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     setState(() => _menuOpen = false);
     await Future<void>.delayed(delay);
     if (!mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const AccountSettingsPage()),
+    );
+  }
+
+  Future<void> _openProfile() async {
     final selected = await Navigator.of(
       context,
     ).push<int>(MaterialPageRoute(builder: (_) => const ProfilePage()));
@@ -245,13 +254,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _openDevice() async {
-    final delay = AppMotion.enabled(context) ? AppMotion.drawer : Duration.zero;
+    if (_devicePageOpen) return;
+    _devicePageOpen = true;
+    final delay = _menuOpen && AppMotion.enabled(context)
+        ? AppMotion.drawer
+        : Duration.zero;
     setState(() => _menuOpen = false);
-    await Future<void>.delayed(delay);
-    if (!mounted) return;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const DeviceManagementPage()),
-    );
+    try {
+      if (delay != Duration.zero) await Future<void>.delayed(delay);
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (_) => const DeviceManagementPage()),
+      );
+    } finally {
+      _devicePageOpen = false;
+    }
     if (mounted) unawaited(_syncBand(reconnect: true));
   }
 
@@ -417,7 +434,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 config: widget.config,
                 onRefresh: _refreshHealth,
                 onMenu: () => setState(() => _menuOpen = true),
-                onProfile: _openSettings,
+                onProfile: _openProfile,
                 onDevice: _openDevice,
                 onDestinationSelected: _featureDestination,
               ),

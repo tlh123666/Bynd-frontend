@@ -9,9 +9,15 @@ import '../diary/presentation/diary_page.dart';
 import 'profile_edit_widgets.dart';
 
 class WomenHealthPage extends StatefulWidget {
-  const WomenHealthPage({super.key, required this.onSettings, this.api});
+  const WomenHealthPage({
+    super.key,
+    required this.onSettings,
+    this.openSettingsInitially = false,
+    this.api,
+  });
   final ApiClient? api;
   final Future<bool> Function() onSettings;
+  final bool openSettingsInitially;
   @override
   State<WomenHealthPage> createState() => _WomenHealthPageState();
 }
@@ -42,6 +48,16 @@ class _WomenHealthPageState extends State<WomenHealthPage> {
   void initState() {
     super.initState();
     _load();
+    if (widget.openSettingsInitially) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openSettings();
+      });
+    }
+  }
+
+  Future<void> _openSettings() async {
+    final changed = await widget.onSettings();
+    if (mounted && changed) await _load();
   }
 
   @override
@@ -342,10 +358,7 @@ class _WomenHealthPageState extends State<WomenHealthPage> {
                   icon: const Icon(Icons.chevron_left),
                 ),
                 trailing: IconButton(
-                  onPressed: () async {
-                    final changed = await widget.onSettings();
-                    if (mounted && changed) _load();
-                  },
+                  onPressed: _openSettings,
                   icon: const Icon(Icons.settings_outlined, size: 23),
                 ),
               ),
