@@ -8,9 +8,8 @@ import '../../core/network/api_client.dart';
 
 import '../../design_system/design_system.dart';
 import '../../shared/navigation/app_side_menu.dart';
-import '../../l10n/app_locale_controller.dart';
 import '../../l10n/app_localizations_context.dart';
-import '../../l10n/language_picker_sheet.dart';
+import '../profile/account_settings_page.dart';
 import 'application/home_controller.dart';
 import 'presentation/widgets/home_content.dart';
 import '../activity/presentation/pages/activity_overview_page.dart';
@@ -18,7 +17,6 @@ import '../community/presentation/community_page.dart';
 import 'presentation/pages/home_diary_page.dart';
 import 'presentation/widgets/home_account_guard.dart';
 import '../profile/profile_page.dart';
-import '../atlas/presentation/pages/mapa_page.dart';
 import '../atlas/application/atlas_greeting_store.dart';
 import '../atlas/application/atlas_scope.dart';
 import '../atlas/presentation/pages/atlas_chat_page.dart';
@@ -48,6 +46,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   DeviceController? _devices;
   int _healthHistoryRevision = 0;
   bool _syncingBand = false;
+  bool _devicePageOpen = false;
   DateTime? _lastBandSync;
   String? _lastBandId;
   bool _lastSyncComplete = false;
@@ -119,6 +118,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               AppLifecycleState.resumed) &&
       ModalRoute.isCurrentOf(context) != false &&
       (_selectedIndex == 0 || _selectedIndex == 3) &&
+      !_devicePageOpen &&
       !_menuOpen &&
       !_quickActionsOpen;
 
@@ -238,6 +238,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     setState(() => _menuOpen = false);
     await Future<void>.delayed(delay);
     if (!mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const AccountSettingsPage()),
+    );
+  }
+
+  Future<void> _openProfile() async {
     final selected = await Navigator.of(
       context,
     ).push<int>(MaterialPageRoute(builder: (_) => const ProfilePage()));
@@ -245,35 +251,28 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _openDevice() async {
-    final delay = AppMotion.enabled(context) ? AppMotion.drawer : Duration.zero;
+    if (_devicePageOpen) return;
+    _devicePageOpen = true;
+    final delay = _menuOpen && AppMotion.enabled(context)
+        ? AppMotion.drawer
+        : Duration.zero;
     setState(() => _menuOpen = false);
-    await Future<void>.delayed(delay);
-    if (!mounted) return;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const DeviceManagementPage()),
-    );
+    try {
+      if (delay != Duration.zero) await Future<void>.delayed(delay);
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (_) => const DeviceManagementPage()),
+      );
+    } finally {
+      _devicePageOpen = false;
+    }
     if (mounted) unawaited(_syncBand(reconnect: true));
-  }
-
-  Future<void> _openMapa() async {
-    final delay = AppMotion.enabled(context) ? AppMotion.drawer : Duration.zero;
-    setState(() => _menuOpen = false);
-    await Future<void>.delayed(delay);
-    if (!mounted) return;
-    await Navigator.of(
-      context,
-    ).push<void>(MaterialPageRoute(builder: (_) => const MapaPage()));
   }
 
   void _otherMenuItem(String label) {
     setState(() => _menuOpen = false);
     if (label == context.l10n.signOut) {
       unawaited(_signOut());
-      return;
-    }
-    if (label == context.l10n.menuMapa || label == 'Mapa') {
-      // 抽屉收起有动画，直接 push 会和收起动作叠在一起；与设备页保持同一步调。
-      _openMapa();
       return;
     }
     if (label == context.l10n.diary || label == 'Diário') {
@@ -331,19 +330,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
     if (!mounted || !confirmed) return;
     await auth.logout();
-  }
-
-  Future<void> _openLanguagePicker() async {
-    final localeController = AppLocaleScope.maybeOf(context);
-    if (localeController == null) return;
-    setState(() => _menuOpen = false);
-    await AppFrostedModalSheet.show<void>(
-      context,
-      builder: (_) => LanguagePickerSheet(
-        selectedLocale: localeController.locale,
-        onSelected: localeController.setLocale,
-      ),
-    );
   }
 
   void _featureDestination(int index) {
@@ -417,7 +403,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 config: widget.config,
                 onRefresh: _refreshHealth,
                 onMenu: () => setState(() => _menuOpen = true),
-                onProfile: _openSettings,
+                onProfile: _openProfile,
                 onDevice: _openDevice,
                 onDestinationSelected: _featureDestination,
               ),
@@ -455,7 +441,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           visible: _menuOpen,
           onClose: () => setState(() => _menuOpen = false),
           onSettings: _openSettings,
-          onLanguage: _openLanguagePicker,
           onDevice: _openDevice,
           onOtherSelected: _otherMenuItem,
         ),

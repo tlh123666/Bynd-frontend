@@ -52,6 +52,7 @@ class HeartRecordingController extends ChangeNotifier {
   Map<String, dynamic> metrics = {};
   Map<String, dynamic>? _payload;
   DateTime? startedAt, _lastPacket;
+  DateTime? _requestedAt;
   String waveformKind = 'unknown';
   int? sampleRate;
   int elapsedSeconds = 0;
@@ -107,7 +108,8 @@ class HeartRecordingController extends ChangeNotifier {
     record = null;
     sampleRate = null;
     waveformKind = 'unknown';
-    startedAt = _clock();
+    startedAt = null;
+    _requestedAt = _clock();
     _lastPacket = null;
     elapsedSeconds = 0;
     errorCode = null;
@@ -139,22 +141,27 @@ class HeartRecordingController extends ChangeNotifier {
         // never stop a newer recording that has since started.
         return;
       }
-      if (status == HeartRecordingStatus.starting) {
-        startedAt = _clock();
-        _lastPacket = startedAt;
-        status = HeartRecordingStatus.measuring;
+      if (status != HeartRecordingStatus.starting &&
+          status != HeartRecordingStatus.measuring) {
+        return;
       }
-      if (status != HeartRecordingStatus.measuring) return;
+      _requestedAt = _clock();
+      _lastPacket ??= _requestedAt;
       _watchdog = Timer.periodic(const Duration(milliseconds: 500), (_) {
         if (_disposed || !busy || status == HeartRecordingStatus.saving) return;
         final now = _clock();
-        elapsedSeconds = now.difference(startedAt!).inSeconds.clamp(0, 30);
-        if (now.difference(_lastPacket ?? startedAt!) > stallTimeout) {
-          _fail('no_waveform');
+        final firstSample = startedAt;
+        if (firstSample != null) {
+          elapsedSeconds = now.difference(firstSample).inSeconds.clamp(0, 30);
+        }
+        if (now.difference(_lastPacket ?? _requestedAt!) > stallTimeout) {
+          _fail(firstSample == null ? 'no_waveform' : 'capture_interrupted');
           return;
         }
-        // 75s：原生启动重试最多 ~36s + 手环测量 30s + 结果包，全程覆盖。
-        if (now.difference(startedAt!) > const Duration(seconds: 75)) {
+        // After the first sample, allow the capture plus the native result
+        // window. Before that, allow the band to retry starting the stream.
+        if (now.difference(firstSample ?? _requestedAt!) >
+            Duration(seconds: firstSample == null ? 45 : 50)) {
           _fail('capture_timeout');
           return;
         }
@@ -181,24 +188,21 @@ class HeartRecordingController extends ChangeNotifier {
     // 波形开始前原生会重试启动手环，此期间无波形但会话是活的。
     _lastPacket = _clock();
     switch (event['event']) {
-      case 'ecg_started':
-        startedAt = event['startedAtMillis'] is num
-            ? DateTime.fromMillisecondsSinceEpoch(
-                (event['startedAtMillis'] as num).round(),
-              )
-            : _clock();
-        status = HeartRecordingStatus.measuring;
       case 'ecg_waveform':
         final chunk = (event['samples'] as List? ?? [])
             .whereType<num>()
             .map((n) => n.round())
             .toList();
+        if (chunk.isEmpty) return;
         if (samples.length + chunk.length > 90000) {
           _fail('too_many_samples');
           return;
         }
+        if (samples.isEmpty) {
+          startedAt = _clock();
+          status = HeartRecordingStatus.measuring;
+        }
         samples.addAll(chunk);
-        if (chunk.isNotEmpty) _lastPacket = _clock();
         if (['ecg', 'ppg'].contains(event['waveformKind'])) {
           waveformKind = '${event['waveformKind']}';
         }
@@ -228,7 +232,15 @@ class HeartRecordingController extends ChangeNotifier {
         }
         // Only quality-checked captures can become app recordings.
         // Android filters the band's separate HRV history during sync.
-        if (!heartWaveformLooksValid(samples)) {
+        // Some firmware versions omit a sample rate. Estimate the filter
+        // window from the capture only, without reporting an inferred rate.
+        final opticalRate = waveformKind == 'ppg'
+            ? sampleRate ?? (samples.length * 1000 / duration).round()
+            : null;
+        if (!heartWaveformLooksValid(
+          samples,
+          ppgSamplesPerSecond: opticalRate,
+        )) {
           _fail('weak_signal');
           return;
         }
@@ -247,10 +259,9 @@ class HeartRecordingController extends ChangeNotifier {
         _watchdog?.cancel();
         unawaited(save());
       case 'ecg_cancelled':
-        samples = [];
-        metrics = {};
-        status = HeartRecordingStatus.cancelled;
-        _watchdog?.cancel();
+        // A user cancellation changes the generation before stopping the
+        // native session. A stop received here ended an active acquisition.
+        _fail('capture_interrupted');
       case 'ecg_failed':
         _fail('disconnected');
     }

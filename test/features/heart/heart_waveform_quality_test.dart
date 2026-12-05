@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/features/heart/domain/heart_waveform_quality.dart';
 
@@ -71,9 +69,50 @@ void main() {
 
   test('a single motion artifact does not hide the pulse', () {
     final samples = pulseWave()..removeRange(1500, 1512);
-    samples
-      ..insertAll(1500, List<int>.filled(12, 4095))
-      ..shuffle(Random(42));
+    samples.insertAll(1500, List<int>.filled(12, 4095));
     expect(heartWaveformLooksValid(samples), isTrue);
+  });
+
+  test('a drifting PPG baseline does not hide intact pulses', () {
+    final pulse = pulseWave(perCycle: 200, base: 1000000);
+    final raw = [for (var i = 0; i < pulse.length; i++) pulse[i] + i * 4];
+    expect(heartWaveformLooksValid(raw), isFalse);
+    expect(heartWaveformLooksValid(raw, ppgSamplesPerSecond: 200), isTrue);
+  });
+
+  test('strong initial contact changes do not mask later PPG pulses', () {
+    const rate = 256;
+    final pulse = pulseWave(perCycle: rate, base: 0);
+    final raw = [
+      for (var i = 0; i < pulse.length; i++)
+        1000000 + pulse[i] * (i < 5 * rate ? 40 : 1),
+    ];
+    expect(heartWaveformLooksValid(raw, ppgSamplesPerSecond: rate), isTrue);
+  });
+
+  test('an initial contact transient cannot stand in for a full reading', () {
+    const rate = 256;
+    final initial = pulseWave(cycles: 15, perCycle: rate ~/ 3, base: 1000000);
+    final raw = [
+      ...initial,
+      ...List<int>.filled(30 * rate - initial.length, 1000000),
+    ];
+    expect(heartWaveformLooksValid(raw, ppgSamplesPerSecond: rate), isFalse);
+  });
+
+  test('drift, a contact step, and no-contact zeros alone have no pulses', () {
+    final drift = [for (var i = 0; i < 6000; i++) 1000000 + i * 4];
+    final step = [
+      for (var i = 0; i < drift.length; i++) drift[i] + (i >= 3000 ? 50000 : 0),
+    ];
+    final noContact = [
+      for (var i = 0; i < drift.length; i++) i < 4000 ? 0 : drift[i],
+    ];
+    for (final samples in [drift, step, noContact]) {
+      expect(
+        heartWaveformLooksValid(samples, ppgSamplesPerSecond: 200),
+        isFalse,
+      );
+    }
   });
 }

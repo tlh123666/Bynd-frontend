@@ -190,8 +190,6 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Ciclo e m\u00e9todo'));
         await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.settings_outlined));
-        await tester.pumpAndSettle();
         expect(find.text('Ajustes'), findsOneWidget);
         expect(find.byType(TextField), findsNothing);
         await tester.tap(find.text('Seu ciclo'));

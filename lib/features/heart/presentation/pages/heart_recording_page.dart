@@ -150,9 +150,10 @@ class _HeartRecordingPageState extends State<HeartRecordingPage>
   Widget build(BuildContext context) {
     final c = _controller,
         status = c?.status ?? HeartRecordingStatus.ready,
+        waitingForSignal = status == HeartRecordingStatus.starting,
         measuring =
-            status == HeartRecordingStatus.starting ||
-            status == HeartRecordingStatus.measuring;
+            waitingForSignal || status == HeartRecordingStatus.measuring;
+    final remainingSeconds = 30 - (c?.elapsedSeconds ?? 0);
     if (status == HeartRecordingStatus.complete && c?.record != null) {
       return HeartRecordingReport(
         repository: widget.repository,
@@ -215,22 +216,42 @@ class _HeartRecordingPageState extends State<HeartRecordingPage>
                   ],
                   if (measuring) ...[
                     AppHealthHero(
-                      value: '${30 - (c?.elapsedSeconds ?? 0)}',
-                      label: heartText(
-                        context,
-                        'segundos restantes',
-                        'seconds remaining',
-                      ),
-                      status: heartText(context, 'Ao vivo', 'Live'),
+                      value: waitingForSignal ? '—' : '$remainingSeconds',
+                      label: waitingForSignal
+                          ? heartText(
+                              context,
+                              'Aguardando sinal',
+                              'Waiting for signal',
+                            )
+                          : heartText(
+                              context,
+                              'segundos restantes',
+                              'seconds remaining',
+                            ),
+                      status: waitingForSignal || remainingSeconds == 0
+                          ? null
+                          : heartText(context, 'Ao vivo', 'Live'),
                       color: AppHealthStyle.pulse,
                     ),
                     const SizedBox(height: 22),
                     Text(
-                      heartText(
-                        context,
-                        'Lendo o seu pulso.',
-                        'Reading your pulse.',
-                      ),
+                      waitingForSignal
+                          ? heartText(
+                              context,
+                              'Aproxime-se da pulseira.',
+                              'Stay near the band.',
+                            )
+                          : remainingSeconds == 0
+                          ? heartText(
+                              context,
+                              'Verificando a leitura…',
+                              'Checking the recording…',
+                            )
+                          : heartText(
+                              context,
+                              'Lendo o seu pulso.',
+                              'Reading your pulse.',
+                            ),
                       style: AppHeartStyle.title,
                     ),
                     const SizedBox(height: 14),
@@ -348,13 +369,20 @@ class _HeartRecordingPageState extends State<HeartRecordingPage>
                       const SizedBox(height: 18),
                       AppNotice(
                         kind: AppNoticeKind.error,
-                        message: c!.errorCode == 'weak_signal'
-                            ? '${heartText(context, 'Sinal fraco, tente novamente.', 'Weak signal, try again.')} $contactInstruction'
-                            : heartText(
-                                context,
-                                'Não recebemos uma leitura completa. Verifique a conexão e o contato com o sensor e tente novamente.',
-                                'A complete recording was not received. Check the connection and sensor contact, then retry.',
-                              ),
+                        message: switch (c!.errorCode) {
+                          'weak_signal' =>
+                            '${heartText(context, 'Sinal fraco, tente novamente.', 'Weak signal, try again.')} $contactInstruction',
+                          'no_waveform' => heartText(
+                            context,
+                            'A pulseira não enviou o sinal. Verifique a conexão Bluetooth e tente novamente.',
+                            'The band did not send a signal. Check the Bluetooth connection and try again.',
+                          ),
+                          _ => heartText(
+                            context,
+                            'Não recebemos uma leitura completa. Verifique a conexão e o contato com o sensor e tente novamente.',
+                            'A complete recording was not received. Check the connection and sensor contact, then retry.',
+                          ),
+                        },
                       ),
                     ],
                     if (!_gateway.supported) ...[

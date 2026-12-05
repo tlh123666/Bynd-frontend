@@ -35,6 +35,7 @@ export 'tokens/app_sleep_style.dart';
 export 'tokens/app_heart_style.dart';
 export 'tokens/app_health_style.dart';
 export 'tokens/app_vitality_style.dart';
+export 'tokens/app_side_menu_style.dart';
 export 'tokens/app_atmosphere_palette.dart';
 export 'components/app_metric_card.dart';
 export 'components/app_atmosphere_background.dart';

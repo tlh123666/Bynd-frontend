@@ -60,8 +60,9 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
   Widget build(BuildContext context) {
     final controller = DeviceScope.of(context);
     final device = controller.device;
+    final managingDevice = controller.busy && !controller.syncingHealthHistory;
     return PopScope(
-      canPop: !controller.busy,
+      canPop: !managingDevice,
       child: Scaffold(
         body: AppDetailBackground(
           child: Padding(
@@ -69,7 +70,7 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
               top: math.max(20, MediaQuery.paddingOf(context).top),
             ),
             child: AppLoadingOverlay(
-              loading: controller.busy,
+              loading: managingDevice,
               label: controller.operationLabel ?? 'Aguarde…',
               child: RefreshIndicator(
                 onRefresh: controller.refresh,
@@ -84,7 +85,9 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
                         onInfo: () => _open(const DeviceInformationPage()),
                       ),
                     ),
-                    if (controller.loading && !controller.initialized)
+                    if (device == null &&
+                        controller.loading &&
+                        !controller.initialized)
                       const SliverFillRemaining(
                         child: Center(
                           child: AppLoadingIndicator(

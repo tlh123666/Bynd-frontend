@@ -18,6 +18,8 @@ class DeviceController extends ChangeNotifier {
   DeviceSnapshot? device;
   bool loading = false;
   bool busy = false;
+  bool _syncingHealthHistory = false;
+  bool get syncingHealthHistory => _syncingHealthHistory;
   bool initialized = false;
   bool _disposed = false;
   String? error;
@@ -69,7 +71,10 @@ class DeviceController extends ChangeNotifier {
     }
 
     try {
-      device ??= await localRepository?.restoreLocal();
+      if (device == null) {
+        device = await localRepository?.restoreLocal();
+        if (device != null) _emit();
+      }
       if (!isDemo && device?.transportId != null) {
         device = await readBand(device!);
         _emit(); // Publish local Bluetooth data before any cloud request.
@@ -127,12 +132,12 @@ class DeviceController extends ChangeNotifier {
       // A partially completed sync may already have saved records.
       healthHistoryRevision++;
     }
-  }, reportFailure: false);
+  }, backgroundHistorySync: true);
 
   Future<T> _run<T>(
     String label,
     Future<T> Function() action, {
-    bool reportFailure = true,
+    bool backgroundHistorySync = false,
   }) async {
     if (busy || loading) {
       throw const DeviceFailure(
@@ -141,6 +146,7 @@ class DeviceController extends ChangeNotifier {
       );
     }
     busy = true;
+    _syncingHealthHistory = backgroundHistorySync;
     operationLabel = label;
     error = null;
     progress = null;
@@ -148,12 +154,13 @@ class DeviceController extends ChangeNotifier {
     try {
       return await action();
     } catch (cause) {
-      if (!reportFailure) rethrow;
+      if (backgroundHistorySync) rethrow;
       final failure = _failure(cause);
       error = failure.message;
       throw failure;
     } finally {
       busy = false;
+      _syncingHealthHistory = false;
       operationLabel = null;
       progress = null;
       _emit();

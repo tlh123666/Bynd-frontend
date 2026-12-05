@@ -27,12 +27,14 @@
 | `:root --stroke` | `rgba(255,255,255,.08)` | `AppColors.glassBorder` |
 | `:root --stroke-strong` | `rgba(255,255,255,.14)` | `AppColors.glassBorderStrong` |
 | `.device` | `#0f141b` | `AppColors.canvas` |
-| `.ml-painel` | `#161a20e6` | `AppColors.menuPanel` |
+| `.ml-painel` | `rgba(20,24,30,.34)` | `AppColors.menuPanel` |
+| `.ml-veu` | `rgba(0,0,0,.35)` | `AppColors.drawerVeil` |
+| `.ml-gr`, `.ml-pul2` | `rgba(255,255,255,.043)` | `AppColors.menuCard` |
 | `.ml-veu` | `#0006` | `AppColors.menuVeil` |
 | `.ml-gr`, `.ml-pul2` | `linear-gradient(180deg,#ffffff0d,#ffffff05)` | 菜单卡片渐变 |
 | `.ml-it svg` | `#f4f5f799` | `AppColors.menuIcon` |
 | `.ml-it em` | `#f4f5f74d` | `AppColors.menuChevron` |
-| `.ml-sair2` | `#ff7a6e` | `AppColors.menuExit` |
+| `.ml-sair3` | `#ef9a98` | `AppColors.menuExit` |
 | `.ml-pul2-t small i` | `#86d4a3` | `AppColors.success` |
 | `.dock3-pill`, `.dock3-mais` | `#282c348c` | `AppColors.navGlass` |
 | `.dock3-ativo` | `#ffffff1f` | `AppColors.navSelected` |

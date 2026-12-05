@@ -42,11 +42,13 @@ abstract final class AppColors {
   static const navGlass = Color(0x8C282C34); // #282c348c
   static const navSelected = Color(0x1FFFFFFF); // #ffffff1f
   static const navBorder = Color(0x1FFFFFFF); // rgba(255,255,255,.12)
-  static const menuPanel = Color(0xE6161A20); // #161a20e6
+  static const menuPanel = sheetGlassTint; // .ml-painel, --vidro-bg
+  static const drawerVeil = Color(0x59000000); // .ml-veu, .35
+  static const menuCard = Color(0x0BFFFFFF); // .ml-gr, .043
   static const menuVeil = Color(0x66000000); // #0006
   static const menuIcon = Color(0x99F4F5F7); // #f4f5f799
   static const menuChevron = Color(0x4DF4F5F7); // #f4f5f74d
-  static const menuExit = Color(0xFFFF7A6E); // .ml-sair2
+  static const menuExit = Color(0xFFEF9A98); // .ml-sair3
   static const homeCounter = Color(0x5914181E); // #14181e59
   static const homeCanvas = Color(0xFF121418);
   static const signalSurface = Color(0xFF1C1F24); // .ss-gr .ss-c

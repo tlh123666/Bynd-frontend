@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../../design_system/design_system.dart';
+import '../../l10n/app_localizations_context.dart';
 
 /// Stroke paths from the reference profile's .aji elements.
 class ProfileReferenceIcon extends StatelessWidget {
@@ -65,46 +66,31 @@ class ProfileReferenceHeader extends StatelessWidget {
   final VoidCallback? onBack;
   final bool saving;
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 48,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 5),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 44,
-            child: IconButton(
-              tooltip: 'Voltar',
-              padding: EdgeInsets.zero,
-              onPressed: onBack,
-              icon: const ProfileReferenceGlyph('back'),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontFamily: AppFontFamilies.urbanist,
-                fontSize: 17,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ),
-          SizedBox(
-            width: 44,
-            child: saving
-                ? const Center(
-                    child: AppLoadingIndicator(size: 18, showLabel: false),
-                  )
-                : null,
-          ),
-        ],
+  Widget build(BuildContext context) => AppPageHeader(
+    height: AppSizes.touchTarget,
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+    leading: IconButton(
+      tooltip: context.l10n.back,
+      padding: EdgeInsets.zero,
+      alignment: Alignment.centerLeft,
+      onPressed: onBack,
+      icon: const ProfileReferenceGlyph('back'),
+    ),
+    title: Text(
+      title,
+      textAlign: TextAlign.center,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
+        fontFamily: AppFontFamilies.urbanist,
+        fontSize: 17,
+        fontWeight: FontWeight.w500,
+        color: AppColors.textPrimary,
       ),
     ),
+    trailing: saving
+        ? const AppLoadingIndicator(size: 18, showLabel: false)
+        : null,
   );
 }
 
@@ -145,7 +131,7 @@ class ProfileReferenceAvatar extends StatelessWidget {
               fontSize: size == 72 ? 30 : 48,
               fontWeight: FontWeight.w300,
               color: size == 72
-                  ? const Color(0xFF111519)
+                  ? const Color(0xFF1C2026)
                   : AppColors.textPrimary,
             ),
           ),

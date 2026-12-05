@@ -46,7 +46,34 @@ void main() {
       gateway.firstStart.complete();
       await oldStart;
       expect(gateway.stops, stops);
-      expect(c.status, HeartRecordingStatus.measuring);
+      expect(c.status, HeartRecordingStatus.starting);
+    },
+  );
+  test(
+    'drifting PPG with complete pulses saves the untouched raw samples',
+    () async {
+      final repo = MemoryHeartRepository(), gateway = FakeHeartGateway();
+      final c = HeartRecordingController(
+        repository: repo,
+        gateway: gateway,
+        device: device,
+      );
+      addTearDown(c.dispose);
+      await c.start();
+      final pulse = validCaptureWaveform();
+      final raw = [
+        for (var i = 0; i < pulse.length; i++) 1000000 + pulse[i] + i * 4,
+      ];
+      gateway.emit({
+        'event': 'ecg_waveform',
+        'waveformKind': 'ppg',
+        'samples': raw,
+      });
+      gateway.emit({'event': 'ecg_completed', 'durationMillis': 30000});
+      await Future<void>.delayed(Duration.zero);
+      expect(c.status, HeartRecordingStatus.complete);
+      expect(repo.payloads.single['samples'], raw);
+      expect(repo.payloads.single.containsKey('sampleRateHz'), isFalse);
     },
   );
   test(
@@ -201,7 +228,7 @@ void main() {
     },
   );
   testWidgets(
-    'stall timeout and delayed device start use actual capture time',
+    'the countdown starts with the waveform and a stalled capture is discarded',
     (tester) async {
       var now = DateTime(2026, 11, 14, 12);
       final gateway = FakeHeartGateway()..startWait = Completer<void>();
@@ -217,6 +244,14 @@ void main() {
       now = now.add(const Duration(seconds: 15));
       gateway.startWait!.complete();
       await start;
+      now = now.add(const Duration(seconds: 10));
+      await tester.pump(const Duration(seconds: 10));
+      expect(c.status, HeartRecordingStatus.starting);
+      expect(c.elapsedSeconds, 0);
+      gateway.emit({
+        'event': 'ecg_waveform',
+        'samples': validCaptureWaveform(),
+      });
       now = now.add(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
       expect(c.status, HeartRecordingStatus.measuring);
@@ -224,7 +259,7 @@ void main() {
       now = now.add(c.stallTimeout);
       await tester.pump(const Duration(seconds: 1));
       expect(c.status, HeartRecordingStatus.failed);
-      expect(c.errorCode, 'no_waveform');
+      expect(c.errorCode, 'capture_interrupted');
     },
   );
 }
