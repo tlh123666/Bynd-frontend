@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../design_system/components/app_reference_background.dart';
 import '../../design_system/design_system.dart';
+import '../../l10n/app_locale_controller.dart';
 import '../../l10n/app_localizations_context.dart';
+import '../../l10n/language_picker_sheet.dart';
 import '../auth/presentation/account_deletion_button.dart';
 import '../membership/presentation/pages/subscription_page.dart';
 import '../membership/presentation/subscription_copy.dart';
@@ -14,6 +16,7 @@ class AccountSettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final copy = SubscriptionCopy.of(context);
+    final locale = AppLocaleScope.maybeOf(context);
     return Scaffold(
       body: AppReferenceBackground(
         child: SafeArea(
@@ -52,6 +55,33 @@ class AccountSettingsPage extends StatelessWidget {
                       ),
                     ),
                     const AccountDeletionButton(),
+                    if (locale != null)
+                      AppGradientCard(
+                        onTap: () => AppFrostedModalSheet.show<void>(
+                          context,
+                          builder: (_) => LanguagePickerSheet(
+                            selectedLocale: locale.locale,
+                            onSelected: locale.setLocale,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.language, size: 20),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                context.l10n.languageMenu,
+                                style: AppTypography.listItem,
+                              ),
+                            ),
+                            const AppSvgIcon(
+                              AppSvgAssets.menuNext,
+                              size: 14,
+                              color: AppColors.textHalf,
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
               ),

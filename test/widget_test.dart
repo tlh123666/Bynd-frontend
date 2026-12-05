@@ -344,6 +344,33 @@ void main() {
     expect(movingX, greaterThan(firstX));
     await tester.pumpAndSettle();
 
+    final panel = find.byKey(const Key('side-menu-panel'));
+    expect(tester.getSize(panel).width, closeTo(273, .1));
+    final labels = [
+      'Diário',
+      'Atividades',
+      'Comunidade',
+      'Objetivos',
+      'Ajustes',
+      'Ajuda',
+      'Sair',
+    ];
+    final rows = [
+      for (final label in labels)
+        find.descendant(of: panel, matching: find.text(label)),
+    ];
+    for (final row in rows) {
+      expect(row, findsOneWidget);
+    }
+    final rowCenters = rows.map((row) => tester.getCenter(row).dy).toList();
+    expect(rowCenters, orderedEquals([...rowCenters]..sort()));
+    expect(rowCenters[1] - rowCenters[0], closeTo(52, .1));
+    expect(rowCenters.last - rowCenters[5], closeTo(80, .1));
+    expect(
+      find.descendant(of: panel, matching: find.text('Idioma')),
+      findsNothing,
+    );
+
     await tester.tap(find.text('Ajustes'));
     await tester.pump(AppMotion.drawer);
     await tester.pump();
@@ -358,6 +385,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AccountSettingsPage), findsOneWidget);
+    expect(find.text('Idioma'), findsOneWidget);
     await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
 
