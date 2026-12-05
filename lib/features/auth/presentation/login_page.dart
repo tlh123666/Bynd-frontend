@@ -10,9 +10,10 @@ import '../../../l10n/app_localizations_context.dart';
 import '../../../l10n/language_picker_sheet.dart';
 import '../application/login_controller.dart';
 import 'auth_error_message.dart';
-import 'auth_privacy_page.dart';
 import 'email_login_sheet.dart';
 import 'health_consent_sheet.dart';
+import 'legal_document_page.dart';
+import 'terms_acceptance_sheet.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({this.controller, super.key});
@@ -58,13 +59,17 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  Future<void> _socialSignIn(Future<void> Function() signIn) async {
+  Future<void> _socialSignIn(
+    Future<void> Function({bool termsAccepted}) signIn,
+  ) async {
     if (_flow!.busy || _consentOpen) return;
     _consentOpen = true;
     try {
+      final termsAccepted = await showTermsAcceptance(context);
+      if (!mounted || !termsAccepted) return;
       final accepted = await showHealthConsent(context);
       if (!mounted || !accepted) return;
-      await signIn();
+      await signIn(termsAccepted: termsAccepted);
     } finally {
       _consentOpen = false;
     }
@@ -295,17 +300,18 @@ class _LoginPageState extends State<LoginPage> {
                                     color: AppColors.textMuted,
                                   ),
                                 ),
-                                TextButton(
-                                  onPressed: flow.busy
-                                      ? null
-                                      : () => Navigator.push(
-                                          context,
-                                          MaterialPageRoute<void>(
-                                            builder: (_) =>
-                                                const AuthPrivacyPage(),
-                                          ),
-                                        ),
-                                  child: Text(s.authPrivacy),
+                                Wrap(
+                                  alignment: WrapAlignment.center,
+                                  spacing: AppSpacing.xs,
+                                  children: [
+                                    for (final document in LegalDocument.values)
+                                      TextButton(
+                                        onPressed: flow.busy
+                                            ? null
+                                            : () => document.open(context),
+                                        child: Text(document.title(s)),
+                                      ),
+                                  ],
                                 ),
                               ],
                             ),

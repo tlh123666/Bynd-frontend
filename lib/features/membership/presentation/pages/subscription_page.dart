@@ -5,7 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/config/app_config.dart';
 import '../../../../design_system/design_system.dart';
-import '../../../auth/presentation/auth_privacy_page.dart';
+import '../../../auth/presentation/legal_document_page.dart';
 import '../../application/subscription_controller.dart';
 import '../../data/membership_repository.dart';
 import '../../data/models/paywall.dart';
@@ -625,11 +625,7 @@ class _PlansStep extends StatelessWidget {
         Wrap(
           children: [
             TextButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const AuthPrivacyPage(),
-                ),
-              ),
+              onPressed: () => LegalDocument.dataProtection.open(context),
               child: Text(copy.t('privacy')),
             ),
             TextButton(

@@ -8,7 +8,7 @@ void main() {
   setUp(() => AuthTokenStore.instance.clear());
   tearDown(() => AuthTokenStore.instance.clear());
   test(
-    'invalid email does not request a code; new account requires explicit consent',
+    'new accounts require terms acceptance and separate health consent',
     () async {
       final h = AuthHarness()..newUser = true;
       await h.auth.restore();
@@ -22,12 +22,16 @@ void main() {
       expect(await flow.sendCode('New@Example.test'), isTrue);
       expect(flow.email, 'new@example.test');
       expect(flow.newUser, isTrue);
-      await flow.verify('123456', consent: false);
+      await flow.verify('123456', consent: true);
+      expect(flow.failure, LoginFailure.terms);
+      expect(h.requests.length, 1);
+      await flow.verify('123456', consent: false, termsAccepted: true);
       expect(flow.failure, LoginFailure.consent);
       expect(h.requests.length, 1);
-      await flow.verify('123456', consent: true);
+      await flow.verify('123456', consent: true, termsAccepted: true);
       expect(h.auth.isAuthenticated, isTrue);
       expect((jsonDecode(h.requests.last.body) as Map)['consent'], isTrue);
+      expect((jsonDecode(h.requests.last.body) as Map)['termsVersion'], '1.0');
     },
   );
   test(

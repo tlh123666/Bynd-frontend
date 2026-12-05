@@ -6,6 +6,7 @@ import '../../../shared/widgets/app_sheet_controls.dart';
 import '../application/login_controller.dart';
 import 'auth_error_message.dart';
 import 'health_consent_sheet.dart';
+import 'terms_acceptance_sheet.dart';
 
 class EmailLoginSheet extends StatefulWidget {
   const EmailLoginSheet({required this.controller, super.key});
@@ -19,6 +20,7 @@ class _EmailLoginSheetState extends State<EmailLoginSheet> {
   final _code = TextEditingController();
   final _codeFocus = FocusNode();
   bool _consent = false;
+  bool _termsAccepted = false;
   LoginController get flow => widget.controller;
   @override
   void dispose() {
@@ -34,6 +36,7 @@ class _EmailLoginSheetState extends State<EmailLoginSheet> {
     if (!mounted || !sent) return;
     _code.clear();
     _consent = false;
+    _termsAccepted = false;
     _codeFocus.requestFocus();
     AppNotice.show(
       context,
@@ -44,7 +47,7 @@ class _EmailLoginSheetState extends State<EmailLoginSheet> {
 
   void _verify() {
     FocusScope.of(context).unfocus();
-    flow.verify(_code.text, consent: _consent);
+    flow.verify(_code.text, consent: _consent, termsAccepted: _termsAccepted);
   }
 
   @override
@@ -84,6 +87,7 @@ class _EmailLoginSheetState extends State<EmailLoginSheet> {
                                     flow.editEmail();
                                     _code.clear();
                                     _consent = false;
+                                    _termsAccepted = false;
                                   },
                             icon: const Icon(Icons.arrow_back, size: 18),
                             label: Text(s.authEditEmail),
@@ -172,12 +176,31 @@ class _EmailLoginSheetState extends State<EmailLoginSheet> {
                           if (flow.newUser) ...[
                             const SizedBox(height: 18),
                             AppGradientCard(
-                              child: HealthConsentContent(
-                                accepted: _consent,
+                              child: TermsAcceptanceContent(
+                                accepted: _termsAccepted,
                                 enabled: !flow.busy,
-                                onChanged: (v) => setState(() => _consent = v),
+                                onChanged: (accepted) {
+                                  flow.clearError();
+                                  setState(() {
+                                    _termsAccepted = accepted;
+                                    if (!accepted) _consent = false;
+                                  });
+                                },
                               ),
                             ),
+                            if (_termsAccepted) ...[
+                              const SizedBox(height: 12),
+                              AppGradientCard(
+                                child: HealthConsentContent(
+                                  accepted: _consent,
+                                  enabled: !flow.busy,
+                                  onChanged: (accepted) {
+                                    flow.clearError();
+                                    setState(() => _consent = accepted);
+                                  },
+                                ),
+                              ),
+                            ],
                           ],
                         ],
                         if (message != null && !fieldError)
@@ -210,7 +233,8 @@ class _EmailLoginSheetState extends State<EmailLoginSheet> {
                   onPressed: flow.busy
                       ? null
                       : verifying
-                      ? (_code.text.length == 6 && (!flow.newUser || _consent)
+                      ? (_code.text.length == 6 &&
+                                (!flow.newUser || (_termsAccepted && _consent))
                             ? _verify
                             : null)
                       : _send,

@@ -1,0 +1,295 @@
+BYND TECNOLOGIA LTDA. CNPJ 65.068.247/0001-95 QMSW 2, Conjunto B, Lote 11, Setor Sudoeste, Brasília/DF, CEP 70.680-200
+
+POLÍTICA INTERNA DE PROTEÇÃO DE DADOS PESSOAIS
+
+Lei nº 13.709/2018 (Lei Geral de Proteção de Dados Pessoais)
+
+Aprovada em reunião de sócios realizada em 4 de dezembro de 2026.
+
+Versão 1.0
+
+Documento de uso interno, obrigatório a sócios, administradores, colaboradores e prestadores de serviços.
+
+## PREÂMBULO
+
+A BYND TECNOLOGIA LTDA., sociedade empresária limitada com sede no Distrito Federal, no desempenho de sua atividade empresarial (desenvolvimento, fabricação e comercialização de pulseira biométrica integrada a aplicativo móvel com funcionalidades de inteligência artificial, destinada ao monitoramento contínuo de parâmetros fisiológicos e à produção de insights, alertas e recomendações com finalidade de bem-estar, treino e performance), realiza tratamento em larga escala de dados pessoais, inclusive pessoais sensíveis de saúde e biométricos, submetendo-se, por isso, ao regime da Lei nº 13.709/2018 (Lei Geral de Proteção de Dados Pessoais, LGPD) e das demais normas setoriais e infralegais que lhe são correlatas.
+
+Comprometida com a observância do direito fundamental à proteção dos dados pessoais (art. 5º, LXXIX, da Constituição da República), com a integridade das operações de tratamento e com a confiança dos titulares dos dados, a sociedade edita a presente Política Interna de Proteção de Dados Pessoais, que, sem prejuízo de outras normas e procedimentos internos, constitui o vértice do Sistema de Gestão de Privacidade da empresa.
+
+## CAPÍTULO I
+
+DISPOSIÇÕES GERAIS
+
+Art. 1. A presente Política tem por objeto disciplinar as diretrizes, os procedimentos e as responsabilidades relacionadas ao tratamento de dados pessoais realizado pela BYND TECNOLOGIA LTDA., em observância ao disposto na Lei nº 13.709/2018, nas resoluções da Autoridade Nacional de Proteção de Dados (ANPD) e na legislação complementar aplicável.
+
+Art. 2. Esta Política aplica-se, sem distinção, a todos os sócios, administradores, empregados, estagiários, aprendizes, prestadores de serviços, consultores, parceiros comerciais e demais pessoas físicas ou jurídicas que, em razão de qualquer vínculo com a sociedade, tratem dados pessoais por sua conta e ordem ou tenham acesso a esses dados.
+
+§ 1º A observância desta Política constitui obrigação contratual acessória, cujo descumprimento importará as sanções previstas no Capítulo XV e, conforme o caso, responsabilização civil, administrativa e penal, nos termos da legislação aplicável.
+
+§ 2º A sociedade exige a leitura, a compreensão e o termo de ciência desta Política por parte de todo colaborador ou prestador, como condição para o acesso a qualquer ambiente ou sistema que comporte dados pessoais sob sua responsabilidade.
+
+Art. 3. Esta Política entra em vigor na data de sua aprovação pela administração da sociedade, devendo ser revista ordinariamente a cada 12 (doze) meses e, extraordinariamente, sempre que houver alteração substancial na legislação aplicável, na estrutura do produto, na estrutura societária ou em decorrência de recomendação da Autoridade Nacional de Proteção de Dados.
+
+## CAPÍTULO II
+
+DEFINIÇÕES
+
+Art. 4. Para os fins desta Política, aplicam-se, subsidiariamente, as definições do art. 5º da Lei nº 13.709/2018, destacando-se, em especial:
+
+I. dado pessoal: informação relacionada a pessoa natural identificada ou identificável;
+
+II. dado pessoal sensível: dado pessoal sobre origem racial ou étnica, convicção religiosa, opinião política, filiação a sindicato ou a organização de caráter religioso, filosófico ou político, dado referente à saúde ou à vida sexual, dado genético ou biométrico, quando vinculado a pessoa natural;
+
+III. titular: pessoa natural a quem se referem os dados pessoais que são objeto de tratamento;
+
+IV. controlador: pessoa natural ou jurídica, de direito público ou privado, a quem competem as decisões referentes ao tratamento de dados pessoais;
+
+V. operador: pessoa natural ou jurídica, de direito público ou privado, que realiza o tratamento de dados pessoais em nome do controlador;
+
+VI. encarregado: pessoa indicada pelo controlador e pelo operador para atuar como canal de comunicação entre o controlador, os titulares dos dados e a Autoridade Nacional de Proteção de Dados;
+
+VII. tratamento: toda operação realizada com dados pessoais, como as que se referem a coleta, produção, recepção, classificação, utilização, acesso, reprodução, transmissão, distribuição, processamento, arquivamento, armazenamento, eliminação, avaliação ou controle da informação, modificação, comunicação, transferência, difusão ou extração;
+
+VIII. consentimento: manifestação livre, informada e inequívoca pela qual o titular concorda com o tratamento de seus dados pessoais para uma finalidade determinada;
+
+IX. anonimização: utilização de meios técnicos razoáveis e disponíveis no momento do tratamento, por meio dos quais um dado perde a possibilidade de associação, direta ou indireta, a um indivíduo;
+
+X. relatório de impacto à proteção de dados pessoais: documentação do controlador que contém a descrição dos processos de tratamento de dados pessoais que podem gerar riscos às liberdades civis e aos direitos fundamentais, bem como medidas, salvaguardas e mecanismos de mitigação de risco.
+
+## CAPÍTULO III
+
+PRINCÍPIOS
+
+Art. 5. O tratamento de dados pessoais pela sociedade observará, de forma cogente, os princípios da boa-fé objetiva e os dispostos no art. 6º da Lei nº 13.709/2018, a saber:
+
+I. finalidade: realização do tratamento para propósitos legítimos, específicos, explícitos e informados ao titular, sem possibilidade de tratamento posterior de forma incompatível com essas finalidades;
+
+II. adequação: compatibilidade do tratamento com as finalidades informadas ao titular, de acordo com o contexto do tratamento;
+
+III. necessidade: limitação do tratamento ao mínimo necessário para a realização de suas finalidades, com abrangência dos dados pertinentes, proporcionais e não excessivos em relação às finalidades do tratamento;
+
+IV. livre acesso: garantia, aos titulares, de consulta facilitada e gratuita sobre a forma e a duração do tratamento, bem como sobre a integralidade de seus dados pessoais;
+
+V. qualidade dos dados: garantia aos titulares, de exatidão, clareza, relevância e atualização dos dados, de acordo com a necessidade e para o cumprimento da finalidade de seu tratamento;
+
+VI. transparência: garantia aos titulares de informações claras, precisas e facilmente acessíveis sobre a realização do tratamento e os respectivos agentes de tratamento, observados os segredos comercial e industrial;
+
+VII. segurança: utilização de medidas técnicas e administrativas aptas a proteger os dados pessoais de acessos não autorizados e de situações acidentais ou ilícitas de destruição, perda, alteração, comunicação ou difusão;
+
+VIII. prevenção: adoção de medidas para prevenir a ocorrência de danos em virtude do tratamento de dados pessoais;
+
+IX. não discriminação: impossibilidade de realização do tratamento para fins discriminatórios ilícitos ou abusivos;
+
+X. responsabilização e prestação de contas: demonstração, pelo agente, da adoção de medidas eficazes e capazes de comprovar a observância e o cumprimento das normas de proteção de dados pessoais e, inclusive, da eficácia dessas medidas.
+
+Art. 6. Subsidiariamente, em todas as decisões de produto, arquitetura, engenharia e comunicação, a sociedade observará os conceitos de privacy by design e privacy by default, incorporando as exigências de proteção desde a concepção e por padrão, e não como camada adicional posterior.
+
+## CAPÍTULO IV
+
+PAPÉIS E RESPONSABILIDADES
+
+Art. 7. A sociedade atua, em regra, como controladora dos dados pessoais que trata, competindo-lhe as decisões relativas ao tratamento, especialmente quanto à definição das finalidades, das categorias de dados e das bases legais.
+
+Parágrafo único. Quando, em relação específica, a sociedade figurar como operadora ou como controladora em conjunto com outro agente, tal condição será formalizada em instrumento contratual próprio, com delimitação expressa de obrigações e responsabilidades, nos termos do art. 39 da Lei nº 13.709/2018.
+
+Art. 8. Fica instituído o cargo de Encarregado pelo Tratamento de Dados Pessoais (DPO), pessoa física ou jurídica, indicado por ato da administração, com independência funcional e livre acesso à documentação necessária ao cumprimento de suas atribuições.
+
+§ 1º Compete ao Encarregado, nos termos do art. 41, § 2º, da Lei nº 13.709/2018: (i) aceitar reclamações e comunicações dos titulares, prestar esclarecimentos e adotar providências; (ii) receber comunicações da Autoridade Nacional de Proteção de Dados e adotar providências; (iii) orientar os funcionários e os contratados da entidade a respeito das práticas a serem tomadas em relação à proteção de dados pessoais; e (iv) executar as demais atribuições determinadas pelo controlador ou estabelecidas em normas complementares.
+
+§ 2º A identidade e as informações de contato do Encarregado serão divulgadas publicamente, de forma clara e objetiva, preferencialmente no sítio eletrônico da sociedade e na política externa de privacidade.
+
+Art. 9. Fica instituído o Comitê de Privacidade e Segurança da Informação, órgão colegiado de natureza consultiva e deliberativa, integrado por representantes das áreas de tecnologia, produto, jurídico e administração, com a presença permanente do Encarregado.
+
+§ 1º O Comitê reunir-se-á ordinariamente, no mínimo, trimestralmente, e extraordinariamente sempre que convocado pelo Encarregado, pela administração ou por demanda de incidente relevante.
+
+§ 2º Compete ao Comitê, entre outras atribuições: (i) deliberar sobre políticas e procedimentos do Sistema de Gestão de Privacidade; (ii) avaliar incidentes de segurança classificados como graves; (iii) orientar a administração em matérias de alto risco regulatório; (iv) aprovar o Registro das Operações de Tratamento e suas atualizações; e (v) acompanhar os resultados das auditorias internas e externas.
+
+Art. 10. Todos os sócios, administradores, empregados e prestadores de serviços são obrigados a observar esta Política, com deveres específicos de: (i) tratar os dados pessoais unicamente para as finalidades autorizadas; (ii) preservar a confidencialidade, integridade e disponibilidade dos dados; (iii) reportar imediatamente ao Encarregado qualquer suspeita de incidente ou violação; e (iv) cooperar com investigações, auditorias e requisições de titulares.
+
+## CAPÍTULO V
+
+BASES LEGAIS E FINALIDADES
+
+Art. 11. O tratamento de dados pessoais somente será realizado quando amparado em uma das hipóteses autorizativas dos arts. 7º e 11 da Lei nº 13.709/2018, com vinculação exclusiva às finalidades previamente informadas ao titular.
+
+Art. 12. O tratamento de dados pessoais sensíveis, em especial dados de saúde e biométricos coletados pelo dispositivo vestível e pelo aplicativo móvel, será realizado, em regra, mediante consentimento específico e destacado do titular, fornecido para finalidades específicas, nos termos do art. 11, I, da Lei nº 13.709/2018.
+
+§ 1º O consentimento será colhido em fluxo dissociado da aceitação dos termos de uso, com linguagem clara, em destaque visual, e acompanhado das informações indispensáveis ao exercício do direito de autodeterminação informacional, em especial: (i) identificação do controlador; (ii) finalidades específicas do tratamento; (iii) forma e duração do tratamento; (iv) informação sobre o uso compartilhado de dados e suas finalidades; e (v) direitos do titular.
+
+§ 2º O consentimento poderá ser revogado a qualquer tempo, mediante manifestação expressa do titular, por procedimento gratuito e facilitado, sem prejuízo da legalidade do tratamento realizado em período anterior à revogação.
+
+§ 3º É vedada a comunicação ou o uso compartilhado entre controladores de dados pessoais sensíveis referentes à saúde com objetivo de obter vantagem econômica, ressalvadas as exceções do art. 11, § 5º, da Lei nº 13.709/2018.
+
+Art. 13. O tratamento fundado em legítimo interesse do controlador ou de terceiro somente ocorrerá após a elaboração de Avaliação de Legítimo Interesse (Legitimate Interest Assessment, LIA), documento arquivado e submetido ao Comitê, que demonstre: (i) o interesse legítimo e específico; (ii) a necessidade do tratamento; (iii) o balanceamento com os direitos e liberdades fundamentais do titular; e (iv) as salvaguardas implementadas.
+
+Parágrafo único. A base legal do legítimo interesse é inaplicável ao tratamento de dados pessoais sensíveis.
+
+## CAPÍTULO VI
+
+DIREITOS DOS TITULARES
+
+Art. 14. A sociedade assegura aos titulares dos dados pessoais o exercício pleno dos direitos previstos no art. 18 da Lei nº 13.709/2018, notadamente:
+
+I. confirmação da existência de tratamento;
+
+II. acesso aos dados;
+
+III. correção de dados incompletos, inexatos ou desatualizados;
+
+IV. anonimização, bloqueio ou eliminação de dados desnecessários, excessivos ou tratados em desconformidade com a lei;
+
+V. portabilidade dos dados a outro fornecedor de serviço ou produto, mediante requisição expressa, observados os segredos comercial e industrial e a regulamentação da Autoridade Nacional;
+
+VI. eliminação dos dados pessoais tratados com consentimento, ressalvadas as hipóteses do art. 16 da Lei nº 13.709/2018;
+
+VII. informação das entidades públicas e privadas com as quais a sociedade realizou uso compartilhado de dados;
+
+VIII. informação sobre a possibilidade de não fornecer consentimento e sobre as consequências da negativa;
+
+IX. revogação do consentimento;
+
+X. revisão de decisões tomadas unicamente com base em tratamento automatizado de dados pessoais que afetem seus interesses (art. 20).
+
+Art. 15. Os direitos serão exercidos mediante requerimento dirigido ao Encarregado, por intermédio de canais próprios divulgados ao público, cabendo à sociedade respondê-lo no prazo de 15 (quinze) dias contados da data do requerimento, na forma do art. 19, § 1º, da Lei nº 13.709/2018.
+
+§ 1º O atendimento será gratuito, salvo nas hipóteses autorizadas em regulamentação específica da Autoridade Nacional de Proteção de Dados.
+
+§ 2º O requerimento será registrado em sistema auditável, com informação sobre a providência adotada, eventuais pendências e, se for o caso, os motivos da recusa fundamentada.
+
+§ 3º A sociedade adotará procedimentos proporcionais de verificação de identidade do requerente, em especial quando o pedido envolver dados pessoais sensíveis ou implicar risco relevante ao titular.
+
+## CAPÍTULO VII
+
+SEGURANÇA DA INFORMAÇÃO
+
+Art. 16. A sociedade adota medidas de segurança, técnicas e administrativas aptas a proteger os dados pessoais de acessos não autorizados e de situações acidentais ou ilícitas de destruição, perda, alteração, comunicação ou qualquer forma de tratamento inadequado ou ilícito, nos termos do art. 46 da Lei nº 13.709/2018.
+
+Art. 17. Constituem controles mínimos de segurança, sem prejuízo de outros definidos em Política de Segurança da Informação específica:
+
+I. criptografia de dados em trânsito mediante TLS 1.3 ou protocolo superior;
+
+II. criptografia de dados em repouso mediante AES-256 ou padrão equivalente;
+
+III. controle de acesso com base em perfis, com concessão pelo princípio do privilégio mínimo;
+
+IV. autenticação forte, com múltiplos fatores, para acessos administrativos a sistemas que tratam dados pessoais;
+
+V. segregação de ambientes de desenvolvimento, homologação e produção;
+
+VI. uso exclusivo de dados sintéticos ou anonimizados em ambientes de testes, salvo autorização escrita do Comitê;
+
+VII. gestão de logs de auditoria, com retenção compatível com a legislação e com a finalidade de investigação de incidentes;
+
+VIII. rotina de cópias de segurança (backup), com testes periódicos de restauração;
+
+IX. gestão de vulnerabilidades, com varreduras e correções tempestivas;
+
+X. plano de continuidade de negócio e recuperação de desastres.
+
+Art. 18. A sociedade manterá registro atualizado das medidas de segurança adotadas, em documento apto a demonstrar, perante a Autoridade Nacional de Proteção de Dados e perante os titulares, o atendimento ao princípio da responsabilização e prestação de contas.
+
+## CAPÍTULO VIII
+
+RETENÇÃO, BLOQUEIO E ELIMINAÇÃO
+
+Art. 19. Os dados pessoais serão mantidos pelo tempo estritamente necessário ao cumprimento das finalidades para as quais foram coletados, observados os prazos estabelecidos em Política de Retenção e Descarte específica e, supletivamente, os prazos legais aplicáveis, em especial os do Código Civil, do Código de Defesa do Consumidor, da legislação tributária e da legislação trabalhista.
+
+Art. 20. O término do tratamento dos dados pessoais ocorrerá nas hipóteses do art. 15 da Lei nº 13.709/2018, a saber: (i) verificação de que a finalidade foi alcançada ou de que os dados deixaram de ser necessários ou pertinentes à finalidade específica almejada; (ii) fim do período de tratamento; (iii) comunicação do titular, inclusive no exercício de seu direito de revogação do consentimento, ressalvado o interesse público; ou (iv) determinação da autoridade nacional, quando houver violação ao disposto na Lei.
+
+Art. 21. Findo o prazo de retenção e esgotadas as bases legais de conservação, os dados serão eliminados, anonimizados ou, quando exigível pela legislação, bloqueados, com registro documental da operação.
+
+Parágrafo único. A conservação para cumprimento de obrigação legal ou regulatória, estudo por órgão de pesquisa com garantia de anonimização sempre que possível, transferência a terceiro mediante observância dos requisitos legais ou uso exclusivo do controlador, vedado seu acesso por terceiro, e desde que anonimizados, constitui exceção prevista no art. 16 da Lei nº 13.709/2018 e será documentada em cada caso.
+
+## CAPÍTULO IX
+
+COMPARTILHAMENTO E TRANSFERÊNCIA INTERNACIONAL
+
+Art. 22. O compartilhamento de dados pessoais com operadores, parceiros ou outros controladores somente ocorrerá mediante prévia e expressa autorização, com amparo em base legal adequada, mediante instrumento contratual que preveja, no mínimo: (i) finalidades do tratamento; (ii) categorias de dados envolvidos; (iii) obrigações de segurança e confidencialidade; (iv) regime de responsabilidade; e (v) direitos de auditoria e de revisão da sociedade.
+
+Art. 23. A transferência internacional de dados pessoais observará o disposto nos arts. 33 a 36 da Lei nº 13.709/2018 e a regulamentação correlata, somente sendo admitida mediante a adoção de uma das garantias legais, em especial a contratação de cláusulas-padrão contratuais aprovadas pela Autoridade Nacional, cláusulas contratuais específicas, normas corporativas globais, selos, certificados ou códigos de conduta devidamente reconhecidos.
+
+§ 1º Previamente à transferência internacional, a sociedade realizará avaliação documentada do nível de proteção oferecido pelo país ou organização internacional de destino, com atenção à legislação local e à existência de salvaguardas equivalentes às previstas na Lei nº 13.709/2018.
+
+§ 2º As transferências já em curso, em especial aquelas decorrentes de contratos de desenvolvimento de software celebrados com fornecedores estrangeiros, serão objeto de aditivo contratual específico (Adendo de Tratamento de Dados Pessoais, ou Data Processing Agreement), com cláusulas aderentes à Lei nº 13.709/2018, incluindo obrigações de segurança, cooperação com requisições de titulares, notificação de incidentes e submissão à jurisdição da Autoridade Nacional.
+
+## CAPÍTULO X
+
+GESTÃO DE INCIDENTES DE SEGURANÇA
+
+Art. 24. Qualquer evento, efetivo ou potencial, de acesso não autorizado, alteração, perda, destruição, comunicação ou difusão de dados pessoais, será classificado como incidente de segurança e submetido ao fluxo de gestão previsto em Política de Gestão de Incidentes específica.
+
+Art. 25. Todo colaborador ou prestador tem o dever de reportar imediatamente ao Encarregado qualquer suspeita, tentativa ou ocorrência de incidente, sob pena de responsabilização funcional e contratual.
+
+Art. 26. Constatado incidente com potencial de gerar risco ou dano relevante aos titulares, a sociedade comunicará a Autoridade Nacional de Proteção de Dados e os titulares afetados, em prazo e forma compatíveis com o art. 48 da Lei nº 13.709/2018 e com a Resolução CD/ANPD nº 15/2024.
+
+§ 1º A comunicação conterá, no mínimo: (i) descrição da natureza dos dados pessoais afetados; (ii) informações sobre os titulares envolvidos; (iii) indicação das medidas técnicas e de segurança utilizadas para a proteção dos dados, observados os segredos comercial e industrial; (iv) riscos relacionados ao incidente; (v) motivos da demora, no caso de a comunicação não ter sido imediata; e (vi) medidas que foram ou que serão adotadas para reverter ou mitigar os efeitos do prejuízo.
+
+§ 2º Todo incidente será registrado em base documental própria, com o respectivo plano de ação, medidas corretivas e lições aprendidas, disponível para fins de auditoria.
+
+## CAPÍTULO XI
+
+TRATAMENTO DE DADOS DE CRIANÇAS E ADOLESCENTES
+
+Art. 27. O tratamento de dados pessoais de crianças (menores de 12 anos completos) observará rigorosamente o art. 14 da Lei nº 13.709/2018, em especial a exigência de consentimento específico e em destaque dado por um dos pais ou pelo responsável legal, e o melhor interesse da criança.
+
+Art. 28. O tratamento de dados pessoais de adolescentes (de 12 a 18 anos incompletos) observará, por analogia e por força do princípio da proteção integral previsto no Estatuto da Criança e do Adolescente, cautelas reforçadas, em especial: (i) verificação de idade no onboarding; (ii) avisos de privacidade em linguagem adequada à faixa etária; (iii) minimização da coleta; e (iv) tratamento específico em Relatório de Impacto à Proteção de Dados Pessoais.
+
+Art. 29. A sociedade manterá pública, em seu aviso de privacidade, todas as informações exigidas pelo art. 14, § 2º, da Lei nº 13.709/2018, em especial o tipo de dado coletado, a forma de sua utilização e os procedimentos para o exercício dos direitos, na forma do art. 18 da mesma lei.
+
+## CAPÍTULO XII
+
+DECISÕES AUTOMATIZADAS E INTELIGÊNCIA ARTIFICIAL
+
+Art. 30. O emprego de sistemas de inteligência artificial, aprendizado de máquina, perfilização ou decisão automatizada na plataforma da sociedade observará o direito do titular à revisão, previsto no art. 20 da Lei nº 13.709/2018, sendo-lhe assegurado, sempre que solicitado, o acesso a informações claras e adequadas sobre os critérios e procedimentos utilizados, resguardados os segredos comercial e industrial.
+
+Art. 31. A implantação de novo modelo de inteligência artificial com potencial de impacto sobre os titulares será precedida de Relatório de Impacto Algorítmico, a ser submetido ao Comitê, com análise, no mínimo, dos seguintes aspectos: (i) finalidade e uso pretendido; (ii) dados de treinamento e categorias envolvidas; (iii) riscos de viés, discriminação e erro; (iv) medidas de mitigação; (v) mecanismos de revisão humana; e (vi) plano de monitoramento.
+
+Art. 32. Os insights, alertas, recomendações e scores produzidos pelo motor de inteligência artificial da plataforma têm finalidade exclusiva de bem-estar, treino e performance, não constituindo, em hipótese alguma, diagnóstico clínico, indicação terapêutica, prescrição medicamentosa ou aconselhamento médico, o que será informado de forma destacada ao titular.
+
+## CAPÍTULO XIII
+
+CAPACITAÇÃO E CULTURA
+
+Art. 33. A sociedade manterá programa permanente de capacitação em proteção de dados pessoais e segurança da informação, com carga horária mínima anual a ser definida em ato interno, aplicável a todos os colaboradores e prestadores, adaptado ao nível de responsabilidade e exposição de cada função.
+
+Art. 34. Constituem obrigações culturais de cada colaborador e prestador: (i) atuar com reserva e discrição no manuseio de dados pessoais, mesmo fora do ambiente de trabalho; (ii) zelar pelo uso adequado dos ativos informacionais da sociedade; (iii) não remover, reproduzir ou divulgar dados pessoais sem base legítima; e (iv) submeter-se aos treinamentos periódicos.
+
+## CAPÍTULO XIV
+
+FISCALIZAÇÃO, AUDITORIA E REVISÃO
+
+Art. 35. O Sistema de Gestão de Privacidade será submetido a auditorias periódicas, internas e externas, com emissão de relatórios que subsidiem o Comitê e a administração no aprimoramento contínuo do programa.
+
+Art. 36. Indicadores de desempenho do programa, entre eles o tempo médio de atendimento a requisições de titulares, a quantidade e severidade de incidentes, a taxa de adesão a treinamentos e os resultados das auditorias, serão reportados à administração, ao menos semestralmente.
+
+Art. 37. Esta Política será revista, no mínimo, anualmente, e sempre que houver alteração substancial na legislação, na estrutura da sociedade, no desenho do produto ou em decorrência de recomendação vinculante da Autoridade Nacional de Proteção de Dados.
+
+## CAPÍTULO XV
+
+INFRAÇÕES E SANÇÕES INTERNAS
+
+Art. 38. Constitui infração disciplinar o descumprimento, pelo colaborador ou prestador, das obrigações previstas nesta Política, nos procedimentos correlatos e na legislação de proteção de dados pessoais, sem prejuízo da eventual responsabilização civil, administrativa e penal.
+
+Art. 39. As infrações serão apuradas em procedimento interno, com observância do contraditório e da ampla defesa, com aplicação proporcional de medidas que poderão incluir, isolada ou cumulativamente: (i) advertência formal; (ii) suspensão do acesso a sistemas sensíveis; (iii) revisão de privilégios; (iv) rescisão do vínculo contratual, por justa causa ou por descumprimento contratual; e (v) propositura das medidas judiciais cabíveis.
+
+Art. 40. Na esfera externa, a sociedade está sujeita às sanções administrativas previstas no art. 52 da Lei nº 13.709/2018, a serem aplicadas pela Autoridade Nacional de Proteção de Dados mediante procedimento administrativo regular, sem prejuízo das responsabilidades civis e penais cabíveis, ressaltando-se o papel mitigador da adoção de programa de governança em proteção de dados, objeto da presente Política.
+
+## CAPÍTULO XVI
+
+DISPOSIÇÕES FINAIS
+
+Art. 41. Esta Política deverá ser interpretada em conjunto com: (i) o Aviso de Privacidade publicado ao público; (ii) os Termos de Uso da plataforma; (iii) a Política de Segurança da Informação; (iv) a Política de Retenção e Descarte; (v) a Política de Gestão de Incidentes; (vi) o Registro das Operações de Tratamento; e (vii) os demais atos normativos internos.
+
+Art. 42. Os casos omissos serão resolvidos pelo Comitê de Privacidade e Segurança da Informação, com homologação, quando necessário, pela administração da sociedade.
+
+Art. 43. Esta Política entra em vigor a partir de sua aprovação e publicação interna, revogadas as disposições em contrário.
+
+Brasília/DF, 4 de dezembro de 2026.
+
+________________________________________ JOAO PEDRO BORGES PALHARES SANTOS Sócio Administrador
+
+________________________________________ JOAO DE CASTRO BRANQUINHO Sócio Administrador
+
+________________________________________ LUIZ FERNANDO PETERSEN BARRETO FILHO Sócio Administrador
+
+________________________________________ LUIZ GUSTAVO ROQUE SANTOS Sócio Administrador

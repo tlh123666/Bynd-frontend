@@ -3112,7 +3112,7 @@ abstract class AppLocalizations {
   /// No description provided for @authConsentLabel.
   ///
   /// In pt_BR, this message translates to:
-  /// **'Concordo com o tratamento dos meus dados de saúde para gerar informações pessoais, conforme descrito em Privacidade.'**
+  /// **'Concordo com o tratamento dos meus dados de saúde para gerar informações pessoais, conforme descrito na Política de Proteção de Dados.'**
   String get authConsentLabel;
 
   /// No description provided for @authConsentRequired.
@@ -3132,6 +3132,48 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Agora não'**
   String get authConsentDecline;
+
+  /// No description provided for @authTerms.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Termos de Uso'**
+  String get authTerms;
+
+  /// No description provided for @authDataProtection.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Política de Proteção de Dados'**
+  String get authDataProtection;
+
+  /// No description provided for @authTermsAcceptLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Li e concordo com os Termos de Uso'**
+  String get authTermsAcceptLabel;
+
+  /// No description provided for @authTermsRequired.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Leia e aceite os Termos de Uso para criar sua conta.'**
+  String get authTermsRequired;
+
+  /// No description provided for @authLegalTranslationNote.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tradução em inglês para consulta. O documento original em português está disponível abaixo.'**
+  String get authLegalTranslationNote;
+
+  /// No description provided for @authShareOriginalPdf.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Compartilhar PDF original'**
+  String get authShareOriginalPdf;
+
+  /// No description provided for @authLegalFileError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível abrir este documento. Tente novamente.'**
+  String get authLegalFileError;
 
   /// No description provided for @authPrivacy.
   ///
@@ -3190,7 +3232,7 @@ abstract class AppLocalizations {
   /// No description provided for @authLegalFootnote.
   ///
   /// In pt_BR, this message translates to:
-  /// **'Conheça como a BYND utiliza seus dados antes de continuar.'**
+  /// **'Leia os Termos de Uso e a Política de Proteção de Dados antes de continuar.'**
   String get authLegalFootnote;
 
   /// No description provided for @authRestore.

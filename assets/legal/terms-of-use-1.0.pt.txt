@@ -1,0 +1,315 @@
+BYND Plataforma de Bem-Estar e Performance
+
+TERMOS E CONDIÇÕES DE USO
+
+Aplicativo Móvel e Dispositivo Vestível
+
+Versão 1.0 Vigente a partir de sua disponibilização no Aplicativo e no sítio eletrônico da BYND.
+
+Leia atentamente este documento antes de criar sua Conta. A aceitação destes Termos ocorre exclusivamente pela marcação da caixa de aceite no fluxo de cadastro do Aplicativo.
+
+Ao marcar a caixa "Li e concordo com os Termos de Uso" no fluxo de cadastro do Aplicativo, o Usuário declara ter lido, compreendido e aceito integralmente as cláusulas destes Termos, que passam a reger, como contrato de prestação de serviços por adesão, nos termos do art. 54 do Código de Defesa do Consumidor, a utilização da Plataforma BYND. O Usuário que não concordar com quaisquer das disposições deverá abster-se de criar Conta e de utilizar a Plataforma.
+
+## IDENTIFICAÇÃO DAS PARTES
+
+BYND TECNOLOGIA LTDA., sociedade empresária limitada inscrita no CNPJ/MF sob o nº 65.068.247/0001-95, com sede na QMSW 2, Conjunto B, Lote 11, Setor Sudoeste, Brasília/DF, CEP 70.680-200, doravante denominada "BYND", e
+
+USUÁRIO, pessoa natural maior de 18 (dezoito) anos e plenamente capaz nos termos da legislação civil brasileira, que manifesta sua adesão a este instrumento mediante o procedimento descrito no quadro de aceitação, doravante denominado, indistintamente, "Usuário" ou "Titular".
+
+## CONSIDERAÇÕES PRELIMINARES
+
+Considerando que a BYND é titular e/ou licenciada dos direitos de exploração comercial da Plataforma BYND, compreendendo o dispositivo vestível (pulseira biométrica) e o aplicativo móvel correspondente, com funcionalidades de inteligência artificial voltadas à geração de insights, alertas e recomendações para bem-estar, treino e performance dos seus Usuários, sem finalidade médica, diagnóstica ou terapêutica;
+
+Considerando que o Usuário declara ter interesse em contratar os serviços ofertados pela BYND, mediante adesão às cláusulas e condições deste instrumento;
+
+Considerando que este instrumento é integrado, para todos os fins, pelo Aviso de Privacidade, pela Política de Cookies, quando aplicável ao sítio eletrônico, pelo Termo de Consentimento para Tratamento de Dados Pessoais Sensíveis, apresentado em destaque no fluxo de cadastro, e pelos planos comerciais vigentes, todos disponíveis no Aplicativo;
+
+Resolvem as Partes celebrar o presente contrato de prestação de serviços por adesão, que se regerá pelas cláusulas e condições a seguir.
+
+## 1. DEFINIÇÕES
+
+1.1. Para os efeitos deste instrumento, os termos iniciados em letra maiúscula terão os significados a seguir atribuídos, no singular ou no plural, conforme o contexto.
+
+• "Aplicativo" significa o aplicativo móvel BYND, disponibilizado para os sistemas operacionais iOS e Android, por meio das respectivas lojas oficiais;
+
+• "BYND" significa a BYND TECNOLOGIA LTDA., qualificada no preâmbulo deste instrumento;
+
+• "Conta" significa o cadastro individual e intransferível que permite ao Usuário acessar a Plataforma;
+
+• "Dados Pessoais" e "Dados Pessoais Sensíveis" possuem os significados atribuídos, respectivamente, aos incisos I e II do art. 5º da Lei nº 13.709/2018 (Lei Geral de Proteção de Dados Pessoais, LGPD);
+
+• "Dispositivo" significa a pulseira biométrica de fabricação ou comercialização da BYND, destinada à aferição contínua de parâmetros fisiológicos para fins de bem-estar, treino e performance;
+
+• "Insights" significa os relatórios, gráficos, alertas, recomendações, metas e inferências, entre elas o score geral, gerados a partir do tratamento algorítmico dos dados captados pelo Dispositivo e inseridos pelo Usuário;
+
+• "Partes" significa, em conjunto, a BYND e o Usuário;
+
+• "Plataforma" ou "Plataforma BYND" significa, em conjunto, o Dispositivo, o Aplicativo, a infraestrutura de backend e o motor de inteligência artificial disponibilizados pela BYND;
+
+• "Serviços" significa o conjunto de funcionalidades disponibilizadas pela Plataforma, tal como descritas na cláusula 4;
+
+• "Termos" significa o presente instrumento de Termos e Condições de Uso, incluindo eventuais aditivos e atualizações.
+
+## 2. OBJETO
+
+2.1. O presente instrumento tem por objeto disciplinar as condições de utilização, pelo Usuário, da Plataforma, compreendendo a licença de uso do Aplicativo e o acesso às funcionalidades de aferição contínua de parâmetros fisiológicos, produção de Insights por inteligência artificial e serviços correlatos, para finalidades exclusivamente de bem-estar, treino e performance.
+
+2.2. A BYND obriga-se a disponibilizar os Serviços em conformidade com as funcionalidades vigentes no plano contratado, observadas as limitações técnicas inerentes à natureza do produto e às condições de uso regulares, e o Usuário obriga-se ao pagamento das contraprestações devidas, quando aplicáveis, e à observância integral destes Termos.
+
+2.3. A aquisição do Dispositivo pelo Usuário constitui negócio jurídico autônomo, sujeito às regras de compra e venda e à legislação consumerista, sem prejuízo da aplicação, no que couber, do presente instrumento à relação de uso da Plataforma.
+
+## 3. NATUREZA DO PRODUTO, FINALIDADE E ADVERTÊNCIAS DE
+
+USO As cláusulas a seguir delimitam a finalidade da Plataforma e o alcance das informações por ela produzidas e, por essa razão, são redigidas com destaque, em cumprimento ao disposto no art. 54, § 4º, do Código de Defesa do Consumidor.
+
+3.1. A Plataforma é produto de bem-estar, treino e performance e não é dispositivo médico. A Plataforma não se destina a diagnóstico, prevenção, monitoramento, tratamento ou cura de doenças, não substitui consulta, avaliação, exame, prescrição ou acompanhamento por médico ou outro profissional de saúde habilitado e não produz diagnóstico, laudo ou recomendação clínica. A utilização da Plataforma e as comunicações mantidas com a BYND não estabelecem relação médico-paciente nem qualquer outra relação de assistência à saúde.
+
+3.2. As aferições realizadas pelo Dispositivo, inclusive as de eletrocardiograma (ECG), saturação de oxigênio (SpO2), estimativas de pressão arterial, frequência cardíaca e temperatura, constituem estimativas obtidas por sensores de uso pessoal, sujeitas a variações decorrentes do posicionamento da pulseira, da movimentação, das características individuais do Usuário e das condições ambientais. Tais aferições não se destinam a uso clínico, não equivalem às medições realizadas por equipamentos médicos e não devem ser utilizadas para identificar, confirmar ou descartar qualquer doença ou condição de saúde. As estimativas podem apresentar menor precisão em Usuários cujas características fisiológicas difiram significativamente da média da população, em razão de condições de saúde, uso de medicamentos ou outras variações individuais.
+
+3.3. Os Insights, scores, alertas e recomendações gerados pela Plataforma têm caráter estritamente informativo e motivacional. O Usuário reconhece e concorda que decisões relativas à sua saúde, condição física, treino, medicação ou hábitos de vida devem ser tomadas com base em orientação de profissional de saúde habilitado, e não nas informações produzidas pela Plataforma. A ausência de alerta não significa ausência de alteração no estado de saúde, assim como a emissão de alerta não constitui indicação de doença.
+
+3.4. A Plataforma não é serviço de emergência médica. Em situações de sintoma grave, mal-estar, dor, alteração súbita de parâmetros fisiológicos ou qualquer evento compatível com
+
+urgência ou emergência, o Usuário deverá acionar imediatamente os serviços de atendimento de emergência (SAMU 192, Corpo de Bombeiros 193 ou equivalentes), sem aguardar qualquer alerta ou confirmação da Plataforma.
+
+3.5. O Dispositivo permanece em contato prolongado com a pele e pode provocar irritação, vermelhidão, coceira ou outras reações em pessoas sensíveis, especialmente quando utilizado muito apertado, úmido ou sem a limpeza adequada. Verificada qualquer dessas reações, o Usuário deverá retirar imediatamente o Dispositivo e, persistindo os sintomas por mais de 2 (dois) ou 3 (três) dias, procurar profissional de saúde antes de retomar o uso.
+
+3.6. O Usuário deverá evitar que o Dispositivo fique preso em objetos, estruturas ou equipamentos em movimento, observar as instruções de carregamento e os limites de resistência à água indicados no manual e manter o Dispositivo fora do alcance de crianças, por não se tratar de brinquedo.
+
+3.7. A BYND poderá aprimorar, alterar ou retirar funcionalidades da Plataforma, bem como recalibrar seus modelos de inteligência artificial, com observância dos princípios da boa-fé e da transparência, aplicando-se o disposto na cláusula 18 sempre que a alteração ou a retirada atingir funcionalidade relevante do plano contratado.
+
+## 4. FUNCIONALIDADES DA PLATAFORMA
+
+4.1. A Plataforma, conforme a versão e o plano contratado, poderá disponibilizar, entre outras, as funcionalidades a seguir relacionadas.
+
+• aferição contínua de parâmetros fisiológicos, entre eles frequência cardíaca, variabilidade da frequência cardíaca (HRV), eletrocardiograma (ECG), saturação de oxigênio (SpO2), estimativas de pressão arterial, tendência de temperatura, sono, estresse e VO2 máximo, sempre com a natureza de estimativa não clínica descrita na cláusula 3;
+
+• sincronização automática, em tempo real, entre o Dispositivo e o Aplicativo, com armazenamento em nuvem;
+
+• geração de relatórios, gráficos, metas, alertas e recomendações não clínicas, produzidos por sistema de inteligência artificial;
+
+• score geral de bem-estar, resultante de cálculo algorítmico a partir dos parâmetros captados;
+
+• histórico de uso, com visualização evolutiva dos indicadores;
+
+• eventual integração com plataformas de saúde ou fitness de terceiros, como o Apple Health, quando disponibilizada e autorizada expressamente pelo Usuário;
+
+• comunicação transacional e informativa, pelos canais eleitos no momento do cadastro.
+
+4.2. A disponibilidade de cada funcionalidade está sujeita às especificações técnicas do Dispositivo, à compatibilidade do sistema operacional do aparelho celular, à conexão com a internet, para
+
+sincronização e atualização, e ao plano contratado. A indisponibilidade de funcionalidade acessória não constitui, por si só, descumprimento contratual.
+
+4.3. A captação dos dados fisiológicos pelo Dispositivo independe, em regra, de conexão ativa com a internet; a exibição, a sincronização e a geração dos Insights, contudo, dependem dessa conexão, sem a qual o Usuário poderá observar atrasos na atualização das informações.
+
+## 5. CADASTRO, CONTA DE ACESSO E CREDENCIAIS
+
+5.1. O uso da Plataforma depende da criação de Conta individual, pessoal e intransferível, mediante o fornecimento de dados exatos, completos e atualizados, sob responsabilidade exclusiva do Usuário.
+
+5.2. O Usuário é responsável pelo sigilo de suas credenciais de acesso, compreendendo login, senha e eventual segundo fator de autenticação, bem como pelas atividades realizadas na Plataforma mediante o uso de tais credenciais, salvo quando demonstrado defeito do serviço ou responsabilidade da BYND.
+
+5.3. O Usuário obriga-se a comunicar imediatamente à BYND, pelos canais oficiais, qualquer suspeita de uso não autorizado de sua Conta ou de suas credenciais.
+
+5.4. É vedada a criação de mais de uma Conta por Usuário, a cessão, empréstimo, locação ou transferência da Conta a terceiros, bem como a utilização, por um único Usuário, do Dispositivo e da Conta de terceiro, considerando-se tal prática violação material do presente contrato.
+
+5.5. A BYND poderá, fundamentadamente, exigir a confirmação de dados cadastrais ou a submissão a procedimentos proporcionais de verificação de identidade e de idade, especialmente em situações que envolvam requerimento de exercício de direitos do titular, solicitações de recuperação de acesso ou indícios de uso irregular.
+
+## 6. IDADE MÍNIMA E CAPACIDADE CIVIL
+
+6.1. A Plataforma destina-se exclusivamente a pessoas maiores de 18 (dezoito) anos, plenamente capazes nos termos da legislação civil brasileira, sendo vedadas a criação de Conta e a utilização da Plataforma por crianças e adolescentes.
+
+6.2. Ao criar a Conta, o Usuário declara ter 18 (dezoito) anos completos e sujeita-se às medidas de verificação de idade que a BYND adotar, na forma da legislação aplicável. A utilização da Plataforma por menor de 18 (dezoito) anos constitui violação destes Termos.
+
+6.3. Constatada, por qualquer meio, a utilização da Plataforma por menor de 18 (dezoito) anos, a BYND suspenderá imediatamente a Conta e promoverá seu encerramento, com a eliminação dos dados pessoais coletados, ressalvadas as hipóteses legais de conservação, e com a restituição proporcional dos valores pagos e não usufruídos.
+
+## 7. LICENÇA DE USO DO APLICATIVO
+
+7.1. A BYND outorga ao Usuário, nos termos da Lei nº 9.609/1998 e demais normas aplicáveis, licença não exclusiva, intransferível e revogável nas hipóteses previstas nestes Termos, pelo prazo de vigência deste instrumento, para uso do Aplicativo em aparelho celular compatível, exclusivamente para finalidades pessoais e não comerciais, nos exatos limites funcionais disponibilizados pela Plataforma e observadas, quando aplicáveis, as regras de uso da loja oficial por meio da qual o Aplicativo foi obtido.
+
+7.2. É expressamente vedado ao Usuário, sob pena de rescisão imediata da presente licença e demais responsabilizações, (i) copiar, reproduzir, modificar, adaptar, traduzir, sublicenciar, alugar, emprestar ou distribuir o Aplicativo, total ou parcialmente; (ii) promover engenharia reversa, descompilação ou desmontagem do código, ressalvadas as hipóteses legalmente permitidas; (iii) remover ou adulterar avisos de propriedade intelectual, marcas ou identificações presentes no Aplicativo; (iv) utilizar robôs, scrapers, scripts automatizados ou quaisquer meios técnicos para extração massiva de dados da Plataforma; (v) utilizar o Aplicativo para desenvolver produto ou serviço concorrente; e (vi) praticar qualquer outra forma de exploração não expressamente autorizada pela BYND.
+
+7.3. Todos os direitos de propriedade intelectual sobre a Plataforma, incluindo, sem limitação, o Aplicativo, o código-fonte, a arquitetura, as interfaces, os elementos visuais, os modelos de inteligência artificial, as marcas, os logotipos, os nomes de domínio e toda a documentação correlata, pertencem, com exclusividade, à BYND ou aos seus licenciantes, não havendo, neste contrato, transferência de titularidade ou licença além da estritamente necessária ao uso da Plataforma.
+
+7.4. A versão do Aplicativo licenciada mantém validade técnica enquanto for suportada pela BYND, que manterá informação atualizada, nas lojas oficiais e no Aplicativo, sobre as versões suportadas e os requisitos mínimos de sistema operacional, assegurada ao Usuário a atualização gratuita para a versão vigente durante a vigência destes Termos.
+
+7.5. Estes Termos são celebrados exclusivamente entre o Usuário e a BYND, e não com a Apple Inc., a Google LLC ou outras plataformas de distribuição do Aplicativo, que não respondem pelo Aplicativo nem por seu conteúdo e não têm obrigação de prestar manutenção ou suporte em relação a ele. Cabe à BYND, e não às lojas de aplicativos, atender às reclamações do Usuário relativas ao Aplicativo, inclusive as referentes à responsabilidade pelo produto, à conformidade com exigências legais ou regulatórias e à proteção do consumidor, bem como responder a alegações de terceiros de violação de direitos de propriedade intelectual pelo Aplicativo, sem prejuízo dos direitos assegurados ao Usuário pela legislação consumerista. A Apple Inc. e suas subsidiárias são terceiras beneficiárias destes Termos no que se refere ao Aplicativo obtido na App Store e poderão exigir do Usuário o seu cumprimento.
+
+## 8. OBRIGAÇÕES DO USUÁRIO
+
+8.1. Sem prejuízo de outras obrigações previstas neste instrumento, constituem obrigações do Usuário as a seguir relacionadas.
+
+• utilizar a Plataforma com boa-fé, em estrita observância à legislação vigente, aos bons costumes e a estes Termos;
+
+• fornecer informações verdadeiras, exatas e atualizadas no momento do cadastro e, sempre que necessário, providenciar sua atualização;
+
+• manter sob sua guarda as credenciais de acesso;
+
+• zelar pela correta utilização e conservação do Dispositivo, observando o manual do fabricante, as recomendações de uso e as limitações técnicas indicadas;
+
+• não utilizar as aferições e os Insights da Plataforma como fundamento exclusivo de decisões relativas à sua saúde, observado o disposto na cláusula 3;
+
+• não utilizar a Plataforma para fins ilícitos, fraudulentos, lesivos a terceiros ou incompatíveis com a finalidade de bem-estar, treino e performance aqui delimitada;
+
+• observar as políticas e os termos de uso dos sistemas operacionais e das lojas oficiais por meio dos quais o Aplicativo é distribuído;
+
+• abster-se de qualquer conduta que possa comprometer a segurança, a integridade ou a disponibilidade da Plataforma, dos dados de outros Usuários ou dos sistemas da BYND.
+
+## 9. OBRIGAÇÕES DA BYND
+
+9.1. A BYND obriga-se, entre outros deveres previstos em lei e neste instrumento, às prestações a seguir relacionadas.
+
+• envidar esforços razoáveis para manter a Plataforma disponível, funcional e segura, observadas as exceções de força maior, manutenção programada e eventos alheios a seu controle;
+
+• tratar os Dados Pessoais do Usuário em conformidade com a Lei nº 13.709/2018 e com o Aviso de Privacidade publicado;
+
+• disponibilizar canal de atendimento para recebimento de solicitações, reclamações e exercício de direitos pelo Usuário;
+
+• prestar informações claras, ostensivas e adequadas sobre o produto, sua natureza não médica, seus riscos, suas limitações e seus preços, em cumprimento aos arts. 6º, III, e 31 do Código de Defesa do Consumidor;
+
+• comunicar previamente ao Usuário as alterações substanciais dos Termos, dos preços e das funcionalidades relevantes, na forma da cláusula 18.
+
+## 10. PROTEÇÃO DE DADOS PESSOAIS E PRIVACIDADE
+
+10.1. O tratamento dos Dados Pessoais do Usuário é disciplinado, de forma detalhada, no Aviso de Privacidade, documento anexo e parte integrante destes Termos, disponível, de forma permanente, no Aplicativo e no sítio eletrônico da BYND.
+
+10.2. O Usuário reconhece que a utilização regular da Plataforma implica, por sua natureza, o tratamento de Dados Pessoais, inclusive Dados Pessoais Sensíveis referentes à saúde e dados biométricos, captados pelo Dispositivo e inseridos no Aplicativo, com as finalidades específicas descritas no Aviso de Privacidade e no Termo de Consentimento para Tratamento de Dados Pessoais Sensíveis.
+
+10.3. O tratamento de Dados Pessoais Sensíveis, incluídos os dados de saúde e biométricos, somente será realizado mediante consentimento específico e em destaque do Usuário, manifestado no Termo de Consentimento para Tratamento de Dados Pessoais Sensíveis, em etapa do cadastro distinta da aceitação destes Termos, na forma do art. 11, I, da Lei nº 13.709/2018. A negativa do consentimento impedirá o acesso às funcionalidades que dependam desse tratamento, mas não às funcionalidades da Conta que não exijam Dados Pessoais Sensíveis.
+
+10.4. O Usuário é titular dos direitos previstos no art. 18 da Lei nº 13.709/2018, entre eles os direitos de confirmação, acesso, correção, anonimização, bloqueio ou eliminação, portabilidade, informação sobre compartilhamento e revogação do consentimento, exercíveis a qualquer tempo, mediante requerimento gratuito e facilitado, perante o Encarregado pelo Tratamento de Dados Pessoais, cuja identificação e contato são divulgados no Aviso de Privacidade e no Aplicativo.
+
+10.5. A BYND poderá, quando necessário ao desenvolvimento, à manutenção e à operação da Plataforma, contratar operadores, inclusive sediados no exterior, hipótese em que observará as salvaguardas previstas nos arts. 33 a 36 da Lei nº 13.709/2018, com adoção de cláusulas contratuais específicas ou de cláusulas-padrão contratuais aprovadas pela Autoridade Nacional de Proteção de Dados, conforme aplicável.
+
+10.6. A BYND não comercializa Dados Pessoais Sensíveis dos Usuários e não os comunica nem compartilha com terceiros com o objetivo de obter vantagem econômica, observada a vedação do art. 11, § 4º, da Lei nº 13.709/2018.
+
+## 11. DECISÕES AUTOMATIZADAS E INTELIGÊNCIA ARTIFICIAL
+
+11.1. A Plataforma emprega algoritmos de inteligência artificial para processar os parâmetros captados pelo Dispositivo e gerar Insights personalizados, entre eles score geral, alertas e recomendações de natureza informativa, todos destinados exclusivamente a finalidades de bem-estar, treino e performance, com as limitações da cláusula 3. Por sua natureza estatística, os Insights gerados por inteligência artificial podem conter imprecisões ou erros e devem ser interpretados com essas limitações.
+
+11.2. Nos termos do art. 20 da Lei nº 13.709/2018, o Usuário tem o direito de solicitar a revisão de decisões tomadas unicamente com base em tratamento automatizado de seus Dados Pessoais que afetem seus interesses, inclusive as destinadas à definição de perfil pessoal, de consumo ou de aspectos de sua personalidade.
+
+11.3. Mediante requerimento, a BYND prestará informações claras e adequadas sobre os critérios e procedimentos utilizados para a decisão automatizada, observados os segredos comercial e industrial e os limites técnicos inerentes à explicabilidade dos modelos empregados.
+
+11.4. Os Dados Pessoais Sensíveis captados pelo Dispositivo poderão ser utilizados pela BYND para o treinamento, o ajuste e o aprimoramento de seus próprios modelos de inteligência artificial, finalidade informada de forma específica no Termo de Consentimento para Tratamento de Dados Pessoais Sensíveis. Esse tratamento ocorre exclusivamente no ambiente interno da BYND e de seus operadores contratados, sob medidas técnicas de segurança que incluem a pseudonimização dos dados sempre que tecnicamente viável, sendo vedados a cessão e o compartilhamento desses dados com terceiros para o treinamento de modelos de inteligência artificial alheios.
+
+11.5. A revogação do consentimento impede a utilização dos dados do Usuário em novos ciclos de treinamento a partir de sua manifestação, ratificados os tratamentos realizados sob amparo do consentimento anteriormente manifestado, nos termos do art. 8º, § 5º, da Lei nº 13.709/2018.
+
+## 12. PLANOS, PAGAMENTO E DIREITO DE ARREPENDIMENTO
+
+12.1. Os planos de assinatura, os valores, a periodicidade de cobrança, os meios de pagamento aceitos e eventuais promoções serão divulgados pela BYND de forma ostensiva e prévia à contratação, nos canais oficiais, em conformidade com os arts. 6º, III, e 31 do C ódigo de Defesa do Consumidor.
+
+12.2. Quando a contratação de plano ocorrer por meio das lojas oficiais de aplicativos, a cobrança, a renovação e o cancelamento da assinatura serão processados também segundo os procedimentos da respectiva loja, informados ao Usuário no momento da contratação, sem prejuízo dos direitos assegurados ao Usuário pela legislação consumerista perante a BYND.
+
+12.3. A assinatura é renovada automaticamente ao final de cada ciclo, pelo mesmo período originalmente contratado, mediante o meio de pagamento cadastrado, salvo cancelamento pelo Usuário antes do término do ciclo vigente. A BYND comunicará ao Usuário, com antec edência razoável, a renovação dos planos de periodicidade superior à mensal.
+
+12.4. O Usuário poderá cancelar a assinatura a qualquer tempo, pelo próprio Aplicativo ou pelo mesmo meio utilizado na contratação, hipótese em que o acesso às funcionalidades do plano permanecerá até o término do ciclo já pago, sem cobrança adicional, ressalvados os débitos vencidos.
+
+12.5. Na aquisição do Dispositivo ou na contratação de plano fora do estabelecimento comercial, inclusive pelo Aplicativo e pelo sítio eletrônico da BYND, o Usuário poderá exercer o direito de arrependimento no prazo de 7 (sete) dias contados do recebimento do Dispositivo ou da contratação do serviço, na forma do art. 49 do Código de Defesa do Consumidor, pela mesma ferramenta utilizada na contratação ou pelos canais de atendimento da BYND, com a restituição
+
+imediata, integral e atualizada dos valores pagos a qualquer título, incluídas as despesas de frete, correndo por conta da BYND os custos de devolução do Dispositivo.
+
+12.6. O atraso no pagamento sujeitará o Usuário, sem prejuízo de outras medidas cabíveis, à suspensão do acesso aos Serviços pagos e à incidência de correção monetária pelo IPCA, ou pelo índice oficial que venha a substituí -lo, de juros moratórios de 1% (um por cento) ao mês e de multa contratual de 2% (dois por cento) sobre o valor em aberto.
+
+## 13. GARANTIA DO DISPOSITIVO
+
+13.1. O Dispositivo possui garantia legal, nos termos dos arts. 18 a 26 do Código de Defesa do Consumidor, sem prejuízo da garantia contratual eventualmente ofertada pela BYND, cujos termos serão divulgados, por escrito, no ato da comercialização.
+
+13.2. A garantia não cobre vícios decorrentes de mau uso, acidente, exposição a condições incompatíveis com as especificações do produto, violação do lacre, reparos por terceiros não autorizados ou uso em desacordo com o manual, cabendo à BYND o ônus da prova dessas circunstâncias, nos termos da legislação consumerista.
+
+13.3. Em caso de vício ou defeito, o Usuário deverá contatar a BYND pelos canais oficiais, observando-se os prazos, os fluxos de assistência técnica e a logística reversa, nos termos da legislação aplicável.
+
+## 14. CONDUTAS PROIBIDAS E SUSPENSÃO DA CONTA
+
+14.1. Constituem condutas vedadas, sem prejuízo das demais previstas neste instrumento e na legislação, as a seguir relacionadas.
+
+• fornecer informações falsas, enganosas ou relativas a terceiros sem autorização;
+
+• violar direitos de propriedade intelectual ou de privacidade de terceiros;
+
+• praticar atos ilícitos, discriminatórios, obscenos ou ofensivos, bem como incitar tais condutas;
+
+• tentar obter acesso não autorizado a Contas, sistemas, dados ou redes da BYND ou de terceiros;
+
+• introduzir ou propagar vírus, malware, código malicioso, backdoors ou quaisquer mecanismos que possam comprometer a Plataforma;
+
+• realizar testes de segurança, varreduras ou ações de pentest sem autorização prévia e por escrito da BYND;
+
+• explorar comercialmente dados produzidos pela Plataforma sem autorização expressa.
+
+14.2. Identificada, de forma fundamentada, a prática de qualquer das condutas acima, a BYND poderá, assegurado o direito de informação prévia sempre que compatível com a preservação dos
+
+Serviços e dos demais Usuários, (i) solicitar esclarecimentos; (ii) suspender, total ou parcialmente, o acesso à Conta; (iii) encerrar a Conta, com a restituição proporcional dos valores pagos e não usufruídos; e (iv) adotar as medidas judiciais e extrajudiciais cabíveis.
+
+## 15. DISPONIBILIDADE E MANUTENÇÃO
+
+15.1. A BYND envidará esforços razoáveis para manter a Plataforma disponível em tempo integral, reconhecendo-se, contudo, que serviços digitais estão sujeitos a indisponibilidades, reduções de desempenho e interrupções decorrentes de manutenção programada, falhas de terceiros, como provedores de telecomunicações, lojas de aplicativos e provedores de nuvem, atualizações e eventos alheios à sua vontade.
+
+15.2. Quando possível, a BYND comunicará previamente as manutenções programadas, por meio do Aplicativo ou por e-mail, e envidará esforços para minimizar o impacto sobre o Usuário.
+
+15.3. A indisponibilidade temporária não constitui, por si só, descumprimento contratual ou fundamento de dano indenizável, ressalvadas as hipóteses previstas no Código de Defesa do Consumidor.
+
+## 16. LIMITAÇÃO DE RESPONSABILIDADE
+
+A cláusula a seguir delimita hipóteses de responsabilidade e, por essa razão, é redigida em destaque, na forma do art. 54, § 4º, do Código de Defesa do Consumidor. Sua aplicação observa as normas cogentes da legislação consumerista, em especial o regime de responsabilidade objetiva do fornecedor por vício ou defeito do produto e do serviço (arts. 12, 14, 18 e 20 do CDC), que não é afastado pelo presente contrato.
+
+16.1. A BYND não responde pelos danos decorrentes de (i) decisões de saúde, treino ou conduta de vida tomadas exclusivamente com base nas aferições, nos Insights, nos alertas ou nos scores da Plataforma, à margem de orientação de profissional de saúde habilitado ; (ii) eventos de urgência ou emergência em que o Usuário tenha deixado de acionar os serviços de emergência por confiança exclusiva em alerta ou na ausência de alerta da Plataforma; (iii) uso indevido, negligente ou em desacordo com o manual do Dispositivo; e (iv) indisponibilidades decorrentes de caso fortuito, força maior, culpa exclusiva de terceiro, inclusive provedores de internet e lojas de aplicativos, ou culpa exclusiva do Usuário.
+
+16.2. Nenhuma cláusula deste instrumento poderá ser interpretada no sentido de excluir ou atenuar a responsabilidade da BYND por dolo, fraude ou culpa, por violação das normas de proteção de dados pessoais ou por vícios e defeitos do produto ou do serviço, nos termos dos arts. 12 a 27 e 51 do Código de Defesa do Consumidor.
+
+## 17. VIGÊNCIA, SUSPENSÃO E RESCISÃO
+
+17.1. Este instrumento vigorará por prazo indeterminado, a contar da aceitação pelo Usuário, permanecendo em vigor enquanto mantida a Conta ativa.
+
+17.2. O Usuário poderá rescindir este contrato a qualquer tempo, sem ônus, mediante a exclusão da Conta, que poderá ser iniciada diretamente no Aplicativo, sem prejuízo dos demais canais de atendimento, observado o disposto na cláusula 12 quanto aos ciclos já pagos.
+
+17.3. A BYND poderá rescindir este contrato (i) nas hipóteses previstas nas cláusulas 6.3 e 14.2; (ii) em caso de descontinuação do Serviço, com aviso prévio razoável ao Usuário e devolução proporcional dos valores pagos e não usufruídos; ou (iii) por outra justa causa, devidamente fundamentada.
+
+17.4. Com o encerramento da Conta, os Dados Pessoais do Usuário serão tratados na forma prevista no Aviso de Privacidade, respeitadas as bases legais aplicáveis à conservação, como o cumprimento de obrigação legal ou o exercício regular de direitos, nos termos do art. 16 da Lei nº 13.709/2018.
+
+## 18. ALTERAÇÕES DOS TERMOS
+
+18.1. A BYND poderá atualizar estes Termos para refletir (i) alterações legislativas ou regulamentares; (ii) evoluções funcionais da Plataforma; (iii) ajustes nos planos comerciais; e (iv) decisões administrativas ou judiciais que impactem a relação contratual.
+
+18.2. As alterações substanciais, assim entendidas as que modifiquem direitos ou obrigações do Usuário, preços, funcionalidades relevantes do plano contratado ou finalidades de tratamento de Dados Pessoais, serão comunicadas ao Usuário com antecedência razoável, por notificação no Aplicativo e por e-mail cadastrado, com indicação clara das modificações, e somente produzirão efeitos em relação ao Usuário após sua aceitação expressa no Aplicativo, sem prejuízo do direito de revogação do consentimento previsto nos arts. 8º, § 6º, e 9º, § 2º, da Lei nº 13.709/2018.
+
+18.3. As alterações de preço aplicar-se-ão somente a partir do ciclo de cobrança subsequente à aceitação. O Usuário que não aceitar as alterações poderá rescindir o contrato, sem ônus, na forma da cláusula 17.2, mantidas as condições anteriores até o término do ciclo já pago, ao fim do qual a continuidade do acesso à Plataforma poderá ser condicionada à aceitação da versão vigente.
+
+18.4. As alterações não substanciais, como ajustes de redação e atualização de dados de contato, produzirão efeitos a partir de sua publicação no Aplicativo, mantidas a indicação da versão vigente e a possibilidade de consulta às versões anteriores.
+
+## 19. COMUNICAÇÕES
+
+19.1. As comunicações entre as Partes serão realizadas, preferencialmente, pelos canais eletrônicos indicados pelo Usuário no momento do cadastro e pelos canais oficiais divulgados pela BYND.
+
+19.2. É dever do Usuário manter suas informações de contato atualizadas, considerando-se validamente efetivada a comunicação direcionada ao endereço eletrônico cadastrado, ainda que não recebida por causa imputável ao próprio Usuário.
+
+## 20. RESOLUÇÃO DE CONFLITOS, LEI APLICÁVEL E FORO
+
+20.1. Este instrumento é regido pela legislação da República Federativa do Brasil, em especial pela Lei nº 8.078/1990 (Código de Defesa do Consumidor), pela Lei nº 10.406/2002 (Código Civil), pela Lei nº 12.965/2014 (Marco Civil da Internet), pela Lei nº 13.709/2018 (LGPD), pela Lei nº 9.609/1998 (Lei de Software) e pelas normas infralegais aplicáveis.
+
+20.2. As Partes buscarão, de boa-fé, a solução amigável de eventuais controvérsias por meio de atendimento direto ao Usuário, mediação, conciliação ou pelos canais de ouvidoria, podendo o Usuário, ainda, valer-se dos órgãos públicos de defesa do consumidor e, em especial, da plataforma Consumidor.gov.br.
+
+20.3. Fica eleito o foro da Comarca do domicílio do Usuário como competente para dirimir os litígios eventualmente decorrentes deste instrumento, em observância ao art. 101, I, do Código de Defesa do Consumidor, sem prejuízo de outros foros que a legislação processual franqueie ao consumidor.
+
+## 21. DISPOSIÇÕES FINAIS
+
+21.1. A tolerância ao descumprimento de qualquer cláusula deste instrumento por uma das Partes não configurará novação, renúncia ou perdão, podendo a Parte prejudicada exigir, a qualquer tempo, o seu integral cumprimento.
+
+21.2. A eventual declaração de invalidade, nulidade ou ineficácia de qualquer cláusula deste instrumento não afetará as demais, que permanecerão em pleno vigor, comprometendo-se as Partes a substituir, de boa-fé, a cláusula inválida por outra válida que reflita, na maior medida possível, a intenção original.
+
+21.3. Estes Termos vinculam as Partes, seus sucessores e cessionários, a qualquer título. O Usuário não poderá ceder ou transferir os direitos e obrigações aqui previstos sem prévio consentimento da BYND. A BYND poderá ceder este contrato, no todo ou em parte, n o âmbito de operações societárias, desde que preservadas as condições essenciais em benefício do Usuário.
+
+21.4. A BYND manterá registro eletrônico da aceitação destes Termos, com indicação da versão aceita, da data e do horário, e disponibilizará ao Usuário, em meio que permita sua conservação e reprodução, a íntegra da versão aceita.
+
+21.5. Os casos omissos serão resolvidos de boa -fé, com observância da legislação aplicável e das práticas negociais congruentes com a natureza consumerista da relação.
+
+## CONTATOS
+
+As dúvidas, requerimentos, solicitações ou comunicações relacionadas a estes Termos de Uso podem ser direcionados aos canais oficiais da BYND TECNOLOGIA LTDA., indicados no quadro abaixo.
+
+Atendimento ao Usuário Canais de atendimento indicados no Aplicativo e no sítio eletrônico da BYND
+
+Encarregado de Dados (DPO) Identificação e contato divulgados no Aplicativo e no Aviso de Privacidade
+
+Endereço da sede QMSW 2, Conjunto B, Lote 11, Setor Sudoeste, Brasília/DF, CEP 70.680-200
+
+CNPJ 65.068.247/0001-95

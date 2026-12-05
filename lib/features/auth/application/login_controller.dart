@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../../../core/auth/auth_controller.dart';
+import '../../../core/auth/terms_of_use.dart';
 import '../../../core/network/api_client.dart';
 
 enum LoginStep { email, code }
@@ -11,6 +12,7 @@ enum LoginFailure {
   expired,
   rejected,
   consent,
+  terms,
   connection,
   rateLimited,
   storage,
@@ -116,7 +118,11 @@ class LoginController extends ChangeNotifier {
     }
   }
 
-  Future<void> verify(String code, {required bool consent}) async {
+  Future<void> verify(
+    String code, {
+    required bool consent,
+    bool termsAccepted = false,
+  }) async {
     if (busy || step != LoginStep.code) return;
     if (!validCode(code)) {
       failure = LoginFailure.code;
@@ -125,6 +131,11 @@ class LoginController extends ChangeNotifier {
     }
     if (codeExpired) {
       failure = LoginFailure.expired;
+      _emit();
+      return;
+    }
+    if (newUser && !termsAccepted) {
+      failure = LoginFailure.terms;
       _emit();
       return;
     }
@@ -142,6 +153,7 @@ class LoginController extends ChangeNotifier {
         email: email,
         code: code,
         consent: newUser && consent,
+        termsVersion: newUser && termsAccepted ? termsOfUseVersion : null,
       );
       _timer?.cancel();
     } catch (error) {
@@ -156,14 +168,17 @@ class LoginController extends ChangeNotifier {
     }
   }
 
-  Future<void> googleSignIn() async {
+  Future<void> googleSignIn({bool termsAccepted = false}) async {
     if (busy) return;
     final revision = ++_revision;
     busy = true;
     failure = null;
     _emit();
     try {
-      await auth.loginWithGoogle(consent: true);
+      await auth.loginWithGoogle(
+        consent: true,
+        termsVersion: termsAccepted ? termsOfUseVersion : null,
+      );
     } catch (error) {
       if (_current(revision)) {
         failure = error is ApiException && error.code.startsWith('google_')
@@ -178,14 +193,17 @@ class LoginController extends ChangeNotifier {
     }
   }
 
-  Future<void> appleSignIn() async {
+  Future<void> appleSignIn({bool termsAccepted = false}) async {
     if (busy) return;
     final revision = ++_revision;
     busy = true;
     failure = null;
     _emit();
     try {
-      await auth.loginWithApple(consent: true);
+      await auth.loginWithApple(
+        consent: true,
+        termsVersion: termsAccepted ? termsOfUseVersion : null,
+      );
     } catch (error) {
       if (_current(revision)) {
         failure = error is ApiException && error.code.startsWith('apple_')
