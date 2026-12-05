@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/core/auth/auth_token_store.dart';
 import 'package:new_jcvital/core/config/app_config.dart';
 import 'package:new_jcvital/design_system/design_system.dart';
 import 'package:new_jcvital/features/auth/application/login_controller.dart';
+import 'package:new_jcvital/features/auth/presentation/legal_document_page.dart';
 import 'package:new_jcvital/features/auth/presentation/login_page.dart';
 import 'package:new_jcvital/features/device/application/device_scope.dart';
 import 'package:new_jcvital/features/home/application/home_controller.dart';
@@ -17,29 +20,44 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../support/auth_fakes.dart';
 import '../home/home_controller_test.dart' show MemoryHomePreferences;
 
+class _LegalAssetBundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) => rootBundle.load(key);
+
+  @override
+  Future<String> loadString(String key, {bool cache = true}) async {
+    if (key.startsWith('assets/legal/')) return File(key).readAsStringSync();
+    return rootBundle.loadString(key, cache: cache);
+  }
+}
+
 Future<void> mountLogin(
   WidgetTester tester,
   LoginController flow, {
   Size size = const Size(390, 844),
   double scale = 1,
   Locale locale = const Locale('pt', 'BR'),
+  AssetBundle? assetBundle,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(
-    MaterialApp(
-      theme: AppTheme.dark,
-      locale: locale,
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      builder: (c, child) => MediaQuery(
-        data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(scale)),
-        child: child!,
-      ),
-      home: LoginPage(controller: flow),
+  final app = MaterialApp(
+    theme: AppTheme.dark,
+    locale: locale,
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    builder: (c, child) => MediaQuery(
+      data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(scale)),
+      child: child!,
     ),
+    home: LoginPage(controller: flow),
+  );
+  await tester.pumpWidget(
+    assetBundle == null
+        ? app
+        : DefaultAssetBundle(bundle: assetBundle, child: app),
   );
   await tester.pumpAndSettle();
 }
@@ -67,6 +85,57 @@ void main() {
     AuthTokenStore.instance.clear();
   });
   tearDown(() => AuthTokenStore.instance.clear());
+  for (final (locale, termsLabel, policyLabel, termsHeading, policyHeading)
+      in const [
+        (
+          Locale('pt', 'BR'),
+          'Termos de Uso',
+          'Política de Proteção de Dados',
+          'TERMOS E CONDIÇÕES DE USO',
+          'POLÍTICA INTERNA DE PROTEÇÃO DE DADOS PESSOAIS',
+        ),
+        (
+          Locale('en'),
+          'Terms of Use',
+          'Data Protection Policy',
+          'TERMS AND CONDITIONS OF USE',
+          'INTERNAL PERSONAL DATA PROTECTION POLICY',
+        ),
+      ]) {
+    testWidgets('legal documents open before sign-in ($locale)', (
+      tester,
+    ) async {
+      final h = AuthHarness();
+      final flow = LoginController(h.auth);
+      addTearDown(() {
+        flow.dispose();
+        h.dispose();
+      });
+      await mountLogin(
+        tester,
+        flow,
+        locale: locale,
+        assetBundle: _LegalAssetBundle(),
+      );
+      for (final (label, heading) in [
+        (termsLabel, termsHeading),
+        (policyLabel, policyHeading),
+      ]) {
+        final link = find.widgetWithText(TextButton, label);
+        await tester.ensureVisible(link);
+        await tester.tap(link);
+        await tester.pumpAndSettle();
+        expect(find.byType(LegalDocumentPage), findsOneWidget);
+        expect(find.text(heading), findsOneWidget);
+        await tester.tap(
+          find.byTooltip(locale.languageCode == 'en' ? 'Back' : 'Voltar'),
+        );
+        await tester.pumpAndSettle();
+      }
+      expect(h.requests, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  }
   testWidgets('landing and email modal fit compact screens with large text', (
     tester,
   ) async {
@@ -125,47 +194,50 @@ void main() {
       h.dispose();
     },
   );
-  testWidgets(
-    'new account is blocked until health consent is explicitly selected',
-    (tester) async {
-      final h = AuthHarness()..newUser = true;
-      final flow = LoginController(h.auth);
-      addTearDown(() {
-        flow.dispose();
-        h.dispose();
-      });
-      await mountLogin(tester, flow);
-      await sendCode(tester);
-      await tester.enterText(
-        find.byKey(const Key('auth-code-field')),
-        '123456',
-      );
-      await tester.pumpAndSettle();
-      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
-      expect(
-        tester
-            .widget<FilledButton>(
-              find.descendant(
-                of: find.byKey(const Key('auth-submit')),
-                matching: find.byType(FilledButton),
-              ),
-            )
-            .onPressed,
-        isNull,
-      );
-      await tester.ensureVisible(find.byType(Checkbox));
-      await tester.tap(find.byType(Checkbox));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Criar conta e entrar'));
-      await tester.pumpAndSettle();
-      expect(h.auth.isAuthenticated, isTrue);
-      expect((jsonDecode(h.requests.last.body) as Map)['consent'], isTrue);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox());
+  testWidgets('new account requires terms and health consent independently', (
+    tester,
+  ) async {
+    final h = AuthHarness()..newUser = true;
+    final flow = LoginController(h.auth);
+    addTearDown(() {
       flow.dispose();
       h.dispose();
-    },
-  );
+    });
+    await mountLogin(tester, flow);
+    await sendCode(tester);
+    await tester.enterText(find.byKey(const Key('auth-code-field')), '123456');
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.descendant(
+              of: find.byKey(const Key('auth-submit')),
+              matching: find.byType(FilledButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tester.ensureVisible(find.byType(Checkbox));
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    final healthConsent = find.byKey(const Key('auth-health-consent'));
+    expect(tester.widget<CheckboxListTile>(healthConsent).value, isFalse);
+    expect(h.requests.length, 1);
+    await tester.ensureVisible(healthConsent);
+    await tester.tap(healthConsent);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Criar conta e entrar'));
+    await tester.pumpAndSettle();
+    expect(h.auth.isAuthenticated, isTrue);
+    expect((jsonDecode(h.requests.last.body) as Map)['consent'], isTrue);
+    expect((jsonDecode(h.requests.last.body) as Map)['termsVersion'], '1.0');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    flow.dispose();
+    h.dispose();
+  });
   testWidgets(
     'declining Google consent never starts Google or creates an account',
     (tester) async {
@@ -178,6 +250,10 @@ void main() {
       });
       await mountLogin(tester, flow);
       await tester.tap(find.text('Continuar com Google'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('auth-terms-acceptance')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Concordar e continuar'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Agora não'));
       await tester.pumpAndSettle();

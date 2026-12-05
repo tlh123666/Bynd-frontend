@@ -1661,7 +1661,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get authConsentLabel =>
-      'Concordo com o tratamento dos meus dados de saúde para gerar informações pessoais, conforme descrito em Privacidade.';
+      'Concordo com o tratamento dos meus dados de saúde para gerar informações pessoais, conforme descrito na Política de Proteção de Dados.';
 
   @override
   String get authConsentRequired =>
@@ -1672,6 +1672,30 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get authConsentDecline => 'Agora não';
+
+  @override
+  String get authTerms => 'Termos de Uso';
+
+  @override
+  String get authDataProtection => 'Política de Proteção de Dados';
+
+  @override
+  String get authTermsAcceptLabel => 'Li e concordo com os Termos de Uso';
+
+  @override
+  String get authTermsRequired =>
+      'Leia e aceite os Termos de Uso para criar sua conta.';
+
+  @override
+  String get authLegalTranslationNote =>
+      'Tradução em inglês para consulta. O documento original em português está disponível abaixo.';
+
+  @override
+  String get authShareOriginalPdf => 'Compartilhar PDF original';
+
+  @override
+  String get authLegalFileError =>
+      'Não foi possível abrir este documento. Tente novamente.';
 
   @override
   String get authPrivacy => 'Privacidade';
@@ -1705,7 +1729,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get authLegalFootnote =>
-      'Conheça como a BYND utiliza seus dados antes de continuar.';
+      'Leia os Termos de Uso e a Política de Proteção de Dados antes de continuar.';
 
   @override
   String get authRestore => 'Preparando seu acesso…';
@@ -8972,7 +8996,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get authConsentLabel =>
-      'Concordo com o tratamento dos meus dados de saúde para gerar informações pessoais, conforme descrito em Privacidade.';
+      'Concordo com o tratamento dos meus dados de saúde para gerar informações pessoais, conforme descrito na Política de Proteção de Dados.';
 
   @override
   String get authConsentRequired =>
@@ -8983,6 +9007,30 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get authConsentDecline => 'Agora não';
+
+  @override
+  String get authTerms => 'Termos de Uso';
+
+  @override
+  String get authDataProtection => 'Política de Proteção de Dados';
+
+  @override
+  String get authTermsAcceptLabel => 'Li e concordo com os Termos de Uso';
+
+  @override
+  String get authTermsRequired =>
+      'Leia e aceite os Termos de Uso para criar sua conta.';
+
+  @override
+  String get authLegalTranslationNote =>
+      'Tradução em inglês para consulta. O documento original em português está disponível abaixo.';
+
+  @override
+  String get authShareOriginalPdf => 'Compartilhar PDF original';
+
+  @override
+  String get authLegalFileError =>
+      'Não foi possível abrir este documento. Tente novamente.';
 
   @override
   String get authPrivacy => 'Privacidade';
@@ -9016,7 +9064,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get authLegalFootnote =>
-      'Conheça como a BYND utiliza seus dados antes de continuar.';
+      'Leia os Termos de Uso e a Política de Proteção de Dados antes de continuar.';
 
   @override
   String get authRestore => 'Preparando seu acesso…';

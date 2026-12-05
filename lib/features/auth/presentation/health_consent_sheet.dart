@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/app_localizations_context.dart';
 import '../../../shared/widgets/app_sheet_controls.dart';
-import 'auth_privacy_page.dart';
+import 'legal_document_page.dart';
 
 Future<bool> showHealthConsent(BuildContext context) async =>
     await showAppContentSheet<bool>(
@@ -58,14 +58,9 @@ class HealthConsentContent extends StatelessWidget {
         ),
         TextButton(
           onPressed: enabled
-              ? () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const AuthPrivacyPage(),
-                  ),
-                )
+              ? () => LegalDocument.dataProtection.open(context)
               : null,
-          child: Text(s.authPrivacyLink),
+          child: Text(s.authDataProtection),
         ),
       ],
     );

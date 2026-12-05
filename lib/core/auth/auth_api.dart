@@ -47,11 +47,16 @@ class AuthApi {
   Future<AuthTokens> loginWithGoogle({
     required String idToken,
     required bool consent,
+    String? termsVersion,
   }) async {
     final data = await _client.request(
       'POST',
       ApiEndpoints.authGoogle,
-      body: {'idToken': idToken, 'consent': consent},
+      body: {
+        'idToken': idToken,
+        'consent': consent,
+        'termsVersion': ?termsVersion,
+      },
       requiresAuth: false,
     );
     return AuthTokens.fromLoginData(data);
@@ -63,6 +68,7 @@ class AuthApi {
     required String nonce,
     required bool consent,
     String? name,
+    String? termsVersion,
   }) async {
     final data = await _client.request(
       'POST',
@@ -73,6 +79,7 @@ class AuthApi {
         'nonce': nonce,
         'name': name,
         'consent': consent,
+        'termsVersion': ?termsVersion,
       },
       requiresAuth: false,
       // A cold backend may fetch Apple JWKS and exchange the code sequentially.
@@ -99,6 +106,7 @@ class AuthApi {
     required String email,
     required String code,
     required bool consent,
+    String? termsVersion,
   }) async {
     final data = await _client.request(
       'POST',
@@ -109,6 +117,7 @@ class AuthApi {
         // 必传：后端用 bool 零值判断，不传等同于「未同意」。
         // 已有账户不校验该字段，所以重复登录时传 true 也无副作用。
         'consent': consent,
+        'termsVersion': ?termsVersion,
       },
       requiresAuth: false,
     );

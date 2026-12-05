@@ -6,6 +6,7 @@ import '../../l10n/app_locale_controller.dart';
 import '../../l10n/app_localizations_context.dart';
 import '../../l10n/language_picker_sheet.dart';
 import '../auth/presentation/account_deletion_button.dart';
+import '../auth/presentation/legal_document_page.dart';
 import '../membership/presentation/pages/subscription_page.dart';
 import '../membership/presentation/subscription_copy.dart';
 import 'profile_reference_icon.dart';
@@ -80,6 +81,36 @@ class AccountSettingsPage extends StatelessWidget {
                               color: AppColors.textHalf,
                             ),
                           ],
+                        ),
+                      ),
+                    const SizedBox(height: AppSpacing.lg),
+                    for (final document in LegalDocument.values)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                        child: AppGradientCard(
+                          onTap: () => document.open(context),
+                          child: Row(
+                            children: [
+                              AppSvgIcon(
+                                document == LegalDocument.terms
+                                    ? AppSvgAssets.diary
+                                    : AppSvgAssets.privacy,
+                                size: 20,
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Text(
+                                  document.title(context.l10n),
+                                  style: AppTypography.listItem,
+                                ),
+                              ),
+                              const AppSvgIcon(
+                                AppSvgAssets.menuNext,
+                                size: 14,
+                                color: AppColors.textHalf,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                   ],

@@ -1651,7 +1651,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authConsentLabel =>
-      'I agree to the processing of my health data to generate personal information, as described in Privacy.';
+      'I agree to the processing of my health data to generate personal information, as described in the Data Protection Policy.';
 
   @override
   String get authConsentRequired =>
@@ -1662,6 +1662,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authConsentDecline => 'Not now';
+
+  @override
+  String get authTerms => 'Terms of Use';
+
+  @override
+  String get authDataProtection => 'Data Protection Policy';
+
+  @override
+  String get authTermsAcceptLabel =>
+      'I have read and agree to the Terms of Use';
+
+  @override
+  String get authTermsRequired =>
+      'Read and accept the Terms of Use to create your account.';
+
+  @override
+  String get authLegalTranslationNote =>
+      'English translation for reference. The original Brazilian Portuguese document is available below.';
+
+  @override
+  String get authShareOriginalPdf => 'Share original PDF';
+
+  @override
+  String get authLegalFileError =>
+      'We could not open this document. Try again.';
 
   @override
   String get authPrivacy => 'Privacy';
@@ -1695,7 +1720,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authLegalFootnote =>
-      'Learn how BYND uses your data before continuing.';
+      'Read the Terms of Use and Data Protection Policy before continuing.';
 
   @override
   String get authRestore => 'Preparing your access…';

@@ -8,6 +8,7 @@ String loginErrorMessage(AppLocalizations s, LoginFailure failure) =>
       LoginFailure.expired => s.authCodeExpired,
       LoginFailure.rejected => s.authCodeRejected,
       LoginFailure.consent => s.authConsentRequired,
+      LoginFailure.terms => s.authTermsRequired,
       LoginFailure.connection => s.authNetworkError,
       LoginFailure.rateLimited => s.authRateLimited,
       LoginFailure.storage => s.authStorageError,

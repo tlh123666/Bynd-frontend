@@ -1,0 +1,263 @@
+BYND TECNOLOGIA LTDA. CNPJ 65.068.247/0001-95. QMSW 2, Conjunto B, Lote 11, Setor Sudoeste, Brasília/DF, postal code 70.680-200.
+
+INTERNAL PERSONAL DATA PROTECTION POLICY
+
+Law No. 13.709/2018 (General Personal Data Protection Law)
+
+Approved at the shareholders' meeting held on December 4, 2026.
+
+Version 1.0
+
+Internal-use document, mandatory for shareholders, officers, staff and service providers.
+
+## PREAMBLE
+
+BYND TECNOLOGIA LTDA., a limited liability company based in the Federal District, develops, manufactures and sells a biometric band integrated with a mobile application that uses artificial intelligence. The product continuously monitors physiological parameters and generates insights, alerts and recommendations for wellness, training and performance. In conducting its business, the company processes personal data on a large scale, including sensitive health and biometric data. It is therefore subject to Law No. 13.709/2018 (the General Personal Data Protection Law, or LGPD) and related sector-specific and subordinate regulations.
+
+The company is committed to respecting the fundamental right to personal data protection under Article 5, item LXXIX, of the Federal Constitution, to protecting the integrity of processing operations, and to maintaining the trust of data subjects. It adopts this Internal Personal Data Protection Policy as the cornerstone of its Privacy Management System, in addition to its other internal rules and procedures.
+
+## CHAPTER I — GENERAL PROVISIONS
+
+Art. 1. This Policy sets out the guidelines, procedures and responsibilities for personal data processing by BYND TECNOLOGIA LTDA., in accordance with Law No. 13.709/2018, the resolutions of the National Data Protection Authority (ANPD) and applicable supplementary legislation.
+
+Art. 2. This Policy applies equally to shareholders, officers, employees, interns, apprentices, service providers, consultants, business partners and all other individuals or legal entities that, because of a relationship with the company, process personal data for and on its instructions or have access to such data.
+
+§ 1. Compliance with this Policy is an ancillary contractual obligation. Failure to comply is subject to the sanctions in Chapter XV and, where applicable, civil, administrative and criminal liability under applicable law.
+
+§ 2. All staff and service providers must read and understand this Policy and sign an acknowledgment before receiving access to any environment or system containing personal data for which the company is responsible.
+
+Art. 3. This Policy takes effect on the date of approval by company management. It will be reviewed every 12 months and additionally whenever there is a material change in applicable law, product structure or corporate structure, or a recommendation from the National Data Protection Authority.
+
+## CHAPTER II — DEFINITIONS
+
+Art. 4. The definitions in Article 5 of Law No. 13.709/2018 apply supplementarily to this Policy. In particular:
+
+I. Personal data means information relating to an identified or identifiable individual.
+
+II. Sensitive personal data means personal data about racial or ethnic origin, religious belief, political opinion, membership in a trade union or a religious, philosophical or political organization, health or sex life, or genetic or biometric data when linked to an individual.
+
+III. Data subject means the individual to whom the personal data being processed relates.
+
+IV. Controller means the individual or public- or private-law legal entity responsible for decisions about the processing of personal data.
+
+V. Processor means the individual or public- or private-law legal entity that processes personal data on behalf of the controller.
+
+VI. Data Protection Officer means the person appointed by the controller and processor to act as a communication channel between the controller, data subjects and the National Data Protection Authority.
+
+VII. Processing means any operation performed with personal data, including collection, production, receipt, classification, use, access, reproduction, transmission, distribution, processing, filing, storage, erasure, evaluation or control of information, modification, communication, transfer, dissemination or extraction.
+
+VIII. Consent means a freely given, informed and unambiguous indication by which the data subject agrees to processing of their personal data for a specified purpose.
+
+IX. Anonymization means using technical means reasonably available at the time of processing so that data can no longer be associated with an individual directly or indirectly.
+
+X. Personal data protection impact report means documentation in which the controller describes personal data processing that may pose risks to civil liberties and fundamental rights, along with measures, safeguards and mechanisms for mitigating those risks.
+
+## CHAPTER III — PRINCIPLES
+
+Art. 5. The company must process personal data in objective good faith and in accordance with the principles in Article 6 of Law No. 13.709/2018.
+
+I. Purpose. Process data for legitimate, specific and explicit purposes communicated to the data subject. Further processing incompatible with those purposes is prohibited.
+
+II. Adequacy. Processing must be compatible with the purposes communicated to the data subject in the context of the processing.
+
+III. Necessity. Processing must be limited to the minimum necessary, using only data that is relevant, proportionate and not excessive in relation to its purposes.
+
+IV. Free access. Data subjects must have easy and free access to information on the manner and duration of processing and to all of their personal data.
+
+V. Data quality. Data subjects must be assured that the data is accurate, clear, relevant and up to date as necessary for the purpose of processing.
+
+VI. Transparency. Data subjects must receive clear, accurate and easily accessible information on processing and the applicable processing agents, subject to commercial and industrial secrets.
+
+VII. Security. Technical and administrative measures must protect personal data from unauthorized access and accidental or unlawful destruction, loss, alteration, communication or dissemination.
+
+VIII. Prevention. Measures must be taken to prevent harm resulting from personal data processing.
+
+IX. Nondiscrimination. Processing for unlawful or abusive discriminatory purposes is prohibited.
+
+X. Responsibility and accountability. The processing agent must demonstrate adoption of effective measures capable of proving compliance with personal data protection rules, including the effectiveness of those measures.
+
+Art. 6. The company will also apply privacy by design and privacy by default in all product, architecture, engineering and communication decisions. It will incorporate data protection from the design stage and by default, rather than as an additional layer introduced later.
+
+## CHAPTER IV — ROLES AND RESPONSIBILITIES
+
+Art. 7. The company generally acts as controller of the personal data it processes and makes processing decisions, particularly about purposes, data categories and legal bases.
+
+Sole paragraph. Where the company acts as processor or joint controller in a specific relationship, that role will be formalized in a dedicated contract expressly delimiting obligations and responsibilities under Article 39 of Law No. 13.709/2018.
+
+Art. 8. The company establishes the role of Data Protection Officer (DPO). This individual or legal entity is appointed by management, has functional independence and has unrestricted access to the documentation necessary to perform the role.
+
+§ 1. Under Article 41, paragraph 2, of Law No. 13.709/2018, the DPO must (i) accept complaints and communications from data subjects, provide explanations and take action, (ii) receive communications from the National Data Protection Authority and take action, (iii) advise employees and contractors on data protection practices, and (iv) perform other duties assigned by the controller or established by supplementary rules.
+
+§ 2. The DPO's identity and contact details will be publicly disclosed in a clear and objective manner, preferably on the company's website and in its external privacy policy.
+
+Art. 9. The company establishes the Privacy and Information Security Committee as a consultative and deliberative body with representatives from technology, product, legal and management and permanent participation by the DPO.
+
+§ 1. The Committee will meet at least quarterly and in extraordinary sessions when convened by the DPO or management or when a significant incident requires it.
+
+§ 2. Its functions include (i) deciding on Privacy Management System policies and procedures, (ii) assessing security incidents classified as serious, (iii) advising management on high regulatory risk matters, (iv) approving the Record of Processing Operations and its updates, and (v) monitoring the results of internal and external audits.
+
+Art. 10. All shareholders, officers, employees and service providers must comply with this Policy. Their specific duties are to (i) process personal data only for authorized purposes, (ii) preserve its confidentiality, integrity and availability, (iii) immediately report suspected incidents or breaches to the DPO, and (iv) cooperate with investigations, audits and data-subject requests.
+
+## CHAPTER V — LEGAL BASES AND PURPOSES
+
+Art. 11. Personal data will be processed only when supported by one of the legal grounds in Articles 7 and 11 of Law No. 13.709/2018 and solely for the purposes previously communicated to the data subject.
+
+Art. 12. Sensitive personal data, particularly health and biometric data collected by the wearable device and mobile application, will generally be processed with the data subject's specific and prominent consent for specific purposes under Article 11, item I, of Law No. 13.709/2018.
+
+§ 1. Consent will be obtained through a flow separate from acceptance of the terms of use, in clear, visually prominent language. The company will provide the information essential for exercising the right to informational self-determination, particularly (i) the controller's identity, (ii) the specific processing purposes, (iii) the manner and duration of processing, (iv) information on shared use of data and its purposes, and (v) the data subject's rights.
+
+§ 2. The data subject may expressly withdraw consent at any time through an easy, free procedure, without prejudice to the lawfulness of processing carried out before withdrawal.
+
+§ 3. Communication or shared use of sensitive health data between controllers for economic advantage is prohibited, subject to the exceptions in Article 11, paragraph 5, of Law No. 13.709/2018.
+
+Art. 13. Processing based on the legitimate interest of a controller or third party will occur only after a Legitimate Interest Assessment (LIA) is prepared, retained and submitted to the Committee. It must demonstrate (i) the legitimate and specific interest, (ii) the necessity of processing, (iii) the balance with the data subject's fundamental rights and freedoms, and (iv) the safeguards implemented.
+
+Sole paragraph. Legitimate interest is not a legal basis for processing sensitive personal data.
+
+## CHAPTER VI — DATA SUBJECT RIGHTS
+
+Art. 14. The company ensures that data subjects can fully exercise their rights under Article 18 of Law No. 13.709/2018, including:
+
+I. Confirmation of whether processing occurs.
+
+II. Access to data.
+
+III. Correction of incomplete, inaccurate or outdated data.
+
+IV. Anonymization, blocking or erasure of unnecessary or excessive data or data processed unlawfully.
+
+V. Portability of data to another service or product provider upon express request, subject to commercial and industrial secrets and National Authority regulations.
+
+VI. Erasure of personal data processed with consent, subject to the circumstances in Article 16 of Law No. 13.709/2018.
+
+VII. Information about the public and private entities with which the company has shared data.
+
+VIII. Information about the possibility of withholding consent and the consequences of refusal.
+
+IX. Withdrawal of consent.
+
+X. Review of decisions based solely on automated processing of personal data that affects the data subject's interests, under Article 20.
+
+Art. 15. Data subjects may exercise their rights by submitting a request to the DPO through publicly disclosed channels. The company will respond within 15 days of the request under Article 19, paragraph 1, of Law No. 13.709/2018.
+
+§ 1. Requests will be handled free of charge, except where specifically authorized by National Data Protection Authority regulations.
+
+§ 2. Requests will be recorded in an auditable system, including actions taken, outstanding matters and, where applicable, the reasons for a justified refusal.
+
+§ 3. The company will use proportionate procedures to verify the requester's identity, particularly when a request involves sensitive personal data or poses a significant risk to the data subject.
+
+## CHAPTER VII — INFORMATION SECURITY
+
+Art. 16. The company applies technical and administrative security measures to protect personal data against unauthorized access and accidental or unlawful destruction, loss, alteration, communication or any inadequate or unlawful processing, under Article 46 of Law No. 13.709/2018.
+
+Art. 17. Minimum security controls include the following, in addition to those set out in a dedicated Information Security Policy.
+
+I. Encryption in transit with TLS 1.3 or a higher protocol.
+
+II. Encryption at rest with AES-256 or an equivalent standard.
+
+III. Role-based access control applying the principle of least privilege.
+
+IV. Strong multifactor authentication for administrative access to personal data systems.
+
+V. Segregation of development, testing and production environments.
+
+VI. Exclusive use of synthetic or anonymized data in test environments unless the Committee authorizes an exception in writing.
+
+VII. Audit log management with retention consistent with the law and the purpose of incident investigation.
+
+VIII. Regular backups and periodic restoration tests.
+
+IX. Vulnerability management with timely scans and remediation.
+
+X. A business continuity and disaster recovery plan.
+
+Art. 18. The company will maintain a current record of its security measures in a document capable of demonstrating compliance with the responsibility and accountability principle to the National Data Protection Authority and data subjects.
+
+## CHAPTER VIII — RETENTION, BLOCKING AND ERASURE
+
+Art. 19. The company will keep personal data only as long as strictly necessary for the purposes for which it was collected. It will observe the periods stated in a dedicated Retention and Disposal Policy and, supplementarily, applicable statutory periods, particularly under the Civil Code, the Consumer Protection Code and tax and labor laws.
+
+Art. 20. Processing ends in the circumstances in Article 15 of Law No. 13.709/2018. These include (i) confirmation that the purpose was achieved or the data is no longer necessary or relevant to that purpose, (ii) expiry of the processing period, (iii) notice from the data subject, including withdrawal of consent, subject to the public interest, or (iv) an order of the National Authority in the event of a violation of the Law.
+
+Art. 21. When the retention period expires and the legal grounds for keeping data are exhausted, the company will erase or anonymize the data, or block it where required by law, and document the operation.
+
+Sole paragraph. Article 16 of Law No. 13.709/2018 provides exceptions for retention to comply with a legal or regulatory obligation, research by a research body with anonymization whenever possible, transfer to a third party in compliance with legal requirements, or exclusive use by the controller provided data is anonymized and third-party access is prohibited. The company will document each case.
+
+## CHAPTER IX — SHARING AND INTERNATIONAL TRANSFERS
+
+Art. 22. The company will share personal data with processors, partners or other controllers only after prior express authorization, on an appropriate legal basis and under a contract setting out at least (i) the purposes of processing, (ii) the data categories, (iii) security and confidentiality obligations, (iv) allocation of liability, and (v) the company's audit and review rights.
+
+Art. 23. International transfers of personal data will comply with Articles 33 to 36 of Law No. 13.709/2018 and related regulations. Transfers are permitted only with one of the legal safeguards, particularly National Authority-approved standard contractual clauses, specific contractual clauses, binding corporate rules, recognized seals, certificates or codes of conduct.
+
+§ 1. Before an international transfer, the company will document an assessment of the protection available in the destination country or international organization, including local law and safeguards equivalent to those under Law No. 13.709/2018.
+
+§ 2. Ongoing transfers, particularly those arising from software development contracts with foreign suppliers, will be covered by a specific Data Processing Agreement. It will contain terms consistent with Law No. 13.709/2018, including security obligations, cooperation on data-subject requests, incident notification and submission to the jurisdiction of the National Authority.
+
+## CHAPTER X — SECURITY INCIDENT MANAGEMENT
+
+Art. 24. Any actual or potential unauthorized access, alteration, loss, destruction, communication or dissemination of personal data will be classified as a security incident and handled through the process in a dedicated Incident Management Policy.
+
+Art. 25. All staff and service providers must immediately report suspected, attempted or actual incidents to the DPO and may be held accountable under their work or contractual obligations if they fail to do so.
+
+Art. 26. If an incident could cause significant risk or harm to data subjects, the company will notify the National Data Protection Authority and the affected data subjects within the time and in the manner consistent with Article 48 of Law No. 13.709/2018 and Resolution CD/ANPD No. 15/2024.
+
+§ 1. The notification will include at least (i) the nature of the personal data affected, (ii) information about the data subjects involved, (iii) the technical and security measures used to protect the data, subject to commercial and industrial secrets, (iv) the risks arising from the incident, (v) reasons for delay if notification was not immediate, and (vi) measures taken or planned to reverse or mitigate the harm.
+
+§ 2. The company will keep a dedicated record of every incident, its action plan, corrective measures and lessons learned, available for audit.
+
+## CHAPTER XI — CHILDREN'S AND ADOLESCENTS' DATA
+
+Art. 27. Processing personal data of children under 12 will strictly follow Article 14 of Law No. 13.709/2018, particularly the requirement for specific and prominent consent from one parent or the legal guardian and the best interests of the child.
+
+Art. 28. Processing personal data of adolescents aged 12 to under 18 will, by analogy and under the comprehensive protection principle in the Child and Adolescent Statute, be subject to enhanced precautions. These particularly include (i) age verification during onboarding, (ii) age-appropriate privacy notices, (iii) minimization of collection, and (iv) specific treatment in a Personal Data Protection Impact Report.
+
+Art. 29. The company will publicly provide in its privacy notice all information required by Article 14, paragraph 2, of Law No. 13.709/2018, in particular the types of data collected, how they are used and how rights under Article 18 of the same law may be exercised.
+
+## CHAPTER XII — AUTOMATED DECISIONS AND ARTIFICIAL INTELLIGENCE
+
+Art. 30. The company's use of artificial intelligence, machine learning, profiling or automated decision-making on its platform will respect the data subject's right to review under Article 20 of Law No. 13.709/2018. Upon request, the data subject will receive clear and adequate information about the criteria and procedures used, subject to commercial and industrial secrets.
+
+Art. 31. Before deploying a new artificial intelligence model that could affect data subjects, the company will submit an Algorithmic Impact Report to the Committee. It must assess at least (i) purpose and intended use, (ii) training data and categories involved, (iii) risks of bias, discrimination and error, (iv) mitigation measures, (v) mechanisms for human review, and (vi) a monitoring plan.
+
+Art. 32. The insights, alerts, recommendations and scores produced by the platform's artificial intelligence engine are solely for wellness, training and performance. They never constitute a clinical diagnosis, therapeutic recommendation, medication prescription or medical advice. This will be prominently communicated to the data subject.
+
+## CHAPTER XIII — TRAINING AND CULTURE
+
+Art. 33. The company will maintain an ongoing training program on personal data protection and information security. Annual minimum training hours will be set by internal act. The program applies to all staff and service providers and is adapted to each role's responsibility and exposure.
+
+Art. 34. All staff and service providers must (i) handle personal data with restraint and discretion, including outside the workplace, (ii) ensure proper use of the company's information assets, (iii) refrain from removing, reproducing or disclosing personal data without a legitimate basis, and (iv) complete periodic training.
+
+## CHAPTER XIV — OVERSIGHT, AUDIT AND REVIEW
+
+Art. 35. The Privacy Management System will undergo periodic internal and external audits. Audit reports will inform continuous improvement by the Committee and company management.
+
+Art. 36. The company will report program performance indicators to management at least every six months. These include average response times for data-subject requests, number and severity of incidents, training participation and audit results.
+
+Art. 37. The company will review this Policy at least annually and whenever there is a material change in law, company structure or product design, or a binding recommendation from the National Data Protection Authority.
+
+## CHAPTER XV — VIOLATIONS AND INTERNAL SANCTIONS
+
+Art. 38. Failure by staff or service providers to comply with this Policy, related procedures or personal data protection legislation is a disciplinary violation, without prejudice to any civil, administrative or criminal liability.
+
+Art. 39. Violations will be investigated through internal proceedings with the right to be heard and to a full defense. Proportionate measures may include, separately or together, (i) a formal warning, (ii) suspension of access to sensitive systems, (iii) review of privileges, (iv) termination of the contractual relationship for just cause or breach, and (v) appropriate legal action.
+
+Art. 40. Externally, the company is subject to administrative sanctions under Article 52 of Law No. 13.709/2018, imposed by the National Data Protection Authority through regular administrative proceedings, without prejudice to civil or criminal liability. A data protection governance program, as established in this Policy, may mitigate those sanctions.
+
+## CHAPTER XVI — FINAL PROVISIONS
+
+Art. 41. This Policy must be read together with (i) the public Privacy Notice, (ii) the platform Terms of Use, (iii) the Information Security Policy, (iv) the Retention and Disposal Policy, (v) the Incident Management Policy, (vi) the Record of Processing Operations, and (vii) other internal rules.
+
+Art. 42. Matters not covered by this Policy will be resolved by the Privacy and Information Security Committee, with ratification by management as necessary.
+
+Art. 43. This Policy takes effect upon its approval and internal publication and supersedes contrary provisions.
+
+Brasília/DF, December 4, 2026.
+
+JOAO PEDRO BORGES PALHARES SANTOS — Managing Shareholder
+
+JOAO DE CASTRO BRANQUINHO — Managing Shareholder
+
+LUIZ FERNANDO PETERSEN BARRETO FILHO — Managing Shareholder
+
+LUIZ GUSTAVO ROQUE SANTOS — Managing Shareholder

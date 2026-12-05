@@ -118,12 +118,14 @@ class AuthController extends ChangeNotifier {
     required String email,
     required String code,
     required bool consent,
+    String? termsVersion,
   }) async {
     final epoch = ++_epoch;
     final result = await _api.loginWithEmailCode(
       email: email.trim().toLowerCase(),
       code: code.trim(),
       consent: consent,
+      termsVersion: termsVersion,
     );
     if (!_current(epoch)) {
       throw const ApiException('Sign-in cancelled', code: 'request_cancelled');
@@ -131,7 +133,10 @@ class AuthController extends ChangeNotifier {
     await _commit(result, epoch);
   }
 
-  Future<bool> loginWithGoogle({required bool consent}) async {
+  Future<bool> loginWithGoogle({
+    required bool consent,
+    String? termsVersion,
+  }) async {
     if (!supportsGoogle) {
       throw const ApiException(
         'Google unavailable',
@@ -147,6 +152,7 @@ class AuthController extends ChangeNotifier {
     final result = await _api.loginWithGoogle(
       idToken: idToken,
       consent: consent,
+      termsVersion: termsVersion,
     );
     if (!_current(epoch)) {
       throw const ApiException('Sign-in cancelled', code: 'request_cancelled');
@@ -155,7 +161,10 @@ class AuthController extends ChangeNotifier {
     return true;
   }
 
-  Future<bool> loginWithApple({required bool consent}) async {
+  Future<bool> loginWithApple({
+    required bool consent,
+    String? termsVersion,
+  }) async {
     if (!supportsApple) {
       throw const ApiException('Apple unavailable', code: 'apple_unavailable');
     }
@@ -171,6 +180,7 @@ class AuthController extends ChangeNotifier {
       nonce: credential.nonce,
       name: credential.name,
       consent: consent,
+      termsVersion: termsVersion,
     );
     if (result.appleUserId.isEmpty) {
       throw const ApiException(
