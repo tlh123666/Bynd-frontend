@@ -1,4 +1,5 @@
 import '../../../core/network/api_client.dart';
+import '../../sleep/domain/sleep_models.dart';
 import '../domain/home_feed.dart';
 import '../domain/home_models.dart';
 
@@ -36,15 +37,35 @@ class RemoteHomeFeed {
       final mask = item['week'];
       return item['enabled'] == true && mask is int && mask & weekday != 0;
     }).firstOrNull;
-    final hour = plan?['bedtimeHour'];
-    final minute = plan?['bedtimeMinute'];
+    final preferences = sleep.isNotEmpty ? SleepPreferences(sleep) : null;
+    final target = preferences?.bedtime;
+    final hour = target != null ? target ~/ 60 : plan?['bedtimeHour'];
+    final minute = target != null ? target % 60 : plan?['bedtimeMinute'];
+    final wakeDay = DateTime(date.year, date.month, date.day + 1).weekday;
+    final wake = wakeDay >= DateTime.saturday
+        ? preferences?.weekendWake ?? preferences?.wake
+        : preferences?.wake;
     return HomeFeed(
       cycle: results[0] as HomeCyclePreview?,
       sleepTarget: _goal(sleep['targetSleepMinutes']),
       stepTarget: _goal(vitality['stepGoal']),
       activeTarget: _goal(vitality['activeMinutesGoal']),
-      bedtime: hour is int && minute is int
-          ? HomeBedtimePlan(hour, minute, title: plan?['title'] as String?)
+      bedtime:
+          hour is int &&
+              hour >= 0 &&
+              hour < 24 &&
+              minute is int &&
+              minute >= 0 &&
+              minute < 60
+          ? HomeBedtimePlan(
+              hour,
+              minute,
+              title: plan?['title'] as String?,
+              wakeMinute: wake != null && wake >= 0 && wake < 1440
+                  ? wake
+                  : null,
+              targetMinutes: _goal(sleep['targetSleepMinutes']),
+            )
           : null,
     );
   }

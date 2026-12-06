@@ -9,6 +9,92 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get diaryJourney => 'Journey';
+
+  @override
+  String get diaryJourneyDate => 'Choose date';
+
+  @override
+  String get diaryJourneyEmpty => 'No entries in these dates.';
+
+  @override
+  String get diaryJourneyEarlier => 'Earlier days';
+
+  @override
+  String get readingPremiumRequired => 'This article requires BYND ONE.';
+
+  @override
+  String get homeTrip => 'Trip';
+
+  @override
+  String get homeViewTrip => 'View trip';
+
+  @override
+  String homeTripInDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'In $days days',
+      one: 'In 1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeTonightSleepTarget => 'Sleep target';
+
+  @override
+  String get homeTonightWake => 'Wake up';
+
+  @override
+  String get homeTonightChange => 'Change schedule';
+
+  @override
+  String get homeTonightRemove => 'Remove reminder';
+
+  @override
+  String homeTonightSet(String time) {
+    return 'Remind me at $time';
+  }
+
+  @override
+  String get homeTonightPassed => 'The reminder time has passed.';
+
+  @override
+  String get homeTonightNoticeError =>
+      'Could not change the reminder. Check notification permissions.';
+
+  @override
+  String get homeActivityOtherMovement => 'I was doing something else';
+
+  @override
+  String get homeActivityNotWearing => 'I wasn’t wearing the band';
+
+  @override
+  String get homeActivityOtherReason => 'Other reason';
+
+  @override
+  String get homeActivityWhatHappened => 'What happened?';
+
+  @override
+  String get homeActivityType => 'Activity type';
+
+  @override
+  String get homeActivityEffort => 'Perceived effort (optional)';
+
+  @override
+  String get homeActivityUnrated => 'Unrated';
+
+  @override
+  String get homeActivityDismiss => 'Dismiss';
+
+  @override
+  String get homeActivityBack => 'Back';
+
+  @override
+  String get homeActivityDidNotExercise => 'I didn’t exercise';
+
+  @override
   String get exerciseDetailCountAs => 'Measured as';
 
   @override

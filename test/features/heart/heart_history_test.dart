@@ -12,6 +12,28 @@ import '../../support/auth_fakes.dart' show MemoryAccessStorage;
 import 'heart_test_support.dart';
 
 void main() {
+  test('iOS daily steps are cumulative, including zero and later totals', () {
+    final records = heartVitalsFromHistory({
+      'totalActivity': [
+        {'date': '2026.11.13', 'steps': 0},
+        {'date': '2026.11.14', 'steps': 2400},
+        {'date': '2026.11.14', 'steps': 2700},
+        {'date': '2026.11.14', 'steps': 'NaN'},
+      ],
+    });
+    expect(records['2026-11-13']!.single['value'], 0);
+    expect(records['2026-11-14'], [
+      {
+        'metricType': 'steps',
+        'valueType': 'aggregate',
+        'statDate': '2026-11-14',
+        'clientReadingId': 'steps:2026-11-14:2700',
+        'context': 'cumulative',
+        'unit': 'count',
+        'value': 2700,
+      },
+    ]);
+  });
   test(
     'invalid sensor slots leave timestamp gaps; duplicate histories remain idempotent',
     () {

@@ -42,7 +42,7 @@ class TravelPage extends StatelessWidget {
   static Future<void> show(BuildContext context) async {
     final store = TravelPlanStore(AuthScope.maybeOf(context)?.userId);
     final plan = await _wizard(context, store);
-    if (context.mounted && plan != null) await _showPlan(context, store, plan);
+    if (context.mounted && plan != null) await openPlan(context, store, plan);
   }
 
   static Future<TravelPlan?> _wizard(
@@ -56,13 +56,19 @@ class TravelPage extends StatelessWidget {
     ),
   );
 
-  static Future<void> _showPlan(
+  static Future<void> openPlan(
     BuildContext context,
     TravelPlanStore store,
-    TravelPlan plan,
-  ) => Navigator.of(
-    context,
-  ).push<void>(MaterialPageRoute(builder: (_) => _TripOverview(store, plan)));
+    TravelPlan plan, {
+    Widget Function(Widget)? wrapRoute,
+  }) => Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) {
+        final page = _TripOverview(store, plan);
+        return wrapRoute?.call(page) ?? page;
+      },
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => _TravelBackground(
@@ -117,7 +123,7 @@ class TravelHomeCard extends StatelessWidget {
               color: Colors.transparent,
               child: InkWell(
                 borderRadius: BorderRadius.circular(18),
-                onTap: () => TravelPage._showPlan(context, store, trip),
+                onTap: () => TravelPage.openPlan(context, store, trip),
                 child: _Ticket(trip, compact: true),
               ),
             ),

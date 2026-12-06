@@ -5,6 +5,7 @@ import Photos
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var activityShareChannel: FlutterMethodChannel?
+  private var bandPlugin: BYNDBandPlugin?
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -14,7 +15,9 @@ import Photos
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    let channel = FlutterMethodChannel(name: "com.bynd.activity/share_image", binaryMessenger: engineBridge.applicationRegistrar.messenger())
+    let messenger = engineBridge.applicationRegistrar.messenger()
+    bandPlugin = BYNDBandPlugin(messenger: messenger)
+    let channel = FlutterMethodChannel(name: "com.bynd.activity/share_image", binaryMessenger: messenger)
     activityShareChannel = channel
     channel.setMethodCallHandler { call, result in
       guard let args = call.arguments as? [String: Any],

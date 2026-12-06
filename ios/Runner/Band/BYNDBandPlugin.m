@@ -1,0 +1,1061 @@
+#import "BYNDBandPlugin.h"
+#import <TargetConditionals.h>
+
+#if TARGET_OS_SIMULATOR
+
+@implementation BYNDBandPlugin {
+    FlutterMethodChannel *_methods;
+}
+
+- (instancetype)initWithMessenger:(NSObject<FlutterBinaryMessenger> *)messenger {
+    self = [super init];
+    if (!self) return nil;
+    _methods = [FlutterMethodChannel methodChannelWithName:@"com.bynd/device_management" binaryMessenger:messenger];
+    [_methods setMethodCallHandler:^(FlutterMethodCall *call, FlutterResult result) {
+        if ([@[@"close", @"stopScan", @"stopHeartRecording"] containsObject:call.method]) {
+            result(nil);
+        } else if ([call.method isEqualToString:@"capabilities"]) {
+            result(@{});
+        } else {
+            result([FlutterError errorWithCode:@"unsupported_platform" message:@"Use an iPhone to connect a band." details:nil]);
+        }
+    }];
+    return self;
+}
+@end
+
+#else
+
+#import <CoreBluetooth/CoreBluetooth.h>
+#include <math.h>
+#import "../Vendor/V8/BleSDK_V8.h"
+
+typedef NS_ENUM(NSUInteger, BYNDBandOperation) {
+    BYNDBandIdle,
+    BYNDBandScan,
+    BYNDBandConnect,
+    BYNDBandStatus,
+    BYNDBandSleep,
+    BYNDBandHistory,
+    BYNDBandExercise,
+    BYNDBandPPG,
+    BYNDBandSpO2,
+};
+
+static const NSUInteger BYNDHistoryPageSize = 50;
+static const NSUInteger BYNDHistoryRecordLimit = 10000;
+static const NSTimeInterval BYNDCaptureClockTolerance = 120;
+
+static FlutterError *BYNDError(NSString *code, NSString *message) {
+    return [FlutterError errorWithCode:code message:message details:nil];
+}
+
+static NSString *BYNDText(id value) {
+    if (![value isKindOfClass:NSString.class]) return nil;
+    NSString *text = [value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    return text.length ? text : nil;
+}
+
+static NSNumber *BYNDNumber(id value) {
+    if ([value isKindOfClass:NSNumber.class]) return value;
+    NSString *text = BYNDText(value);
+    if (!text) return nil;
+    NSScanner *scanner = [NSScanner scannerWithString:text];
+    double number;
+    return [scanner scanDouble:&number] && scanner.isAtEnd && isfinite(number) ? @(number) : nil;
+}
+
+static NSString *BYNDIdentity(NSString *value) {
+    NSString *upper = value.uppercaseString;
+    return [[upper componentsSeparatedByCharactersInSet:NSCharacterSet.alphanumericCharacterSet.invertedSet] componentsJoinedByString:@""];
+}
+
+static NSString *BYNDHardwareMAC(id value) {
+    NSString *mac = BYNDText(value).uppercaseString;
+    NSString *identity = BYNDIdentity(mac);
+    if (identity.length != 12 || [identity isEqualToString:@"000000000000"] || [identity isEqualToString:@"FFFFFFFFFFFF"]) return nil;
+    if ([identity rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"0123456789ABCDEF"].invertedSet].location != NSNotFound) return nil;
+    return mac;
+}
+
+static NSString *BYNDWallTime(NSString *value) {
+    return [[value stringByReplacingOccurrencesOfString:@"." withString:@"-"] stringByReplacingOccurrencesOfString:@"T" withString:@" "];
+}
+
+@interface BYNDBandPlugin () <CBCentralManagerDelegate, CBPeripheralDelegate, FlutterStreamHandler>
+@property(nonatomic, strong) FlutterMethodChannel *methods;
+@property(nonatomic, strong) FlutterEventChannel *heartEvents;
+@property(nonatomic, copy) FlutterEventSink heartSink;
+@property(nonatomic, strong) CBCentralManager *central;
+@property(nonatomic, strong) CBPeripheral *band;
+@property(nonatomic, strong) CBCharacteristic *writeCharacteristic;
+@property(nonatomic, strong) CBCharacteristic *notifyCharacteristic;
+@property(nonatomic, strong) NSMutableDictionary<NSString *, CBPeripheral *> *discovered;
+@property(nonatomic, strong) NSMutableDictionary<NSString *, NSDictionary *> *scanRows;
+@property(nonatomic, strong) NSMutableSet<NSUUID *> *disconnecting;
+@property(nonatomic) BOOL waitingForDisconnect;
+@property(nonatomic, strong) NSMutableArray<NSData *> *outbox;
+@property(nonatomic) BOOL writing;
+@property(nonatomic) BOOL ready;
+@property(nonatomic) BOOL clockSet;
+@property(nonatomic) BOOL waitingForBluetooth;
+@property(nonatomic) BYNDBandOperation operation;
+@property(nonatomic, copy) FlutterResult callback;
+@property(nonatomic, strong) NSTimer *timeout;
+@property(nonatomic, strong) NSTimer *captureTimer;
+@property(nonatomic, strong) NSUUID *requestedID;
+@property(nonatomic, copy) NSString *expectedSerial;
+@property(nonatomic, copy) NSString *serial;
+@property(nonatomic, copy) NSString *firmware;
+@property(nonatomic, strong) NSNumber *battery;
+@property(nonatomic) DATATYPE_V8 statusReply;
+@property(nonatomic, strong) NSArray<NSNumber *> *historyTypes;
+@property(nonatomic, strong) NSMutableDictionary<NSString *, NSArray *> *history;
+@property(nonatomic, strong) NSMutableArray<NSDictionary *> *historyRows;
+@property(nonatomic, strong) NSArray<NSArray<NSString *> *> *ppgWindows;
+@property(nonatomic) NSUInteger historyIndex;
+@property(nonatomic) NSUInteger historyPackets;
+@property(nonatomic) BOOL completeHistory;
+@property(nonatomic) NSTimeInterval historyDeadline;
+@property(nonatomic) NSInteger captureSeconds;
+@property(nonatomic) NSTimeInterval captureRequested;
+@property(nonatomic) NSTimeInterval firstWave;
+@property(nonatomic) NSTimeInterval lastWave;
+@property(nonatomic) NSUInteger sampleCount;
+@property(nonatomic) NSInteger lastPacketID;
+@property(nonatomic) NSUInteger packetsReceived;
+@property(nonatomic) NSUInteger packetsLost;
+@property(nonatomic) NSUInteger startRetries;
+@property(nonatomic) BOOL explicitPPG;
+@property(nonatomic) DATATYPE_V8 waveformType;
+@property(nonatomic) NSUInteger spo2Readings;
+@property(nonatomic, strong) NSNumber *lastSpo2;
+@property(nonatomic, strong) NSNumber *lastSpo2HeartRate;
+@end
+
+@implementation BYNDBandPlugin
+
+- (instancetype)initWithMessenger:(NSObject<FlutterBinaryMessenger> *)messenger {
+    self = [super init];
+    if (!self) return nil;
+    _discovered = [NSMutableDictionary dictionary];
+    _scanRows = [NSMutableDictionary dictionary];
+    _disconnecting = [NSMutableSet set];
+    _outbox = [NSMutableArray array];
+    _methods = [FlutterMethodChannel methodChannelWithName:@"com.bynd/device_management" binaryMessenger:messenger];
+    _heartEvents = [FlutterEventChannel eventChannelWithName:@"com.bynd/heart_events" binaryMessenger:messenger];
+    [_heartEvents setStreamHandler:self];
+    __weak typeof(self) weakSelf = self;
+    [_methods setMethodCallHandler:^(FlutterMethodCall *call, FlutterResult result) {
+        BYNDBandPlugin *plugin = weakSelf;
+        if (plugin) [plugin handleCall:call result:result];
+        else result(BYNDError(@"disposed", @"The band driver was closed."));
+    }];
+    return self;
+}
+
+- (FlutterError *)onListenWithArguments:(id)arguments eventSink:(FlutterEventSink)events {
+    self.heartSink = events;
+    return nil;
+}
+
+- (FlutterError *)onCancelWithArguments:(id)arguments {
+    self.heartSink = nil;
+    [self cancelPPG];
+    return nil;
+}
+
+- (void)handleCall:(FlutterMethodCall *)call result:(FlutterResult)result {
+    NSString *method = call.method;
+    if ([method isEqualToString:@"capabilities"]) {
+        result(@{@"scan": @YES, @"connect": @YES, @"readStatus": @YES, @"readSleepHistory": @YES,
+                 @"readHeartHistory": @YES, @"readExerciseHistory": @YES, @"heartRecording": @YES, @"onDemandSpo2": @YES,
+                 @"electricalECG": @NO, @"restart": @NO, @"eraseUnsyncedData": @NO, @"installFirmware": @NO});
+        return;
+    }
+    if ([method isEqualToString:@"stopScan"]) {
+        if (self.operation == BYNDBandScan) [self finishScan];
+        result(nil);
+        return;
+    }
+    if ([method isEqualToString:@"stopHeartRecording"]) {
+        [self cancelPPG];
+        result(nil);
+        return;
+    }
+    if ([method isEqualToString:@"close"]) {
+        [self closeBand];
+        result(nil);
+        return;
+    }
+    if ([@[@"restart", @"eraseUnsyncedData", @"installFirmware"] containsObject:method]) {
+        result(BYNDError(@"unsupported_operation", @"This device operation has not been verified for the V8 SDK."));
+        return;
+    }
+    NSDictionary *args = [call.arguments isKindOfClass:NSDictionary.class] ? call.arguments : @{};
+    NSString *transportID = BYNDText(args[@"deviceId"]);
+    NSUUID *identifier = transportID ? [[NSUUID alloc] initWithUUIDString:transportID] : nil;
+    if ([method isEqualToString:@"disconnect"]) {
+        if (identifier && [self.band.identifier isEqual:identifier]) [self closeBand];
+        result(nil);
+        return;
+    }
+
+    NSDictionary<NSString *, NSNumber *> *operations = @{
+        @"scanDevices": @(BYNDBandScan), @"connect": @(BYNDBandConnect), @"readStatus": @(BYNDBandStatus),
+        @"readSleepHistory": @(BYNDBandSleep), @"readHeartHistory": @(BYNDBandHistory),
+        @"readExerciseHistory": @(BYNDBandExercise),
+        @"startHeartRecording": @(BYNDBandPPG), @"startOnDemandSpo2": @(BYNDBandSpO2),
+    };
+    NSNumber *operation = operations[method];
+    if (!operation) {
+        result(FlutterMethodNotImplemented);
+        return;
+    }
+    if (self.operation != BYNDBandIdle) {
+        result(BYNDError(@"busy", @"A band operation is already running."));
+        return;
+    }
+    BYNDBandOperation next = operation.unsignedIntegerValue;
+    NSString *serial = BYNDText(args[@"serialNumber"]);
+    if (next != BYNDBandScan && (!identifier || (next != BYNDBandConnect && !serial))) {
+        result(BYNDError(@"invalid_device", @"Select the linked band on this iPhone."));
+        return;
+    }
+    NSNumber *duration = BYNDNumber(args[@"durationSeconds"]);
+    NSInteger seconds = duration ? duration.integerValue : 30;
+    if (next == BYNDBandPPG && (seconds < 30 || seconds > 60)) {
+        result(BYNDError(@"capture_failed", @"The PPG capture could not be started."));
+        return;
+    }
+    self.operation = next;
+    self.callback = result;
+    self.requestedID = identifier;
+    self.expectedSerial = next == BYNDBandConnect ? nil : serial;
+    self.captureSeconds = seconds;
+    self.historyDeadline = [self now] + 110;
+    if (next == BYNDBandScan) {
+        [self.scanRows removeAllObjects];
+        [self.discovered removeAllObjects];
+    }
+    self.waitingForBluetooth = YES;
+    [self after:25 block:^{ [self fail:@"connection_timeout" message:@"Bluetooth did not become available."]; }];
+    if (!self.central) self.central = [[CBCentralManager alloc] initWithDelegate:self queue:nil];
+    [self useBluetoothIfReady];
+}
+
+// Timers and delegate callbacks run on the same main queue as the channels.
+- (void)after:(NSTimeInterval)seconds block:(void (^)(void))action {
+    [self.timeout invalidate];
+    self.timeout = [NSTimer scheduledTimerWithTimeInterval:seconds repeats:NO block:^(NSTimer *timer) { action(); }];
+}
+
+- (void)complete:(id)value {
+    FlutterResult result = self.callback;
+    self.callback = nil;
+    self.operation = BYNDBandIdle;
+    self.waitingForBluetooth = NO;
+    self.waitingForDisconnect = NO;
+    self.statusReply = DataError_V8;
+    [self.timeout invalidate];
+    self.timeout = nil;
+    self.historyTypes = nil;
+    self.history = nil;
+    self.historyRows = nil;
+    self.ppgWindows = nil;
+    if (result) result(value);
+}
+
+- (NSTimeInterval)now {
+    return NSProcessInfo.processInfo.systemUptime;
+}
+
+- (void)fail:(NSString *)code message:(NSString *)message {
+    if (self.operation == BYNDBandPPG && self.captureTimer) {
+        [self finishPPG:@"ecg_failed" code:code];
+        return;
+    }
+    if (self.operation == BYNDBandSpO2 && self.captureRequested > 0) [self stopSpO2];
+    if (self.operation == BYNDBandScan && self.central.isScanning) [self.central stopScan];
+    [self complete:BYNDError(code, message)];
+}
+
+- (void)closeBand {
+    [self cancelPPG];
+    if (self.operation != BYNDBandIdle) [self fail:@"cancelled" message:@"The band operation was cancelled."];
+    [self detachBand];
+    [self.scanRows removeAllObjects];
+    [self.discovered removeAllObjects];
+}
+
+- (void)detachBand {
+    CBPeripheral *band = self.band;
+    self.band = nil;
+    self.ready = NO;
+    self.clockSet = NO;
+    self.notifyCharacteristic = nil;
+    self.writeCharacteristic = nil;
+    self.writing = NO;
+    [self.outbox removeAllObjects];
+    if (band) {
+        band.delegate = nil;
+        if (self.central.state == CBManagerStatePoweredOn && band.state != CBPeripheralStateDisconnected) {
+            [self.disconnecting addObject:band.identifier];
+            [self.central cancelPeripheralConnection:band];
+        }
+    }
+}
+
+- (void)useBluetoothIfReady {
+    if (!self.waitingForBluetooth) return;
+    switch (self.central.state) {
+        case CBManagerStateUnknown:
+        case CBManagerStateResetting: return;
+        case CBManagerStateUnauthorized:
+            [self fail:@"permission_denied" message:@"Allow Bluetooth access in Settings."];
+            return;
+        case CBManagerStatePoweredOff:
+            [self fail:@"bluetooth_off" message:@"Turn Bluetooth on to connect the band."];
+            return;
+        case CBManagerStateUnsupported:
+            [self fail:@"bluetooth_unavailable" message:@"Bluetooth LE is unavailable."];
+            return;
+        case CBManagerStatePoweredOn: break;
+    }
+    self.waitingForBluetooth = NO;
+    if (self.operation == BYNDBandScan) {
+        // Follow the vendor's unfiltered discovery and verify FFF0 and the
+        // hardware MAC after the user selects a peripheral.
+        [self.central scanForPeripheralsWithServices:nil options:nil];
+        [self after:8 block:^{ [self finishScan]; }];
+        return;
+    }
+    [self connectRequestedBand];
+}
+
+- (void)finishScan {
+    if (self.central.isScanning) [self.central stopScan];
+    NSArray *rows = [self.scanRows.allValues sortedArrayUsingComparator:^NSComparisonResult(NSDictionary *left, NSDictionary *right) {
+        return [right[@"rssi"] compare:left[@"rssi"]];
+    }];
+    [self complete:rows];
+}
+
+- (void)connectRequestedBand {
+    if ([self.band.identifier isEqual:self.requestedID] && self.ready && self.band.state == CBPeripheralStateConnected) {
+        [self readIdentity];
+        return;
+    }
+    NSString *uuid = self.requestedID.UUIDString;
+    CBPeripheral *candidate = self.discovered[uuid] ?: [self.central retrievePeripheralsWithIdentifiers:@[self.requestedID]].firstObject;
+    if (!candidate) {
+        [self fail:@"disconnected" message:@"Scan for the band on this iPhone again."];
+        return;
+    }
+    if ([self.disconnecting containsObject:candidate.identifier]) {
+        self.waitingForDisconnect = YES;
+        [self after:5 block:^{ [self fail:@"connection_timeout" message:@"The band is still disconnecting. Try again shortly."]; }];
+        return;
+    }
+    [self detachBand];
+    self.band = candidate;
+    candidate.delegate = self;
+    [self after:self.operation == BYNDBandPPG ? 12 : 20 block:^{
+        [self detachBand];
+        [self fail:@"connection_timeout" message:@"The band did not connect in time."];
+    }];
+    if (candidate.state == CBPeripheralStateConnected) {
+        [candidate discoverServices:@[[CBUUID UUIDWithString:@"FFF0"]]];
+    } else {
+        [self.central connectPeripheral:candidate options:nil];
+    }
+}
+
+- (void)centralManagerDidUpdateState:(CBCentralManager *)central {
+    if (self.waitingForBluetooth) {
+        [self useBluetoothIfReady];
+    } else if (central.state != CBManagerStatePoweredOn) {
+        [self detachBand];
+        [self.disconnecting removeAllObjects];
+        if (self.operation != BYNDBandIdle) {
+            [self fail:@"disconnected" message:@"The band connection was lost."];
+        }
+    }
+}
+
+- (void)centralManager:(CBCentralManager *)central didDiscoverPeripheral:(CBPeripheral *)peripheral
+      advertisementData:(NSDictionary<NSString *, id> *)advertisementData RSSI:(NSNumber *)RSSI {
+    if (self.operation != BYNDBandScan || RSSI.integerValue == 127) return;
+    if ([advertisementData[CBAdvertisementDataIsConnectable] isEqual:@NO]) return;
+    NSString *name = BYNDText(advertisementData[CBAdvertisementDataLocalNameKey]) ?: BYNDText(peripheral.name);
+    if (!name) {
+        NSArray *services = advertisementData[CBAdvertisementDataServiceUUIDsKey];
+        if (![services containsObject:[CBUUID UUIDWithString:@"FFF0"]]) return;
+        name = @"BYND ONE";
+    }
+    NSString *identifier = peripheral.identifier.UUIDString;
+    self.discovered[identifier] = peripheral;
+    self.scanRows[identifier] = @{@"deviceId": identifier, @"name": name, @"rssi": RSSI};
+}
+
+- (void)centralManager:(CBCentralManager *)central didConnectPeripheral:(CBPeripheral *)peripheral {
+    if (peripheral != self.band) return;
+    [peripheral discoverServices:@[[CBUUID UUIDWithString:@"FFF0"]]];
+}
+
+- (void)centralManager:(CBCentralManager *)central didFailToConnectPeripheral:(CBPeripheral *)peripheral error:(NSError *)error {
+    [self disconnected:peripheral];
+}
+
+- (void)centralManager:(CBCentralManager *)central didDisconnectPeripheral:(CBPeripheral *)peripheral error:(NSError *)error {
+    [self disconnected:peripheral];
+}
+
+- (void)disconnected:(CBPeripheral *)peripheral {
+    if ([self.disconnecting containsObject:peripheral.identifier]) {
+        [self.disconnecting removeObject:peripheral.identifier];
+        if (self.waitingForDisconnect && [self.requestedID isEqual:peripheral.identifier]) {
+            self.waitingForDisconnect = NO;
+            [self connectRequestedBand];
+        }
+        return;
+    }
+    if (peripheral != self.band) return;
+    [self detachBand];
+    if (self.operation != BYNDBandIdle && self.operation != BYNDBandScan) {
+        [self fail:@"disconnected" message:@"The band connection was lost."];
+    }
+}
+
+- (void)peripheral:(CBPeripheral *)peripheral didDiscoverServices:(NSError *)error {
+    if (peripheral != self.band) return;
+    for (CBService *service in peripheral.services) {
+        if ([service.UUID isEqual:[CBUUID UUIDWithString:@"FFF0"]]) {
+            [peripheral discoverCharacteristics:@[[CBUUID UUIDWithString:@"FFF6"], [CBUUID UUIDWithString:@"FFF7"]] forService:service];
+            return;
+        }
+    }
+    [self incompatibleBand];
+}
+
+- (void)peripheral:(CBPeripheral *)peripheral didDiscoverCharacteristicsForService:(CBService *)service error:(NSError *)error {
+    if (peripheral != self.band) return;
+    for (CBCharacteristic *characteristic in service.characteristics) {
+        if ([characteristic.UUID isEqual:[CBUUID UUIDWithString:@"FFF6"]]) self.writeCharacteristic = characteristic;
+        if ([characteristic.UUID isEqual:[CBUUID UUIDWithString:@"FFF7"]]) self.notifyCharacteristic = characteristic;
+    }
+    CBCharacteristicProperties write = CBCharacteristicPropertyWrite | CBCharacteristicPropertyWriteWithoutResponse;
+    CBCharacteristicProperties notify = CBCharacteristicPropertyNotify | CBCharacteristicPropertyIndicate;
+    if (error || !(self.writeCharacteristic.properties & write) || !(self.notifyCharacteristic.properties & notify)) {
+        [self incompatibleBand];
+        return;
+    }
+    [peripheral setNotifyValue:YES forCharacteristic:self.notifyCharacteristic];
+}
+
+- (void)peripheral:(CBPeripheral *)peripheral didUpdateNotificationStateForCharacteristic:(CBCharacteristic *)characteristic error:(NSError *)error {
+    if (peripheral != self.band || characteristic != self.notifyCharacteristic) return;
+    if (error || !characteristic.isNotifying) {
+        [self incompatibleBand];
+        return;
+    }
+    self.ready = YES;
+    [self readIdentity];
+}
+
+- (void)incompatibleBand {
+    [self detachBand];
+    [self fail:@"unsupported_device" message:@"The band does not expose the BYND V8 Bluetooth service."];
+}
+
+- (void)send:(NSData *)command {
+    if (!self.ready || command.length == 0) return;
+    [self.outbox addObject:command];
+    [self drainWrites];
+}
+
+- (void)drainWrites {
+    if (!self.ready || self.writing || !self.writeCharacteristic) return;
+    const BOOL withResponse = (self.writeCharacteristic.properties & CBCharacteristicPropertyWrite) != 0;
+    while (self.outbox.count && (withResponse || self.band.canSendWriteWithoutResponse)) {
+        NSData *command = self.outbox.firstObject;
+        [self.outbox removeObjectAtIndex:0];
+        self.writing = withResponse;
+        [self.band writeValue:command forCharacteristic:self.writeCharacteristic
+                         type:withResponse ? CBCharacteristicWriteWithResponse : CBCharacteristicWriteWithoutResponse];
+        if (withResponse) return;
+    }
+}
+
+- (void)peripheralIsReadyToSendWriteWithoutResponse:(CBPeripheral *)peripheral {
+    if (peripheral == self.band) [self drainWrites];
+}
+
+- (void)peripheral:(CBPeripheral *)peripheral didWriteValueForCharacteristic:(CBCharacteristic *)characteristic error:(NSError *)error {
+    if (peripheral != self.band || characteristic != self.writeCharacteristic) return;
+    self.writing = NO;
+    if (error) [self disconnected:peripheral];
+    else [self drainWrites];
+}
+
+- (void)peripheral:(CBPeripheral *)peripheral didUpdateValueForCharacteristic:(CBCharacteristic *)characteristic error:(NSError *)error {
+    if (peripheral != self.band || characteristic != self.notifyCharacteristic || error || !characteristic.value.length) return;
+    DeviceData_V8 *packet;
+    @try {
+        packet = [[BleSDK_V8 sharedManager] DataParsingWithData:characteristic.value];
+    } @catch (NSException *exception) {
+        return;
+    }
+    if (packet && packet.dataType != DataError_V8) [self receivePacket:packet];
+}
+
+#pragma mark - Identity and status
+
+- (void)readIdentity {
+    self.serial = nil;
+    self.battery = nil;
+    self.firmware = nil;
+    self.statusReply = GetDeviceMacAddress_V8;
+    [self after:self.operation == BYNDBandPPG ? 5 : 7 block:^{ [self rejectIdentity:@"identity_missing"]; }];
+    [self send:[[BleSDK_V8 sharedManager] GetDeviceMacAddress]];
+}
+
+- (void)rejectIdentity:(NSString *)code {
+    [self detachBand];
+    [self fail:code message:@"Could not confirm the linked band's hardware identity."];
+}
+
+- (void)receiveIdentityOrStatus:(DeviceData_V8 *)packet {
+    if (packet.dataType != self.statusReply) return;
+    NSDictionary *values = packet.dicData;
+    switch (packet.dataType) {
+        case GetDeviceMacAddress_V8: {
+            self.serial = BYNDHardwareMAC(values[@"macAddress"]);
+            if (!self.serial) {
+                [self rejectIdentity:@"identity_missing"];
+                return;
+            }
+            if (self.expectedSerial && ![BYNDIdentity(self.expectedSerial) isEqualToString:BYNDIdentity(self.serial)]) {
+                [self rejectIdentity:@"identity_mismatch"];
+                return;
+            }
+            self.statusReply = DataError_V8;
+            [self alignBandClock];
+            switch (self.operation) {
+                case BYNDBandConnect:
+                case BYNDBandStatus: [self readBattery]; return;
+                case BYNDBandSleep:
+                case BYNDBandExercise:
+                case BYNDBandHistory: [self startHistory]; return;
+                case BYNDBandPPG: [self startPPG]; return;
+                case BYNDBandSpO2: [self startSpO2]; return;
+                default: return;
+            }
+        }
+        case GetDeviceBattery_V8: {
+            NSNumber *battery = BYNDNumber(values[@"batteryLevel"]);
+            if (battery && battery.doubleValue >= 0 && battery.doubleValue <= 100) self.battery = @(battery.integerValue);
+            [self readFirmware];
+            return;
+        }
+        case GetDeviceVersion_V8:
+            self.firmware = BYNDText(values[@"deviceVersion"]);
+            [self finishStatus];
+            return;
+        default: return;
+    }
+}
+
+- (void)alignBandClock {
+    if (self.clockSet) return;
+    self.clockSet = YES;
+    NSCalendar *calendar = [NSCalendar calendarWithIdentifier:NSCalendarIdentifierGregorian];
+    calendar.timeZone = NSTimeZone.localTimeZone;
+    NSCalendarUnit fields = NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay |
+        NSCalendarUnitHour | NSCalendarUnitMinute | NSCalendarUnitSecond;
+    NSDateComponents *date = [calendar components:fields fromDate:NSDate.date];
+    MyDeviceTime_V8 time = {
+        .year = (int)date.year, .month = (int)date.month, .day = (int)date.day,
+        .hour = (int)date.hour, .minute = (int)date.minute, .second = (int)date.second,
+    };
+    [self send:[[BleSDK_V8 sharedManager] SetDeviceTime:time]];
+}
+
+- (void)readBattery {
+    self.statusReply = GetDeviceBattery_V8;
+    [self after:4 block:^{ [self readFirmware]; }];
+    [self send:[[BleSDK_V8 sharedManager] GetDeviceBatteryLevel]];
+}
+
+- (void)readFirmware {
+    self.statusReply = GetDeviceVersion_V8;
+    [self after:4 block:^{ [self finishStatus]; }];
+    [self send:[[BleSDK_V8 sharedManager] GetDeviceVersion]];
+}
+
+- (void)finishStatus {
+    NSString *identifier = self.band.identifier.UUIDString;
+    NSMutableDictionary *status = [@{
+        @"deviceId": identifier, @"transportId": identifier,
+        @"serialNumber": self.expectedSerial ?: self.serial, @"connected": @YES,
+        @"manufacturer": @"BYND", @"modelCode": @"V5", @"modelName": @"Smart Band",
+    } mutableCopy];
+    if (self.battery) status[@"batteryPercent"] = self.battery;
+    if (self.firmware) status[@"firmwareVersion"] = self.firmware;
+    NSNumber *rssi = self.scanRows[identifier][@"rssi"];
+    if (rssi) status[@"rssi"] = rssi;
+    [self complete:status];
+}
+
+#pragma mark - Paginated history
+
+- (void)startHistory {
+    if (self.operation == BYNDBandHistory) {
+        self.ppgWindows = [self readCaptureWindows];
+        if (!self.ppgWindows) {
+            [self fail:@"history_storage_unavailable" message:@"Could not verify the band's measurement history."];
+            return;
+        }
+    }
+    if (self.operation == BYNDBandSleep) {
+        self.historyTypes = @[@(DetailSleepData_V8)];
+    } else if (self.operation == BYNDBandExercise) {
+        self.historyTypes = @[@(ActivityModeData_V8)];
+        self.historyDeadline = [self now] + 15;
+    } else {
+        self.historyTypes = @[
+            @(StaticHR_V8), @(DynamicHR_V8), @(HRVData_V8), @(AutomaticSpo2Data_V8),
+            @(TemperatureData_V8), @(TotalActivityData_V8),
+        ];
+    }
+    self.history = [NSMutableDictionary dictionary];
+    self.historyIndex = 0;
+    self.completeHistory = YES;
+    [self requestNextHistoryType];
+}
+
+- (void)requestNextHistoryType {
+    if (self.historyIndex >= self.historyTypes.count || [self now] >= self.historyDeadline) {
+        BOOL complete = self.completeHistory && self.historyIndex >= self.historyTypes.count;
+        NSDictionary *result = @{@"historyComplete": @(complete), @"history": self.history};
+        // A late page from a truncated transfer must not complete a retry.
+        if (!complete) [self detachBand];
+        [self complete:result];
+        return;
+    }
+    self.historyPackets = 0;
+    self.historyRows = [NSMutableArray array];
+    [self sendHistoryMode:0];
+}
+
+- (void)sendHistoryMode:(int)mode {
+    BleSDK_V8 *sdk = [BleSDK_V8 sharedManager];
+    NSData *command;
+    switch (self.historyTypes[self.historyIndex].integerValue) {
+        case DetailSleepData_V8: command = [sdk GetDetailSleepDataWithMode:mode withStartDate:nil]; break;
+        case StaticHR_V8: command = [sdk GetSingleHRDataWithMode:mode withStartDate:nil]; break;
+        case DynamicHR_V8: command = [sdk GetContinuousHRDataWithMode:mode withStartDate:nil]; break;
+        case HRVData_V8: command = [sdk GetHRVDataWithMode:mode withStartDate:nil]; break;
+        case AutomaticSpo2Data_V8: command = [sdk GetAutomaticSpo2DataWithMode:mode withStartDate:nil]; break;
+        case TemperatureData_V8: command = [sdk GetTemperatureDataWithMode:mode withStartDate:nil]; break;
+        case TotalActivityData_V8: command = [sdk GetTotalActivityDataWithMode:mode withStartDate:nil]; break;
+        case ActivityModeData_V8: command = [sdk GetActivityModeDataWithMode:mode withStartDate:nil needMETS:NO]; break;
+        default: [self finishHistoryType:NO]; return;
+    }
+    [self armHistoryTimeout];
+    [self send:command];
+}
+
+- (void)armHistoryTimeout {
+    NSTimeInterval remaining = self.historyDeadline - [self now];
+    [self after:MAX(0.1, MIN(8, remaining)) block:^{ [self finishHistoryType:NO]; }];
+}
+
+- (NSString *)historyKey:(DATATYPE_V8)type {
+    switch (type) {
+        case DetailSleepData_V8: return @"sleep";
+        case StaticHR_V8: return @"staticHeartRate";
+        case DynamicHR_V8: return @"dynamicHeartRate";
+        case HRVData_V8: return @"hrv";
+        case AutomaticSpo2Data_V8: return @"bloodOxygen";
+        case TemperatureData_V8: return @"temperature";
+        case TotalActivityData_V8: return @"totalActivity";
+        case ActivityModeData_V8: return @"exercise";
+        default: return nil;
+    }
+}
+
+- (void)finishHistoryType:(BOOL)complete {
+    if (complete) {
+        DATATYPE_V8 type = self.historyTypes[self.historyIndex].integerValue;
+        self.history[[self historyKey:type]] = [self.historyRows copy];
+    } else {
+        self.completeHistory = NO;
+    }
+    ++self.historyIndex;
+    [self requestNextHistoryType];
+}
+
+- (void)receiveHistory:(DeviceData_V8 *)packet {
+    if (self.historyIndex >= self.historyTypes.count || packet.dataType != self.historyTypes[self.historyIndex].integerValue) return;
+    NSArray *rows = [self historyRowsFromPacket:packet];
+    if (self.historyRows.count + rows.count > BYNDHistoryRecordLimit || [self now] >= self.historyDeadline) {
+        [self finishHistoryType:NO];
+        return;
+    }
+    [self.historyRows addObjectsFromArray:rows];
+    if (packet.dataEnd) {
+        [self finishHistoryType:YES];
+    } else if (++self.historyPackets == BYNDHistoryPageSize) {
+        self.historyPackets = 0;
+        [self sendHistoryMode:2];
+    } else {
+        [self armHistoryTimeout];
+    }
+}
+
+- (NSArray<NSDictionary *> *)historyRowsFromPacket:(DeviceData_V8 *)packet {
+    NSString *arrayKey;
+    NSDictionary<NSString *, NSString *> *fields;
+    switch (packet.dataType) {
+        case DetailSleepData_V8:
+            arrayKey = @"arrayDetailSleepData";
+            fields = @{@"date": @"startTime_SleepData", @"arraySleepQuality": @"arraySleepQuality", @"sleepUnitLength": @"sleepUnitLength"};
+            break;
+        case StaticHR_V8:
+            arrayKey = @"arraySingleHR";
+            fields = @{@"staticHR": @"singleHR"};
+            break;
+        case DynamicHR_V8:
+            arrayKey = @"arrayContinuousHR";
+            fields = @{@"arrayDynamicHR": @"arrayHR"};
+            break;
+        case HRVData_V8:
+            arrayKey = @"arrayHrvData";
+            fields = @{@"hrv": @"hrv", @"highBP": @"systolicBP", @"lowBP": @"diastolicBP"};
+            break;
+        case AutomaticSpo2Data_V8:
+            arrayKey = @"arrayAutomaticSpo2Data";
+            fields = @{@"Blood_oxygen": @"automaticSpo2Data"};
+            break;
+        case TemperatureData_V8:
+            arrayKey = @"arrayemperatureData"; // Spelling used by the vendor parser.
+            fields = @{@"temperature": @"temperature"};
+            break;
+        case TotalActivityData_V8:
+            arrayKey = @"arrayTotalActivityData";
+            fields = @{@"steps": @"step"};
+            break;
+        case ActivityModeData_V8:
+            arrayKey = @"arrayActivityModeData";
+            fields = @{@"sportModel": @"activityMode", @"ExerciseTime": @"activeMinutes",
+                       @"heartRate": @"heartRate", @"distance": @"distance",
+                       @"step": @"step", @"calories": @"calories"};
+            break;
+        default: return @[];
+    }
+    id raw = packet.dicData[arrayKey];
+    if (![raw isKindOfClass:NSArray.class]) return @[];
+    NSMutableArray *records = [NSMutableArray array];
+    for (id entry in raw) {
+        if (![entry isKindOfClass:NSDictionary.class]) continue;
+        NSDictionary *row = entry;
+        NSString *date = BYNDText(row[fields[@"date"] ?: @"date"]);
+        if (!date || (packet.dataType == HRVData_V8 && [self isCaptureHistoryDate:date])) continue;
+        NSMutableDictionary *record = [@{@"date": date} mutableCopy];
+        [fields enumerateKeysAndObjectsUsingBlock:^(NSString *key, NSString *source, BOOL *stop) {
+            id value = row[source];
+            if ([value isKindOfClass:NSArray.class]) {
+                NSMutableArray *samples = [NSMutableArray array];
+                for (id sample in value) {
+                    NSNumber *number = BYNDNumber(sample);
+                    if (!number && packet.dataType == DetailSleepData_V8) return;
+                    [samples addObject:number ?: @0];
+                }
+                record[key] = samples;
+            } else {
+                NSNumber *number = BYNDNumber(value);
+                if (number) record[key] = number;
+            }
+        }];
+        if (packet.dataType == DetailSleepData_V8 && ![record[@"arraySleepQuality"] isKindOfClass:NSArray.class]) continue;
+        if (record.count > 1) [records addObject:record];
+    }
+    return records;
+}
+
+#pragma mark - Measurement history isolation
+
+- (NSURL *)captureWindowsURL {
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSURL *support = [[files URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+    NSURL *directory = [support URLByAppendingPathComponent:@"BandCaptures" isDirectory:YES];
+    if (!directory || ![files createDirectoryAtURL:directory withIntermediateDirectories:YES attributes:nil error:NULL]) return nil;
+    [directory setResourceValue:@YES forKey:NSURLIsExcludedFromBackupKey error:NULL];
+    return [directory URLByAppendingPathComponent:BYNDIdentity(self.serial) isDirectory:NO];
+}
+
+- (NSArray<NSArray<NSString *> *> *)readCaptureWindows {
+    NSURL *url = [self captureWindowsURL];
+    if (!url) return nil;
+    NSError *error = nil;
+    NSData *data = [NSData dataWithContentsOfURL:url options:0 error:&error];
+    if (!data) {
+        return ([error.domain isEqualToString:NSCocoaErrorDomain] &&
+                (error.code == NSFileReadNoSuchFileError || error.code == NSFileNoSuchFileError)) ? @[] : nil;
+    }
+    id values = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+    if (![values isKindOfClass:NSArray.class]) return nil;
+    for (id window in values) {
+        if (![window isKindOfClass:NSArray.class] || [window count] != 2 ||
+            !BYNDText(window[0]) || !BYNDText(window[1])) return nil;
+    }
+    return values;
+}
+
+- (BOOL)recordCaptureWindow {
+    NSURL *url = [self captureWindowsURL];
+    NSArray *windows = [self readCaptureWindows];
+    if (!url || !windows) return NO;
+    NSDate *now = NSDate.date;
+    NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+    formatter.locale = [[NSLocale alloc] initWithLocaleIdentifier:@"en_US_POSIX"];
+    formatter.timeZone = NSTimeZone.localTimeZone;
+    formatter.dateFormat = @"yyyy-MM-dd HH:mm:ss";
+    NSString *first = [formatter stringFromDate:[now dateByAddingTimeInterval:-BYNDCaptureClockTolerance]];
+    NSString *last = [formatter stringFromDate:[now dateByAddingTimeInterval:45 + self.captureSeconds + BYNDCaptureClockTolerance]];
+    NSMutableArray *merged = [NSMutableArray array];
+    for (NSArray<NSString *> *window in windows) {
+        if ([window[1] compare:first] == NSOrderedAscending || [window[0] compare:last] == NSOrderedDescending) {
+            [merged addObject:window];
+        } else {
+            if ([window[0] compare:first] == NSOrderedAscending) first = window[0];
+            if ([window[1] compare:last] == NSOrderedDescending) last = window[1];
+        }
+    }
+    [merged addObject:@[first, last]];
+    NSData *data = [NSJSONSerialization dataWithJSONObject:merged options:0 error:NULL];
+    return [data writeToURL:url options:NSDataWritingAtomic | NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication error:NULL];
+}
+
+- (BOOL)isCaptureHistoryDate:(NSString *)date {
+    NSString *wallTime = BYNDWallTime(date);
+    for (NSArray<NSString *> *window in self.ppgWindows) {
+        if ([wallTime compare:window[0]] != NSOrderedAscending && [wallTime compare:window[1]] != NSOrderedDescending) return YES;
+    }
+    return NO;
+}
+
+#pragma mark - PPG and on-demand SpO2
+
+- (void)receivePacket:(DeviceData_V8 *)packet {
+    if (self.statusReply != DataError_V8 && self.operation != BYNDBandIdle && self.operation != BYNDBandScan) {
+        [self receiveIdentityOrStatus:packet];
+        return;
+    }
+    switch (self.operation) {
+        case BYNDBandSleep:
+        case BYNDBandExercise:
+        case BYNDBandHistory: [self receiveHistory:packet]; return;
+        case BYNDBandPPG: [self receivePPG:packet]; return;
+        case BYNDBandSpO2: [self receiveSpO2:packet]; return;
+        default: return;
+    }
+}
+
+- (void)startPPG {
+    if (!self.heartSink) {
+        [self fail:@"capture_failed" message:@"The pulse waveform listener is unavailable."];
+        return;
+    }
+    if (![self recordCaptureWindow]) {
+        [self fail:@"history_storage_unavailable" message:@"Could not protect this measurement from history imports."];
+        return;
+    }
+    [self.timeout invalidate];
+    self.timeout = nil;
+    self.captureRequested = [self now];
+    self.firstWave = 0;
+    self.lastWave = 0;
+    self.sampleCount = 0;
+    self.lastPacketID = -1;
+    self.packetsReceived = 0;
+    self.packetsLost = 0;
+    self.startRetries = 0;
+    self.explicitPPG = NO;
+    self.waveformType = DataError_V8;
+    self.captureTimer = [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *timer) { [self checkPPG]; }];
+    [self startWaveStream];
+    FlutterResult started = self.callback;
+    self.callback = nil;
+    started(nil);
+    [self heart:@{@"event": @"ecg_started", @"durationSeconds": @(self.captureSeconds)}];
+}
+
+- (void)startWaveStream {
+    BleSDK_V8 *sdk = [BleSDK_V8 sharedManager];
+    if (self.explicitPPG) {
+        [self send:[sdk ppgWithMode:1 ppgStatus:0]];
+    } else {
+        // The vendor iOS PPG demo opens HRV and enables streaming on its ACK.
+        [self send:[sdk manualMeasurementWithDataType:hrvData_v8 measurementTime:(int)self.captureSeconds open:YES]];
+        [self send:[sdk setECGRealtimeDuringHRVEnabled:YES]];
+    }
+}
+
+- (void)checkPPG {
+    NSTimeInterval now = [self now];
+    if (self.firstWave == 0) {
+        NSTimeInterval waiting = now - self.captureRequested;
+        if (waiting > 42) {
+            [self finishPPG:@"ecg_failed" code:@"no_waveform"];
+        } else if (self.startRetries < 12 && waiting >= (self.startRetries + 1) * 3) {
+            ++self.startRetries;
+            if (self.startRetries == 10) {
+                [self stopWaveStream];
+                self.explicitPPG = YES;
+            }
+            [self startWaveStream];
+            [self heart:@{@"event": @"ecg_retry", @"retry": @(self.startRetries)}];
+        }
+        return;
+    }
+    NSTimeInterval minimum = self.captureSeconds - 1;
+    if (self.lastWave - self.firstWave >= minimum && now - self.firstWave >= self.captureSeconds) {
+        BOOL enough = self.sampleCount >= 250 && self.packetsLost <= MAX(2, self.packetsReceived / 10);
+        [self finishPPG:enough ? @"ecg_completed" : @"ecg_failed" code:enough ? nil : @"weak_signal"];
+    } else if (now - self.lastWave > 3 || now - self.firstWave > self.captureSeconds + 4) {
+        [self finishPPG:@"ecg_failed" code:@"weak_signal"];
+    }
+}
+
+- (void)receivePPG:(DeviceData_V8 *)packet {
+    if (packet.dataType == DeviceMeasurement_V8 && !self.explicitPPG && self.firstWave == 0) {
+        [self send:[[BleSDK_V8 sharedManager] setECGRealtimeDuringHRVEnabled:YES]];
+        return;
+    }
+    if (packet.dataType == ECG_Failed_V8 && self.firstWave > 0) {
+        [self finishPPG:@"ecg_failed" code:@"weak_signal"];
+        return;
+    }
+    NSDictionary *values = packet.dicData;
+    if (packet.dataType == ECG_Success_Result_V8 || packet.dataType == ppgResult_V8 || packet.dataType == DeviceMeasurement_HRV_V8) {
+        if (self.firstWave == 0) return;
+        NSNumber *heartRate = BYNDNumber(values[@"heartRate"] ?: values[@"HeartRate"]);
+        NSNumber *hrv = BYNDNumber(values[@"hrv"] ?: values[@"HRV"]);
+        NSMutableDictionary *metrics = [@{@"event": @"ecg_metrics"} mutableCopy];
+        if (heartRate) metrics[@"heartRate"] = heartRate;
+        if (hrv) metrics[@"hrv"] = hrv;
+        if (metrics.count > 1) [self heart:metrics];
+        return;
+    }
+    id raw;
+    if (packet.dataType == realtimePPGData_V8) raw = values[@"arrayPPGData"];
+    else if (packet.dataType == ECG_RawData_V8 && !self.explicitPPG) raw = values[@"arrayEcgRawData"];
+    else return;
+    if (self.waveformType != DataError_V8 && self.waveformType != packet.dataType) return;
+    if (![raw isKindOfClass:NSArray.class] || [raw count] == 0) return;
+    NSMutableArray *samples = [NSMutableArray array];
+    for (id entry in raw) {
+        NSNumber *sample = BYNDNumber(entry);
+        if (!sample || sample.doubleValue < INT32_MIN || sample.doubleValue > INT32_MAX) return;
+        [samples addObject:@(sample.intValue)];
+    }
+    NSNumber *packetID = BYNDNumber(values[@"packetID"]);
+    if (packetID) {
+        NSInteger identifier = packetID.integerValue & 255;
+        if (self.lastPacketID >= 0) {
+            NSInteger delta = (identifier - self.lastPacketID + 256) & 255;
+            if (delta == 0 || delta > 128) return;
+            self.packetsLost += delta - 1;
+        }
+        self.lastPacketID = identifier;
+    }
+    NSTimeInterval now = [self now];
+    if (self.lastWave > 0 && now - self.lastWave > 3) {
+        [self finishPPG:@"ecg_failed" code:@"weak_signal"];
+        return;
+    }
+    if (self.firstWave == 0) {
+        self.firstWave = now;
+        self.waveformType = packet.dataType;
+    }
+    self.lastWave = now;
+    self.sampleCount += samples.count;
+    ++self.packetsReceived;
+    [self heart:@{@"event": @"ecg_waveform", @"waveformKind": @"ppg", @"samples": samples}];
+}
+
+- (void)heart:(NSDictionary *)event {
+    if (self.heartSink) self.heartSink(event);
+}
+
+- (void)stopWaveStream {
+    BleSDK_V8 *sdk = [BleSDK_V8 sharedManager];
+    if (self.explicitPPG) {
+        [self send:[sdk ppgWithMode:3 ppgStatus:0]];
+        [self send:[sdk ppgWithMode:5 ppgStatus:0]];
+    } else {
+        [self send:[sdk setECGRealtimeDuringHRVEnabled:NO]];
+        [self send:[sdk manualMeasurementWithDataType:hrvData_v8 measurementTime:(int)self.captureSeconds open:NO]];
+    }
+}
+
+- (void)finishPPG:(NSString *)event code:(NSString *)code {
+    [self.captureTimer invalidate];
+    self.captureTimer = nil;
+    [self stopWaveStream];
+    self.captureRequested = 0;
+    long long duration = llround((self.lastWave - self.firstWave) * 1000);
+    [self complete:nil];
+    [self heart:code ? @{@"event": event, @"code": code} : @{@"event": event, @"durationMillis": @(duration)}];
+}
+
+- (void)cancelPPG {
+    if (self.operation != BYNDBandPPG) return;
+    if (self.captureTimer) {
+        [self finishPPG:@"ecg_cancelled" code:@"cancelled"];
+    } else {
+        [self detachBand];
+        [self fail:@"cancelled" message:@"The PPG capture was cancelled."];
+    }
+}
+
+- (void)startSpO2 {
+    self.captureRequested = [self now];
+    self.spo2Readings = 0;
+    self.lastSpo2 = nil;
+    self.lastSpo2HeartRate = nil;
+    BleSDK_V8 *sdk = [BleSDK_V8 sharedManager];
+    [self after:45 block:^{ [self fail:@"weak_signal" message:@"The band did not report an SpO2 measurement."]; }];
+    [self send:[sdk RealTimeDataWithType:1]];
+    [self send:[sdk manualMeasurementWithDataType:spo2Data_V8 measurementTime:30 open:YES]];
+}
+
+- (void)receiveSpO2:(DeviceData_V8 *)packet {
+    if (packet.dataType != RealTimeStep_V8 && packet.dataType != DeviceMeasurement_Spo2_V8) return;
+    NSTimeInterval elapsed = [self now] - self.captureRequested;
+    if (elapsed < 6) return;
+    NSDictionary *values = packet.dicData;
+    NSNumber *spo2 = BYNDNumber(values[@"spo2"] ?: values[@"Spo2"]);
+    if (!spo2 || spo2.doubleValue < 50 || spo2.doubleValue > 100) return;
+    self.lastSpo2 = spo2;
+    self.lastSpo2HeartRate = BYNDNumber(values[@"heartRate"]);
+    ++self.spo2Readings;
+    if (packet.dataType != DeviceMeasurement_Spo2_V8 && (self.spo2Readings < 3 || elapsed < 12)) return;
+    NSISO8601DateFormatter *formatter = [[NSISO8601DateFormatter alloc] init];
+    NSMutableDictionary *reading = [@{@"spo2": self.lastSpo2, @"measuredAt": [formatter stringFromDate:NSDate.date]} mutableCopy];
+    if (self.lastSpo2HeartRate.doubleValue >= 20 && self.lastSpo2HeartRate.doubleValue <= 250) reading[@"heartRate"] = self.lastSpo2HeartRate;
+    [self stopSpO2];
+    [self complete:reading];
+}
+
+- (void)stopSpO2 {
+    BleSDK_V8 *sdk = [BleSDK_V8 sharedManager];
+    [self send:[sdk manualMeasurementWithDataType:spo2Data_V8 measurementTime:30 open:NO]];
+    [self send:[sdk RealTimeDataWithType:0]];
+    self.captureRequested = 0;
+}
+
+@end
+#endif

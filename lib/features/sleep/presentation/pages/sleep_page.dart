@@ -1,6 +1,6 @@
 import '../../../../shared/navigation/app_quick_action_navigation.dart';
-import 'package:flutter/foundation.dart';
 import '../../../device/application/device_scope.dart';
+import '../../../device/data/device_gateways.dart';
 import '../../../device/presentation/pages/device_management_page.dart';
 import '../../application/band_sleep_sync.dart';
 import 'dart:math' as math;
@@ -33,6 +33,7 @@ class SleepPage extends StatefulWidget {
     this.config,
     this.demo,
     this.diaryRepository,
+    this.openPreferences = false,
     super.key,
   });
   final DateTime? date;
@@ -40,6 +41,7 @@ class SleepPage extends StatefulWidget {
   final AppConfig? config;
   final bool? demo;
   final DiaryRepository? diaryRepository;
+  final bool openPreferences;
   @override
   State<SleepPage> createState() => _SleepPageState();
 }
@@ -178,30 +180,28 @@ class _SleepPageState extends State<SleepPage> {
     if (_syncing || _controller.saving) return;
     if (_controller.snapshot == null) return;
     final previousTarget = _controller.snapshot!.preferences.target;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
-          backgroundColor: AppHealthStyle.canvas,
-          body: DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: AppHealthStyle.background,
-            ),
-            child: SafeArea(
-              child: SleepAccountGuard(
-                controller: _controller,
-                child: SleepPreferencesSheet(controller: _controller),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+    await Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => _preferencesPage()));
     if (mounted &&
         !_controller.accountChanged &&
         previousTarget != _controller.snapshot?.preferences.target) {
       await _controller.load(locale: _locale!);
     }
   }
+
+  Widget _preferencesPage() => Scaffold(
+    backgroundColor: AppHealthStyle.canvas,
+    body: DecoratedBox(
+      decoration: const BoxDecoration(gradient: AppHealthStyle.background),
+      child: SafeArea(
+        child: SleepAccountGuard(
+          controller: _controller,
+          child: SleepPreferencesSheet(controller: _controller),
+        ),
+      ),
+    ),
+  );
 
   Future<void> _journal({bool meal = false}) async {
     if (_controller.saving || _syncing) return;
@@ -223,6 +223,7 @@ class _SleepPageState extends State<SleepPage> {
     listenable: _controller,
     builder: (context, _) {
       final c = _controller, data = c.snapshot;
+      if (widget.openPreferences && data != null) return _preferencesPage();
       final now = DateTime.now();
       final selected = DateTime.utc(c.date.year, c.date.month, c.date.day);
       final day = DateTime.utc(
@@ -489,8 +490,7 @@ class _SleepPageState extends State<SleepPage> {
               ),
               style: AppHealthStyle.body,
             ),
-          if (!kIsWeb &&
-              defaultTargetPlatform == TargetPlatform.android &&
+          if (supportsNativeBand &&
               !(widget.demo ??
                   (widget.config ?? AppConfig.current).demoData)) ...[
             const SizedBox(height: 12),

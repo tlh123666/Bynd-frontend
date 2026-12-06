@@ -14,6 +14,7 @@ class ReadingPage extends StatefulWidget {
     required this.onDestination,
     required this.loadMetric,
     this.wrapRoute,
+    this.loadArticle,
     super.key,
   });
 
@@ -21,6 +22,7 @@ class ReadingPage extends StatefulWidget {
   final ReadingDestinationHandler onDestination;
   final ReadingMetricLoader loadMetric;
   final Widget Function(Widget child)? wrapRoute;
+  final Future<ReadingCopy> Function(ReadingArticle)? loadArticle;
 
   @override
   State<ReadingPage> createState() => _ReadingPageState();
@@ -28,7 +30,7 @@ class ReadingPage extends StatefulWidget {
 
 class _ReadingPageState extends State<ReadingPage> {
   final _search = TextEditingController();
-  ReadingTopic? _topic;
+  String? _topic;
 
   @override
   void dispose() {
@@ -39,13 +41,16 @@ class _ReadingPageState extends State<ReadingPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final topics = ReadingTopic.values.where(
-      (topic) => widget.articles.any((article) => article.topic == topic),
-    );
+    final topics = {
+      for (final topic in ReadingTopic.values)
+        for (final article in widget.articles.where((a) => a.topic == topic))
+          article.topicLabel(l10n.localeName): topic,
+    };
     final results = widget.articles
         .where(
           (article) =>
-              (_topic == null || _topic == article.topic) &&
+              (_topic == null ||
+                  _topic == article.topicLabel(l10n.localeName)) &&
               article.matches(_search.text, l10n.localeName),
         )
         .toList();
@@ -107,9 +112,9 @@ class _ReadingPageState extends State<ReadingPage> {
             child: Row(
               children: [
                 _chip(null, l10n.readingAll),
-                for (final topic in topics) ...[
+                for (final topic in topics.keys) ...[
                   const SizedBox(width: 6),
-                  _chip(topic, topic.label(l10n.localeName)),
+                  _chip(topic, topic),
                 ],
               ],
             ),
@@ -124,14 +129,16 @@ class _ReadingPageState extends State<ReadingPage> {
               ),
             )
           else
-            for (final topic in topics)
-              if (results.any((article) => article.topic == topic)) ...[
+            for (final topic in topics.keys)
+              if (results.any(
+                (article) => article.topicLabel(l10n.localeName) == topic,
+              )) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 36, 20, 14),
                   child: Row(
                     children: [
                       AppSvgIcon(
-                        ReadingStyle.topicIcon(topic),
+                        ReadingStyle.topicIcon(topics[topic]!),
                         size: 19,
                         color: AppColors.textPrimary,
                       ),
@@ -139,16 +146,15 @@ class _ReadingPageState extends State<ReadingPage> {
                       Expanded(
                         child: Semantics(
                           header: true,
-                          child: Text(
-                            topic.label(l10n.localeName),
-                            style: ReadingStyle.section,
-                          ),
+                          child: Text(topic, style: ReadingStyle.section),
                         ),
                       ),
                     ],
                   ),
                 ),
-                for (final article in results.where((a) => a.topic == topic))
+                for (final article in results.where(
+                  (a) => a.topicLabel(l10n.localeName) == topic,
+                ))
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
                       ReadingStyle.cardInset,
@@ -166,6 +172,7 @@ class _ReadingPageState extends State<ReadingPage> {
                           loadMetric: widget.loadMetric,
                           onDestination: widget.onDestination,
                           wrapRoute: widget.wrapRoute,
+                          loadArticle: widget.loadArticle,
                         );
                       },
                     ),
@@ -176,7 +183,7 @@ class _ReadingPageState extends State<ReadingPage> {
     );
   }
 
-  Widget _chip(ReadingTopic? topic, String label) {
+  Widget _chip(String? topic, String label) {
     final selected = _topic == topic;
     return Semantics(
       selected: selected,

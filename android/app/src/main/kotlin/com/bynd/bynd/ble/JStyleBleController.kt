@@ -282,7 +282,7 @@ class JStyleBleController(
         }
     }
 
-    fun readHistory(sleep: Boolean, result: MethodChannel.Result) {
+    fun readHistory(sleep: Boolean, result: MethodChannel.Result, exercise: Boolean = false) {
         if (!ensureConnectPermission(result)) return
 
         if (!connectionReady || currentGatt == null || currentDevice == null) {
@@ -295,13 +295,15 @@ class JStyleBleController(
             return
         }
 
-        pendingHrvWindows = if (sleep) null else runCatching {
+        pendingHrvWindows = if (sleep || exercise) null else runCatching {
             ppgHistory.windows(requireNotNull(BandDeviceIdentity.serial(deviceInfo)))
         }.getOrElse {
             result.error("history_storage_unavailable", "Unable to verify band history.", null)
             return
         }
-        val commands = if (sleep) {
+        val commands = if (exercise) {
+            mapOf("exercise" to BleSDK.GetActivityModeDataWithMode(READ_START))
+        } else if (sleep) {
             mapOf("sleep" to BleSDK.GetDetailSleepDataWithMode(READ_START, ""))
         } else {
             mapOf(
@@ -320,7 +322,7 @@ class JStyleBleController(
                 finishHistoryRead()
                 // Clear the GATT session so late pages cannot complete a retry's transfer.
                 clearGatt()
-            }.also { mainHandler.postDelayed(it, HISTORY_TIMEOUT_MS) }
+            }.also { mainHandler.postDelayed(it, if (exercise) 15000L else HISTORY_TIMEOUT_MS) }
 
         enqueueCommands(commands.values.toList())
     }
@@ -1247,6 +1249,9 @@ class JStyleBleController(
 
             BleConst.GetActivityModeData -> {
                 storeHistory("exercise", maps)
+                receiveHistoryPage("exercise", maps) {
+                    BleSDK.GetActivityModeDataWithMode(READ_CONTINUE)
+                }
             }
 
             BleConst.FindActivityMode -> {

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/design_system/design_system.dart';
 import 'package:new_jcvital/features/reading/data/reading_library.dart';
+import 'package:new_jcvital/features/reading/data/remote_reading_library.dart';
 import 'package:new_jcvital/features/reading/domain/reading_article.dart';
 import 'package:new_jcvital/features/reading/domain/reading_trend.dart';
 import 'package:new_jcvital/features/reading/presentation/reading_home_section.dart';
@@ -49,6 +50,26 @@ void main() {
     expect(trend.measuredDays, 4);
     expect(trend.month, isNull);
     expect(const ReadingTrend([null, null]).week, isNull);
+  });
+
+  test('published article markup becomes safe, structured reading blocks', () {
+    final markdown = readingContentBlocks(
+      '## Section\n\nA **short** paragraph.\n\n> Quote\n\n- First',
+      'markdown',
+    );
+    expect(markdown.map((block) => block.kind), [
+      ReadingBlockKind.heading,
+      ReadingBlockKind.paragraph,
+      ReadingBlockKind.quote,
+      ReadingBlockKind.paragraph,
+    ]);
+    expect(markdown[1].text, 'A short paragraph.');
+    expect(markdown.last.text, '• First');
+    final html = readingContentBlocks(
+      '<article><h2>A &amp; B</h2><script>private()</script><p>Content</p></article>',
+      'html',
+    );
+    expect(html.map((block) => block.text), ['A & B', 'Content']);
   });
 
   testWidgets(

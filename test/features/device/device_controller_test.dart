@@ -17,8 +17,39 @@ class _RefreshFailRepository extends TestDeviceRepository {
   }
 }
 
+class _IosDeviceGateway extends TestDeviceGateway {
+  @override
+  Future<DeviceSnapshot> connect(DiscoveredBand band) async => DeviceSnapshot(
+    id: band.transportId,
+    serialNumber: 'AABBCCDDEEFF',
+    transportId: band.transportId,
+    connected: true,
+  );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('pairing on iPhone retains the same band cloud identity', () async {
+    final repository = TestDeviceRepository(testDeviceStore());
+    final previous = await repository.bind(
+      const DeviceSnapshot(id: 'previous', serialNumber: 'AA:BB:CC:DD:EE:FF'),
+      requestId: 'android-original',
+    );
+    final controller = DeviceController(
+      repository: repository,
+      gateway: _IosDeviceGateway(),
+      isDemo: true,
+    );
+    addTearDown(controller.dispose);
+    await controller.initialize();
+    const transportId = '2D64B6F2-2D5B-42EF-8CD5-1A8FC197BDE7';
+    await controller.pair(
+      const DiscoveredBand(transportId: transportId, name: 'V8', rssi: -52),
+    );
+    expect(controller.device!.id, previous.id);
+    expect(controller.device!.serialNumber, previous.serialNumber);
+    expect(controller.device!.transportId, transportId);
+  });
   test('history imports share the band and release it after failure', () async {
     final controller = DeviceController(
       repository: TestDeviceRepository(testDeviceStore()),

@@ -9,8 +9,12 @@ import '../../../../core/utils/local_timezone.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../design_system/tokens/app_home_style.dart';
 import '../../../../l10n/app_localizations_context.dart';
+import '../../../travel/data/travel_plan.dart';
+import '../../data/home_band_activity.dart';
 import '../../domain/home_feed.dart';
 import '../../domain/home_models.dart';
+import 'home_bedtime_sheet.dart';
+import 'home_band_activity_sheet.dart';
 
 class HomeNoticeCarousel extends StatefulWidget {
   const HomeNoticeCarousel({
@@ -20,6 +24,12 @@ class HomeNoticeCarousel extends StatefulWidget {
     this.onMarkChallenge,
     this.bedtime,
     this.onBedtime,
+    this.travel,
+    this.travelDays,
+    this.onTravel,
+    this.activity,
+    this.onReviewActivity,
+    this.wrapRoute,
     this.config,
     super.key,
   });
@@ -31,6 +41,12 @@ class HomeNoticeCarousel extends StatefulWidget {
   final Future<void> Function(HomeChallenge, bool)? onMarkChallenge;
   final HomeBedtimePlan? bedtime;
   final VoidCallback? onBedtime;
+  final TravelPlan? travel;
+  final int? travelDays;
+  final VoidCallback? onTravel;
+  final HomeBandActivity? activity;
+  final HomeBandActivityReview? onReviewActivity;
+  final Widget Function(Widget)? wrapRoute;
 
   @override
   State<HomeNoticeCarousel> createState() => _HomeNoticeCarouselState();
@@ -46,7 +62,9 @@ class _HomeNoticeCarouselState extends State<HomeNoticeCarousel> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.challenge?.id != widget.challenge?.id ||
         oldWidget.snapshot.alert?.id != widget.snapshot.alert?.id ||
-        (oldWidget.bedtime == null) != (widget.bedtime == null)) {
+        (oldWidget.bedtime == null) != (widget.bedtime == null) ||
+        oldWidget.activity?.id != widget.activity?.id ||
+        oldWidget.travel != widget.travel) {
       _index = 0;
     }
   }
@@ -113,12 +131,35 @@ class _HomeNoticeCarouselState extends State<HomeNoticeCarousel> {
     ),
   );
 
+  Future<void> _openBedtime(HomeBedtimePlan plan) async {
+    final change = await showAppContentSheet<bool>(
+      context,
+      (_) => _guard(
+        HomeBedtimeSheet(
+          plan: plan,
+          date: widget.snapshot.date,
+          demo: widget.demo,
+          canChange: widget.onBedtime != null,
+        ),
+      ),
+      glass: true,
+      heightFactor: .59,
+    );
+    if (change == true && mounted) widget.onBedtime?.call();
+  }
+
+  Widget _guard(Widget child) => widget.wrapRoute?.call(child) ?? child;
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final alert = widget.snapshot.alert;
     final challenge = widget.challenge;
     final bedtime = widget.bedtime;
+    final travel = widget.travel;
+    final travelDays = widget.travelDays;
+    final activity = widget.activity;
+    final review = widget.onReviewActivity;
     final cards = <Widget>[
       if (challenge != null)
         _ChallengeCard(
@@ -140,7 +181,7 @@ class _HomeNoticeCarouselState extends State<HomeNoticeCarousel> {
             alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
           ),
           footer: l.homePlannedBedtime,
-          onTap: widget.onBedtime,
+          onTap: () => _openBedtime(bedtime),
         ),
       if (widget.demo && !_demoReviewed)
         _NoticeCard(
@@ -150,6 +191,35 @@ class _HomeNoticeCarouselState extends State<HomeNoticeCarousel> {
           right: '148 bpm',
           footer: l.homeDetectedReview,
           onTap: _review,
+        ),
+      if (activity != null && review != null)
+        _NoticeCard(
+          kicker: l.homeDetectedActivity,
+          title: homeBandActivityName(context, activity.activityId),
+          left: activity.seconds < 60
+              ? '${activity.seconds} s'
+              : '${activity.seconds ~/ 60} min',
+          right: activity.bpm == null ? '' : '${activity.bpm} bpm',
+          footer: l.homeDetectedReview,
+          onTap: () => showAppContentSheet<void>(
+            context,
+            (_) => _guard(
+              HomeBandActivitySheet(activity: activity, onReview: review),
+            ),
+            glass: true,
+            heightFactor: .72,
+          ),
+        ),
+      if (travel != null && travelDays != null)
+        _NoticeCard(
+          kicker: l.homeTrip,
+          title: travel.to.city,
+          footer: travelDays == 0
+              ? l.homeViewTrip
+              : l.homeTripInDays(travelDays),
+          left: travel.from.code,
+          right: travel.to.code,
+          onTap: widget.onTravel,
         ),
     ];
     if (cards.isEmpty) return const SizedBox.shrink();

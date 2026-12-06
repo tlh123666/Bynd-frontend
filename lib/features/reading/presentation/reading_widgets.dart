@@ -15,7 +15,7 @@ class ReadingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final copy = article.copy(l10n.localeName);
-    final topic = article.topic.label(l10n.localeName);
+    final topic = article.topicLabel(l10n.localeName);
 
     return AppFrostedSurface(
       fit: StackFit.loose,
@@ -41,7 +41,7 @@ class ReadingCard extends StatelessWidget {
                     ],
                     stops: [0, .75, 1],
                   ).createShader(bounds),
-                  child: Image.asset(article.cover, fit: BoxFit.cover),
+                  child: ReadingCover(article: article),
                 ),
               ),
             ),
@@ -103,6 +103,34 @@ class ReadingCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class ReadingCover extends StatelessWidget {
+  const ReadingCover({
+    required this.article,
+    this.alignment = Alignment.center,
+    super.key,
+  });
+
+  final ReadingArticle article;
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = Image.asset(
+      article.cover,
+      fit: BoxFit.cover,
+      alignment: alignment,
+    );
+    final url = article.coverUrl;
+    if (url == null) return asset;
+    return Image.network(
+      url.toString(),
+      fit: BoxFit.cover,
+      alignment: alignment,
+      errorBuilder: (_, _, _) => asset,
     );
   }
 }

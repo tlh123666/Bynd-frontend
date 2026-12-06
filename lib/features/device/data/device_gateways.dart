@@ -1,7 +1,13 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../domain/device_gateway.dart';
 import '../domain/device_models.dart';
+
+bool get supportsNativeBand =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS);
 
 class DemoDeviceGateway implements DeviceGateway {
   @override
@@ -122,6 +128,8 @@ class MethodChannelDeviceGateway
           'Esta operação ainda não é compatível com o SDK desta pulseira.',
         'connection_timeout' =>
           'A conexão demorou demais. Aproxime a pulseira e tente novamente.',
+        'unsupported_platform' =>
+          'O Bluetooth da pulseira ainda não está disponível nesta versão do app.',
         _ => 'Não foi possível comunicar com a pulseira. Tente novamente.',
       }, code: error.code);
     }
@@ -222,10 +230,8 @@ class MethodChannelDeviceGateway
       throw const DeviceFailure('Não foi possível ler o estado da pulseira.');
     }
     final actualSerial = data['serialNumber'] as String?;
-    String identity(String value) =>
-        value.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toUpperCase();
     if (actualSerial == null ||
-        identity(actualSerial) != identity(device.serialNumber)) {
+        !sameBandIdentity(actualSerial, device.serialNumber)) {
       throw const DeviceFailure(
         'Esta pulseira não é a que está vinculada à sua conta.',
         code: 'identity_mismatch',

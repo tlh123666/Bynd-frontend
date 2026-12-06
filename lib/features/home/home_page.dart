@@ -1,9 +1,9 @@
 import '../../shared/navigation/app_quick_action_navigation.dart';
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../core/config/app_config.dart';
 import '../../core/auth/auth_scope.dart';
+import '../../core/auth/auth_session.dart';
 import '../../core/network/api_client.dart';
 
 import '../../design_system/design_system.dart';
@@ -24,9 +24,11 @@ import 'presentation/pages/home_signals_page.dart';
 import '../device/presentation/pages/device_management_page.dart';
 import '../device/application/device_controller.dart';
 import '../device/application/device_scope.dart';
+import '../device/data/device_gateways.dart';
 import '../heart/application/heart_history_sync.dart';
 import '../heart/data/heart_band_gateway.dart';
 import '../sleep/application/band_sleep_sync.dart';
+import 'data/home_band_activity.dart';
 
 /// Home owns navigation; content and data live in the home feature layers.
 class HomePage extends StatefulWidget {
@@ -50,6 +52,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   DateTime? _lastBandSync;
   String? _lastBandId;
   bool _lastSyncComplete = false;
+  String? _bandActivityAccount;
+  List<HomeBandActivity> _bandActivities = const [];
 
   @override
   void initState() {
@@ -131,8 +135,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final devices = _devices;
     final device = devices?.device;
     if (_syncingBand ||
-        kIsWeb ||
-        defaultTargetPlatform != TargetPlatform.android ||
+        !supportsNativeBand ||
         _home.demoData ||
         devices == null ||
         devices.isDemo ||
@@ -146,6 +149,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       return;
     }
     final now = DateTime.now();
+    final account = AuthScope.maybeOf(context)?.userId;
+    final token = AuthSession.instance.accessToken;
     final last = _lastBandSync;
     final interval = Duration(minutes: _lastSyncComplete ? 30 : 3);
     if (!force &&
@@ -187,6 +192,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             () => HeartHistorySync(client, gateway).sync(current),
           );
           _lastSyncComplete = sleep && heart;
+          if (account == null ||
+              token == null ||
+              !_canSyncBand ||
+              devices.device?.id != current.id ||
+              devices.device?.connected != true) {
+            return;
+          }
+          await _importHistory(() async {
+            final activities = await HomeBandActivityStore(
+              account,
+            ).read(current, DateTime.now());
+            if (mounted &&
+                AuthSession.instance.accessToken == token &&
+                _devices?.device?.id == current.id) {
+              setState(() {
+                _bandActivityAccount = account;
+                _bandActivities = activities;
+              });
+            }
+            return activities.length;
+          });
         });
       } finally {
         gateway.dispose();
@@ -205,6 +231,64 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       debugPrint('Band history sync did not finish: ${e.runtimeType}');
       return false;
     }
+  }
+
+  HomeBandActivity? _pendingBandActivity() {
+    final account = AuthScope.maybeOf(context)?.userId;
+    final deviceId = _devices?.device?.id;
+    final now = DateTime.now();
+    if (account == null ||
+        account != _bandActivityAccount ||
+        deviceId == null) {
+      return null;
+    }
+    return _bandActivities
+        .where(
+          (activity) =>
+              activity.device.id == deviceId &&
+              DateUtils.isSameDay(activity.started, now),
+        )
+        .firstOrNull;
+  }
+
+  Future<void> _reviewBandActivity(
+    HomeBandActivity activity, {
+    required String activityId,
+    int? effort,
+    String? rejection,
+  }) async {
+    final account = AuthScope.maybeOf(context)?.userId;
+    final token = AuthSession.instance.accessToken;
+    if (account == null ||
+        account != _bandActivityAccount ||
+        token == null ||
+        _pendingBandActivity()?.id != activity.id) {
+      throw StateError('Exercise review is no longer current');
+    }
+    final store = HomeBandActivityStore(account);
+    if (rejection != null) {
+      await store.resolve(activity, 'dismissed:$rejection');
+    } else {
+      final client = ApiClient.configured(config: widget.config);
+      try {
+        await store.confirm(
+          client,
+          activity,
+          token: token,
+          activityId: activityId,
+          effort: effort,
+        );
+      } finally {
+        client.close();
+      }
+    }
+    if (!mounted || AuthSession.instance.accessToken != token) return;
+    setState(() {
+      _bandActivities = _bandActivities
+          .where((item) => item.id != activity.id)
+          .toList();
+    });
+    if (rejection == null) unawaited(_home.reload());
   }
 
   bool _quickActionsOpen = false;
@@ -400,6 +484,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             children: [
               HomeContent(
                 controller: _home,
+                bandActivity: _pendingBandActivity(),
+                onReviewBandActivity: _reviewBandActivity,
                 config: widget.config,
                 onRefresh: _refreshHealth,
                 onMenu: () => setState(() => _menuOpen = true),

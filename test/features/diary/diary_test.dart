@@ -71,6 +71,15 @@ class MemoryDiary extends DemoDiaryRepository {
   }
 }
 
+class JourneyDiary extends MemoryDiary {
+  JourneyDiary(this.days);
+  final Map<String, DiaryDay> days;
+
+  @override
+  Future<DiaryDay> load(DateTime date) async =>
+      days[diaryDate(date)] ?? DiaryDay(date: date, events: []);
+}
+
 Future<void> mount(
   WidgetTester tester,
   MemoryDiary repo, {
@@ -300,6 +309,50 @@ void main() {
     expect(repo.saves, 0);
     expect(repo.day.note, isEmpty);
   });
+
+  testWidgets(
+    'Journey combines real moments across dates in reverse day order',
+    (tester) async {
+      final today = DateUtils.dateOnly(DateTime.now());
+      final yesterday = DateUtils.addDaysToDate(today, -1);
+      final repo = JourneyDiary({
+        diaryDate(today): DiaryDay(
+          date: today,
+          events: const [
+            DiaryMoment({
+              'id': 'today',
+              'valueKey': 'custom-today',
+              'label': 'Today’s entry',
+            }),
+          ],
+        ),
+        diaryDate(yesterday): DiaryDay(
+          date: yesterday,
+          events: const [],
+          automatic: const [
+            DiaryMoment({
+              'id': 'previous',
+              'valueKey': 'custom-previous',
+              'label': 'Band event',
+            }, automatic: true),
+          ],
+        ),
+      });
+      await mount(tester, repo);
+      await tester.tap(find.byTooltip('Linha do tempo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Band event'), findsNothing);
+      await tester.tap(find.byTooltip('Jornada'));
+      await tester.pumpAndSettle();
+      expect(find.text('Jornada'), findsOneWidget);
+      expect(find.text('Today’s entry'), findsOneWidget);
+      expect(find.text('Band event'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Today’s entry')).dy,
+        lessThan(tester.getTopLeft(find.text('Band event')).dy),
+      );
+    },
+  );
   testWidgets(
     'parent reading is notified only after a diary revision is saved',
     (tester) async {

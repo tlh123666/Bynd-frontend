@@ -191,13 +191,19 @@ class DeviceController extends ChangeNotifier {
   ) => _run('Conectando pulseira…', () async {
     final previous = device;
     final connected = await gateway.connect(band);
+    // CoreBluetooth supplies a local UUID. Match the MAC the band reports to
+    // the cloud binding before sending an identifier formatted by this SDK.
+    final sameBand =
+        previous != null &&
+        sameBandIdentity(previous.serialNumber, connected.serialNumber);
+    final binding = sameBand
+        ? connected.copyWith(serialNumber: previous.serialNumber)
+        : connected;
     try {
       device = await repository.bind(
-        connected,
+        binding,
         requestId: _requestId(),
-        replacingDeviceId: previous?.serialNumber == connected.serialNumber
-            ? null
-            : previous?.id,
+        replacingDeviceId: sameBand ? null : previous?.id,
       );
     } catch (_) {
       try {

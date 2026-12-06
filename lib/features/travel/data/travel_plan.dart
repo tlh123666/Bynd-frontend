@@ -68,6 +68,22 @@ class TravelPlan {
 
   Duration get flightTime => to.at(arrival).difference(from.at(departure));
 
+  /// Calendar days until departure. Zero also covers a trip in progress.
+  int? homeNoticeDays(DateTime now) {
+    final start = from.at(departure);
+    if (!now.isBefore(start)) {
+      if (returnArrival case final end?) {
+        return now.isBefore(from.at(end)) ? 0 : null;
+      }
+      final end = to.at(arrival);
+      final destinationNow = zone.TZDateTime.from(now, to.location);
+      return day(destinationNow).isAfter(day(end)) ? null : 0;
+    }
+    final originNow = zone.TZDateTime.from(now, from.location);
+    final days = day(start).difference(day(originNow)).inDays;
+    return days <= 3 ? days : null;
+  }
+
   static DateTime day(DateTime date) =>
       DateTime.utc(date.year, date.month, date.day);
 
