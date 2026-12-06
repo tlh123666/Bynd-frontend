@@ -111,6 +111,23 @@ class HomeSnapshot {
       measurements[signal] ?? HomeMeasurement(signal);
 }
 
+class HomeNarrative {
+  const HomeNarrative(
+    this.title,
+    this.insight,
+    this.recommendation, {
+    this.observations = '',
+  });
+
+  final String title, insight, recommendation;
+  final String observations;
+
+  List<String> get paragraphs => [
+    if (observations.isNotEmpty) observations,
+    insight,
+  ];
+}
+
 class HomeHistoryPoint {
   const HomeHistoryPoint(this.date, this.value);
   final DateTime date;

@@ -87,7 +87,7 @@ class AtlasChatController extends ChangeNotifier {
   }
 
   /// 发送一条消息。返回值仅用于测试断言；UI 不依赖。
-  Future<void> send(String content) async {
+  Future<void> send(String content, {String? statDate}) async {
     final text = content.trim();
     if (text.isEmpty || isStreaming) return;
     _error = null;
@@ -137,6 +137,7 @@ class AtlasChatController extends ChangeNotifier {
         conversationId: _conversationId!,
         content: text,
         clientRequestId: requestId,
+        statDate: statDate,
       );
       await for (final line in lines) {
         if (line.startsWith('event:')) {

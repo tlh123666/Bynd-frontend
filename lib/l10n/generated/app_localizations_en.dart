@@ -1086,6 +1086,56 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeDirection => 'See full direction';
 
   @override
+  String get homeWhyAndWhatToDo => 'Why and what to do';
+
+  @override
+  String homeAtlasQuestion(String date, String headline) {
+    return 'Explain my home summary for $date, ‘$headline’. What is it based on and what can I do? If data for this date is unavailable, say so.';
+  }
+
+  @override
+  String get homeChallengeDueToday => 'CHALLENGE · BY 10 AM TODAY';
+
+  @override
+  String get homeChallengeDueTomorrow => 'CHALLENGE · BY 10 AM TOMORROW';
+
+  @override
+  String get homeChallengeQuestionToday => 'Did you complete it today?';
+
+  @override
+  String get homeChallengeQuestionYesterday => 'Did you complete it yesterday?';
+
+  @override
+  String get homeChallengeAlcoholToday => 'Was today alcohol-free?';
+
+  @override
+  String get homeChallengeAlcoholYesterday => 'Was yesterday alcohol-free?';
+
+  @override
+  String get homeChallengeDone => 'Mark as completed';
+
+  @override
+  String get homeChallengeMissed => 'Mark as not completed';
+
+  @override
+  String get homeChallengeMarkedMissed => 'Day marked as not completed.';
+
+  @override
+  String get homeChallengeSaveError =>
+      'Couldn\'t save your check-in. Try again.';
+
+  @override
+  String homeChallengeProgress(String title, int completed, int total) {
+    return '$title · $completed of $total';
+  }
+
+  @override
+  String get homeTonight => 'TONIGHT';
+
+  @override
+  String get homePlannedBedtime => 'Planned bedtime';
+
+  @override
   String get homeSignals => 'Your signals';
 
   @override

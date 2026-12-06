@@ -17,6 +17,7 @@ class AppButton extends StatelessWidget {
     this.variant = AppButtonVariant.primary,
     this.size = AppButtonSize.regular,
     this.iconAsset,
+    this.trailingIcon,
     this.loading = false,
     this.expanded = false,
     this.height,
@@ -29,6 +30,7 @@ class AppButton extends StatelessWidget {
   final AppButtonVariant variant;
   final AppButtonSize size;
   final String? iconAsset;
+  final IconData? trailingIcon;
   final bool loading;
   final bool expanded;
   final double? height;
@@ -83,6 +85,14 @@ class AppButton extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              if (trailingIcon != null) ...[
+                const SizedBox(width: AppSpacing.xs),
+                Icon(
+                  trailingIcon,
+                  size: 14,
+                  color: contentColor.withValues(alpha: .6),
+                ),
+              ],
             ],
           ),
         ),

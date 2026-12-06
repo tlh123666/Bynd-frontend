@@ -6,6 +6,7 @@ import '../../../core/network/api_client.dart';
 import '../data/demo_home_repository.dart';
 import '../data/remote_home_repository.dart';
 import '../data/home_preferences.dart';
+import '../domain/home_feed.dart';
 import '../domain/home_models.dart';
 import '../domain/home_repository.dart';
 
@@ -27,9 +28,12 @@ class HomeController extends ChangeNotifier {
   String? _sessionToken;
   int accountRevision = 0;
   HomeSnapshot? snapshot;
+  HomeNarrative? narrative;
+  HomeChallenge? challenge;
   ApiException? error;
   bool loading = false, _disposed = false, _initialized = false;
   int _request = 0;
+  int _challengeMutation = 0;
   int day = 0, photo = 1;
   String locale = 'pt-BR';
   List<HomeSignal> signals = HomeSignal.defaults;
@@ -62,6 +66,8 @@ class HomeController extends ChangeNotifier {
     // Clear private data immediately; an old request must never populate a
     // different account or reappear after sign-out.
     snapshot = null;
+    narrative = null;
+    challenge = null;
     signals = HomeSignal.defaults;
     unawaited(reload());
   }
@@ -70,6 +76,8 @@ class HomeController extends ChangeNotifier {
     if (value < 0 || value >= 30 || value == day) return;
     day = value;
     snapshot = null;
+    narrative = null;
+    challenge = null;
     await reload();
   }
 
@@ -78,17 +86,26 @@ class HomeController extends ChangeNotifier {
     locale = value;
     if (_initialized) {
       snapshot = null;
+      narrative = null;
+      challenge = null;
       await reload();
     }
   }
 
   Future<void> reload() async {
     final request = ++_request;
+    final requestedDate = date;
+    final requestedLocale = locale;
+    if (snapshot?.date != requestedDate) {
+      snapshot = null;
+      narrative = null;
+      challenge = null;
+    }
     loading = true;
     error = null;
     notifyListeners();
     try {
-      final result = await repository.fetch(date, locale);
+      final result = await repository.fetch(requestedDate, requestedLocale);
       List<HomeSignal> saved;
       try {
         saved = await preferences.signals(
@@ -99,6 +116,12 @@ class HomeController extends ChangeNotifier {
       }
       if (_disposed || request != _request) return;
       snapshot = result;
+      if (repository case final RemoteHomeRepository remote) {
+        unawaited(_loadNarrative(remote, request, result, requestedLocale));
+        if (homeDay(now) == requestedDate) {
+          unawaited(_loadChallenge(remote, request));
+        }
+      }
       signals = List.unmodifiable(saved);
     } catch (e) {
       if (_disposed || request != _request) return;
@@ -106,12 +129,68 @@ class HomeController extends ChangeNotifier {
           ? e
           : const ApiException('Não foi possível carregar a Home.');
       snapshot = null;
+      narrative = null;
+      challenge = null;
     } finally {
       if (!_disposed && request == _request) {
         loading = false;
         notifyListeners();
       }
     }
+  }
+
+  Future<void> _loadNarrative(
+    RemoteHomeRepository remote,
+    int request,
+    HomeSnapshot result,
+    String locale,
+  ) async {
+    HomeNarrative? value;
+    try {
+      value = await remote.narrative(
+        result.date,
+        locale,
+        accessToken: _sessionToken,
+      );
+    } on ApiException {
+      // Rules already supplied the headline and body.
+    }
+    if (_disposed || request != _request || identical(narrative, value)) return;
+    narrative = value;
+    notifyListeners();
+  }
+
+  Future<void> _loadChallenge(RemoteHomeRepository remote, int request) async {
+    final mutation = _challengeMutation;
+    HomeChallenge? value;
+    try {
+      value = await remote.pendingChallenge(now, accessToken: _sessionToken);
+    } on ApiException {
+      // An unavailable challenge must not block the feed.
+      return;
+    }
+    if (_disposed ||
+        request != _request ||
+        mutation != _challengeMutation ||
+        identical(challenge, value)) {
+      return;
+    }
+    challenge = value;
+    notifyListeners();
+  }
+
+  Future<void> markChallenge(HomeChallenge item, bool completed) async {
+    final remote = repository;
+    if (remote is! RemoteHomeRepository || !identical(item, challenge)) return;
+    final account = accountRevision;
+    await remote.markChallenge(item, completed, accessToken: _sessionToken);
+    if (_disposed || account != accountRevision) return;
+    ++_challengeMutation;
+    if (item.id != challenge?.id || item.dayNumber != challenge?.dayNumber) {
+      return;
+    }
+    challenge = null;
+    notifyListeners();
   }
 
   Future<void> nextPhoto() async {

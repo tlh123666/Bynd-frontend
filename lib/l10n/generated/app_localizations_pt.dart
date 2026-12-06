@@ -1093,6 +1093,56 @@ class AppLocalizationsPt extends AppLocalizations {
   String get homeDirection => 'Ver direção completa';
 
   @override
+  String get homeWhyAndWhatToDo => 'Por que e o que fazer';
+
+  @override
+  String homeAtlasQuestion(String date, String headline) {
+    return 'Explique meu resumo da página inicial de $date, ‘$headline’. Em que ele se baseia e o que posso fazer? Se não houver dados dessa data, informe isso.';
+  }
+
+  @override
+  String get homeChallengeDueToday => 'DESAFIO · ATÉ 10H DE HOJE';
+
+  @override
+  String get homeChallengeDueTomorrow => 'DESAFIO · ATÉ 10H DE AMANHÃ';
+
+  @override
+  String get homeChallengeQuestionToday => 'Você cumpriu hoje?';
+
+  @override
+  String get homeChallengeQuestionYesterday => 'Você cumpriu ontem?';
+
+  @override
+  String get homeChallengeAlcoholToday => 'Hoje foi sem álcool?';
+
+  @override
+  String get homeChallengeAlcoholYesterday => 'Ontem foi sem álcool?';
+
+  @override
+  String get homeChallengeDone => 'Marcar como cumprido';
+
+  @override
+  String get homeChallengeMissed => 'Marcar como não cumprido';
+
+  @override
+  String get homeChallengeMarkedMissed => 'Dia marcado como não cumprido.';
+
+  @override
+  String get homeChallengeSaveError =>
+      'Não foi possível salvar. Tente novamente.';
+
+  @override
+  String homeChallengeProgress(String title, int completed, int total) {
+    return '$title · $completed de $total';
+  }
+
+  @override
+  String get homeTonight => 'ESTA NOITE';
+
+  @override
+  String get homePlannedBedtime => 'Horário planejado para deitar';
+
+  @override
   String get homeSignals => 'Seus sinais';
 
   @override
@@ -8426,6 +8476,56 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get homeDirection => 'Ver direção completa';
+
+  @override
+  String get homeWhyAndWhatToDo => 'Por que e o que fazer';
+
+  @override
+  String homeAtlasQuestion(String date, String headline) {
+    return 'Explique meu resumo da página inicial de $date, ‘$headline’. Em que ele se baseia e o que posso fazer? Se não houver dados dessa data, informe isso.';
+  }
+
+  @override
+  String get homeChallengeDueToday => 'DESAFIO · ATÉ 10H DE HOJE';
+
+  @override
+  String get homeChallengeDueTomorrow => 'DESAFIO · ATÉ 10H DE AMANHÃ';
+
+  @override
+  String get homeChallengeQuestionToday => 'Você cumpriu hoje?';
+
+  @override
+  String get homeChallengeQuestionYesterday => 'Você cumpriu ontem?';
+
+  @override
+  String get homeChallengeAlcoholToday => 'Hoje foi sem álcool?';
+
+  @override
+  String get homeChallengeAlcoholYesterday => 'Ontem foi sem álcool?';
+
+  @override
+  String get homeChallengeDone => 'Marcar como cumprido';
+
+  @override
+  String get homeChallengeMissed => 'Marcar como não cumprido';
+
+  @override
+  String get homeChallengeMarkedMissed => 'Dia marcado como não cumprido.';
+
+  @override
+  String get homeChallengeSaveError =>
+      'Não foi possível salvar. Tente novamente.';
+
+  @override
+  String homeChallengeProgress(String title, int completed, int total) {
+    return '$title · $completed de $total';
+  }
+
+  @override
+  String get homeTonight => 'ESTA NOITE';
+
+  @override
+  String get homePlannedBedtime => 'Horário planejado para deitar';
 
   @override
   String get homeSignals => 'Seus sinais';

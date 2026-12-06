@@ -63,6 +63,22 @@ class HomeBedtimePlan {
   final String? title;
 }
 
+class HomeChallenge {
+  const HomeChallenge({
+    required this.id,
+    required this.slug,
+    required this.title,
+    required this.dayNumber,
+    required this.completedDays,
+    required this.totalDays,
+    required this.yesterday,
+  });
+
+  final String id, slug, title;
+  final int dayNumber, completedDays, totalDays;
+  final bool yesterday;
+}
+
 class HomeFeed {
   const HomeFeed({
     this.cycle,

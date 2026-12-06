@@ -79,6 +79,21 @@ Future<HomeController> mount(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets('the home summary expands in place and pushes the CTA down', (
+    tester,
+  ) async {
+    await mount(tester);
+    final button = find.text('Por que e o que fazer');
+    final collapsed = tester.getTopLeft(button).dy;
+    await tester.tap(find.text('Mostrar mais'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mostrar menos'), findsOneWidget);
+    expect(tester.getTopLeft(button).dy, greaterThan(collapsed));
+    await tester.tap(find.text('Mostrar menos'));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(button).dy, closeTo(collapsed, 1));
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('open content cannot retain another account\'s private data', (
     tester,
   ) async {

@@ -179,6 +179,8 @@ class ChallengeDay {
     required this.title,
     required this.action,
     required this.completed,
+    this.trackingMode = '',
+    this.checkedIn = false,
   });
 
   factory ChallengeDay.fromJson(Map<String, dynamic> json) => ChallengeDay(
@@ -186,12 +188,16 @@ class ChallengeDay {
     title: json['title'] as String? ?? '',
     action: json['action'] as String? ?? '',
     completed: json['completed'] as bool? ?? false,
+    trackingMode: json['trackingMode'] as String? ?? '',
+    checkedIn: json['checkedIn'] == true,
   );
 
   final int dayNumber;
   final String title;
   final String action;
   final bool completed;
+  final String trackingMode;
+  final bool checkedIn;
 }
 
 /// 精选挑战，对应 `CuratedChallengeData`。
@@ -207,23 +213,33 @@ class CuratedChallenge {
     required this.enrollmentStatus,
     required this.premiumRequired,
     required this.days,
+    this.slug = '',
+    this.startedAt,
+    this.accessState = '',
+    this.completedDayCount = 0,
   });
 
-  factory CuratedChallenge.fromJson(Map<String, dynamic> json) => CuratedChallenge(
-    id: json['id'] as String,
-    title: json['title'] as String? ?? '',
-    summary: json['summary'] as String? ?? '',
-    description: json['description'] as String? ?? '',
-    domain: json['domain'] as String? ?? '',
-    durationDays: (json['durationDays'] as num?)?.toInt() ?? 0,
-    status: json['status'] as String? ?? '',
-    enrollmentStatus: json['enrollmentStatus'] as String? ?? '',
-    premiumRequired: json['premiumRequired'] as bool? ?? false,
-    days: (json['days'] as List<Object?>?)
-        ?.map((e) => ChallengeDay.fromJson(e as Map<String, dynamic>))
-        .toList() ??
-        const [],
-  );
+  factory CuratedChallenge.fromJson(Map<String, dynamic> json) =>
+      CuratedChallenge(
+        id: json['id'] as String,
+        title: json['title'] as String? ?? '',
+        summary: json['summary'] as String? ?? '',
+        description: json['description'] as String? ?? '',
+        domain: json['domain'] as String? ?? '',
+        durationDays: (json['durationDays'] as num?)?.toInt() ?? 0,
+        status: json['status'] as String? ?? '',
+        enrollmentStatus: json['enrollmentStatus'] as String? ?? '',
+        premiumRequired: json['premiumRequired'] as bool? ?? false,
+        slug: json['slug'] as String? ?? '',
+        startedAt: DateTime.tryParse(json['startedAt'] as String? ?? ''),
+        accessState: json['accessState'] as String? ?? '',
+        completedDayCount: (json['completedDayCount'] as num?)?.toInt() ?? 0,
+        days:
+            (json['days'] as List<Object?>?)
+                ?.map((e) => ChallengeDay.fromJson(e as Map<String, dynamic>))
+                .toList() ??
+            const [],
+      );
 
   final String id;
   final String title;
@@ -235,8 +251,12 @@ class CuratedChallenge {
   final String enrollmentStatus;
   final bool premiumRequired;
   final List<ChallengeDay> days;
+  final String slug, accessState;
+  final DateTime? startedAt;
+  final int completedDayCount;
 
-  bool get enrolled => enrollmentStatus.isNotEmpty && enrollmentStatus != 'none';
+  bool get enrolled =>
+      enrollmentStatus.isNotEmpty && enrollmentStatus != 'none';
 
   /// 今天要做的那一天：第一个未完成日；全部完成则取最后一天。
   ChallengeDay? get today {

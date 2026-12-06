@@ -42,12 +42,13 @@ class AtlasOverlayScope extends InheritedWidget {
   });
 
   final ValueChanged<String> open;
-  final void Function(String origin, String question)? openQuestion;
+  final void Function(String origin, String question, {String? statDate})?
+  openQuestion;
 
-  static bool ask(BuildContext context, String question) {
+  static bool ask(BuildContext context, String question, {String? statDate}) {
     final scope = context.getInheritedWidgetOfExactType<AtlasOverlayScope>();
     if (scope?.openQuestion == null) return false;
-    scope!.openQuestion!('home', question);
+    scope!.openQuestion!('home', question, statDate: statDate);
     return true;
   }
 
@@ -128,6 +129,7 @@ class AtlasChatPage extends StatefulWidget {
   const AtlasChatPage({
     this.origin = 'home',
     this.initialQuestion,
+    this.initialStatDate,
     this.onClose,
     this.onBackgroundBlurChanged,
     super.key,
@@ -136,6 +138,7 @@ class AtlasChatPage extends StatefulWidget {
   /// 打开来源：决定开场白按哪个页面的上下文生成。
   final String origin;
   final String? initialQuestion;
+  final String? initialStatDate;
   final VoidCallback? onClose;
   final ValueChanged<double>? onBackgroundBlurChanged;
 
@@ -292,7 +295,7 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
       final question = widget.initialQuestion;
       if (question != null && question.trim().isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _sendText(question);
+          if (mounted) _sendText(question, statDate: widget.initialStatDate);
         });
       }
       // 「继续上次对话」：打开浮层时取一次最近会话（轻量 GET，失败静默）。
@@ -708,8 +711,8 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
     );
   }
 
-  Future<void> _sendText(String text) async {
-    await _controller.send(text);
+  Future<void> _sendText(String text, {String? statDate}) async {
+    await _controller.send(text, statDate: statDate);
     _jumpToBottom();
   }
 

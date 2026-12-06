@@ -2095,6 +2095,96 @@ abstract class AppLocalizations {
   /// **'Ver direção completa'**
   String get homeDirection;
 
+  /// No description provided for @homeWhyAndWhatToDo.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Por que e o que fazer'**
+  String get homeWhyAndWhatToDo;
+
+  /// No description provided for @homeAtlasQuestion.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Explique meu resumo da página inicial de {date}, ‘{headline}’. Em que ele se baseia e o que posso fazer? Se não houver dados dessa data, informe isso.'**
+  String homeAtlasQuestion(String date, String headline);
+
+  /// No description provided for @homeChallengeDueToday.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'DESAFIO · ATÉ 10H DE HOJE'**
+  String get homeChallengeDueToday;
+
+  /// No description provided for @homeChallengeDueTomorrow.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'DESAFIO · ATÉ 10H DE AMANHÃ'**
+  String get homeChallengeDueTomorrow;
+
+  /// No description provided for @homeChallengeQuestionToday.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Você cumpriu hoje?'**
+  String get homeChallengeQuestionToday;
+
+  /// No description provided for @homeChallengeQuestionYesterday.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Você cumpriu ontem?'**
+  String get homeChallengeQuestionYesterday;
+
+  /// No description provided for @homeChallengeAlcoholToday.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Hoje foi sem álcool?'**
+  String get homeChallengeAlcoholToday;
+
+  /// No description provided for @homeChallengeAlcoholYesterday.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ontem foi sem álcool?'**
+  String get homeChallengeAlcoholYesterday;
+
+  /// No description provided for @homeChallengeDone.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Marcar como cumprido'**
+  String get homeChallengeDone;
+
+  /// No description provided for @homeChallengeMissed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Marcar como não cumprido'**
+  String get homeChallengeMissed;
+
+  /// No description provided for @homeChallengeMarkedMissed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dia marcado como não cumprido.'**
+  String get homeChallengeMarkedMissed;
+
+  /// No description provided for @homeChallengeSaveError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível salvar. Tente novamente.'**
+  String get homeChallengeSaveError;
+
+  /// No description provided for @homeChallengeProgress.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{title} · {completed} de {total}'**
+  String homeChallengeProgress(String title, int completed, int total);
+
+  /// No description provided for @homeTonight.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'ESTA NOITE'**
+  String get homeTonight;
+
+  /// No description provided for @homePlannedBedtime.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Horário planejado para deitar'**
+  String get homePlannedBedtime;
+
   /// No description provided for @homeSignals.
   ///
   /// In pt_BR, this message translates to:

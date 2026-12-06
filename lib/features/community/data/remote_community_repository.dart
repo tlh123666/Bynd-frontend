@@ -5,15 +5,21 @@ import '../domain/community_models.dart';
 /// 社区模块唯一的数据通道：所有调用都走 `ApiClient.request`，
 /// 路径来自 `ApiEndpoints` 里同事铺好的常量，不在这里拼字符串。
 class RemoteCommunityRepository {
-  RemoteCommunityRepository(this.client);
+  RemoteCommunityRepository(this.client, {this.expectedAccessToken});
 
   final ApiClient client;
+  final String? expectedAccessToken;
 
   Future<Map<String, dynamic>> _call(
     String method,
     String path, {
     Map<String, dynamic>? body,
-  }) => client.request(method, path, body: body);
+  }) => client.request(
+    method,
+    path,
+    body: body,
+    expectedAccessToken: expectedAccessToken,
+  );
 
   // ---- 汇总 ----
 
