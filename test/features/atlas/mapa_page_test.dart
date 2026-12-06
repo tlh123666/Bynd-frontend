@@ -28,7 +28,7 @@ void main() {
     await tester.pumpWidget(
       AtlasOverlayScope(
         open: (_) {},
-        openQuestion: (_, value) => question = value,
+        openQuestion: (_, value, {statDate}) => question = value,
         child: wrap(),
       ),
     );

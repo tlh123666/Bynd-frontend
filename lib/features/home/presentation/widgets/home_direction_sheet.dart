@@ -6,8 +6,9 @@ import '../../domain/home_models.dart';
 /// The daily direction already computed by the backend. Chat is a separate
 /// feature: opening this sheet never fabricates an assistant conversation.
 class HomeDirectionSheet extends StatelessWidget {
-  const HomeDirectionSheet({required this.snapshot, super.key});
+  const HomeDirectionSheet({required this.snapshot, this.narrative, super.key});
   final HomeSnapshot snapshot;
+  final HomeNarrative? narrative;
   @override
   Widget build(BuildContext context) => Column(
     children: [
@@ -24,14 +25,19 @@ class HomeDirectionSheet extends StatelessWidget {
               style: AppTypography.kicker.copyWith(color: AppColors.textMuted),
             ),
             const SizedBox(height: 20),
-            Text(snapshot.title, style: AppTypography.homeTitle),
+            Text(
+              narrative?.title ?? snapshot.title,
+              style: AppTypography.homeTitle,
+            ),
             const SizedBox(height: 16),
-            for (final paragraph in snapshot.paragraphs)
+            for (final paragraph
+                in narrative?.paragraphs ?? snapshot.paragraphs)
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: Text(paragraph, style: AppTypography.homeBody),
               ),
-            if (snapshot.recommendation.isNotEmpty) ...[
+            if ((narrative?.recommendation ?? snapshot.recommendation)
+                .isNotEmpty) ...[
               const SizedBox(height: 24),
               AppGradientCard(
                 child: Column(
@@ -43,7 +49,7 @@ class HomeDirectionSheet extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      snapshot.recommendation,
+                      narrative?.recommendation ?? snapshot.recommendation,
                       style: AppTypography.body.copyWith(
                         color: AppColors.textSecondary,
                       ),

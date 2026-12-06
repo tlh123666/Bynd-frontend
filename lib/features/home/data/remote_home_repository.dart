@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/local_timezone.dart';
+import '../../community/data/remote_community_repository.dart';
 import '../domain/home_models.dart';
 import '../domain/home_feed.dart';
 import '../domain/home_repository.dart';
@@ -12,6 +13,101 @@ class RemoteHomeRepository implements HomeRepository {
     : _timezone = timezone ?? localIanaTimezone;
   final ApiClient client;
   final String Function() _timezone;
+
+  Future<HomeChallenge?> pendingChallenge(
+    DateTime now, {
+    String? accessToken,
+  }) async {
+    final yesterday = now.hour < 10;
+    if (!yesterday && now.hour < 18) return null;
+    final target = homeDay(now, yesterday ? 1 : 0);
+    final community = RemoteCommunityRepository(
+      client,
+      expectedAccessToken: accessToken,
+    );
+    int calendarDay(DateTime day) =>
+        DateTime.utc(day.year, day.month, day.day).millisecondsSinceEpoch ~/
+        Duration.millisecondsPerDay;
+    for (final item in await community.listChallenges()) {
+      final started = item.startedAt?.toLocal();
+      if (item.enrollmentStatus != 'participating' ||
+          item.accessState != 'available' ||
+          started == null) {
+        continue;
+      }
+      final dayNumber = calendarDay(target) - calendarDay(started) + 1;
+      if (dayNumber < 1 || dayNumber > item.durationDays) continue;
+      final detail = await community.challengeDetail(item.id);
+      final day = detail.days
+          .where((day) => day.dayNumber == dayNumber)
+          .firstOrNull;
+      if (detail.enrollmentStatus != 'participating' ||
+          detail.startedAt != item.startedAt ||
+          day == null ||
+          day.trackingMode != 'manual' ||
+          day.checkedIn ||
+          day.completed) {
+        continue;
+      }
+      return HomeChallenge(
+        id: detail.id,
+        slug: detail.slug,
+        title: detail.title,
+        dayNumber: dayNumber,
+        completedDays: detail.completedDayCount,
+        totalDays: detail.durationDays,
+        yesterday: yesterday,
+      );
+    }
+    return null;
+  }
+
+  Future<void> markChallenge(
+    HomeChallenge challenge,
+    bool completed, {
+    String? accessToken,
+  }) => RemoteCommunityRepository(
+    client,
+    expectedAccessToken: accessToken,
+  ).markChallengeDay(challenge.id, challenge.dayNumber, completed: completed);
+
+  Future<HomeNarrative?> narrative(
+    DateTime date,
+    String locale, {
+    String? accessToken,
+  }) async {
+    final data = await client.request(
+      'GET',
+      '/ai/directions/home-narrative',
+      queryParameters: {
+        'date': homeDateKey(date),
+        'timezone': _timezone(),
+        'locale': locale,
+      },
+      expectedAccessToken: accessToken,
+      responseTimeout: const Duration(seconds: 22),
+    );
+    final title = data['title'];
+    final insight = data['insight'];
+    final recommendation = data['recommendation'];
+    if (data['statDate'] != homeDateKey(date) ||
+        title is! String ||
+        title.trim().isEmpty ||
+        insight is! String ||
+        insight.trim().isEmpty ||
+        recommendation is! String ||
+        recommendation.trim().isEmpty) {
+      return null;
+    }
+    return HomeNarrative(
+      title,
+      insight,
+      recommendation,
+      observations: data['observations'] is String
+          ? data['observations'] as String
+          : '',
+    );
+  }
 
   Map<String, String> _query(DateTime date, String locale) => {
     'statDate': homeDateKey(date),

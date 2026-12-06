@@ -250,6 +250,7 @@ class AtlasRepository {
     required String conversationId,
     required String content,
     required String clientRequestId,
+    String? statDate,
   }) {
     return _client.postSseLines(
       ApiEndpoints.assistantMessages(conversationId),
@@ -259,6 +260,7 @@ class AtlasRepository {
         'timezone': defaultTimezone,
         'stream': true,
         'clientRequestId': clientRequestId,
+        'statDate': ?statDate,
       },
     );
   }

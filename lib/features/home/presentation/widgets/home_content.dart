@@ -10,6 +10,7 @@ import '../../../../design_system/design_system.dart';
 import '../../../../design_system/tokens/app_home_style.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../../../shared/widgets/day_strip.dart';
+import '../../../atlas/presentation/pages/atlas_chat_page.dart';
 import '../../../vitality/domain/vitality_models.dart';
 import '../../../vitality/presentation/pages/vitality_page.dart';
 import '../../application/home_controller.dart';
@@ -176,10 +177,7 @@ class _HomeContentState extends State<HomeContent> {
             builder: (context, _) {
               final snapshot = controller.snapshot;
               if (auth != null && snapshot != null) {
-                _offerTips(
-                  userId ?? snapshot.userId,
-                  snapshot.alert != null || controller.demoData,
-                );
+                _offerTips(userId ?? snapshot.userId, _hasNotices(snapshot));
               }
               return Stack(
                 children: [
@@ -214,7 +212,10 @@ class _HomeContentState extends State<HomeContent> {
                                   ..._sections(
                                     context,
                                     snapshot,
-                                    viewport.height,
+                                    math.max(
+                                      270,
+                                      viewport.height - safeTop - 182,
+                                    ),
                                   ),
                                 const SizedBox(height: AppHomeStyle.sectionGap),
                                 HomeBeyondSection(
@@ -244,13 +245,17 @@ class _HomeContentState extends State<HomeContent> {
   List<Widget> _sections(
     BuildContext context,
     HomeSnapshot snapshot,
-    double viewportHeight,
+    double heroHeight,
   ) {
     final l = context.l10n;
-    final hasNotice = snapshot.alert != null || controller.demoData;
+    final hasNotice = _hasNotices(snapshot);
     return [
       TweenAnimationBuilder<double>(
-        key: ValueKey((snapshot.date, controller.locale)),
+        key: ValueKey((
+          controller.accountRevision,
+          snapshot.date,
+          controller.locale,
+        )),
         tween: Tween(begin: 0, end: 1),
         duration: AppMotion.enabled(context)
             ? AppMotion.homeEnter
@@ -265,20 +270,19 @@ class _HomeContentState extends State<HomeContent> {
         ),
         child: HomeDirectionHero(
           snapshot: snapshot,
-          viewportHeight: viewportHeight,
-          onDirection: () => showAppContentSheet<void>(
-            context,
-            (_) => HomeAccountGuard(
-              controller: controller,
-              child: HomeDirectionSheet(snapshot: snapshot),
-            ),
-          ),
+          minHeight: heroHeight,
+          narrative: controller.narrative,
+          onDirection: () => _openDirection(snapshot),
           notices: hasNotice
               ? HomeNoticeCarousel(
                   key: _noticeAnchor,
                   snapshot: snapshot,
                   demo: controller.demoData,
                   config: widget.config,
+                  challenge: controller.challenge,
+                  onMarkChallenge: controller.markChallenge,
+                  bedtime: _hasBedtime(snapshot) ? snapshot.feed.bedtime : null,
+                  onBedtime: () => _openSignal(HomeSignal.sleep),
                 )
               : null,
         ),
@@ -330,6 +334,39 @@ class _HomeContentState extends State<HomeContent> {
         onOpenEnergy: _openEnergy,
       ),
     ];
+  }
+
+  bool _hasBedtime(HomeSnapshot snapshot) =>
+      controller.day == 0 &&
+      snapshot.feed.bedtime != null &&
+      controller.now.hour >= 19;
+
+  bool _hasNotices(HomeSnapshot snapshot) =>
+      controller.day == 0 &&
+      (snapshot.alert != null ||
+          controller.demoData ||
+          controller.challenge != null ||
+          _hasBedtime(snapshot));
+
+  void _openDirection(HomeSnapshot snapshot) {
+    final l = context.l10n;
+    final narrative = controller.narrative;
+    final statDate = homeDateKey(snapshot.date);
+    final question = l.homeAtlasQuestion(
+      statDate,
+      narrative?.title ?? snapshot.title,
+    );
+    if (!controller.demoData &&
+        AtlasOverlayScope.ask(context, question, statDate: statDate)) {
+      return;
+    }
+    showAppContentSheet<void>(
+      context,
+      (_) => HomeAccountGuard(
+        controller: controller,
+        child: HomeDirectionSheet(snapshot: snapshot, narrative: narrative),
+      ),
+    );
   }
 
   Widget _loadingOrError(double height) {

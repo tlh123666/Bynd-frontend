@@ -24,6 +24,27 @@ abstract final class AppHomeStyle {
   static const edge = 8.0;
   static const radius = 18.0;
   static const sectionGap = 32.0;
+  static const heroImage = 'assets/images/home-canion.webp';
+  static const heroVeil = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [
+      Color(0x26151B20),
+      Colors.transparent,
+      Colors.transparent,
+      Color(0x4D13181D),
+      Color(0xA6111519),
+      Color(0xFF151B20),
+    ],
+    stops: [0, .25, .66, .80, .92, 1],
+  );
+  static const noticeBorder = BorderSide(color: Color(0x1FFFFFFF));
+  static const noticeBlur = 18.0;
+  static const noticeGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0x6614181E), Color(0x1814181E)],
+  );
 
   static const title = TextStyle(
     fontFamily: AppFontFamilies.urbanist,
@@ -48,6 +69,18 @@ abstract final class AppHomeStyle {
     height: 1.5,
     color: AppColors.textSecondary,
   );
+
+  static final directionBody = body.copyWith(
+    fontSize: 17,
+    height: 1.55,
+    color: const Color(0xB8F4F5F7),
+  );
+  static final directionTitle = title.copyWith(fontWeight: FontWeight.w300);
+  static final directionAction = label.copyWith(
+    color: AppColors.textPrimary,
+    fontWeight: FontWeight.w500,
+  );
+  static final noticeTitle = section.copyWith(fontWeight: FontWeight.w300);
 
   static const label = TextStyle(
     fontFamily: AppFontFamilies.urbanist,

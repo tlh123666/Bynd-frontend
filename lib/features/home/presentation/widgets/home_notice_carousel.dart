@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/auth/auth_session.dart';
@@ -14,6 +16,10 @@ class HomeNoticeCarousel extends StatefulWidget {
   const HomeNoticeCarousel({
     required this.snapshot,
     required this.demo,
+    this.challenge,
+    this.onMarkChallenge,
+    this.bedtime,
+    this.onBedtime,
     this.config,
     super.key,
   });
@@ -21,6 +27,10 @@ class HomeNoticeCarousel extends StatefulWidget {
   final HomeSnapshot snapshot;
   final bool demo;
   final AppConfig? config;
+  final HomeChallenge? challenge;
+  final Future<void> Function(HomeChallenge, bool)? onMarkChallenge;
+  final HomeBedtimePlan? bedtime;
+  final VoidCallback? onBedtime;
 
   @override
   State<HomeNoticeCarousel> createState() => _HomeNoticeCarouselState();
@@ -29,6 +39,41 @@ class HomeNoticeCarousel extends StatefulWidget {
 class _HomeNoticeCarouselState extends State<HomeNoticeCarousel> {
   int _index = 0;
   bool _demoReviewed = false;
+  bool _marking = false;
+
+  @override
+  void didUpdateWidget(covariant HomeNoticeCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.challenge?.id != widget.challenge?.id ||
+        oldWidget.snapshot.alert?.id != widget.snapshot.alert?.id ||
+        (oldWidget.bedtime == null) != (widget.bedtime == null)) {
+      _index = 0;
+    }
+  }
+
+  Future<void> _mark(HomeChallenge challenge, bool completed) async {
+    final submit = widget.onMarkChallenge;
+    if (_marking || submit == null) return;
+    setState(() => _marking = true);
+    try {
+      await submit(challenge, completed);
+      if (mounted) {
+        AppNotice.show(
+          context,
+          kind: AppNoticeKind.success,
+          message: completed
+              ? context.l10n.communityMarkedDone
+              : context.l10n.homeChallengeMarkedMissed,
+        );
+      }
+    } on ApiException {
+      if (mounted) {
+        AppNotice.error(context, context.l10n.homeChallengeSaveError);
+      }
+    } finally {
+      if (mounted) setState(() => _marking = false);
+    }
+  }
 
   Future<void> _review() async {
     final l = context.l10n;
@@ -72,7 +117,31 @@ class _HomeNoticeCarouselState extends State<HomeNoticeCarousel> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final alert = widget.snapshot.alert;
+    final challenge = widget.challenge;
+    final bedtime = widget.bedtime;
     final cards = <Widget>[
+      if (challenge != null)
+        _ChallengeCard(
+          challenge: challenge,
+          onMark: _marking ? null : (completed) => _mark(challenge, completed),
+        ),
+      if (alert != null)
+        _NoticeCard(
+          kicker: l.homeBodyAlert,
+          title: alert.title,
+          footer: l.homeStatusAttention,
+          onTap: () => _openAlert(alert),
+        ),
+      if (bedtime != null)
+        _NoticeCard(
+          kicker: l.homeTonight,
+          title: MaterialLocalizations.of(context).formatTimeOfDay(
+            TimeOfDay(hour: bedtime.hour, minute: bedtime.minute),
+            alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+          ),
+          footer: l.homePlannedBedtime,
+          onTap: widget.onBedtime,
+        ),
       if (widget.demo && !_demoReviewed)
         _NoticeCard(
           kicker: '${l.homeDetectedActivity} · 14:10',
@@ -82,23 +151,18 @@ class _HomeNoticeCarouselState extends State<HomeNoticeCarousel> {
           footer: l.homeDetectedReview,
           onTap: _review,
         ),
-      if (alert != null)
-        _NoticeCard(
-          kicker: l.homeBodyAlert,
-          title: alert.title,
-          footer: l.homeStatusAttention,
-          onTap: () => _openAlert(alert),
-        ),
     ];
     if (cards.isEmpty) return const SizedBox.shrink();
     final scale = MediaQuery.textScalerOf(context).scale(15) / 15;
     return Column(
       children: [
         SizedBox(
-          height: 122 + (scale - 1).clamp(0, 3).toDouble() * 116,
+          height: 121 + (scale - 1).clamp(0, 3).toDouble() * 116,
           child: cards.length == 1
               ? cards.first
               : PageView(
+                  key: ValueKey(cards.length),
+                  controller: _pages,
                   onPageChanged: (i) => setState(() => _index = i),
                   children: cards,
                 ),
@@ -114,11 +178,11 @@ class _HomeNoticeCarouselState extends State<HomeNoticeCarousel> {
                     duration: AppMotion.enabled(context)
                         ? AppMotion.homeEnter
                         : Duration.zero,
-                    width: _index == i ? 15 : 6,
+                    width: _visibleIndex(cards.length) == i ? 16 : 6,
                     height: 6,
                     margin: const EdgeInsets.symmetric(horizontal: 2),
                     decoration: BoxDecoration(
-                      color: _index == i
+                      color: _visibleIndex(cards.length) == i
                           ? AppColors.textPrimary
                           : AppHomeStyle.divider,
                       borderRadius: BorderRadius.circular(99),
@@ -128,6 +192,130 @@ class _HomeNoticeCarouselState extends State<HomeNoticeCarousel> {
             ),
           ),
       ],
+    );
+  }
+
+  int _visibleIndex(int length) => _index.clamp(0, length - 1);
+
+  final _pages = PageController(keepPage: false);
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+}
+
+class _ChallengeCard extends StatelessWidget {
+  const _ChallengeCard({required this.challenge, required this.onMark});
+
+  final HomeChallenge challenge;
+  final ValueChanged<bool>? onMark;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final alcohol = const [
+      'alcool30',
+      'sem-alcool',
+      'no-alcohol',
+    ].contains(challenge.slug);
+    final question = challenge.yesterday
+        ? (alcohol
+              ? l.homeChallengeAlcoholYesterday
+              : l.homeChallengeQuestionYesterday)
+        : (alcohol
+              ? l.homeChallengeAlcoholToday
+              : l.homeChallengeQuestionToday);
+    return _NoticeSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            challenge.yesterday
+                ? l.homeChallengeDueToday
+                : l.homeChallengeDueTomorrow,
+            style: AppHomeStyle.kicker,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  question,
+                  style: AppHomeStyle.noticeTitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              AppIconButton(
+                asset: AppSvgAssets.close,
+                label: l.homeChallengeMissed,
+                size: 34,
+                onPressed: onMark == null ? null : () => onMark!(false),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              AppIconButton(
+                asset: AppSvgAssets.deviceCheck,
+                label: l.homeChallengeDone,
+                size: 34,
+                onPressed: onMark == null ? null : () => onMark!(true),
+              ),
+            ],
+          ),
+          Text(
+            l.homeChallengeProgress(
+              challenge.title,
+              challenge.completedDays,
+              challenge.totalDays,
+            ),
+            style: AppHomeStyle.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoticeSurface extends StatelessWidget {
+  const _NoticeSurface({required this.child, this.onTap});
+
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AppHomeStyle.radius);
+    return ClipRRect(
+      borderRadius: radius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(
+          sigmaX: AppHomeStyle.noticeBlur,
+          sigmaY: AppHomeStyle.noticeBlur,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: AppHomeStyle.noticeGradient,
+              border: Border.fromBorderSide(AppHomeStyle.noticeBorder),
+              borderRadius: radius,
+            ),
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(17, 14, 14, 13),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -143,64 +331,56 @@ class _NoticeCard extends StatelessWidget {
   });
 
   final String kicker, title, footer, left, right;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: AppHomeStyle.panel,
-    borderRadius: BorderRadius.circular(AppHomeStyle.radius),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 13, 16, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget build(BuildContext context) => _NoticeSurface(
+    onTap: onTap,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          kicker.toUpperCase(),
+          style: AppHomeStyle.kicker,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        Row(
           children: [
-            Text(
-              kicker.toUpperCase(),
-              style: AppHomeStyle.kicker,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            Row(
-              children: [
-                if (left.isNotEmpty)
-                  Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(left, style: AppHomeStyle.section),
-                    ),
-                  ),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: AppHomeStyle.body,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+            if (left.isNotEmpty)
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(left, style: AppHomeStyle.section),
                 ),
-                if (right.isNotEmpty)
-                  Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
-                      child: Text(right, style: AppHomeStyle.section),
-                    ),
-                  ),
-              ],
+              ),
+            Expanded(
+              child: Text(
+                title,
+                style: AppHomeStyle.noticeTitle,
+                textAlign: left.isEmpty ? TextAlign.start : TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-            Text(
-              footer,
-              style: AppHomeStyle.label,
-              textAlign: TextAlign.center,
-            ),
+            if (right.isNotEmpty)
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(right, style: AppHomeStyle.section),
+                ),
+              ),
           ],
         ),
-      ),
+        Text(
+          footer,
+          style: AppHomeStyle.label,
+          textAlign: left.isEmpty ? TextAlign.start : TextAlign.center,
+        ),
+      ],
     ),
   );
 }

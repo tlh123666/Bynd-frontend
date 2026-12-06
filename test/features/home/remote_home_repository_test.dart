@@ -1,10 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:new_jcvital/core/network/api_client.dart';
+import 'package:new_jcvital/features/home/application/home_controller.dart';
 import 'package:new_jcvital/features/home/data/remote_home_repository.dart';
 import 'package:new_jcvital/features/home/domain/home_models.dart';
+
+import 'home_controller_test.dart' show MemoryHomePreferences;
 
 http.Response response(Object? data, {int status = 200}) => http.Response(
   jsonEncode({'code': status == 200 ? 200 : status, 'data': data}),
@@ -22,6 +26,96 @@ RemoteHomeRepository repository(
   timezone: () => 'Asia/Shanghai',
 );
 void main() {
+  test(
+    'AI is optional and a late narrative cannot replace another day',
+    () async {
+      final pending = Completer<http.Response>();
+      final remote = repository((request) async {
+        if (request.url.path.endsWith('home-narrative')) {
+          expect(request.url.queryParameters['locale'], 'pt-BR');
+          if (request.url.queryParameters['date'] == '2026-12-05') {
+            return pending.future;
+          }
+          return response(null, status: 503);
+        }
+        if (request.url.path.endsWith('today-direction')) {
+          return response({'title': request.url.queryParameters['statDate']});
+        }
+        return response({});
+      });
+      final controller = HomeController(
+        repository: remote,
+        preferences: MemoryHomePreferences(),
+        clock: () => DateTime(2026, 12, 5, 12),
+      );
+      addTearDown(controller.dispose);
+      await controller.initialize();
+      expect(controller.snapshot!.title, '2026-12-05');
+      expect(controller.loading, isFalse);
+      await controller.setDay(1);
+      pending.complete(
+        response({
+          'statDate': '2026-12-05',
+          'title': 'Previous AI result',
+          'insight': 'The day was steady.',
+          'recommendation': 'Take a short break.',
+        }),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.snapshot!.title, '2026-12-04');
+      expect(controller.narrative, isNull);
+      expect(controller.error, isNull);
+      await controller.setDay(0);
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.narrative?.title, 'Previous AI result');
+    },
+  );
+
+  test('challenge records a missed day and does not ask again', () async {
+    var checkedIn = false;
+    final remote = repository((request) async {
+      final challenge = {
+        'id': 'challenge-one',
+        'title': '30 dias sem álcool',
+        'slug': 'alcool30',
+        'enrollmentStatus': 'participating',
+        'accessState': 'available',
+        'durationDays': 30,
+        'completedDayCount': 14,
+        'startedAt': DateTime(2026, 11, 21).toUtc().toIso8601String(),
+      };
+      if (request.method == 'PUT') {
+        expect(request.url.path, endsWith('/days/15/progress'));
+        expect(jsonDecode(request.body)['completed'], isFalse);
+        checkedIn = true;
+        return response({});
+      }
+      if (request.url.path.endsWith('/challenges')) {
+        return response({
+          'items': [challenge],
+        });
+      }
+      return response({
+        ...challenge,
+        'days': [
+          {
+            'dayNumber': 15,
+            'trackingMode': 'manual',
+            'completed': false,
+            'checkedIn': checkedIn,
+          },
+        ],
+      });
+    });
+    addTearDown(remote.dispose);
+    final now = DateTime(2026, 12, 6, 9);
+    final challenge = await remote.pendingChallenge(now);
+    expect(challenge?.dayNumber, 15);
+    expect(challenge?.yesterday, isTrue);
+    await remote.markChallenge(challenge!, false);
+    expect(await remote.pendingChallenge(now), isNull);
+    expect(await remote.pendingChallenge(DateTime(2026, 12, 6, 10)), isNull);
+  });
   test(
     'reads existing contracts with date, timezone and auth; zero is preserved, absent VO2 is not invented',
     () async {
