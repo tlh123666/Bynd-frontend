@@ -13,7 +13,7 @@ import 'package:new_jcvital/features/atlas/application/atlas_scope.dart';
 import 'package:new_jcvital/features/atlas/data/atlas_repository.dart';
 import 'package:new_jcvital/features/home/home_page.dart';
 import 'package:new_jcvital/features/home/home_sky_background.dart';
-import 'package:new_jcvital/features/profile/profile_page.dart';
+import 'package:new_jcvital/features/profile/account_settings_page.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -92,7 +92,7 @@ void main() {
     );
   });
 
-  testWidgets('资料页使用独立页头返回首页，不保留主导航', (tester) async {
+  testWidgets('设置页使用独立页头返回首页，不保留主导航', (tester) async {
     await pumpHome(tester);
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
@@ -103,12 +103,12 @@ void main() {
     );
     await tester.tap(find.text('Ajustes'));
     await tester.pumpAndSettle();
-    expect(find.byType(ProfilePage), findsOneWidget);
+    expect(find.byType(AccountSettingsPage), findsOneWidget);
     expect(find.byType(AppBottomNav), findsNothing);
     expect(find.bySemanticsLabel('Ações rápidas'), findsNothing);
     await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
-    expect(find.byType(ProfilePage), findsNothing);
+    expect(find.byType(AccountSettingsPage), findsNothing);
     expect(find.byType(HomePage), findsOneWidget);
     expect(find.byType(AppBottomNav), findsOneWidget);
   });

@@ -9,7 +9,6 @@ import 'package:new_jcvital/features/activity/domain/models/activity_type_catalo
 import 'package:new_jcvital/features/activity/domain/models/activity_type.dart';
 import 'package:new_jcvital/features/activity/presentation/localization/activity_type_localizations.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_selection_sheet.dart';
-import 'package:new_jcvital/shared/navigation/app_side_menu.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -53,7 +52,7 @@ void main() {
     );
   });
 
-  testWidgets('侧边栏语言入口可切换整棵应用树', (tester) async {
+  testWidgets('设置页语言入口可切换整棵应用树', (tester) async {
     SharedPreferences.setMockInitialValues({'home.feed.tips.v1.demo': true});
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -72,13 +71,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
-    expect(
-      find.descendant(
-        of: find.byType(AppSideMenu),
-        matching: find.byIcon(Icons.language),
-      ),
-      findsOneWidget,
+    // 语言入口已从侧边栏移到设置页：进设置页后点语言卡片。
+    await tester.scrollUntilVisible(
+      find.text('Ajustes'),
+      120,
+      scrollable: find.byType(Scrollable).first,
     );
+    await tester.tap(find.text('Ajustes'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.language), findsOneWidget);
     await tester.tap(find.text('Idioma'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
@@ -105,10 +106,9 @@ void main() {
     expect(find.text('Escolha o idioma'), findsOneWidget);
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
-
-    expect(find.byTooltip('Menu'), findsOneWidget);
-    await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
+
+    // 切换后整棵应用树改为英文：设置页标题与语言卡片文案跟着变。
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Language'), findsOneWidget);
     expect(
@@ -180,12 +180,8 @@ void main() {
       find.descendant(of: selector, matching: find.text('Start activity')),
       findsOneWidget,
     );
-    for (final label in [
-      'Search 140 activities',
-      'RECENT',
-      'Running',
-      'Strength training',
-    ]) {
+    // 没有运动历史时新版会省略「Recent」分组，首屏只校验稳定可见的英文文案。
+    for (final label in ['Search 140 activities', 'Running']) {
       expect(
         find.descendant(of: selector, matching: find.text(label)),
         findsWidgets,
