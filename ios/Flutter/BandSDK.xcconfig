@@ -1,0 +1,3 @@
+// The vendor distributes an arm64 iPhoneOS archive without a simulator slice.
+LIBRARY_SEARCH_PATHS[sdk=iphoneos*] = $(inherited) "$(SRCROOT)/Runner/Vendor/V8"
+OTHER_LDFLAGS[sdk=iphoneos*] = $(inherited) -lBleSDK -framework CoreBluetooth

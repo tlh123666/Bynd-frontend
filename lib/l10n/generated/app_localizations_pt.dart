@@ -9,6 +9,92 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
+  String get diaryJourney => 'Jornada';
+
+  @override
+  String get diaryJourneyDate => 'Escolher data';
+
+  @override
+  String get diaryJourneyEmpty => 'Nenhum registro nessas datas.';
+
+  @override
+  String get diaryJourneyEarlier => 'Dias anteriores';
+
+  @override
+  String get readingPremiumRequired => 'Este artigo requer BYND ONE.';
+
+  @override
+  String get homeTrip => 'Viagem';
+
+  @override
+  String get homeViewTrip => 'Ver viagem';
+
+  @override
+  String homeTripInDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Em $days dias',
+      one: 'Em 1 dia',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeTonightSleepTarget => 'Tempo de sono';
+
+  @override
+  String get homeTonightWake => 'Acordar';
+
+  @override
+  String get homeTonightChange => 'Mudar horário';
+
+  @override
+  String get homeTonightRemove => 'Tirar lembrete';
+
+  @override
+  String homeTonightSet(String time) {
+    return 'Lembrar às $time';
+  }
+
+  @override
+  String get homeTonightPassed => 'O horário do lembrete já passou.';
+
+  @override
+  String get homeTonightNoticeError =>
+      'Não foi possível alterar o lembrete. Confira as permissões de notificação.';
+
+  @override
+  String get homeActivityOtherMovement => 'Eu estava fazendo outra coisa';
+
+  @override
+  String get homeActivityNotWearing => 'Eu não estava usando a pulseira';
+
+  @override
+  String get homeActivityOtherReason => 'Outro motivo';
+
+  @override
+  String get homeActivityWhatHappened => 'O que aconteceu?';
+
+  @override
+  String get homeActivityType => 'Modalidade';
+
+  @override
+  String get homeActivityEffort => 'Esforço percebido (opcional)';
+
+  @override
+  String get homeActivityUnrated => 'Sem avaliação';
+
+  @override
+  String get homeActivityDismiss => 'Descartar';
+
+  @override
+  String get homeActivityBack => 'Voltar';
+
+  @override
+  String get homeActivityDidNotExercise => 'Não fiz atividade';
+
+  @override
   String get exerciseDetailCountAs => 'Conta como';
 
   @override
@@ -7392,6 +7478,92 @@ class AppLocalizationsPt extends AppLocalizations {
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
 class AppLocalizationsPtBr extends AppLocalizationsPt {
   AppLocalizationsPtBr() : super('pt_BR');
+
+  @override
+  String get diaryJourney => 'Jornada';
+
+  @override
+  String get diaryJourneyDate => 'Escolher data';
+
+  @override
+  String get diaryJourneyEmpty => 'Nenhum registro nessas datas.';
+
+  @override
+  String get diaryJourneyEarlier => 'Dias anteriores';
+
+  @override
+  String get readingPremiumRequired => 'Este artigo requer BYND ONE.';
+
+  @override
+  String get homeTrip => 'Viagem';
+
+  @override
+  String get homeViewTrip => 'Ver viagem';
+
+  @override
+  String homeTripInDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Em $days dias',
+      one: 'Em 1 dia',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeTonightSleepTarget => 'Tempo de sono';
+
+  @override
+  String get homeTonightWake => 'Acordar';
+
+  @override
+  String get homeTonightChange => 'Mudar horário';
+
+  @override
+  String get homeTonightRemove => 'Tirar lembrete';
+
+  @override
+  String homeTonightSet(String time) {
+    return 'Lembrar às $time';
+  }
+
+  @override
+  String get homeTonightPassed => 'O horário do lembrete já passou.';
+
+  @override
+  String get homeTonightNoticeError =>
+      'Não foi possível alterar o lembrete. Confira as permissões de notificação.';
+
+  @override
+  String get homeActivityOtherMovement => 'Eu estava fazendo outra coisa';
+
+  @override
+  String get homeActivityNotWearing => 'Eu não estava usando a pulseira';
+
+  @override
+  String get homeActivityOtherReason => 'Outro motivo';
+
+  @override
+  String get homeActivityWhatHappened => 'O que aconteceu?';
+
+  @override
+  String get homeActivityType => 'Modalidade';
+
+  @override
+  String get homeActivityEffort => 'Esforço percebido (opcional)';
+
+  @override
+  String get homeActivityUnrated => 'Sem avaliação';
+
+  @override
+  String get homeActivityDismiss => 'Descartar';
+
+  @override
+  String get homeActivityBack => 'Voltar';
+
+  @override
+  String get homeActivityDidNotExercise => 'Não fiz atividade';
 
   @override
   String get exerciseDetailCountAs => 'Conta como';

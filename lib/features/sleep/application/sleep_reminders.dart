@@ -8,6 +8,18 @@ import 'package:timezone/timezone.dart' as tz;
 class SleepReminders {
   SleepReminders._();
   static final instance = SleepReminders._();
+  static const _tonightId = 43035;
+  static const _details = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'sleep_schedule',
+      'Sleep reminders',
+      channelDescription: 'Bedtime reminders',
+      importance: Importance.high,
+      priority: Priority.high,
+      icon: 'ic_stat_sleep',
+    ),
+    iOS: DarwinNotificationDetails(),
+  );
   final _plugin = FlutterLocalNotificationsPlugin();
   Future<void>? _initialization;
   Future<void> _pending = Future.value();
@@ -54,9 +66,10 @@ class SleepReminders {
   Future<void> clear() {
     final revision = ++_revision;
     return _serialize(() async {
-      if (!supported || revision != _revision) return;
+      if (!supported) return;
       await _initialize();
-      await _cancel();
+      await _plugin.cancel(id: _tonightId);
+      if (revision == _revision) await _cancel();
     });
   }
 
@@ -64,6 +77,62 @@ class SleepReminders {
     for (var id = 43000; id < 43035; id++) {
       await _plugin.cancel(id: id);
     }
+  }
+
+  static DateTime tonightSlot(DateTime date, int hour, int minute) => DateTime(
+    date.year,
+    date.month,
+    date.day + (hour < 12 ? 1 : 0),
+    hour,
+    minute - 30,
+  );
+
+  Future<bool> hasTonight(DateTime when) async {
+    if (!supported) return false;
+    await _initialize();
+    final requests = await _plugin.pendingNotificationRequests();
+    return requests.any(
+      (request) =>
+          request.id == _tonightId && request.payload == _tonightPayload(when),
+    );
+  }
+
+  static String _tonightPayload(DateTime when) =>
+      'sleep-tonight:${when.toUtc().toIso8601String()}';
+
+  Future<void> setTonight(
+    DateTime when, {
+    required String timezone,
+    required bool portuguese,
+    required bool enabled,
+    required bool Function() isCurrentAccount,
+  }) async {
+    if (!supported || (enabled && !await requestPermission())) {
+      throw StateError('Notifications unavailable');
+    }
+    await _serialize(() async {
+      if (!isCurrentAccount()) throw StateError('Account changed');
+      await _initialize();
+      if (!enabled) {
+        await _plugin.cancel(id: _tonightId);
+        return;
+      }
+      if (!when.isAfter(DateTime.now())) {
+        throw StateError('Reminder time passed');
+      }
+      final at = tz.TZDateTime.from(when, tz.getLocation(timezone));
+      await _plugin.zonedSchedule(
+        id: _tonightId,
+        title: portuguese ? 'Hora de desacelerar' : 'Time to wind down',
+        body: portuguese
+            ? 'Seu horário de dormir está chegando.'
+            : 'Your bedtime is coming up.',
+        scheduledDate: at,
+        notificationDetails: _details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: _tonightPayload(when),
+      );
+    });
   }
 
   Future<void> apply(
@@ -106,17 +175,7 @@ class SleepReminders {
                 ? 'Seu horário de dormir está chegando.'
                 : 'Your bedtime is coming up.',
             scheduledDate: when,
-            notificationDetails: const NotificationDetails(
-              android: AndroidNotificationDetails(
-                'sleep_schedule',
-                'Sleep reminders',
-                channelDescription: 'Bedtime reminders',
-                importance: Importance.high,
-                priority: Priority.high,
-                icon: 'ic_stat_sleep',
-              ),
-              iOS: DarwinNotificationDetails(),
-            ),
+            notificationDetails: _details,
             androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
             matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
             payload: 'sleep-plan:${p['id']}',

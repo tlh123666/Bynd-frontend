@@ -1,3 +1,10 @@
+bool sameBandIdentity(String first, String second) {
+  String canonical(String value) =>
+      value.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toUpperCase();
+  final identity = canonical(first);
+  return identity.isNotEmpty && identity == canonical(second);
+}
+
 enum DeviceOperationType {
   restart('restart'),
   eraseData('erase_data'),
@@ -59,6 +66,7 @@ class DeviceSnapshot {
 
   DeviceSnapshot copyWith({
     String? id,
+    String? serialNumber,
     String? firmwareVersion,
     int? batteryPercent,
     int? rssi,
@@ -68,7 +76,7 @@ class DeviceSnapshot {
     String? transportId,
   }) => DeviceSnapshot(
     id: id ?? this.id,
-    serialNumber: serialNumber,
+    serialNumber: serialNumber ?? this.serialNumber,
     modelName: modelName,
     modelCode: modelCode,
     manufacturer: manufacturer,

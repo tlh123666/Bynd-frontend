@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/features/device/data/device_gateways.dart';
 import 'package:new_jcvital/features/device/domain/device_models.dart';
+import 'package:new_jcvital/features/heart/data/heart_band_gateway.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -72,6 +74,48 @@ void main() {
       expect(calls.single.arguments, {
         'deviceId': address,
         'serialNumber': address,
+      });
+    },
+  );
+  test(
+    'iPhone uses its Bluetooth UUID for transport and the band MAC for identity',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      const transport = '2D64B6F2-2D5B-42EF-8CD5-1A8FC197BDE7';
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call);
+            return switch (call.method) {
+              'scanDevices' => [
+                {'deviceId': transport, 'name': 'V8', 'rssi': -51},
+              ],
+              'connect' => {
+                'deviceId': transport,
+                'serialNumber': address,
+                'batteryPercent': 0,
+              },
+              'readStatus' => {
+                'deviceId': transport,
+                'serialNumber': 'aabbccddeeff',
+                'connected': true,
+              },
+              _ => null,
+            };
+          });
+      final heart = NativeHeartBandGateway(channel: channel);
+      expect(heart.supported, isTrue);
+      final band = await gateway.connect((await gateway.scan()).single);
+      final refreshed = await gateway.read(band.copyWith(id: 'cloud-uuid'));
+      expect(refreshed.id, 'cloud-uuid');
+      expect(refreshed.transportId, transport);
+      expect(refreshed.serialNumber, address);
+      expect(refreshed.batteryPercent, 0);
+      await heart.start(refreshed);
+      expect(calls.last.arguments, {
+        'deviceId': transport,
+        'serialNumber': address,
+        'durationSeconds': 30,
       });
     },
   );

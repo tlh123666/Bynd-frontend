@@ -29,6 +29,32 @@ class LateStartGateway extends FakeHeartGateway {
 
 void main() {
   test(
+    'a native weak signal discards the iOS waveform and metric values',
+    () async {
+      final repo = MemoryHeartRepository();
+      final gateway = FakeHeartGateway();
+      final controller = HeartRecordingController(
+        repository: repo,
+        gateway: gateway,
+        device: device,
+      );
+      addTearDown(controller.dispose);
+      await controller.start();
+      gateway.emit({
+        'event': 'ecg_waveform',
+        'waveformKind': 'ppg',
+        'samples': [2, 4, 1],
+      });
+      gateway.emit({'event': 'ecg_metrics', 'hrv': 42});
+      gateway.emit({'event': 'ecg_failed', 'code': 'weak_signal'});
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.errorCode, 'weak_signal');
+      expect(controller.samples, isEmpty);
+      expect(controller.metrics, isEmpty);
+      expect(repo.payloads, isEmpty);
+    },
+  );
+  test(
     'a cancelled start returning late cannot stop its replacement',
     () async {
       final gateway = LateStartGateway();

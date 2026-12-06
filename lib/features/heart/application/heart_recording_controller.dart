@@ -263,7 +263,12 @@ class HeartRecordingController extends ChangeNotifier {
         // native session. A stop received here ended an active acquisition.
         _fail('capture_interrupted');
       case 'ecg_failed':
-        _fail('disconnected');
+        _fail(switch (event['code']) {
+          'no_waveform' => 'no_waveform',
+          'weak_signal' => 'weak_signal',
+          'capture_interrupted' => 'capture_interrupted',
+          _ => 'disconnected',
+        });
     }
     _emit();
   }

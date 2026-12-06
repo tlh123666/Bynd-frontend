@@ -6,7 +6,11 @@ Map<String, List<Map<String, dynamic>>> heartVitalsFromHistory(
   Map<String, dynamic> history,
 ) {
   final unique = <String, Map<String, dynamic>>{};
-  int? integer(Object? v) => v is num ? v.round() : num.tryParse('$v')?.round();
+  int? integer(Object? value) {
+    final number = value is num ? value : num.tryParse('$value');
+    return number != null && number.isFinite ? number.round() : null;
+  }
+
   void put(
     String type,
     DateTime at, {
@@ -68,6 +72,28 @@ Map<String, List<Map<String, dynamic>>> heartVitalsFromHistory(
     if (at != null && temp != null && temp >= 20 && temp <= 45) {
       put('skin_temperature', at, value: temp, unit: 'celsius');
     }
+  }
+
+  // The iOS V8 SDK provides one cumulative step count per local calendar day.
+  // Include the count in the reading ID so a later sync can update today's
+  // total. The backend merges cumulative records by max rather than summing.
+  for (final r in heartMaps(history['totalActivity'])) {
+    final at = DateTime.tryParse('${r['date']}'.replaceAll('.', '-'));
+    final steps = integer(r['steps']);
+    if (at == null || steps == null || steps < 0 || steps > 200000) continue;
+    final day = heartDate(at);
+    final key = '$day:steps';
+    final previous = unique[key]?['value'] as int?;
+    if (previous != null && previous >= steps) continue;
+    unique[key] = {
+      'metricType': 'steps',
+      'valueType': 'aggregate',
+      'statDate': day,
+      'clientReadingId': 'steps:$day:$steps',
+      'context': 'cumulative',
+      'unit': 'count',
+      'value': steps,
+    };
   }
   final rows = unique.values.toList()
     ..sort((a, b) {

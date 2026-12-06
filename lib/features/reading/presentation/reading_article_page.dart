@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/network/api_client.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/app_localizations_context.dart';
 import '../domain/reading_article.dart';
@@ -15,6 +16,7 @@ class ReadingArticlePage extends StatelessWidget {
     required this.article,
     required this.onDestination,
     required this.loadMetric,
+    this.loadedCopy,
     super.key,
   });
 
@@ -24,14 +26,21 @@ class ReadingArticlePage extends StatelessWidget {
     required ReadingDestinationHandler onDestination,
     required ReadingMetricLoader loadMetric,
     Widget Function(Widget child)? wrapRoute,
+    Future<ReadingCopy> Function(ReadingArticle)? loadArticle,
   }) => Navigator.of(context).push<void>(
     MaterialPageRoute(
       builder: (_) {
-        final page = ReadingArticlePage(
+        final content = ReadingArticlePage(
           article: article,
           loadMetric: loadMetric,
           onDestination: onDestination,
         );
+        final page = article.publicationId == null || loadArticle == null
+            ? content
+            : _RemoteArticle(
+                content: content,
+                load: () => loadArticle(article),
+              );
         return wrapRoute?.call(page) ?? page;
       },
     ),
@@ -40,12 +49,14 @@ class ReadingArticlePage extends StatelessWidget {
   final ReadingArticle article;
   final ReadingDestinationHandler onDestination;
   final ReadingMetricLoader loadMetric;
+  final ReadingCopy? loadedCopy;
 
   @override
   Widget build(BuildContext context) {
     final locale = context.l10n.localeName;
-    final copy = article.copy(locale);
-    final topic = article.topic.label(locale);
+    final copy = loadedCopy ?? article.copy(locale);
+    final topic = article.topicLabel(locale);
+    final destination = article.destination;
     final firstHeading = copy.blocks.indexWhere(
       (block) => block.kind == ReadingBlockKind.heading,
     );
@@ -63,9 +74,8 @@ class ReadingArticlePage extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.asset(
-                      article.cover,
-                      fit: BoxFit.cover,
+                    ReadingCover(
+                      article: article,
                       alignment: const Alignment(0, -.4),
                     ),
                     const DecoratedBox(
@@ -128,48 +138,48 @@ class ReadingArticlePage extends StatelessWidget {
                       _block(block),
                     ],
                     const SizedBox(height: 36),
-                    SelectionContainer.disabled(
-                      child: AppFrostedSurface(
-                        fit: StackFit.loose,
-                        borderRadius: ReadingStyle.cardRadius,
-                        tintColor: AppColors.sheetGlassTint,
-                        blurSigma: 14,
-                        saturation: 1.5,
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            onTap: () =>
-                                onDestination(context, article.destination),
-                            borderRadius: ReadingStyle.cardRadius,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 18,
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      copy.action,
-                                      style: ReadingStyle.label.copyWith(
-                                        color: AppColors.textPrimary,
-                                        fontWeight: FontWeight.w500,
+                    if (destination != null && copy.action.isNotEmpty)
+                      SelectionContainer.disabled(
+                        child: AppFrostedSurface(
+                          fit: StackFit.loose,
+                          borderRadius: ReadingStyle.cardRadius,
+                          tintColor: AppColors.sheetGlassTint,
+                          blurSigma: 14,
+                          saturation: 1.5,
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              onTap: () => onDestination(context, destination),
+                              borderRadius: ReadingStyle.cardRadius,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 18,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        copy.action,
+                                        style: ReadingStyle.label.copyWith(
+                                          color: AppColors.textPrimary,
+                                          fontWeight: FontWeight.w500,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  const Icon(
-                                    Icons.chevron_right,
-                                    size: 16,
-                                    color: AppColors.textHalf,
-                                  ),
-                                ],
+                                    const SizedBox(width: 12),
+                                    const Icon(
+                                      Icons.chevron_right,
+                                      size: 16,
+                                      color: AppColors.textHalf,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -212,4 +222,68 @@ class ReadingArticlePage extends StatelessWidget {
       ),
     ),
   };
+}
+
+class _RemoteArticle extends StatefulWidget {
+  const _RemoteArticle({required this.content, required this.load});
+
+  final ReadingArticlePage content;
+  final Future<ReadingCopy> Function() load;
+
+  @override
+  State<_RemoteArticle> createState() => _RemoteArticleState();
+}
+
+class _RemoteArticleState extends State<_RemoteArticle> {
+  late Future<ReadingCopy> _copy = widget.load();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<ReadingCopy>(
+    future: _copy,
+    builder: (context, snapshot) {
+      final page = widget.content;
+      if (snapshot.connectionState == ConnectionState.done &&
+          snapshot.hasData) {
+        return ReadingArticlePage(
+          article: page.article,
+          loadMetric: page.loadMetric,
+          onDestination: page.onDestination,
+          loadedCopy: snapshot.data,
+        );
+      }
+      final l = context.l10n;
+      final error = snapshot.error;
+      final restricted =
+          error is ApiException &&
+          (error.statusCode == 403 || error.statusCode == 402);
+      return ReadingScaffold(
+        title: page.article.topicLabel(l.localeName),
+        body: (inset) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            ReadingStyle.edge,
+            inset + 30,
+            ReadingStyle.edge,
+            24,
+          ),
+          child: snapshot.connectionState != ConnectionState.done
+              ? const Center(child: AppLoadingIndicator())
+              : Column(
+                  children: [
+                    Text(
+                      restricted ? l.readingPremiumRequired : l.homeUnavailable,
+                      style: ReadingStyle.label,
+                    ),
+                    if (!restricted) ...[
+                      const SizedBox(height: 14),
+                      AppGlassPill(
+                        label: l.diaryUiRetry,
+                        onPressed: () => setState(() => _copy = widget.load()),
+                      ),
+                    ],
+                  ],
+                ),
+        ),
+      );
+    },
+  );
 }

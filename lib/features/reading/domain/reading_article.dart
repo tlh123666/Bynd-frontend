@@ -89,6 +89,9 @@ class ReadingArticle {
     required this.portuguese,
     required this.english,
     this.metric,
+    this.publicationId,
+    this.category,
+    this.coverUrl,
   });
 
   factory ReadingArticle.fromJson(Map<String, dynamic> json) => ReadingArticle(
@@ -110,9 +113,13 @@ class ReadingArticle {
   final String id, cover;
   final ReadingTopic topic;
   final int minutes;
-  final ReadingDestination destination;
+  final ReadingDestination? destination;
   final ReadingMetric? metric;
+  final String? publicationId, category;
+  final Uri? coverUrl;
   final ReadingCopy portuguese, english;
+
+  String topicLabel(String locale) => category ?? topic.label(locale);
 
   ReadingCopy copy(String locale) =>
       locale.startsWith('en') ? english : portuguese;
@@ -120,7 +127,12 @@ class ReadingArticle {
   bool matches(String query, String locale) {
     final copy = this.copy(locale);
     return _fold(
-      [copy.title, topic.label(locale), ...copy.keywords].join(' '),
+      [
+        copy.title,
+        copy.summary,
+        topicLabel(locale),
+        ...copy.keywords,
+      ].join(' '),
     ).contains(_fold(query.trim()));
   }
 }

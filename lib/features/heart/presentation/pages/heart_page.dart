@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/auth/auth_session.dart';
 import '../../../../core/config/app_config.dart';
@@ -10,6 +9,7 @@ import '../../../../shared/widgets/day_strip.dart';
 import '../../../atlas/presentation/pages/atlas_chat_page.dart';
 import '../../../../shared/navigation/app_quick_action_navigation.dart';
 import '../../../device/application/device_scope.dart';
+import '../../../device/data/device_gateways.dart';
 import '../../../device/domain/device_models.dart';
 import '../../../device/presentation/pages/device_management_page.dart';
 import '../../../diary/data/demo_diary_repository.dart';
@@ -573,9 +573,7 @@ class _HeartPageState extends State<HeartPage> {
               copy('Demonstração', 'Demonstration'),
               style: AppHealthStyle.small,
             ),
-          if (!_demo &&
-              !kIsWeb &&
-              defaultTargetPlatform == TargetPlatform.android) ...[
+          if (!_demo && supportsNativeBand) ...[
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,

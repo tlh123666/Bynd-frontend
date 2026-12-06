@@ -57,7 +57,14 @@ class HomeCyclePreview {
 }
 
 class HomeBedtimePlan {
-  const HomeBedtimePlan(this.hour, this.minute, {this.title});
+  const HomeBedtimePlan(
+    this.hour,
+    this.minute, {
+    this.title,
+    this.wakeMinute,
+    this.targetMinutes,
+  });
+  final int? wakeMinute, targetMinutes;
 
   final int hour, minute;
   final String? title;

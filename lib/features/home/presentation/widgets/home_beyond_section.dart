@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/config/app_config.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../design_system/tokens/app_home_style.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../../membership/presentation/pages/subscription_page.dart';
 import '../../../reading/data/reading_library.dart';
 import '../../../reading/data/reading_metrics.dart';
+import '../../../reading/data/remote_reading_library.dart';
+import '../../../reading/domain/reading_article.dart';
 import '../../../reading/presentation/reading_page.dart';
 import '../../application/home_controller.dart';
 import '../home_reading_destination.dart';
@@ -17,12 +20,14 @@ class HomeBeyondSection extends StatefulWidget {
   const HomeBeyondSection({
     required this.controller,
     this.userId,
+    this.config,
     this.onDestinationSelected,
     super.key,
   });
 
   final HomeController controller;
   final String? userId;
+  final AppConfig? config;
   final ValueChanged<int>? onDestinationSelected;
 
   @override
@@ -30,7 +35,41 @@ class HomeBeyondSection extends StatefulWidget {
 }
 
 class _HomeBeyondSectionState extends State<HomeBeyondSection> {
-  late final _library = ReadingLibrary.load();
+  Future<List<ReadingArticle>>? _library;
+  String? _locale;
+  bool _opened = false;
+  bool _opening = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    if (_locale != locale) {
+      _locale = locale;
+      _library = _load(locale);
+      _opened = false;
+    }
+  }
+
+  Future<T> _remote<T>(
+    String locale,
+    Future<T> Function(RemoteReadingLibrary) read,
+  ) async {
+    final library = RemoteReadingLibrary(
+      widget.config ?? AppConfig.current,
+      locale,
+    );
+    try {
+      return await read(library);
+    } finally {
+      library.dispose();
+    }
+  }
+
+  Future<List<ReadingArticle>> _load(String locale) =>
+      widget.controller.demoData
+      ? ReadingLibrary.load()
+      : _remote(locale, (library) => library.load());
 
   Future<void> _open(Widget page) => Navigator.of(context).push<void>(
     MaterialPageRoute(
@@ -38,6 +77,47 @@ class _HomeBeyondSectionState extends State<HomeBeyondSection> {
           HomeAccountGuard(controller: widget.controller, child: page),
     ),
   );
+
+  Future<void> _openReading({required bool failed}) async {
+    final locale = _locale;
+    if (_opening || locale == null) return;
+    setState(() {
+      _opening = true;
+      if (_opened || failed) _library = _load(locale);
+      _opened = true;
+    });
+    try {
+      final articles = await _library!;
+      if (!mounted || locale != _locale) return;
+      final controller = widget.controller;
+      await _open(
+        ReadingPage(
+          articles: articles,
+          loadArticle: (article) =>
+              _remote(locale, (library) => library.article(article)),
+          onDestination: (routeContext, destination) =>
+              openHomeReadingDestination(
+                routeContext,
+                controller,
+                destination,
+                onDestinationSelected: widget.onDestinationSelected,
+              ),
+          loadMetric: (metric) => ReadingMetrics.load(
+            metric,
+            date: controller.now,
+            userId: widget.userId,
+            demo: controller.demoData,
+          ),
+          wrapRoute: (child) =>
+              HomeAccountGuard(controller: controller, child: child),
+        ),
+      );
+    } catch (_) {
+      if (mounted) AppNotice.error(context, context.l10n.homeUnavailable);
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
 
   Future<void> _openSite() async {
     bool opened = false;
@@ -99,43 +179,8 @@ class _HomeBeyondSectionState extends State<HomeBeyondSection> {
                   body: l.homeReadingBody,
                   footer: l.homeReadingTime,
                   action: l.homeReadingAction,
-                  onTap: () async {
-                    try {
-                      final articles = await _library;
-                      if (!mounted) return;
-                      await _open(
-                        ReadingPage(
-                          articles: articles,
-                          onDestination: (routeContext, destination) =>
-                              openHomeReadingDestination(
-                                routeContext,
-                                controller,
-                                destination,
-                                onDestinationSelected:
-                                    widget.onDestinationSelected,
-                              ),
-                          loadMetric: (metric) => ReadingMetrics.load(
-                            metric,
-                            date: controller.now,
-                            userId: widget.userId,
-                            demo: controller.demoData,
-                          ),
-                          wrapRoute: (child) => HomeAccountGuard(
-                            controller: controller,
-                            child: child,
-                          ),
-                        ),
-                      );
-                    } catch (_) {
-                      if (mounted) {
-                        AppNotice.show(
-                          this.context,
-                          kind: AppNoticeKind.error,
-                          message: l.homeUnavailable,
-                        );
-                      }
-                    }
-                  },
+                  loading: _opening,
+                  onTap: () => _openReading(failed: snapshot.hasError),
                 ),
               ),
               const SizedBox(height: 8),
@@ -169,12 +214,14 @@ class _Promo extends StatelessWidget {
     this.kickerColor = AppColors.textSecondary,
     this.imageAlignment = Alignment.center,
     this.imageOpacity = 1,
+    this.loading = false,
   });
   final String image, kicker, title, body, footer, action;
   final Color kickerColor;
   final Alignment imageAlignment;
   final double imageOpacity;
   final VoidCallback onTap;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -208,7 +255,7 @@ class _Promo extends StatelessWidget {
           ),
         ),
         InkWell(
-          onTap: onTap,
+          onTap: loading ? null : onTap,
           child: Container(
             constraints: const BoxConstraints(minHeight: 188),
             padding: const EdgeInsets.fromLTRB(18, 17, 18, 15),
@@ -244,7 +291,11 @@ class _Promo extends StatelessWidget {
                     children: [
                       if (footer.isNotEmpty)
                         Text(footer, style: AppHomeStyle.label),
-                      AppButton(label: action, onPressed: onTap),
+                      AppButton(
+                        label: action,
+                        onPressed: onTap,
+                        loading: loading,
+                      ),
                     ],
                   )
                 else
@@ -260,6 +311,7 @@ class _Promo extends StatelessWidget {
                           expanded: true,
                           horizontalPadding: 12,
                           onPressed: onTap,
+                          loading: loading,
                         ),
                       ),
                     ],

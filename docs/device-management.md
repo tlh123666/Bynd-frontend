@@ -36,7 +36,9 @@ Flutter 项目使用 `AppColors/AppSizes/AppTypography` 承接 CSS 变量，不�
 
 默认沿用 JCVital 的原后端与非演示配置；页面演示使用 `--dart-define-from-file=config/demo.json`。演示操作与对话框明确标注“Demonstração”，数据只保存在当前安装/浏览器。真实模式从统一 AppConfig 和 AuthSession 读取服务地址及 bearer token；测试可注入 controller/repository/gateway。详见 [环境配置](environments.md)。
 
-真实设备使用 `com.bynd/device_management` MethodChannel。Android 已从 JCVital 接入 V8 SDK，实现系统权限、扫描、连接、设备状态读取及断开；详情见 [Android 真机蓝牙](android-ble.md)。重启、仅清除未同步记录、签名 OTA 和 iOS 驱动尚未接通，能力预检会明确拒绝，避免创建虚假的成功记录。以下表格中这些方法保留为待接入合同。设备身份来自硬件上报；云端 UUID 与本机传输地址分开保存。
+真实设备使用 `com.bynd/device_management` MethodChannel。Android 使用 JCVital 的 V8 SDK，iOS 使用 CoreBluetooth 和项目内的 V8 iPhoneOS 静态库，均通过同一套 Flutter 接口扫描、连接、读取状态及断开。iOS 的外设 UUID 仅用于本机连接，绑定和同步使用手环读出的硬件标识。重启、仅清除未同步记录和签名 OTA 仍由能力预检拒绝。 [Android 真机蓝牙](android-ble.md)
+
+iOS 真机重新安装后可从手环页配对，在首页同步历史，或从心率页测试 PPG 和单次血氧。静态库只包含 iPhoneOS arm64，模拟器会报告原生手环功能不可用。当前 Windows 环境已检查工程链接配置和 Flutter 通道合同，Xcode 编译、签名和真机验证仍需在 Mac 与 iPhone 上执行。
 
 原生适配方法：
 

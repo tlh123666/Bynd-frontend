@@ -99,6 +99,156 @@ abstract class AppLocalizations {
     Locale('pt', 'BR'),
   ];
 
+  /// No description provided for @diaryJourney.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Jornada'**
+  String get diaryJourney;
+
+  /// No description provided for @diaryJourneyDate.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Escolher data'**
+  String get diaryJourneyDate;
+
+  /// No description provided for @diaryJourneyEmpty.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhum registro nessas datas.'**
+  String get diaryJourneyEmpty;
+
+  /// No description provided for @diaryJourneyEarlier.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dias anteriores'**
+  String get diaryJourneyEarlier;
+
+  /// No description provided for @readingPremiumRequired.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Este artigo requer BYND ONE.'**
+  String get readingPremiumRequired;
+
+  /// No description provided for @homeTrip.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Viagem'**
+  String get homeTrip;
+
+  /// No description provided for @homeViewTrip.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ver viagem'**
+  String get homeViewTrip;
+
+  /// No description provided for @homeTripInDays.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{days, plural, one{Em 1 dia} other{Em {days} dias}}'**
+  String homeTripInDays(int days);
+
+  /// No description provided for @homeTonightSleepTarget.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tempo de sono'**
+  String get homeTonightSleepTarget;
+
+  /// No description provided for @homeTonightWake.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Acordar'**
+  String get homeTonightWake;
+
+  /// No description provided for @homeTonightChange.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mudar horário'**
+  String get homeTonightChange;
+
+  /// No description provided for @homeTonightRemove.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tirar lembrete'**
+  String get homeTonightRemove;
+
+  /// No description provided for @homeTonightSet.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Lembrar às {time}'**
+  String homeTonightSet(String time);
+
+  /// No description provided for @homeTonightPassed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O horário do lembrete já passou.'**
+  String get homeTonightPassed;
+
+  /// No description provided for @homeTonightNoticeError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível alterar o lembrete. Confira as permissões de notificação.'**
+  String get homeTonightNoticeError;
+
+  /// No description provided for @homeActivityOtherMovement.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Eu estava fazendo outra coisa'**
+  String get homeActivityOtherMovement;
+
+  /// No description provided for @homeActivityNotWearing.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Eu não estava usando a pulseira'**
+  String get homeActivityNotWearing;
+
+  /// No description provided for @homeActivityOtherReason.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Outro motivo'**
+  String get homeActivityOtherReason;
+
+  /// No description provided for @homeActivityWhatHappened.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O que aconteceu?'**
+  String get homeActivityWhatHappened;
+
+  /// No description provided for @homeActivityType.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Modalidade'**
+  String get homeActivityType;
+
+  /// No description provided for @homeActivityEffort.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Esforço percebido (opcional)'**
+  String get homeActivityEffort;
+
+  /// No description provided for @homeActivityUnrated.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sem avaliação'**
+  String get homeActivityUnrated;
+
+  /// No description provided for @homeActivityDismiss.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Descartar'**
+  String get homeActivityDismiss;
+
+  /// No description provided for @homeActivityBack.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Voltar'**
+  String get homeActivityBack;
+
+  /// No description provided for @homeActivityDidNotExercise.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não fiz atividade'**
+  String get homeActivityDidNotExercise;
+
   /// No description provided for @exerciseDetailCountAs.
   ///
   /// In pt_BR, this message translates to:

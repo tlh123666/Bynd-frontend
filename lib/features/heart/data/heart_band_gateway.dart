@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import '../../device/data/device_gateways.dart';
 import '../../device/domain/device_models.dart';
 import 'demo_heart_repository.dart';
 
@@ -27,8 +27,7 @@ class NativeHeartBandGateway implements HeartBandGateway {
   final MethodChannel channel;
   final Stream<Map<String, dynamic>> _events;
   @override
-  bool get supported =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool get supported => supportsNativeBand;
   @override
   Stream<Map<String, dynamic>> get events => _events;
   Map<String, dynamic> _identity(DeviceSnapshot d) => {

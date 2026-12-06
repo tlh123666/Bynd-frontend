@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
@@ -5,20 +6,28 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/auth/auth_scope.dart';
+import '../../../../core/auth/auth_session.dart';
 import '../../../../core/config/app_config.dart';
+import '../../../../core/utils/local_timezone.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../design_system/tokens/app_home_style.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../../../shared/widgets/day_strip.dart';
 import '../../../atlas/presentation/pages/atlas_chat_page.dart';
+import '../../../sleep/application/sleep_reminders.dart';
+import '../../../sleep/presentation/pages/sleep_page.dart';
+import '../../../travel/data/travel_plan.dart';
+import '../../../travel/presentation/travel_page.dart';
 import '../../../vitality/domain/vitality_models.dart';
 import '../../../vitality/presentation/pages/vitality_page.dart';
 import '../../application/home_controller.dart';
+import '../../data/home_band_activity.dart';
 import '../../domain/home_models.dart';
 import '../../home_sky_background.dart';
 import '../home_signal_destination.dart';
 import '../pages/home_signals_page.dart';
 import 'home_account_guard.dart';
+import 'home_band_activity_sheet.dart';
 import 'home_beyond_section.dart';
 import 'home_customize_sheet.dart';
 import 'home_cycle_section.dart';
@@ -39,6 +48,8 @@ class HomeContent extends StatefulWidget {
     this.config,
     this.onRefresh,
     this.onDestinationSelected,
+    this.bandActivity,
+    this.onReviewBandActivity,
     super.key,
   });
 
@@ -47,6 +58,8 @@ class HomeContent extends StatefulWidget {
   final VoidCallback onMenu, onProfile, onDevice;
   final RefreshCallback? onRefresh;
   final AppConfig? config;
+  final HomeBandActivity? bandActivity;
+  final HomeBandActivityReview? onReviewBandActivity;
 
   @override
   State<HomeContent> createState() => _HomeContentState();
@@ -59,6 +72,9 @@ class _HomeContentState extends State<HomeContent> {
   final _noticeAnchor = GlobalKey();
   final _signalsAnchor = GlobalKey();
   String? _tipsAccount;
+  String? _travelAccount;
+  TravelPlan? _travel;
+  int _travelRequest = 0;
 
   HomeController get controller => widget.controller;
 
@@ -66,6 +82,84 @@ class _HomeContentState extends State<HomeContent> {
   void initState() {
     super.initState();
     _scroll.addListener(_scrolled);
+    TravelPlanStore.revision.addListener(_travelChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final account = AuthScope.maybeOf(context)?.userId;
+    if (account != _travelAccount) {
+      _travelAccount = account;
+      _travel = null;
+      _travelChanged();
+    }
+  }
+
+  void _travelChanged() {
+    final request = ++_travelRequest;
+    final account = _travelAccount;
+    if (account != null) unawaited(_loadTravel(account, request));
+  }
+
+  Future<void> _loadTravel(String account, int request) async {
+    TravelPlan? trip;
+    try {
+      trip = await TravelPlanStore(account).load();
+    } catch (_) {
+      // A missing or unreadable local plan must leave the rest of home usable.
+    }
+    if (mounted && request == _travelRequest) setState(() => _travel = trip);
+  }
+
+  Future<void> _changeBedtime() async {
+    final date = controller.date;
+    final previous = controller.snapshot?.feed.bedtime;
+    final session = AuthSession.instance;
+    final token = session.accessToken;
+    final portuguese = Localizations.localeOf(context).languageCode == 'pt';
+    final reminders = SleepReminders.instance;
+    await _open(
+      SleepPage(
+        date: date,
+        demo: controller.demoData,
+        config: widget.config,
+        openPreferences: true,
+      ),
+    );
+    if (!mounted || session.accessToken != token) return;
+    await controller.reload();
+    final plan = controller.snapshot?.feed.bedtime;
+    if (!mounted ||
+        session.accessToken != token ||
+        controller.demoData ||
+        !reminders.supported ||
+        previous == null ||
+        plan == null ||
+        !DateUtils.isSameDay(date, controller.date)) {
+      return;
+    }
+    final oldTime = SleepReminders.tonightSlot(
+      date,
+      previous.hour,
+      previous.minute,
+    );
+    final newTime = SleepReminders.tonightSlot(date, plan.hour, plan.minute);
+    if (oldTime == newTime) return;
+    try {
+      if (!await reminders.hasTonight(oldTime)) return;
+      await reminders.setTonight(
+        newTime,
+        timezone: localIanaTimezone(newTime),
+        portuguese: portuguese,
+        enabled: newTime.isAfter(DateTime.now()),
+        isCurrentAccount: () => session.accessToken == token,
+      );
+    } catch (_) {
+      if (mounted && session.accessToken == token) {
+        AppNotice.error(context, context.l10n.homeTonightNoticeError);
+      }
+    }
   }
 
   void _scrolled() {
@@ -121,6 +215,7 @@ class _HomeContentState extends State<HomeContent> {
 
   @override
   void dispose() {
+    TravelPlanStore.revision.removeListener(_travelChanged);
     _scroll.dispose();
     _glass.dispose();
     super.dispose();
@@ -219,7 +314,9 @@ class _HomeContentState extends State<HomeContent> {
                                   ),
                                 const SizedBox(height: AppHomeStyle.sectionGap),
                                 HomeBeyondSection(
+                                  key: ValueKey(controller.accountRevision),
                                   controller: controller,
+                                  config: widget.config,
                                   userId: userId,
                                   onDestinationSelected:
                                       widget.onDestinationSelected,
@@ -248,7 +345,9 @@ class _HomeContentState extends State<HomeContent> {
     double heroHeight,
   ) {
     final l = context.l10n;
+    final userId = AuthScope.maybeOf(context)?.userId;
     final hasNotice = _hasNotices(snapshot);
+    final travel = _travelAccount == userId ? _travel : null;
     return [
       TweenAnimationBuilder<double>(
         key: ValueKey((
@@ -281,8 +380,25 @@ class _HomeContentState extends State<HomeContent> {
                   config: widget.config,
                   challenge: controller.challenge,
                   onMarkChallenge: controller.markChallenge,
+                  wrapRoute: (child) =>
+                      HomeAccountGuard(controller: controller, child: child),
                   bedtime: _hasBedtime(snapshot) ? snapshot.feed.bedtime : null,
-                  onBedtime: () => _openSignal(HomeSignal.sleep),
+                  onBedtime: _changeBedtime,
+                  travel: travel,
+                  travelDays: travel?.homeNoticeDays(controller.now),
+                  onTravel: travel == null
+                      ? null
+                      : () => TravelPage.openPlan(
+                          context,
+                          TravelPlanStore(userId),
+                          travel,
+                          wrapRoute: (child) => HomeAccountGuard(
+                            controller: controller,
+                            child: child,
+                          ),
+                        ),
+                  activity: widget.bandActivity,
+                  onReviewActivity: widget.onReviewBandActivity,
                 )
               : null,
         ),
@@ -346,6 +462,8 @@ class _HomeContentState extends State<HomeContent> {
       (snapshot.alert != null ||
           controller.demoData ||
           controller.challenge != null ||
+          widget.bandActivity != null ||
+          _travel?.homeNoticeDays(controller.now) != null ||
           _hasBedtime(snapshot));
 
   void _openDirection(HomeSnapshot snapshot) {

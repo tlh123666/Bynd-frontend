@@ -18,6 +18,7 @@ import '../domain/diary_models.dart';
 import 'diary_widgets.dart';
 import 'diary_record_sheet.dart';
 import 'diary_chapters_page.dart';
+import 'diary_journey_page.dart';
 
 class DiaryPage extends StatefulWidget {
   const DiaryPage({
@@ -173,6 +174,37 @@ class _DiaryPageState extends State<DiaryPage> {
     super.dispose();
   }
 
+  Widget _guard(Widget child) => DiarySessionGuard(token: _token, child: child);
+
+  Future<void> _openTimeline(BuildContext context, DateTime date) =>
+      Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => _guard(
+            DiaryPage(
+              repository: _repo,
+              date: date,
+              timeline: true,
+              onChanged: widget.onChanged,
+            ),
+          ),
+        ),
+      );
+
+  Future<void> _openJourney() => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => _guard(
+        DiaryJourneyPage(
+          repository: _repo,
+          date: _date,
+          wrapRoute: _guard,
+          openDay: _openTimeline,
+        ),
+      ),
+    ),
+  );
+
   Widget _header(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
@@ -212,30 +244,25 @@ class _DiaryPageState extends State<DiaryPage> {
                     ),
               icon: const DiaryIcon('livro', size: 22),
             ),
-            if (!widget.timeline)
-              IconButton(
-                tooltip: context.l10n.diaryUiTimeline,
-                onPressed: _pending
-                    ? null
-                    : () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => DiaryPage(
-                              repository: _repo,
-                              date: _date,
-                              timeline: true,
-                              onChanged: widget.onChanged,
-                            ),
-                          ),
-                        );
-                        if (mounted) unawaited(_load());
-                      },
-                icon: const AppSvgIcon(
-                  'assets/icons/site/diary-history.svg',
-                  size: 22,
-                ),
+            IconButton(
+              tooltip: widget.timeline
+                  ? context.l10n.diaryJourney
+                  : context.l10n.diaryUiTimeline,
+              onPressed: _pending
+                  ? null
+                  : () async {
+                      if (widget.timeline) {
+                        await _openJourney();
+                      } else {
+                        await _openTimeline(context, _date);
+                      }
+                      if (mounted) unawaited(_load());
+                    },
+              icon: const AppSvgIcon(
+                'assets/icons/site/diary-history.svg',
+                size: 22,
               ),
+            ),
           ],
         ),
       ),
