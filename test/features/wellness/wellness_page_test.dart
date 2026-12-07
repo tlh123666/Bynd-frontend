@@ -26,8 +26,32 @@ void main() {
     expect(data.day.expenditure, isNull);
     expect(data.day.balance, isNull);
     expect(data.settings.targets[Nutrient.protein], 95);
+    expect(data.effectiveTargets[Nutrient.protein], 95);
     expect(data.settings.showCalories, isFalse);
   });
+
+  test(
+    'linked goals use effective targets without changing personal settings',
+    () {
+      final data = MetabolismData({
+        'day': {'date': '2026-12-06'},
+        'preferences': {
+          'targets': {'calories': 1800, 'protein': 95, 'fiber': 26},
+          'showCalories': false,
+        },
+        'nutritionPlan': {
+          'id': 'plan-1',
+          'targets': {'protein': 106.5},
+        },
+        'targets': {'calories': 1800, 'protein': 106.5, 'fiber': 26},
+      });
+      expect(data.planTargets[Nutrient.calories], isNull);
+      expect(data.effectiveTargets[Nutrient.protein], 106.5);
+      expect(data.effectiveTargets[Nutrient.calories], 1800);
+      expect(data.settings.targets[Nutrient.protein], 95);
+      expect(data.settings.showCalories, isFalse);
+    },
+  );
 
   testWidgets('late Atlas guidance cannot replace a selected historical day', (
     tester,

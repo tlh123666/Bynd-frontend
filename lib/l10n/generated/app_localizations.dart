@@ -453,6 +453,12 @@ abstract class AppLocalizations {
   /// **'Um plano de alimentação do seu jeito'**
   String get goalNutritionHint;
 
+  /// No description provided for @goalNutritionTargetsNote.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Se você já tem metas de calorias ou proteína, informe seus valores ao editar o plano. O Metabolismo usará essas metas.'**
+  String get goalNutritionTargetsNote;
+
   /// No description provided for @goalTrainingName.
   ///
   /// In pt_BR, this message translates to:
@@ -15191,6 +15197,24 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Metas de nutrição'**
   String get metTargets;
+
+  /// No description provided for @metPlanTargetsSource.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Metas do seu plano de Nutrição'**
+  String get metPlanTargetsSource;
+
+  /// No description provided for @metOpenNutritionPlan.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Abrir plano de Nutrição'**
+  String get metOpenNutritionPlan;
+
+  /// No description provided for @metPlanTargetsNote.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Edite no plano as metas vinculadas. As metas pessoais são usadas quando o plano não define aquele nutriente.'**
+  String get metPlanTargetsNote;
 
   /// No description provided for @metTargetsNote.
   ///

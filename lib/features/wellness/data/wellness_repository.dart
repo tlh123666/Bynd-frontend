@@ -90,6 +90,12 @@ class MetabolismData {
     : day = MetabolismDay(fields(json['day'])),
       days = records(json['days']).map(MetabolismDay.new).toList(),
       settings = NutritionSettings.fromJson(json['preferences']),
+      planTargets = Nutrients.fromJson(
+        fields(json['nutritionPlan'])['targets'],
+      ),
+      effectiveTargets = Nutrients.fromJson(
+        json['targets'] ?? fields(json['preferences'])['targets'],
+      ),
       direction = WellnessDirection.fromJson(json['direction']),
       meals = records(json['meals']),
       activities = records(json['activities']);
@@ -97,6 +103,7 @@ class MetabolismData {
   final MetabolismDay day;
   final List<MetabolismDay> days;
   final NutritionSettings settings;
+  final Nutrients planTargets, effectiveTargets;
   final WellnessDirection direction;
   final List<Json> meals, activities;
 }

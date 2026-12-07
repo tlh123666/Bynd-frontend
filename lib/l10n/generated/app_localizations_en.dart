@@ -220,6 +220,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goalNutritionHint => 'A nutrition plan that fits your routine';
 
   @override
+  String get goalNutritionTargetsNote =>
+      'If you already have calorie or protein targets, enter them when editing your plan. Metabolism will use those targets.';
+
+  @override
   String get goalTrainingName => 'Training';
 
   @override
@@ -8188,6 +8192,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get metTargets => 'Nutrition goals';
+
+  @override
+  String get metPlanTargetsSource => 'Targets from your Nutrition plan';
+
+  @override
+  String get metOpenNutritionPlan => 'Open Nutrition plan';
+
+  @override
+  String get metPlanTargetsNote =>
+      'Edit linked targets in your plan. Personal targets apply when the plan does not set that nutrient.';
 
   @override
   String get metTargetsNote =>

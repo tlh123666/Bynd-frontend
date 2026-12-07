@@ -46,6 +46,8 @@ String goalMetricLabel(BuildContext context, String key) {
     'cycle_log' => l.goalMetricCycle,
     'water' => l.goalMetricWater,
     'meals' => l.goalMetricMeals,
+    'calories' => l.metCalories,
+    'protein' => l.metProtein,
     _ => l.goalMetricWorkouts,
   };
 }
@@ -62,7 +64,7 @@ String goalMetricValue(BuildContext context, GoalMetric metric, num value) {
     'minutes' when metric.key == 'sleep' =>
       '${value.toInt() ~/ 60} h${value.toInt() % 60 == 0 ? '' : ' ${value.toInt() % 60} min'}',
     'minutes' => '${number.format(value)} min',
-    'kg' || 'ml' => '${number.format(value)} ${metric.unit}',
+    'kg' || 'ml' || 'kcal' || 'g' => '${number.format(value)} ${metric.unit}',
     _ => number.format(value),
   };
 }
