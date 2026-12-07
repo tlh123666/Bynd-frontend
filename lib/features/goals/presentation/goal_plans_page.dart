@@ -895,13 +895,7 @@ class _GoalDockState extends State<_GoalDock> {
                 origin: origin,
                 onClose: () => setState(() => _origin = null),
                 onActionSelected: (action) {
-                  if (AppQuickActionNavigation.open(
-                    context,
-                    action,
-                    onDestinationSelected: onSelected,
-                  )) {
-                    setState(() => _origin = null);
-                  }
+                  AppQuickActionNavigation.open(context, action);
                 },
               ),
             ),

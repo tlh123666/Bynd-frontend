@@ -787,7 +787,24 @@ class AppLocalizationsPt extends AppLocalizations {
   String get registrationOfTen => 'de 10';
 
   @override
-  String get registrationEstimated => 'carga estimada de exemplo';
+  String get registrationEstimated => 'Carga estimada';
+
+  @override
+  String get registrationVeryLight => 'Muito leve';
+
+  @override
+  String get registrationUseSavedWorkout => 'Usar um treino guardado';
+
+  @override
+  String registrationSets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count séries',
+      one: '1 série',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get registrationSave => 'Salvar';
@@ -9304,7 +9321,24 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get registrationOfTen => 'de 10';
 
   @override
-  String get registrationEstimated => 'carga estimada de exemplo';
+  String get registrationEstimated => 'Carga estimada';
+
+  @override
+  String get registrationVeryLight => 'Muito leve';
+
+  @override
+  String get registrationUseSavedWorkout => 'Usar um treino salvo';
+
+  @override
+  String registrationSets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count séries',
+      one: '1 série',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get registrationSave => 'Salvar';

@@ -50,6 +50,12 @@ void main() {
     await tester.tap(find.byKey(const Key('quick-close-button')));
     await tester.pumpAndSettle();
     expect(find.byType(AppQuickActionsOverlay), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Ações rápidas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Registrar\natividade'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppQuickActionsOverlay), findsNothing);
+    expect(find.text('Registrar atividade'), findsOneWidget);
   });
 
   testWidgets('主页显示底部导航并更新选中入口', (tester) async {
@@ -139,7 +145,11 @@ void main() {
     expect(tester.widget<AnimatedScale>(scaleFinder).scale, 1);
   });
 
-  testWidgets('更多按钮展开七项快捷导航并可关闭', (tester) async {
+  testWidgets('更多按钮展开六项快捷导航并可关闭', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       ByndApp(
         config: AppConfig.resolve(
@@ -178,7 +188,7 @@ void main() {
         .widget<Opacity>(find.byKey(const Key('quick-bubble-breathe')))
         .opacity;
     final lastBubble = tester
-        .widget<Opacity>(find.byKey(const Key('quick-bubble-ecg')))
+        .widget<Opacity>(find.byKey(const Key('quick-bubble-planTrip')))
         .opacity;
     expect(firstBubble, greaterThan(lastBubble));
 
@@ -190,7 +200,6 @@ void main() {
       'Como foi\no dia',
       'Registrar\natividade',
       'Planejar\nviagem',
-      'Fazer\nECG',
     ]);
     for (final action in AppQuickAction.values) {
       expect(find.text(action.label), findsOneWidget);
@@ -209,6 +218,14 @@ void main() {
         ),
       ),
     );
+    final registerIcon = find.byWidgetPredicate(
+      (widget) =>
+          widget is AppSvgIcon && widget.asset == AppSvgAssets.logActivity,
+    );
+    final registerOffset =
+        tester.getCenter(registerIcon) - tester.getCenter(openControl);
+    expect(registerOffset.dx, closeTo(-103, 1));
+    expect(registerOffset.dy, closeTo(-90, 1));
 
     await tester.tap(find.byKey(const Key('quick-close-button')));
     await tester.pump();

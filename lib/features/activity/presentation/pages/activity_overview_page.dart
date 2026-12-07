@@ -33,6 +33,11 @@ class _ActivityOverviewPageState extends State<ActivityOverviewPage> {
   bool _quickActionsOpen = false;
   Rect? _quickActionOrigin;
   int _selectedDay = 0;
+  int _summaryRevision = 0;
+
+  void _refreshSummary() {
+    if (mounted) setState(() => _summaryRevision++);
+  }
 
   @override
   void dispose() {
@@ -116,12 +121,13 @@ class _ActivityOverviewPageState extends State<ActivityOverviewPage> {
                           128,
                         ),
                         child: _DailySummary(
-                          key: ValueKey(_selectedDay),
+                          key: ValueKey((_selectedDay, _summaryRevision)),
                           initialDay: _selectedDay,
                           onStart: () => openActivitySelection(context),
                           onRegister: () => ActivityRegistrationSheet.show(
                             context,
                             initialDay: _selectedDay,
+                            onSaved: _refreshSummary,
                           ),
                         ),
                       ),
@@ -176,7 +182,15 @@ class _ActivityOverviewPageState extends State<ActivityOverviewPage> {
               origin: _quickActionOrigin!,
               onClose: () => setState(() => _quickActionsOpen = false),
               onActionSelected: (action) {
-                if (AppQuickActionNavigation.open(context, action)) return;
+                if (AppQuickActionNavigation.open(
+                  context,
+                  action,
+                  onActivityChanged: action == AppQuickAction.logActivity
+                      ? _refreshSummary
+                      : null,
+                )) {
+                  return;
+                }
                 if (action == AppQuickAction.dayReview ||
                     action == AppQuickAction.meal) {
                   Navigator.push(
