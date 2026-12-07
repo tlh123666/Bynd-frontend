@@ -109,6 +109,22 @@ class HomeSnapshot {
   final HomeAlert? alert;
   HomeMeasurement measurement(HomeSignal signal) =>
       measurements[signal] ?? HomeMeasurement(signal);
+
+  HomeSnapshot withSignalChanges(Map<HomeSignal, HomeMeasurement> changes) =>
+      HomeSnapshot(
+        date: date,
+        title: title,
+        paragraphs: paragraphs,
+        measurements: Map.unmodifiable({...measurements, ...changes}),
+        userId: userId,
+        firstName: firstName,
+        avatarUrl: avatarUrl,
+        patterns: patterns,
+        recommendation: recommendation,
+        partial: partial,
+        feed: feed,
+        alert: alert,
+      );
 }
 
 class HomeNarrative {

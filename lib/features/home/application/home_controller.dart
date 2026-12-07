@@ -33,6 +33,8 @@ class HomeController extends ChangeNotifier {
   ApiException? error;
   bool loading = false, _disposed = false, _initialized = false;
   int _request = 0;
+  bool _signalsPending = false;
+  bool _refreshingSignals = false;
   int _challengeMutation = 0;
   int day = 0, photo = 1;
   String locale = 'pt-BR';
@@ -135,7 +137,44 @@ class HomeController extends ChangeNotifier {
       if (!_disposed && request == _request) {
         loading = false;
         notifyListeners();
+        if (_signalsPending) unawaited(refreshSignals());
       }
+    }
+  }
+
+  Future<void> refreshSignals() async {
+    final remote = repository;
+    if (_disposed || remote is! RemoteHomeRepository) return;
+    _signalsPending = true;
+    if (loading || _refreshingSignals) return;
+    _refreshingSignals = true;
+    try {
+      await _readPendingSignals(remote);
+    } finally {
+      _refreshingSignals = false;
+      if (_signalsPending && !loading && !_disposed) {
+        unawaited(refreshSignals());
+      }
+    }
+  }
+
+  Future<void> _readPendingSignals(RemoteHomeRepository remote) async {
+    while (_signalsPending && !_disposed && !loading) {
+      _signalsPending = false;
+      final current = snapshot;
+      if (current == null || current.date != date) {
+        await reload();
+        continue;
+      }
+      final request = _request;
+      final changes = await remote.readSignalChanges(
+        current,
+        accessToken: _sessionToken,
+      );
+      if (_disposed || request != _request || current.date != date) continue;
+      if (changes.isEmpty) continue;
+      snapshot = current.withSignalChanges(changes);
+      notifyListeners();
     }
   }
 

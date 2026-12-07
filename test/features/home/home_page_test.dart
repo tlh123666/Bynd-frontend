@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:new_jcvital/core/auth/auth_scope.dart';
 import 'package:new_jcvital/core/network/api_client.dart';
 import 'package:new_jcvital/features/atlas/application/atlas_scope.dart';
 import 'package:new_jcvital/features/atlas/data/atlas_repository.dart';
 import 'package:new_jcvital/design_system/design_system.dart';
 import 'package:new_jcvital/features/home/application/home_controller.dart';
 import 'package:new_jcvital/features/home/data/demo_home_repository.dart';
+import 'package:new_jcvital/features/home/data/remote_home_repository.dart';
 import 'package:new_jcvital/features/home/domain/home_models.dart';
+import 'package:new_jcvital/features/home/home_page.dart';
 import 'package:new_jcvital/features/home/presentation/widgets/home_content.dart';
 import 'package:new_jcvital/features/home/presentation/widgets/home_customize_sheet.dart';
 import 'package:new_jcvital/features/home/presentation/widgets/home_diary_section.dart';
@@ -79,6 +82,76 @@ Future<HomeController> mount(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets('open Home updates its signal cards without any taps', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'home.feed.tips.v1.user-a': true});
+    final auth = AuthHarness()..store.value = loginTokens();
+    addTearDown(auth.dispose);
+    await auth.auth.restore();
+    final counts = <String, int>{};
+    int? steps;
+    final client = ApiClient(
+      baseUrl: Uri.parse('https://example.test/api/v1'),
+      tokenProvider: () async => auth.session.accessToken,
+      client: MockClient((request) async {
+        final path = request.url.path;
+        counts.update(path, (count) => count + 1, ifAbsent: () => 1);
+        if (path.endsWith('daily-summary')) {
+          return response({'steps': ?steps});
+        }
+        if (path.endsWith('/profile')) return response({'id': 'user-a'});
+        return response({});
+      }),
+    );
+    final controller = HomeController(
+      repository: RemoteHomeRepository(client, timezone: () => 'UTC'),
+      preferences: MemoryHomePreferences(),
+      session: auth.session,
+      clock: () => DateTime(2026, 12, 7, 12),
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      AuthScope(
+        controller: auth.auth,
+        child: AtlasScope(
+          repository: AtlasRepository(client),
+          child: MaterialApp(
+            theme: AppTheme.dark,
+            locale: const Locale('pt', 'BR'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: HomePage(controller: controller),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final carousel = find.byKey(const PageStorageKey('home-signals-carousel'));
+    await tester.ensureVisible(carousel);
+    await tester.pumpAndSettle();
+    final card = find.byKey(const ValueKey('home-signal-steps'));
+    expect(tester.widget<AppSignalCard>(card).value, '—');
+    final directions = counts['/api/v1/me/health-data/today-direction'];
+    final summaries = counts['/api/v1/me/health-data/daily-summary']!;
+    steps = 4281;
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(tester.widget<AppSignalCard>(card).value, '4.281');
+    expect(counts['/api/v1/me/health-data/daily-summary'], summaries + 1);
+    expect(counts['/api/v1/me/health-data/today-direction'], directions);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    steps = 4321;
+    await tester.pump(const Duration(minutes: 1));
+    expect(counts['/api/v1/me/health-data/daily-summary'], summaries + 1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(tester.widget<AppSignalCard>(card).value, '4.321');
+    await tester.pumpWidget(const SizedBox.shrink());
+    auth.dispose();
+  });
+
   testWidgets('the home summary expands in place and pushes the CTA down', (
     tester,
   ) async {
