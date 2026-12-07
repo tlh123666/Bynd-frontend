@@ -1,4 +1,5 @@
 import '../../../../shared/navigation/app_quick_action_navigation.dart';
+import '../../../../shared/navigation/app_tab_navigation.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -164,7 +165,8 @@ class _ActivityOverviewPageState extends State<ActivityOverviewPage> {
             selectedIndex: null,
             moreButtonKey: _moreButtonKey,
             moreOpen: _quickActionsOpen,
-            onDestinationSelected: _selectTab,
+            onDestinationSelected: (index) =>
+                AppTabNavigation.open(context, index, origin: 'activity'),
             onMorePressed: _openQuickActions,
           ),
         ),
@@ -201,19 +203,6 @@ class _ActivityOverviewPageState extends State<ActivityOverviewPage> {
             ),
           ),
       ],
-    );
-  }
-
-  void _selectTab(int index) {
-    if (index == 0) {
-      // 将目标标签通过路由结果交给上一页，避免返回首页后仍保留旧选中态。
-      Navigator.of(context).pop(index);
-      return;
-    }
-    AppNotice.show(
-      context,
-      kind: AppNoticeKind.info,
-      message: context.l10n.sectionComingSoon,
     );
   }
 }

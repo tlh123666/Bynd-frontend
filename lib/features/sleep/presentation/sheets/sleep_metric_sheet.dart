@@ -68,7 +68,8 @@ class _SleepMetricSheetState extends State<SleepMetricSheet> {
     SleepMetric.heartRate => 'avgHeartRate',
     SleepMetric.restingHeartRate => 'restingHeartRate',
     SleepMetric.hrv => 'hrvMs',
-    SleepMetric.oxygen || SleepMetric.respiration => 'avgSpo2Percent',
+    SleepMetric.oxygen => 'avgSpo2Percent',
+    SleepMetric.respiration => 'respiratoryRate',
     SleepMetric.consistency => 'consistencyPercent',
     SleepMetric.temperature => 'temperature',
   };
@@ -80,18 +81,24 @@ class _SleepMetricSheetState extends State<SleepMetricSheet> {
     );
   }
 
+  String get _historicalUnit => switch (widget.metric) {
+    SleepMetric.heartRate || SleepMetric.restingHeartRate => 'bpm',
+    SleepMetric.hrv => 'ms',
+    SleepMetric.respiration => sleepText(context, 'resp/min', 'breaths/min'),
+    SleepMetric.oxygen ||
+    SleepMetric.efficiency ||
+    SleepMetric.consistency => '%',
+    _ => '',
+  };
+
   String _historicalValue() {
     if (_loading || _error != null) return '—';
     final n = _trend?.average(_field);
     if (n == null) return '—';
     if (_field.endsWith('Minutes')) return sleepDuration(n);
-    final unit = switch (_field) {
-      'avgHeartRate' => ' bpm',
-      'hrvMs' => ' ms',
-      'avgSpo2Percent' || 'efficiencyPercent' || 'consistencyPercent' => '%',
-      _ => '',
-    };
-    return '${n.toStringAsFixed(1)}$unit';
+    final unit = _historicalUnit;
+    final value = n.toStringAsFixed(1);
+    return unit.isEmpty || unit == '%' ? '$value$unit' : '$value $unit';
   }
 
   @override
@@ -135,6 +142,7 @@ class _SleepMetricSheetState extends State<SleepMetricSheet> {
                   SleepHistoryChart(
                     trend: _trend ?? const SleepTrend(),
                     field: _field,
+                    unit: _historicalUnit,
                     onDay: (date) => Navigator.pop(context, date),
                   )
                 else ...[

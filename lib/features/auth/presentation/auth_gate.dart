@@ -7,6 +7,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/localization/app_locale_controller.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/app_localizations_context.dart';
+import '../../../shared/navigation/app_tab_navigation.dart';
 import '../../home/application/home_controller.dart';
 import '../../home/home_page.dart';
 import '../../device/application/device_controller.dart';
@@ -147,13 +148,24 @@ class _AuthNavigator extends StatefulWidget {
 
 class _AuthNavigatorState extends State<_AuthNavigator> {
   final _navigator = GlobalKey<NavigatorState>();
+  final _tabSelection = ValueNotifier(0);
+
   @override
-  Widget build(BuildContext context) => NavigatorPopHandler<Object?>(
-    onPopWithResult: (result) => _navigator.currentState?.maybePop(result),
-    child: Navigator(
-      key: _navigator,
-      onGenerateRoute: (_) =>
-          MaterialPageRoute<void>(builder: (_) => widget.page),
+  void dispose() {
+    _tabSelection.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AppTabNavigation(
+    selection: _tabSelection,
+    child: NavigatorPopHandler<Object?>(
+      onPopWithResult: (result) => _navigator.currentState?.maybePop(result),
+      child: Navigator(
+        key: _navigator,
+        onGenerateRoute: (_) =>
+            MaterialPageRoute<void>(builder: (_) => widget.page),
+      ),
     ),
   );
 }

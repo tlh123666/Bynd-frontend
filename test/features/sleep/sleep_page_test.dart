@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/design_system/design_system.dart';
+import 'package:new_jcvital/features/sleep/application/sleep_controller.dart';
 import 'package:new_jcvital/features/sleep/domain/sleep_models.dart';
 import 'package:new_jcvital/features/sleep/presentation/pages/sleep_page.dart';
 import 'package:new_jcvital/features/sleep/presentation/sheets/sleep_metric_sheet.dart';
@@ -115,6 +116,54 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('respiration history never substitutes blood oxygen', (
+    tester,
+  ) async {
+    final date = DateTime(2026, 11, 14);
+    final point = {
+      'statDate': sleepDate(date),
+      'hasData': true,
+      'avgSpo2Percent': 97,
+    };
+    final repository = MemorySleepRepository()
+      ..history = SleepTrend(days: [point]);
+    final controller = SleepController(repository: repository, date: date);
+    addTearDown(controller.dispose);
+
+    Future<void> open(SleepMetric metric) => tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(
+          body: SleepMetricSheet(
+            key: ValueKey(metric),
+            controller: controller,
+            snapshot: sleepSnapshotFixture(date),
+            metric: metric,
+          ),
+        ),
+      ),
+    );
+
+    await open(SleepMetric.respiration);
+    await tester.tap(find.byKey(const ValueKey('sleep-period-week')));
+    await tester.pumpAndSettle();
+    expect(find.text('No measurements in this period yet.'), findsOneWidget);
+    expect(find.text('97.0%'), findsNothing);
+
+    point['respiratoryRate'] = 16.5;
+    await tester.tap(find.byKey(const ValueKey('sleep-period-month')));
+    await tester.pumpAndSettle();
+    expect(find.text('16.5 breaths/min'), findsOneWidget);
+    expect(find.text('97.0%'), findsNothing);
+
+    await open(SleepMetric.oxygen);
+    await tester.tap(find.byKey(const ValueKey('sleep-period-week')));
+    await tester.pumpAndSettle();
+    expect(find.text('97.0%'), findsOneWidget);
+    expect(find.text('16.5 breaths/min'), findsNothing);
+  });
   testWidgets(
     'saving settings persists explicit disabled stages and keeps the route on failure',
     (tester) async {
