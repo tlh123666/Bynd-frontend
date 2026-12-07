@@ -6,10 +6,21 @@ import 'package:http/http.dart' as http;
 import 'package:new_jcvital/core/auth/auth_controller.dart';
 import 'package:new_jcvital/core/auth/auth_token_store.dart';
 import 'package:new_jcvital/core/auth/auth_tokens.dart';
+import 'package:new_jcvital/core/auth/face_id.dart';
 import 'package:new_jcvital/core/auth/token_store.dart';
 import 'package:new_jcvital/core/network/api_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../support/auth_fakes.dart';
+
+class _FaceId implements FaceIdAccess {
+  bool approved = false;
+  @override
+  bool get platformSupported => true;
+  @override
+  Future<bool> available() async => true;
+  @override
+  Future<bool> authenticate(String reason) async => approved;
+}
 
 void main() {
   setUp(() {
@@ -17,6 +28,52 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
   tearDown(() => AuthTokenStore.instance.clear());
+  test(
+    'protected saved session requires Face ID before publishing a token',
+    () async {
+      final verification = _FaceId();
+      final h = AuthHarness(faceId: verification);
+      addTearDown(h.dispose);
+      h.store.value = loginTokens().withSettings(faceIdEnabled: true);
+      await h.auth.restore();
+      expect(h.auth.status, AuthStatus.locked);
+      expect(h.session.accessToken, isNull);
+      expect(await h.auth.unlockWithFaceId('Unlock'), isFalse);
+      expect(h.session.accessToken, isNull);
+      verification.approved = true;
+      expect(await h.auth.unlockWithFaceId('Unlock'), isTrue);
+      expect(h.session.accessToken, 'access-a');
+      expect(await h.auth.setFaceId(false, 'Disable'), isTrue);
+      expect(h.store.value!.faceIdEnabled, isFalse);
+    },
+  );
+
+  test(
+    'changing email keeps the same account and stores the verified address',
+    () async {
+      final h = AuthHarness(
+        handler: (request) async {
+          if (request.method == 'PUT') {
+            expect(request.headers['Authorization'], 'Bearer access-a');
+            expect(jsonDecode(request.body), {
+              'email': 'new@example.test',
+              'currentCode': '123456',
+              'newCode': '654321',
+            });
+          }
+          return response({'email': 'new@example.test'});
+        },
+      );
+      addTearDown(h.dispose);
+      h.store.value = loginTokens();
+      await h.auth.restore();
+      await h.auth.changeAccountEmail('new@example.test', '123456', '654321');
+      expect(h.auth.userId, 'user-a');
+      expect(h.auth.email, 'new@example.test');
+      expect(h.store.value!.email, 'new@example.test');
+      expect(h.auth.accessToken, 'access-a');
+    },
+  );
   test(
     'email code and login use public endpoints and publish persisted session',
     () async {

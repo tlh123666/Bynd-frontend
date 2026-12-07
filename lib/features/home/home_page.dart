@@ -10,6 +10,7 @@ import '../../design_system/design_system.dart';
 import '../../shared/navigation/app_side_menu.dart';
 import '../../l10n/app_localizations_context.dart';
 import '../profile/account_settings_page.dart';
+import '../profile/account_email_page.dart';
 import 'application/home_controller.dart';
 import 'presentation/widgets/home_content.dart';
 import '../activity/presentation/pages/activity_overview_page.dart';
@@ -21,6 +22,7 @@ import '../goals/presentation/goal_plans_page.dart';
 import '../help/presentation/help_page.dart';
 import 'presentation/pages/home_diary_page.dart';
 import 'presentation/widgets/home_account_guard.dart';
+import 'presentation/widgets/home_notice_carousel.dart';
 import '../profile/profile_page.dart';
 import '../atlas/application/atlas_greeting_store.dart';
 import '../atlas/application/atlas_scope.dart';
@@ -28,6 +30,7 @@ import '../atlas/presentation/pages/atlas_chat_page.dart';
 import '../atlas/presentation/pages/mapa_page.dart';
 import 'presentation/pages/home_signals_page.dart';
 import '../device/presentation/pages/device_management_page.dart';
+import '../device/presentation/pages/device_firmware_page.dart';
 import '../device/application/device_controller.dart';
 import '../device/application/device_scope.dart';
 import '../device/data/device_gateways.dart';
@@ -480,13 +483,58 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     if (key == 'breathe') return BreathingPage.show(routeContext);
     if (key == 'trip') return TravelPage.show(routeContext);
+    if (key == 'body-alert') {
+      final snapshot = _home.snapshot;
+      final alert = snapshot?.alert;
+      if (alert != null && snapshot != null) {
+        return showHomeBodyAlert(
+          routeContext,
+          alert: alert,
+          date: snapshot.date,
+          demo: _home.demoData,
+          config: widget.config,
+        );
+      }
+      AppNotice.show(
+        routeContext,
+        kind: AppNoticeKind.info,
+        message: routeContext.l10n.helpNoBodyAlert,
+      );
+      return;
+    }
+    if (key == 'band-wrist' || key == 'firmware' || key == 'account-email') {
+      final auth = AuthScope.maybeOf(routeContext);
+      final device = DeviceScope.maybeOf(routeContext);
+      final available = key == 'account-email'
+          ? auth?.isAuthenticated == true
+          : device?.device != null &&
+                (key == 'firmware' || device?.isDemo == false);
+      if (!available) {
+        AppNotice.show(
+          routeContext,
+          kind: AppNoticeKind.info,
+          message: key == 'account-email'
+              ? routeContext.l10n.settingsUnavailable
+              : routeContext.l10n.settingsPairRequired,
+        );
+        return;
+      }
+      if (key == 'band-wrist') {
+        final band = device!.device!;
+        return _pushReference(routeContext, BandWristPage(device: band));
+      }
+    }
     final page = switch (key) {
       'device' => const DeviceManagementPage(),
+      'firmware' => const DeviceFirmwarePage(),
+      'band-vibration' => const BandVibrationPage(),
+      'account-email' => const AccountEmailPage(),
       'sleep' => SleepPage(config: widget.config, demo: _home.demoData),
-      'heart' || 'ppg' => HeartPage(
+      'heart' || 'ppg' || 'ppg-history' => HeartPage(
         config: widget.config,
         demo: _home.demoData,
         openRecording: key == 'ppg',
+        openRecordingHistory: key == 'ppg-history',
         onDestinationSelected: _featureDestination,
       ),
       'steps' => homeSignalDestination(
@@ -501,7 +549,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ),
       'activity' => const ActivityOverviewPage(),
       'diary' => const DiaryPage(),
-      'cycle' => const ProfilePage(),
+      'cycle' => const ProfilePage(openCycleSettings: true),
       'map' => MapaPage(useDemoData: _home.demoData),
       'goals' => _goalPlansPage(),
       'membership' => const SubscriptionPage(),

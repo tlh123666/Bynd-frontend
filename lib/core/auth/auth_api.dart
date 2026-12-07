@@ -24,6 +24,42 @@ class AuthApi {
   AuthApi(this._client);
 
   final ApiClient _client;
+  static const _accountEmail = '/me/account/email';
+
+  Future<String> accountEmail(String token) async =>
+      (await _client.request(
+            'GET',
+            _accountEmail,
+            expectedAccessToken: token,
+          ))['email']
+          as String;
+
+  Future<void> requestAccountEmailCodes(String token, String email) async {
+    await _client.request(
+      'POST',
+      '$_accountEmail/code',
+      expectedAccessToken: token,
+      body: {'email': email},
+    );
+  }
+
+  Future<String> changeAccountEmail(
+    String token,
+    String email,
+    String currentCode,
+    String newCode,
+  ) async =>
+      (await _client.request(
+            'PUT',
+            _accountEmail,
+            expectedAccessToken: token,
+            body: {
+              'email': email,
+              'currentCode': currentCode,
+              'newCode': newCode,
+            },
+          ))['email']
+          as String;
 
   /// 两个登录入口都是公开接口，必须显式 `requiresAuth: false`：
   /// ApiClient 默认带令牌，登录时还没有令牌，否则会直接抛

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../design_system/design_system.dart';
+import '../../../../l10n/app_localizations_context.dart';
 import '../../application/device_scope.dart';
 import '../../domain/device_models.dart';
 
@@ -14,6 +15,7 @@ class _DeviceFirmwarePageState extends State<DeviceFirmwarePage> {
   bool _checking = true;
   bool _installing = false;
   bool _installed = false;
+  bool _canInstall = false;
   FirmwareRelease? _release;
   String? _error;
   @override
@@ -34,8 +36,16 @@ class _DeviceFirmwarePageState extends State<DeviceFirmwarePage> {
       _error = null;
     });
     try {
+      final canInstall = await controller.supportsOperation(
+        DeviceOperationType.firmwareUpdate,
+      );
       final release = await controller.checkFirmware();
-      if (mounted) setState(() => _release = release);
+      if (mounted) {
+        setState(() {
+          _release = release;
+          _canInstall = canInstall;
+        });
+      }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -177,12 +187,21 @@ class _DeviceFirmwarePageState extends State<DeviceFirmwarePage> {
                             ),
                           ),
                           const SizedBox(height: 24),
-                          AppButton(
-                            label: 'Instalar atualização',
-                            expanded: true,
-                            onPressed: _install,
-                          ),
+                          if (_canInstall)
+                            AppButton(
+                              label: 'Instalar atualização',
+                              expanded: true,
+                              onPressed: _install,
+                            ),
                         ],
+                        if (!_checking &&
+                            !_installing &&
+                            !_canInstall &&
+                            _error == null)
+                          AppNotice(
+                            kind: AppNoticeKind.info,
+                            message: context.l10n.settingsOperationUnavailable,
+                          ),
                         if (!_checking && !_installing) ...[
                           const SizedBox(height: 16),
                           AppButton(

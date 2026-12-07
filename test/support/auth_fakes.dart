@@ -8,6 +8,7 @@ import 'package:new_jcvital/core/auth/auth_controller.dart';
 import 'package:new_jcvital/core/auth/auth_session.dart';
 import 'package:new_jcvital/core/auth/auth_tokens.dart';
 import 'package:new_jcvital/core/auth/google_identity.dart';
+import 'package:new_jcvital/core/auth/face_id.dart';
 import 'package:new_jcvital/core/auth/token_store.dart';
 import 'package:new_jcvital/core/network/api_client.dart';
 
@@ -97,6 +98,7 @@ class AuthHarness {
     Future<http.Response> Function(http.Request)? handler,
     GoogleIdentity? google,
     AppleIdentity? apple,
+    FaceIdAccess faceId = const PlatformFaceId(),
     DateTime Function()? clock,
   }) {
     client = ApiClient(
@@ -124,6 +126,7 @@ class AuthHarness {
       clock: clock,
       google: google,
       apple: apple,
+      faceId: faceId,
     );
   }
   final access = MemoryAccessStorage();

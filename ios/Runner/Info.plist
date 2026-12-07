@@ -32,6 +32,8 @@
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>BYND needs Bluetooth access to scan and connect to your wristband.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>BYND uses Face ID to unlock your saved session on this device.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>BYND uses Bluetooth to sync steps, heart rate, sleep, and blood oxygen from your wristband.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

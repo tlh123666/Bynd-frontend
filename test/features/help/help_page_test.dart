@@ -17,6 +17,16 @@ void main() {
       final library = await HelpLibrary.load();
       expect(library.articles, hasLength(59));
       expect(
+        library.articles.firstWhere((article) => article.id == 'senha').actions,
+        contains('account-email'),
+      );
+      expect(
+        library.articles
+            .firstWhere((article) => article.id == 'exame')
+            .featureUnavailable,
+        isTrue,
+      );
+      expect(
         library.articles
             .where((article) => article.matches('pulseira nao conecta', false))
             .map((article) => article.id),

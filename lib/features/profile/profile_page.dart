@@ -18,9 +18,15 @@ import 'women_health_page.dart';
 
 /// Personal profile styled after the BYND web profile screen.
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key, this.api, this.cache});
+  const ProfilePage({
+    super.key,
+    this.api,
+    this.cache,
+    this.openCycleSettings = false,
+  });
   final ApiClient? api;
   final AccountCache? cache;
+  final bool openCycleSettings;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -80,6 +86,9 @@ class _ProfilePageState extends State<ProfilePage> {
     if (!mounted) return;
     if (cached != null) setState(() => _applyCache(cached));
     if (!_restored) await _load();
+    if (mounted && widget.openCycleSettings && _restored) {
+      await _openCycleSettings();
+    }
   }
 
   @override
