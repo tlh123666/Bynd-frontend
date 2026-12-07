@@ -110,7 +110,7 @@ class _ByndAppState extends State<ByndApp> with WidgetsBindingObserver {
           theme: AppTheme.dark,
           home: legacy_l10n.AppLocaleScope(
             controller: _legacyLocale,
-            child: RootExitGuard(
+            child: RootExitScope(
               controller: _rootExit,
               child: AuthGate(
                 homeController: widget.homeController,
