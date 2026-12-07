@@ -10,6 +10,7 @@ import '../../activity/domain/models/activity_type_catalog.dart';
 import '../../activity/presentation/localization/activity_type_localizations.dart';
 import '../../diary/presentation/diary_page.dart';
 import '../../diary/presentation/diary_quick_meal_sheet.dart';
+import '../../goals/presentation/goal_plans_page.dart';
 import '../data/wellness_repository.dart';
 import 'wellness_page.dart';
 
@@ -41,18 +42,29 @@ class _MetabolismPageState extends State<MetabolismPage> {
   }
 
   Future<void> _editSettings(
-    NutritionSettings settings,
+    MetabolismData data,
     Future<void> Function() reload,
   ) async {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => _NutritionSettingsPage(
-          settings: settings,
+          settings: data.settings,
+          planTargets: data.planTargets,
           save: _repo.saveNutrition,
         ),
       ),
     );
     if (saved == true && mounted) await reload();
+  }
+
+  Future<void> _openNutritionPlan(Future<void> Function() reload) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) =>
+            GoalPlansPage(config: widget.config, initialTemplate: 'nut'),
+      ),
+    );
+    if (mounted) await reload();
   }
 
   Future<void> _addMeal(DateTime date, Future<void> Function() reload) async {
@@ -82,11 +94,14 @@ class _MetabolismPageState extends State<MetabolismPage> {
       trailing: (data, reload) => IconButton(
         icon: const Icon(Icons.tune),
         tooltip: l.settings,
-        onPressed: () => _editSettings(data.settings, reload),
+        onPressed: () => _editSettings(data, reload),
       ),
       sections: (c, data, date, reload) {
         final day = data.day;
         final showKcal = data.settings.showCalories;
+        final hasLinkedTargets =
+            data.planTargets[Nutrient.protein] != null ||
+            (showKcal && data.planTargets[Nutrient.calories] != null);
         final editable = !date.isBefore(
           DateUtils.addDaysToDate(DateUtils.dateOnly(DateTime.now()), -7),
         );
@@ -94,7 +109,7 @@ class _MetabolismPageState extends State<MetabolismPage> {
           if (showKcal)
             _EnergySummary(
               day,
-              target: data.settings.targets[Nutrient.calories],
+              target: data.effectiveTargets[Nutrient.calories],
             ),
           WellnessSection(l.metPlate, [
             AppGradientCard(
@@ -107,17 +122,33 @@ class _MetabolismPageState extends State<MetabolismPage> {
                     _Macro(
                       nutrient: nutrient,
                       recorded: day.recorded[nutrient],
-                      goal: data.settings.targets[nutrient],
+                      goal: data.effectiveTargets[nutrient],
                       partial: day.complete[nutrient] == null,
                     ),
-                  if (!widget.demo)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: AppGlassPill(
-                        label: l.metTargets,
-                        onPressed: () => _editSettings(data.settings, reload),
+                  if (!widget.demo) ...[
+                    if (hasLinkedTargets)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          l.metPlanTargetsSource,
+                          style: AppHealthStyle.small,
+                        ),
                       ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        AppGlassPill(
+                          label: l.metOpenNutritionPlan,
+                          onPressed: () => _openNutritionPlan(reload),
+                        ),
+                        AppGlassPill(
+                          label: l.metTargets,
+                          onPressed: () => _editSettings(data, reload),
+                        ),
+                      ],
                     ),
+                  ],
                 ],
               ),
             ),
@@ -407,8 +438,13 @@ class _MetabolismTrendState extends State<_MetabolismTrend> {
 }
 
 class _NutritionSettingsPage extends StatefulWidget {
-  const _NutritionSettingsPage({required this.settings, required this.save});
+  const _NutritionSettingsPage({
+    required this.settings,
+    required this.planTargets,
+    required this.save,
+  });
   final NutritionSettings settings;
+  final Nutrients planTargets;
   final Future<void> Function(NutritionSettings) save;
 
   @override
@@ -471,7 +507,12 @@ class _NutritionSettingsPageState extends State<_NutritionSettingsPage> {
         body: (inset) => ListView(
           padding: EdgeInsets.fromLTRB(16, inset + 18, 16, 26),
           children: [
-            Text(l.metTargetsNote, style: AppHealthStyle.body),
+            Text(
+              widget.planTargets.values.values.any((value) => value != null)
+                  ? l.metPlanTargetsNote
+                  : l.metTargetsNote,
+              style: AppHealthStyle.body,
+            ),
             const SizedBox(height: 12),
             AppGradientCard(
               padding: EdgeInsets.zero,
@@ -489,17 +530,23 @@ class _NutritionSettingsPageState extends State<_NutritionSettingsPage> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: AppGradientCard(
-                    child: TextField(
-                      enabled: !_saving,
-                      controller: _inputs[nutrient],
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
+                    child: switch (widget.planTargets[nutrient]) {
+                      final value? => WellnessValue(
+                        nutrientLabel(context, nutrient),
+                        wellnessNumber(context, value, unit: nutrient.unit),
                       ),
-                      decoration: InputDecoration(
-                        labelText: nutrientLabel(context, nutrient),
-                        suffixText: nutrient.unit,
+                      null => TextField(
+                        enabled: !_saving,
+                        controller: _inputs[nutrient],
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: nutrientLabel(context, nutrient),
+                          suffixText: nutrient.unit,
+                        ),
                       ),
-                    ),
+                    },
                   ),
                 ),
           ],

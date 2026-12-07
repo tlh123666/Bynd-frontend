@@ -20,6 +20,7 @@ class GoalPlansPage extends StatefulWidget {
     this.onRecord,
     this.onDestinationSelected,
     this.wrapRoute,
+    this.initialTemplate,
     super.key,
   });
 
@@ -28,6 +29,7 @@ class GoalPlansPage extends StatefulWidget {
   final Future<void> Function(BuildContext, String)? onRecord;
   final ValueChanged<int>? onDestinationSelected;
   final Widget Function(Widget)? wrapRoute;
+  final String? initialTemplate;
 
   @override
   State<GoalPlansPage> createState() => _GoalPlansPageState();
@@ -102,23 +104,20 @@ class _GoalPlansPageState extends State<GoalPlansPage> {
   }
 
   Future<void> _openPlan(GoalPlans plans, GoalPlan plan) async {
-    final template = plans.template(plan.template);
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => _wrap(
-          _PlanDetail(
-            plan: plan,
-            template: template,
-            repository: _repository,
-            onRecord: widget.onRecord,
-            onDestinationSelected: widget.onDestinationSelected,
-            wrapRoute: _wrap,
-          ),
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => _wrap(_detail(plans, plan))),
     );
     await _reload();
   }
+
+  Widget _detail(GoalPlans plans, GoalPlan plan) => _PlanDetail(
+    plan: plan,
+    template: plans.template(plan.template),
+    repository: _repository,
+    onRecord: widget.onRecord,
+    onDestinationSelected: widget.onDestinationSelected,
+    wrapRoute: _wrap,
+  );
 
   Future<void> _newGoal(GoalPlans plans) async {
     final active = await Navigator.of(context).push<GoalPlan>(
@@ -167,9 +166,19 @@ class _GoalPlansPageState extends State<GoalPlansPage> {
             ),
           );
         }
-        if (plans.active.isEmpty) {
+        final initialTemplate = widget.initialTemplate;
+        final focused = plans.templates
+            .where((template) => template.key == initialTemplate)
+            .firstOrNull;
+        if (focused != null) {
+          final active = plans.active
+              .where((plan) => plan.template == focused.key)
+              .firstOrNull;
+          if (active != null) return _detail(plans, active);
+        }
+        if (plans.active.isEmpty || focused != null) {
           return _GoalChooser(
-            plans: plans,
+            plans: focused == null ? plans : GoalPlans([focused], const []),
             openActive: (plan) => _openPlan(plans, plan),
             editor: (context, template) async {
               if (await _startPlan(context, template)) await _reload();

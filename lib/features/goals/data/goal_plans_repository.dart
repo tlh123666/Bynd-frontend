@@ -12,6 +12,7 @@ class GoalMetric {
   double get maximum => (json['max'] as num).toDouble();
   double get increment => (json['step'] as num).toDouble();
   bool get canChangeValue => maximum > minimum;
+  bool get usesNumericInput => key == 'calories' || key == 'protein';
   GoalTarget get defaultTarget => GoalTarget(
     key,
     (json['default'] as num).toDouble(),

@@ -221,6 +221,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get goalNutritionHint => 'Um plano de alimentação do seu jeito';
 
   @override
+  String get goalNutritionTargetsNote =>
+      'Se você já tem metas de calorias ou proteína, informe seus valores ao editar o plano. O Metabolismo usará essas metas.';
+
+  @override
   String get goalTrainingName => 'Treino';
 
   @override
@@ -8084,6 +8088,16 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get metTargets => 'Metas de nutrição';
+
+  @override
+  String get metPlanTargetsSource => 'Metas do seu plano de Nutrição';
+
+  @override
+  String get metOpenNutritionPlan => 'Abrir plano de Nutrição';
+
+  @override
+  String get metPlanTargetsNote =>
+      'Edite no plano as metas vinculadas. As metas pessoais são usadas quando o plano não define aquele nutriente.';
 
   @override
   String get metTargetsNote =>
@@ -8483,6 +8497,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get goalNutritionHint => 'Um plano de alimentação do seu jeito';
 
   @override
+  String get goalNutritionTargetsNote =>
+      'Se você já tem metas de calorias ou proteína, informe seus valores ao editar o plano. O Metabolismo usará essas metas.';
+
+  @override
   String get goalTrainingName => 'Treino';
 
   @override
@@ -16346,6 +16364,16 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get metTargets => 'Metas de nutrição';
+
+  @override
+  String get metPlanTargetsSource => 'Metas do seu plano de Nutrição';
+
+  @override
+  String get metOpenNutritionPlan => 'Abrir plano de Nutrição';
+
+  @override
+  String get metPlanTargetsNote =>
+      'Edite no plano as metas vinculadas. As metas pessoais são usadas quando o plano não define aquele nutriente.';
 
   @override
   String get metTargetsNote =>
