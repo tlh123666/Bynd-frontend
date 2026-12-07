@@ -8033,6 +8033,95 @@ class AppLocalizationsPt extends AppLocalizations {
       'Esta operação ainda não está disponível para esta pulseira.';
 
   @override
+  String get deviceFirmwareInstallUnavailable =>
+      'Você pode consultar as versões. A instalação ainda não está disponível para esta pulseira.';
+
+  @override
+  String get deviceEraseUnavailable =>
+      'Esta pulseira só permite apagar históricos inteiros. A opção para apagar somente os registros não sincronizados está indisponível.';
+
+  @override
+  String get deviceEraseTitle => 'Apagar dados da pulseira';
+
+  @override
+  String get deviceEraseDescription =>
+      'Apaga os batimentos e o sono guardados na pulseira que ainda não foram enviados. Não dá para recuperar.';
+
+  @override
+  String get deviceEraseConfirmTitle => 'Apagar dados da pulseira?';
+
+  @override
+  String get deviceEraseConfirmation =>
+      'Os batimentos e o sono que ainda não foram enviados serão apagados. Não dá para recuperar. Os dados já sincronizados com sua conta ficam guardados.';
+
+  @override
+  String get deviceEraseConfirm => 'Apagar dados';
+
+  @override
+  String get deviceEraseSuccess =>
+      'Registros não sincronizados apagados da pulseira.';
+
+  @override
+  String get deviceFirmwareAction => 'Atualizar o firmware';
+
+  @override
+  String get deviceFirmwareActionDescription =>
+      'Consulta a versão atual e procura atualizações para a pulseira.';
+
+  @override
+  String get deviceFirmwareConfirmTitle => 'Atualizar a pulseira?';
+
+  @override
+  String get deviceFirmwareConfirmMessage =>
+      'Mantenha a pulseira perto do celular e não feche o app durante a atualização. A bateria precisa estar em pelo menos 30%.';
+
+  @override
+  String get deviceFirmwareInstall => 'Instalar atualização';
+
+  @override
+  String get deviceHardwareDemoNotice =>
+      'Demonstração: nenhuma pulseira física será alterada.';
+
+  @override
+  String get deviceFirmwareInstalling => 'Atualizando…';
+
+  @override
+  String get deviceFirmwareChecking => 'Verificando atualização…';
+
+  @override
+  String get deviceFirmwareCheckFailed =>
+      'Não foi possível verificar ou instalar a atualização.';
+
+  @override
+  String get deviceFirmwareNewVersion => 'Uma nova versão chegou.';
+
+  @override
+  String get deviceFirmwareInstalled => 'Pulseira atualizada.';
+
+  @override
+  String get deviceFirmwareUpToDate => 'Nenhuma atualização disponível.';
+
+  @override
+  String deviceFirmwareCurrentVersion(String version) {
+    return 'Versão atual · $version';
+  }
+
+  @override
+  String deviceFirmwareReleaseVersion(String version) {
+    return 'Versão $version';
+  }
+
+  @override
+  String get deviceFirmwareWait => 'Aguarde…';
+
+  @override
+  String get deviceFirmwareRetry => 'Verificar novamente';
+
+  @override
+  String get deviceFirmwareDemoNote =>
+      'Modo demonstração · firmware de referência 2.4.1.';
+
+  @override
   String get goalPlanAnswers => 'Suas escolhas';
 
   @override
@@ -16307,6 +16396,95 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get settingsOperationUnavailable =>
       'Esta operação ainda não está disponível para esta pulseira.';
+
+  @override
+  String get deviceFirmwareInstallUnavailable =>
+      'Você pode consultar as versões. A instalação ainda não está disponível para esta pulseira.';
+
+  @override
+  String get deviceEraseUnavailable =>
+      'Esta pulseira só permite apagar históricos inteiros. A opção para apagar somente os registros não sincronizados está indisponível.';
+
+  @override
+  String get deviceEraseTitle => 'Apagar dados da pulseira';
+
+  @override
+  String get deviceEraseDescription =>
+      'Apaga os batimentos e o sono guardados na pulseira que ainda não foram enviados. Não dá para recuperar.';
+
+  @override
+  String get deviceEraseConfirmTitle => 'Apagar dados da pulseira?';
+
+  @override
+  String get deviceEraseConfirmation =>
+      'Os batimentos e o sono que ainda não foram enviados serão apagados. Não dá para recuperar. Os dados já sincronizados com sua conta ficam guardados.';
+
+  @override
+  String get deviceEraseConfirm => 'Apagar dados';
+
+  @override
+  String get deviceEraseSuccess =>
+      'Registros não sincronizados apagados da pulseira.';
+
+  @override
+  String get deviceFirmwareAction => 'Atualizar o firmware';
+
+  @override
+  String get deviceFirmwareActionDescription =>
+      'Consulta a versão atual e procura atualizações para a pulseira.';
+
+  @override
+  String get deviceFirmwareConfirmTitle => 'Atualizar a pulseira?';
+
+  @override
+  String get deviceFirmwareConfirmMessage =>
+      'Mantenha a pulseira perto do celular e não feche o app durante a atualização. A bateria precisa estar em pelo menos 30%.';
+
+  @override
+  String get deviceFirmwareInstall => 'Instalar atualização';
+
+  @override
+  String get deviceHardwareDemoNotice =>
+      'Demonstração: nenhuma pulseira física será alterada.';
+
+  @override
+  String get deviceFirmwareInstalling => 'Atualizando…';
+
+  @override
+  String get deviceFirmwareChecking => 'Verificando atualização…';
+
+  @override
+  String get deviceFirmwareCheckFailed =>
+      'Não foi possível verificar ou instalar a atualização.';
+
+  @override
+  String get deviceFirmwareNewVersion => 'Uma nova versão chegou.';
+
+  @override
+  String get deviceFirmwareInstalled => 'Pulseira atualizada.';
+
+  @override
+  String get deviceFirmwareUpToDate => 'Nenhuma atualização disponível.';
+
+  @override
+  String deviceFirmwareCurrentVersion(String version) {
+    return 'Versão atual · $version';
+  }
+
+  @override
+  String deviceFirmwareReleaseVersion(String version) {
+    return 'Versão $version';
+  }
+
+  @override
+  String get deviceFirmwareWait => 'Aguarde…';
+
+  @override
+  String get deviceFirmwareRetry => 'Verificar novamente';
+
+  @override
+  String get deviceFirmwareDemoNote =>
+      'Modo demonstração · firmware de referência 2.4.1.';
 
   @override
   String get goalPlanAnswers => 'Suas escolhas';

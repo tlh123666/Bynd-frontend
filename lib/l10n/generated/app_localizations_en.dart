@@ -8137,6 +8137,92 @@ class AppLocalizationsEn extends AppLocalizations {
       'This operation is currently unavailable for this band.';
 
   @override
+  String get deviceFirmwareInstallUnavailable =>
+      'You can check firmware versions. Installation is currently unavailable for this band.';
+
+  @override
+  String get deviceEraseUnavailable =>
+      'This band can only erase entire categories of history. Clearing only unsynced records is unavailable.';
+
+  @override
+  String get deviceEraseTitle => 'Erase band data';
+
+  @override
+  String get deviceEraseDescription =>
+      'Permanently erases heart rate and sleep records that are stored on the band and have yet to be uploaded.';
+
+  @override
+  String get deviceEraseConfirmTitle => 'Erase band data?';
+
+  @override
+  String get deviceEraseConfirmation =>
+      'Heart rate and sleep records that have yet to be uploaded will be permanently erased. Records already synced to your account are kept.';
+
+  @override
+  String get deviceEraseConfirm => 'Erase data';
+
+  @override
+  String get deviceEraseSuccess => 'Unsynced records erased from the band.';
+
+  @override
+  String get deviceFirmwareAction => 'Update firmware';
+
+  @override
+  String get deviceFirmwareActionDescription =>
+      'Check the current version and look for a band update.';
+
+  @override
+  String get deviceFirmwareConfirmTitle => 'Update the band?';
+
+  @override
+  String get deviceFirmwareConfirmMessage =>
+      'Keep the band close to your phone and leave the app open during the update. The battery must be at least 30%.';
+
+  @override
+  String get deviceFirmwareInstall => 'Install update';
+
+  @override
+  String get deviceHardwareDemoNotice => 'Demo only. Your band is unaffected.';
+
+  @override
+  String get deviceFirmwareInstalling => 'Updating…';
+
+  @override
+  String get deviceFirmwareChecking => 'Checking for an update…';
+
+  @override
+  String get deviceFirmwareCheckFailed =>
+      'The update could not be checked or installed.';
+
+  @override
+  String get deviceFirmwareNewVersion => 'A new version is available.';
+
+  @override
+  String get deviceFirmwareInstalled => 'Band updated.';
+
+  @override
+  String get deviceFirmwareUpToDate => 'No update available.';
+
+  @override
+  String deviceFirmwareCurrentVersion(String version) {
+    return 'Current version · $version';
+  }
+
+  @override
+  String deviceFirmwareReleaseVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get deviceFirmwareWait => 'Please wait…';
+
+  @override
+  String get deviceFirmwareRetry => 'Check again';
+
+  @override
+  String get deviceFirmwareDemoNote => 'Demo mode · reference firmware 2.4.1.';
+
+  @override
   String get goalPlanAnswers => 'Your answers';
 
   @override

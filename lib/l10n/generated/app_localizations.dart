@@ -15096,6 +15096,156 @@ abstract class AppLocalizations {
   /// **'Esta operação ainda não está disponível para esta pulseira.'**
   String get settingsOperationUnavailable;
 
+  /// No description provided for @deviceFirmwareInstallUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Você pode consultar as versões. A instalação ainda não está disponível para esta pulseira.'**
+  String get deviceFirmwareInstallUnavailable;
+
+  /// No description provided for @deviceEraseUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Esta pulseira só permite apagar históricos inteiros. A opção para apagar somente os registros não sincronizados está indisponível.'**
+  String get deviceEraseUnavailable;
+
+  /// No description provided for @deviceEraseTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Apagar dados da pulseira'**
+  String get deviceEraseTitle;
+
+  /// No description provided for @deviceEraseDescription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Apaga os batimentos e o sono guardados na pulseira que ainda não foram enviados. Não dá para recuperar.'**
+  String get deviceEraseDescription;
+
+  /// No description provided for @deviceEraseConfirmTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Apagar dados da pulseira?'**
+  String get deviceEraseConfirmTitle;
+
+  /// No description provided for @deviceEraseConfirmation.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Os batimentos e o sono que ainda não foram enviados serão apagados. Não dá para recuperar. Os dados já sincronizados com sua conta ficam guardados.'**
+  String get deviceEraseConfirmation;
+
+  /// No description provided for @deviceEraseConfirm.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Apagar dados'**
+  String get deviceEraseConfirm;
+
+  /// No description provided for @deviceEraseSuccess.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registros não sincronizados apagados da pulseira.'**
+  String get deviceEraseSuccess;
+
+  /// No description provided for @deviceFirmwareAction.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Atualizar o firmware'**
+  String get deviceFirmwareAction;
+
+  /// No description provided for @deviceFirmwareActionDescription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Consulta a versão atual e procura atualizações para a pulseira.'**
+  String get deviceFirmwareActionDescription;
+
+  /// No description provided for @deviceFirmwareConfirmTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Atualizar a pulseira?'**
+  String get deviceFirmwareConfirmTitle;
+
+  /// No description provided for @deviceFirmwareConfirmMessage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mantenha a pulseira perto do celular e não feche o app durante a atualização. A bateria precisa estar em pelo menos 30%.'**
+  String get deviceFirmwareConfirmMessage;
+
+  /// No description provided for @deviceFirmwareInstall.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Instalar atualização'**
+  String get deviceFirmwareInstall;
+
+  /// No description provided for @deviceHardwareDemoNotice.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Demonstração: nenhuma pulseira física será alterada.'**
+  String get deviceHardwareDemoNotice;
+
+  /// No description provided for @deviceFirmwareInstalling.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Atualizando…'**
+  String get deviceFirmwareInstalling;
+
+  /// No description provided for @deviceFirmwareChecking.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Verificando atualização…'**
+  String get deviceFirmwareChecking;
+
+  /// No description provided for @deviceFirmwareCheckFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível verificar ou instalar a atualização.'**
+  String get deviceFirmwareCheckFailed;
+
+  /// No description provided for @deviceFirmwareNewVersion.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Uma nova versão chegou.'**
+  String get deviceFirmwareNewVersion;
+
+  /// No description provided for @deviceFirmwareInstalled.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pulseira atualizada.'**
+  String get deviceFirmwareInstalled;
+
+  /// No description provided for @deviceFirmwareUpToDate.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhuma atualização disponível.'**
+  String get deviceFirmwareUpToDate;
+
+  /// No description provided for @deviceFirmwareCurrentVersion.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Versão atual · {version}'**
+  String deviceFirmwareCurrentVersion(String version);
+
+  /// No description provided for @deviceFirmwareReleaseVersion.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Versão {version}'**
+  String deviceFirmwareReleaseVersion(String version);
+
+  /// No description provided for @deviceFirmwareWait.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Aguarde…'**
+  String get deviceFirmwareWait;
+
+  /// No description provided for @deviceFirmwareRetry.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Verificar novamente'**
+  String get deviceFirmwareRetry;
+
+  /// No description provided for @deviceFirmwareDemoNote.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Modo demonstração · firmware de referência 2.4.1.'**
+  String get deviceFirmwareDemoNote;
+
   /// No description provided for @goalPlanAnswers.
   ///
   /// In pt_BR, this message translates to:
