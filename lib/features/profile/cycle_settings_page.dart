@@ -1,4 +1,5 @@
 import 'profile_reference_icon.dart';
+import '../../design_system/components/app_press_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -49,10 +50,10 @@ class _Settings extends ChangeNotifier {
       };
   Map<String, dynamic> value;
   final CycleSettingsSaver onSave;
-  bool saving = false;
+  bool saving = false, navigating = false;
   bool _disposed = false;
   Future<bool> save(BuildContext context, Map<String, dynamic> patch) async {
-    if (saving) return false;
+    if (saving || _disposed) return false;
     if (patch.entries.every((e) => value[e.key] == e.value)) return true;
     saving = true;
     notifyListeners();
@@ -125,12 +126,20 @@ class _SettingsView extends StatelessWidget {
   String _label(List<(String, String, String)> choices, String key) =>
       choices.where((e) => e.$1 == data[key]).map((e) => e.$2).firstOrNull ??
       'Adicionar';
-  void _open(BuildContext context, String next) =>
-      Navigator.of(context).push<void>(
+  Future<void> _open(BuildContext context, String next) async {
+    if (settings.navigating || settings.saving) return;
+    settings.navigating = true;
+    try {
+      await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
           builder: (_) => _SettingsView(settings: settings, page: next),
         ),
       );
+    } finally {
+      settings.navigating = false;
+    }
+  }
+
   Future<void> _number(
     BuildContext context,
     String key,
@@ -346,6 +355,7 @@ class _SettingsView extends StatelessWidget {
                 _Row(
                   label: 'Menstruação chegando',
                   trailing: _Toggle(
+                    key: const Key('cycle-period-reminder'),
                     value: data['periodReminderEnabled'] == true,
                     onChanged: (v) =>
                         settings.save(context, {'periodReminderEnabled': v}),
@@ -527,63 +537,60 @@ class _Row extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.transparent,
-    child: InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 52),
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: subtitle == null ? 0 : 6),
-          child: Row(
-            children: [
-              if (icon != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: 16),
-                  child: _SettingsIcon(icon!),
-                ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(label, style: _text(15)),
-                    if (subtitle != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          subtitle!,
-                          style: _text(13, color: const Color(0x80F4F5F7)),
-                        ),
+  Widget build(BuildContext context) => AppPressFeedback(
+    onTap: onTap,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 52),
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: subtitle == null ? 0 : 6),
+        child: Row(
+          children: [
+            if (icon != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: _SettingsIcon(icon!),
+              ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(label, style: _text(15)),
+                  if (subtitle != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        subtitle!,
+                        style: _text(13, color: const Color(0x80F4F5F7)),
                       ),
-                  ],
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            if (trailing != null)
+              trailing!
+            else ...[
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * .46,
+                ),
+                child: Text(
+                  value ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: _text(
+                    15,
+                    color: const Color(0x8CF4F5F7),
+                    weight: FontWeight.w300,
+                  ),
                 ),
               ),
-              const SizedBox(width: 12),
-              if (trailing != null)
-                trailing!
-              else ...[
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: MediaQuery.sizeOf(context).width * .46,
-                  ),
-                  child: Text(
-                    value ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
-                    style: _text(
-                      15,
-                      color: const Color(0x8CF4F5F7),
-                      weight: FontWeight.w300,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                const ProfileReferenceGlyph('next'),
-              ],
+              const SizedBox(width: 6),
+              const ProfileReferenceGlyph('next'),
             ],
-          ),
+          ],
         ),
       ),
     ),
@@ -631,7 +638,7 @@ class _Number extends StatelessWidget {
 }
 
 class _Toggle extends StatelessWidget {
-  const _Toggle({required this.value, required this.onChanged});
+  const _Toggle({super.key, required this.value, required this.onChanged});
   final bool value;
   final ValueChanged<bool> onChanged;
   @override

@@ -20,7 +20,7 @@ Future<T?> _showProfileWheel<T>(BuildContext context, WidgetBuilder builder) =>
           child,
     );
 
-class _WheelSheet extends StatelessWidget {
+class _WheelSheet extends StatefulWidget {
   const _WheelSheet({
     required this.title,
     required this.onSave,
@@ -29,6 +29,23 @@ class _WheelSheet extends StatelessWidget {
   final String title;
   final VoidCallback onSave;
   final List<Widget> children;
+
+  @override
+  State<_WheelSheet> createState() => _WheelSheetState();
+}
+
+class _WheelSheetState extends State<_WheelSheet> {
+  bool _closing = false;
+  String get title => widget.title;
+  List<Widget> get children => widget.children;
+  void _finish(VoidCallback action) {
+    if (_closing || ModalRoute.of(context)?.isCurrent != true) return;
+    setState(() => _closing = true);
+    action();
+  }
+
+  void _close() => _finish(() => Navigator.pop(context));
+  void _save() => _finish(widget.onSave);
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +58,7 @@ class _WheelSheet extends StatelessWidget {
             child: FadeTransition(
               opacity: animation,
               child: GestureDetector(
-                onTap: () => Navigator.pop(context),
+                onTap: _close,
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
                   child: Container(color: const Color(0x59080A0E)),
@@ -111,7 +128,7 @@ class _WheelSheet extends StatelessWidget {
                                     width: 44,
                                     child: IconButton(
                                       tooltip: 'Fechar',
-                                      onPressed: () => Navigator.pop(context),
+                                      onPressed: _closing ? null : _close,
                                       icon: const ProfileReferenceGlyph(
                                         'close',
                                       ),
@@ -134,7 +151,7 @@ class _WheelSheet extends StatelessWidget {
                                     width: 44,
                                     child: IconButton(
                                       tooltip: 'Pronto',
-                                      onPressed: onSave,
+                                      onPressed: _closing ? null : _save,
                                       icon: const ProfileReferenceGlyph(
                                         'check',
                                       ),

@@ -94,6 +94,7 @@ flutter:
     - assets/config/
     - assets/icons/site/
     - assets/images/
+    - assets/images/community/
     - assets/images/diary/
     - assets/images/reading/
     - assets/images/exercise_anatomy/

@@ -602,4 +602,80 @@ void main() {
       }
     }
   });
+  testWidgets(
+    'exit hint belongs to home only; tabs and details return without it',
+    (tester) async {
+      final exits = <MethodCall>[];
+      await tester.pumpWidget(
+        ByndApp(
+          config: AppConfig.resolve(
+            defines: const {'MAPA_USE_DEMO_DATA': 'true'},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'SystemNavigator.pop') exits.add(call);
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      Finder hint() => find.textContaining('novamente para sair');
+      // These are main tabs on the root route, but they are not the home screen.
+      for (final index in [2, 3]) {
+        tester
+            .widget<AppBottomNav>(find.byType(AppBottomNav))
+            .onDestinationSelected(index);
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<AppBottomNav>(find.byType(AppBottomNav)).selectedIndex,
+          index,
+        );
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<AppBottomNav>(find.byType(AppBottomNav)).selectedIndex,
+          0,
+        );
+        expect(hint(), findsNothing);
+      }
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump();
+      expect(hint(), findsOneWidget);
+      tester
+          .widget<AppBottomNav>(find.byType(AppBottomNav))
+          .onDestinationSelected(2);
+      await tester.pumpAndSettle();
+      expect(
+        hint(),
+        findsNothing,
+        reason: 'A home exit hint must not remain on another tab',
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+      nav.push<void>(
+        MaterialPageRoute(
+          builder: (_) => const Scaffold(body: Text('detail page')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      // Repeated back during the reverse animation must not reach home exit.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('detail page'), findsNothing);
+      expect(hint(), findsNothing);
+      expect(exits, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

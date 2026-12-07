@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../components/app_notice.dart';
@@ -42,7 +43,19 @@ class RootExitController extends NavigatorObserver {
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => reset();
   @override
-  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => reset();
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    reset();
+    // A departing page is still on screen during its reverse animation.
+    // Repeated back events at that point must not arm an exit on the home below.
+    if (route is TransitionRoute && route.navigator != null) {
+      block();
+      route.completed.then(
+        (_) => unblock(),
+        onError: (Object error, StackTrace stack) => unblock(),
+      );
+    }
+  }
+
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
       reset();
@@ -65,7 +78,9 @@ class RootExitGuard extends StatefulWidget {
     super.key,
     required this.controller,
     required this.child,
+    this.enabled = true,
   });
+  final bool enabled;
   final RootExitController controller;
   final Widget child;
   @override
@@ -74,6 +89,30 @@ class RootExitGuard extends StatefulWidget {
 
 class _RootExitGuardState extends State<RootExitGuard>
     with WidgetsBindingObserver {
+  Timer? _tipTimer;
+  bool _tipVisible = false;
+  void _clearTip() {
+    _tipTimer?.cancel();
+    _tipTimer = null;
+    _tipVisible = false;
+    widget.controller.reset();
+  }
+
+  void _hideTip() {
+    if (!mounted) return;
+    if (_tipVisible) {
+      setState(_clearTip);
+    } else {
+      _clearTip();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ModalRoute.isCurrentOf(context) != true) _clearTip();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -81,14 +120,25 @@ class _RootExitGuardState extends State<RootExitGuard>
   }
 
   @override
+  void didUpdateWidget(RootExitGuard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.enabled != widget.enabled ||
+        oldWidget.controller != widget.controller) {
+      oldWidget.controller.reset();
+      _clearTip();
+    }
+  }
+
+  @override
   void dispose() {
+    _clearTip();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) widget.controller.reset();
+    if (state != AppLifecycleState.resumed) _hideTip();
   }
 
   @override
@@ -98,10 +148,18 @@ class _RootExitGuardState extends State<RootExitGuard>
             .dependOnInheritedWidgetOfExactType<RootExitBlocker>()
             ?.blocked ??
         false;
+    final isCurrent = ModalRoute.isCurrentOf(context) == true;
+    final pt = Localizations.localeOf(context).languageCode == 'pt';
+    final message = pt
+        ? 'Deslize para voltar novamente para sair'
+        : 'Swipe back again to exit';
     return PopScope<Object?>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop || blocked || ModalRoute.of(context)?.isCurrent != true) {
+        if (didPop ||
+            !widget.enabled ||
+            blocked ||
+            ModalRoute.of(context)?.isCurrent != true) {
           widget.controller.reset();
           return;
         }
@@ -112,40 +170,68 @@ class _RootExitGuardState extends State<RootExitGuard>
             SystemNavigator.pop();
             return;
           case RootBackAttempt.first:
-            final pt = Localizations.localeOf(context).languageCode == 'pt';
-            AppNotice.show(
-              context,
-              kind: AppNoticeKind.info,
-              message: pt
-                  ? 'Deslize para voltar novamente para sair'
-                  : 'Swipe back again to exit',
-            );
+            _tipTimer?.cancel();
+            setState(() => _tipVisible = true);
+            _tipTimer = Timer(const Duration(seconds: 2), _hideTip);
         }
       },
-      child: Listener(
-        onPointerDown: (event) {
-          final width = MediaQuery.sizeOf(context).width;
-          // Ordinary taps/scrolls break the sequence; either screen edge may
-          // start the next Android back gesture.
-          if (event.localPosition.dx > 28 &&
-              event.localPosition.dx < width - 28) {
-            widget.controller.reset();
-          }
-        },
-        child: _RootExitScope(
-          controller: widget.controller,
-          child: widget.child,
-        ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Listener(
+            onPointerDown: (event) {
+              final width = MediaQuery.sizeOf(context).width;
+              // Ordinary taps/scrolls break the sequence; either screen edge may
+              // start the next Android back gesture.
+              if (event.localPosition.dx > 28 &&
+                  event.localPosition.dx < width - 28) {
+                _hideTip();
+              }
+            },
+            child: RootExitScope(
+              controller: widget.controller,
+              child: widget.child,
+            ),
+          ),
+          if (_tipVisible && widget.enabled && isCurrent)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: AppNotice(
+                        kind: AppNoticeKind.info,
+                        message: message,
+                        onDismiss: _hideTip,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
 }
 
-class _RootExitScope extends InheritedWidget {
-  const _RootExitScope({required this.controller, required super.child});
+class RootExitScope extends InheritedWidget {
+  const RootExitScope({
+    super.key,
+    required this.controller,
+    required super.child,
+  });
+  static RootExitController? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<RootExitScope>()?.controller;
   final RootExitController controller;
   @override
-  bool updateShouldNotify(_RootExitScope oldWidget) =>
+  bool updateShouldNotify(RootExitScope oldWidget) =>
       controller != oldWidget.controller;
 }
 
@@ -176,7 +262,7 @@ class _RootExitLeaseState extends State<RootExitLease> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final next = context
-        .dependOnInheritedWidgetOfExactType<_RootExitScope>()
+        .dependOnInheritedWidgetOfExactType<RootExitScope>()
         ?.controller;
     if (next != _controller) {
       if (_held) _controller?.unblock();

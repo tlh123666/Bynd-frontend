@@ -116,11 +116,16 @@ class LocalWorkoutPlan {
 }
 
 class LocalWorkoutStore {
-  LocalWorkoutStore(String? userId)
+  LocalWorkoutStore(String? userId, {WorkoutTemplateApi? api})
     : _userId = userId,
+      // ignore: prefer_initializing_formals
+      _api = api,
       _key =
           'activity.workouts.v1.${base64Url.encode(utf8.encode(userId == null ? 'guest:' : 'user:$userId'))}';
   final String? _userId;
+  // 可注入模板 API：生产走真实 HTTP，测试可注入内存实现验证本地存储逻辑。
+  final WorkoutTemplateApi? _api;
+  WorkoutTemplateApi get _templateApi => _api ?? WorkoutTemplateApi();
   final String _key;
   static Future<void>? _writes;
 
@@ -139,7 +144,7 @@ class LocalWorkoutStore {
       return local;
     }
     try {
-      final api = WorkoutTemplateApi();
+      final api = _templateApi;
       var remote = await api.list();
       for (final plan in local.where(
         (item) => !item.id.startsWith('demo:') && !_isRemoteId(item.id),
@@ -299,7 +304,7 @@ class LocalWorkoutStore {
 
     final pending = plan.copy();
     await persist(pending);
-    final created = await WorkoutTemplateApi().createOrUpdate(pending);
+    final created = await _templateApi.createOrUpdate(pending);
     await persist(created);
   }
 
@@ -314,7 +319,7 @@ class LocalWorkoutStore {
           'Authentication is required to save a workout template',
         );
       }
-      final api = WorkoutTemplateApi();
+      final api = _templateApi;
       snapshot = _isRemoteId(snapshot.id)
           ? await api.update(snapshot)
           : await api.createOrUpdate(snapshot);
@@ -410,7 +415,7 @@ class LocalWorkoutStore {
           'Authentication is required to delete a workout template',
         );
       }
-      final api = WorkoutTemplateApi();
+      final api = _templateApi;
       if (_isRemoteId(id)) {
         await api.delete(id);
       } else {
