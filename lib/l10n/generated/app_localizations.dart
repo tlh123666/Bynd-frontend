@@ -99,6 +99,108 @@ abstract class AppLocalizations {
     Locale('pt', 'BR'),
   ];
 
+  /// No description provided for @stepsTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Passos'**
+  String get stepsTitle;
+
+  /// No description provided for @stepsUnit.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'passos'**
+  String get stepsUnit;
+
+  /// No description provided for @stepsOnGoal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Na meta'**
+  String get stepsOnGoal;
+
+  /// No description provided for @stepsMetGoal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Meta de {goal} passos batida.'**
+  String stepsMetGoal(String goal);
+
+  /// No description provided for @stepsGoalProgress.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{percent}% da meta de {goal} passos.'**
+  String stepsGoalProgress(int percent, String goal);
+
+  /// No description provided for @stepsGoalRemaining.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{percent}% da meta de {goal} passos. Faltam {remaining}.'**
+  String stepsGoalRemaining(int percent, String goal, String remaining);
+
+  /// No description provided for @stepsTodayTotal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Até agora você deu {count} passos.'**
+  String stepsTodayTotal(String count);
+
+  /// No description provided for @stepsDayTotal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Neste dia você deu {count} passos.'**
+  String stepsDayTotal(String count);
+
+  /// No description provided for @stepsCountAllDay.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A pulseira conta seus passos ao longo do dia.'**
+  String get stepsCountAllDay;
+
+  /// No description provided for @stepsDailyAverage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Média de {average} passos nos {days} dias com dados dos últimos 30 dias.'**
+  String stepsDailyAverage(String average, int days);
+
+  /// No description provided for @stepsChart.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Passos acumulados ao longo do dia'**
+  String get stepsChart;
+
+  /// No description provided for @stepsUpToHere.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{count} passos até aqui'**
+  String stepsUpToHere(String count);
+
+  /// No description provided for @stepsNoInterval.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sem leitura neste horário'**
+  String get stepsNoInterval;
+
+  /// No description provided for @stepsNoIntervals.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ainda não há passos por horário para este dia.'**
+  String get stepsNoIntervals;
+
+  /// No description provided for @stepsPartialChart.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O gráfico mostra os horários já sincronizados pela pulseira.'**
+  String get stepsPartialChart;
+
+  /// No description provided for @stepsSyncing.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sincronizando passos'**
+  String get stepsSyncing;
+
+  /// No description provided for @stepsSyncFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A sincronização dos passos ficou incompleta. Aproxime a pulseira e tente novamente.'**
+  String get stepsSyncFailed;
+
   /// No description provided for @diaryJourney.
   ///
   /// In pt_BR, this message translates to:

@@ -9,6 +9,75 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get stepsTitle => 'Steps';
+
+  @override
+  String get stepsUnit => 'steps';
+
+  @override
+  String get stepsOnGoal => 'Goal reached';
+
+  @override
+  String stepsMetGoal(String goal) {
+    return 'You reached your goal of $goal steps.';
+  }
+
+  @override
+  String stepsGoalProgress(int percent, String goal) {
+    return '$percent% of your $goal-step goal.';
+  }
+
+  @override
+  String stepsGoalRemaining(int percent, String goal, String remaining) {
+    return '$percent% of your $goal-step goal. $remaining to go.';
+  }
+
+  @override
+  String stepsTodayTotal(String count) {
+    return 'You’ve taken $count steps so far today.';
+  }
+
+  @override
+  String stepsDayTotal(String count) {
+    return 'You took $count steps on this day.';
+  }
+
+  @override
+  String get stepsCountAllDay =>
+      'Your band counts your steps throughout the day.';
+
+  @override
+  String stepsDailyAverage(String average, int days) {
+    return 'You averaged $average steps across $days measured days in the past 30 days.';
+  }
+
+  @override
+  String get stepsChart => 'Cumulative steps throughout the day';
+
+  @override
+  String stepsUpToHere(String count) {
+    return '$count steps so far';
+  }
+
+  @override
+  String get stepsNoInterval => 'No reading at this time';
+
+  @override
+  String get stepsNoIntervals =>
+      'No step breakdown is available for this day yet.';
+
+  @override
+  String get stepsPartialChart =>
+      'The chart shows the times already synced from your band.';
+
+  @override
+  String get stepsSyncing => 'Syncing steps';
+
+  @override
+  String get stepsSyncFailed =>
+      'Step sync was incomplete. Bring your band closer and try again.';
+
+  @override
   String get diaryJourney => 'Journey';
 
   @override

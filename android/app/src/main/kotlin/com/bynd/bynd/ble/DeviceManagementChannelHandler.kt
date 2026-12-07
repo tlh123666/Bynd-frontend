@@ -51,7 +51,8 @@ class DeviceManagementChannelHandler(private val activity: Activity) : MethodCha
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         if (closed) { result.error("disposed", "Bluetooth driver is closed.", null); return }
-        if (heartActive && call.method in setOf("scanDevices", "connect", "readStatus", "readSleepHistory", "readHeartHistory", "readExerciseHistory", "startOnDemandSpo2", "disconnect")) {
+        if (heartActive && (call.method in historyMethods ||
+                call.method in setOf("scanDevices", "connect", "readStatus", "startOnDemandSpo2", "disconnect"))) {
             result.error("busy", "A heart recording is in progress.", null); return
         }
         when (call.method) {
@@ -67,6 +68,7 @@ class DeviceManagementChannelHandler(private val activity: Activity) : MethodCha
             "capabilities" -> result.success(mapOf(
                 "scan" to true, "connect" to true, "readStatus" to true,
                 "readSleepHistory" to true, "readHeartHistory" to true, "readExerciseHistory" to true, "heartRecording" to true,
+                "readStepsHistory" to true,
                 "onDemandSpo2" to true, "electricalECG" to false,
                 "restart" to false, "eraseUnsyncedData" to false, "installFirmware" to false,
             ))
@@ -74,7 +76,7 @@ class DeviceManagementChannelHandler(private val activity: Activity) : MethodCha
             // The old V8 jar has no verified OTA transport/signature pipeline.
             "restart", "eraseUnsyncedData", "installFirmware" ->
                 result.error("unsupported_operation", "No verified vendor implementation for this operation.", null)
-            "scanDevices", "connect", "readStatus", "readSleepHistory", "readHeartHistory", "readExerciseHistory", "startHeartRecording", "startOnDemandSpo2", "disconnect" -> withPermissions(call, result)
+            in historyMethods, "scanDevices", "connect", "readStatus", "startHeartRecording", "startOnDemandSpo2", "disconnect" -> withPermissions(call, result)
             else -> result.notImplemented()
         }
     }
@@ -142,16 +144,12 @@ class DeviceManagementChannelHandler(private val activity: Activity) : MethodCha
                         }
                     })
                 }
-                "readSleepHistory", "readHeartHistory", "readExerciseHistory" -> {
+                in historyMethods -> {
                     controller.ensureManagementConnection(call.argument<String>("deviceId"), object : ForwardResult(result) {
                         override fun success(value: Any?) {
                             controller.readManagementStatus(call.argument<String>("serialNumber"), object : ForwardResult(result) {
                                 override fun success(value: Any?) {
-                                    controller.readHistory(
-                                        call.method == "readSleepHistory",
-                                        result,
-                                        exercise = call.method == "readExerciseHistory",
-                                    )
+                                    controller.readHistory(historyMethods.getValue(call.method), result)
                                 }
                             })
                         }
@@ -210,5 +208,13 @@ class DeviceManagementChannelHandler(private val activity: Activity) : MethodCha
         override fun error(code: String, message: String?, details: Any?) = result.error(code, message, details)
         override fun notImplemented() = result.notImplemented()
     }
-    companion object { private const val PERMISSION_REQUEST = 8417 }
+    companion object {
+        private const val PERMISSION_REQUEST = 8417
+        private val historyMethods = mapOf(
+            "readSleepHistory" to JStyleBleController.HistoryKind.SLEEP,
+            "readHeartHistory" to JStyleBleController.HistoryKind.HEART,
+            "readExerciseHistory" to JStyleBleController.HistoryKind.EXERCISE,
+            "readStepsHistory" to JStyleBleController.HistoryKind.STEPS,
+        )
+    }
 }

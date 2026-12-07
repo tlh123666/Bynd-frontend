@@ -9,6 +9,75 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
+  String get stepsTitle => 'Passos';
+
+  @override
+  String get stepsUnit => 'passos';
+
+  @override
+  String get stepsOnGoal => 'Na meta';
+
+  @override
+  String stepsMetGoal(String goal) {
+    return 'Meta de $goal passos batida.';
+  }
+
+  @override
+  String stepsGoalProgress(int percent, String goal) {
+    return '$percent% da meta de $goal passos.';
+  }
+
+  @override
+  String stepsGoalRemaining(int percent, String goal, String remaining) {
+    return '$percent% da meta de $goal passos. Faltam $remaining.';
+  }
+
+  @override
+  String stepsTodayTotal(String count) {
+    return 'Até agora você deu $count passos.';
+  }
+
+  @override
+  String stepsDayTotal(String count) {
+    return 'Neste dia você deu $count passos.';
+  }
+
+  @override
+  String get stepsCountAllDay =>
+      'A pulseira conta seus passos ao longo do dia.';
+
+  @override
+  String stepsDailyAverage(String average, int days) {
+    return 'Média de $average passos nos $days dias com dados dos últimos 30 dias.';
+  }
+
+  @override
+  String get stepsChart => 'Passos acumulados ao longo do dia';
+
+  @override
+  String stepsUpToHere(String count) {
+    return '$count passos até aqui';
+  }
+
+  @override
+  String get stepsNoInterval => 'Sem leitura neste horário';
+
+  @override
+  String get stepsNoIntervals =>
+      'Ainda não há passos por horário para este dia.';
+
+  @override
+  String get stepsPartialChart =>
+      'O gráfico mostra os horários já sincronizados pela pulseira.';
+
+  @override
+  String get stepsSyncing => 'Sincronizando passos';
+
+  @override
+  String get stepsSyncFailed =>
+      'A sincronização dos passos ficou incompleta. Aproxime a pulseira e tente novamente.';
+
+  @override
   String get diaryJourney => 'Jornada';
 
   @override
@@ -7478,6 +7547,75 @@ class AppLocalizationsPt extends AppLocalizations {
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
 class AppLocalizationsPtBr extends AppLocalizationsPt {
   AppLocalizationsPtBr() : super('pt_BR');
+
+  @override
+  String get stepsTitle => 'Passos';
+
+  @override
+  String get stepsUnit => 'passos';
+
+  @override
+  String get stepsOnGoal => 'Na meta';
+
+  @override
+  String stepsMetGoal(String goal) {
+    return 'Meta de $goal passos batida.';
+  }
+
+  @override
+  String stepsGoalProgress(int percent, String goal) {
+    return '$percent% da meta de $goal passos.';
+  }
+
+  @override
+  String stepsGoalRemaining(int percent, String goal, String remaining) {
+    return '$percent% da meta de $goal passos. Faltam $remaining.';
+  }
+
+  @override
+  String stepsTodayTotal(String count) {
+    return 'Até agora você deu $count passos.';
+  }
+
+  @override
+  String stepsDayTotal(String count) {
+    return 'Neste dia você deu $count passos.';
+  }
+
+  @override
+  String get stepsCountAllDay =>
+      'A pulseira conta seus passos ao longo do dia.';
+
+  @override
+  String stepsDailyAverage(String average, int days) {
+    return 'Média de $average passos nos $days dias com dados dos últimos 30 dias.';
+  }
+
+  @override
+  String get stepsChart => 'Passos acumulados ao longo do dia';
+
+  @override
+  String stepsUpToHere(String count) {
+    return '$count passos até aqui';
+  }
+
+  @override
+  String get stepsNoInterval => 'Sem leitura neste horário';
+
+  @override
+  String get stepsNoIntervals =>
+      'Ainda não há passos por horário para este dia.';
+
+  @override
+  String get stepsPartialChart =>
+      'O gráfico mostra os horários já sincronizados pela pulseira.';
+
+  @override
+  String get stepsSyncing => 'Sincronizando passos';
+
+  @override
+  String get stepsSyncFailed =>
+      'A sincronização dos passos ficou incompleta. Aproxime a pulseira e tente novamente.';
 
   @override
   String get diaryJourney => 'Jornada';
