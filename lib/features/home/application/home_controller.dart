@@ -27,6 +27,7 @@ class HomeController extends ChangeNotifier {
   final DateTime Function() _clock;
   String? _sessionToken;
   int accountRevision = 0;
+  int signalRevision = 0;
   HomeSnapshot? snapshot;
   HomeNarrative? narrative;
   HomeChallenge? challenge;
@@ -172,8 +173,16 @@ class HomeController extends ChangeNotifier {
         accessToken: _sessionToken,
       );
       if (_disposed || request != _request || current.date != date) continue;
-      if (changes.isEmpty) continue;
-      snapshot = current.withSignalChanges(changes);
+      if (changes.measurements.isNotEmpty ||
+          changes.sleepScore != current.sleepScore ||
+          changes.stressScore != current.stressScore) {
+        snapshot = current.withSignalChanges(
+          changes.measurements,
+          sleepScore: changes.sleepScore,
+          stressScore: changes.stressScore,
+        );
+      }
+      signalRevision++;
       notifyListeners();
     }
   }

@@ -12,10 +12,13 @@ import 'package:new_jcvital/features/home/data/demo_home_repository.dart';
 import 'package:new_jcvital/features/home/data/remote_home_repository.dart';
 import 'package:new_jcvital/features/home/domain/home_models.dart';
 import 'package:new_jcvital/features/home/home_page.dart';
+import 'package:new_jcvital/features/home/presentation/pages/health_panel_page.dart';
+import 'package:new_jcvital/features/home/presentation/widgets/health_panel_card.dart';
 import 'package:new_jcvital/features/home/presentation/widgets/home_content.dart';
 import 'package:new_jcvital/features/home/presentation/widgets/home_customize_sheet.dart';
 import 'package:new_jcvital/features/home/presentation/widgets/home_diary_section.dart';
 import 'package:new_jcvital/features/sleep/presentation/pages/sleep_page.dart';
+import 'package:new_jcvital/features/wellness/presentation/rhythm_page.dart';
 import 'package:new_jcvital/features/home/presentation/pages/home_diary_page.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 import 'package:new_jcvital/main.dart';
@@ -82,6 +85,96 @@ Future<HomeController> mount(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets(
+    'health panel updates its scores by date and opens rhythm details on a narrow display',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final remote = RemoteHomeRepository(
+        ApiClient(
+          baseUrl: Uri.parse('https://example.test/api/v1'),
+          tokenProvider: () async => 'test-token',
+          client: MockClient((request) async {
+            final path = request.url.path;
+            final date = request.url.queryParameters['date'];
+            if (path.endsWith('/sleep/experience')) {
+              return response({
+                'summary': {
+                  'hasData': true,
+                  'sleepScore': date == '2026-12-07' ? 82 : 72,
+                },
+              });
+            }
+            if (path.endsWith('/vitality/recovery/experience')) {
+              return response({
+                'date': date,
+                'score': date == '2026-12-07' ? 57 : 51,
+              });
+            }
+            if (path.endsWith('/rhythm/experience')) {
+              return response({
+                'date': date,
+                'shiftMinutes': date == '2026-12-07' ? 29 : -20,
+              });
+            }
+            if (path.endsWith('/vitality/energy/experience')) {
+              return response({'date': date, 'score': 68});
+            }
+            if (path.endsWith('/metabolism/experience')) {
+              return response({
+                'day': {'date': date},
+              });
+            }
+            return response({});
+          }),
+        ),
+      );
+      final controller = HomeController(
+        repository: remote,
+        preferences: MemoryHomePreferences(),
+        clock: () => DateTime(2026, 12, 7, 12),
+      );
+      addTearDown(controller.dispose);
+      await controller.initialize();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark,
+          locale: const Locale('pt', 'BR'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: HealthPanelPage(
+              controller: controller,
+              active: true,
+              onRefresh: controller.reload,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      HealthPanelCard card(String id) =>
+          tester.widget(find.byKey(ValueKey(id)));
+      expect(card('health-recovery').value, '57');
+      expect(card('health-sleep-score').value, '82');
+      expect(card('health-rhythm').value, '+29');
+      await tester.tap(find.text('Ontem'));
+      await tester.pumpAndSettle();
+      expect(card('health-recovery').value, '51');
+      expect(card('health-sleep-score').value, '72');
+      expect(card('health-rhythm').value, '−20');
+      await tester.tap(find.byKey(const ValueKey('health-rhythm')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<RhythmPage>(find.byType(RhythmPage)).date,
+        DateTime(2026, 12, 6),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('open Home updates its signal cards without any taps', (
     tester,
   ) async {

@@ -1,16 +1,22 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
+import '../../../../core/localization/speech_recognition_locale.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../application/atlas_chat_controller.dart';
 import '../../application/atlas_greeting_store.dart';
 import '../../application/atlas_scope.dart';
+import '../../data/atlas_attachment_picker.dart';
+import '../../data/atlas_repository.dart';
+import '../../data/models/attachment.dart';
 import '../../data/models/conversation.dart';
 import 'atlas_conversations_sheet.dart';
 import 'atlas_memory_page.dart';
@@ -132,6 +138,7 @@ class AtlasChatPage extends StatefulWidget {
     this.initialStatDate,
     this.onClose,
     this.onBackgroundBlurChanged,
+    this.pickAttachment = pickAtlasAttachment,
     super.key,
   });
 
@@ -141,6 +148,8 @@ class AtlasChatPage extends StatefulWidget {
   final String? initialStatDate;
   final VoidCallback? onClose;
   final ValueChanged<double>? onBackgroundBlurChanged;
+  final Future<AtlasDraftAttachment?> Function(AtlasAttachmentSource)
+  pickAttachment;
 
   @override
   State<AtlasChatPage> createState() => _AtlasChatPageState();
@@ -148,9 +157,16 @@ class AtlasChatPage extends StatefulWidget {
 
 class _AtlasChatPageState extends State<AtlasChatPage> {
   late final AtlasChatController _controller;
+  late final AtlasRepository _repository;
   bool _controllerReady = false;
   final _input = TextEditingController();
   final _scroll = ScrollController();
+  final _speech = SpeechToText();
+  bool _pickingAttachment = false;
+  AtlasDraftAttachment? _attachment;
+  int _speechSession = 0;
+  Completer<void>? _voiceDone;
+  bool _closing = false;
   bool _atBottom = true;
   bool _listAtTop = true;
 
@@ -244,6 +260,9 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
   /// 往右滑走、露出对话页——用户要的是整张卡片（带着 Memória）直接
   /// 下滑、露出上一页背景。pop 本身会丢弃一切状态，无需复位。
   void _closeSheet() {
+    if (_closing) return;
+    _closing = true;
+    unawaited(_stopVoice(cancel: true));
     setState(() {
       _dragging = false;
       _dragDy = 1400;
@@ -277,8 +296,6 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
     }
   }
 
-  /// 麦克风的「语音输入」演示（源码 ouvir）：逐字把默认问题写进输入框
-  /// 再发送；进行中动作钮变停止方块。
   bool _voiceTyping = false;
 
   @override
@@ -287,10 +304,8 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
     // 取 InheritedWidget 只能在这里，不能在 initState：那时祖先还没挂稳。
     // AtlasScope.repository 由 auth_gate 创建、应用生命周期内不变，这里只取一次。
     if (!_controllerReady) {
-      _controller = AtlasChatController(
-        AtlasScope.of(context),
-        origin: widget.origin,
-      );
+      _repository = AtlasScope.of(context);
+      _controller = AtlasChatController(_repository, origin: widget.origin);
       _controllerReady = true;
       final question = widget.initialQuestion;
       if (question != null && question.trim().isNotEmpty) {
@@ -313,6 +328,8 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
 
   @override
   void dispose() {
+    _closing = true;
+    unawaited(_stopVoice(cancel: true));
     if (_controllerReady) _controller.dispose();
     _input.dispose();
     _scroll.dispose();
@@ -321,7 +338,7 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
 
   void _jumpToBottom({bool smooth = true}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scroll.hasClients) return;
+      if (!mounted || !_scroll.hasClients) return;
       _scroll.animateTo(
         _scroll.position.maxScrollExtent,
         duration: Duration(milliseconds: smooth ? 180 : 60),
@@ -331,10 +348,32 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
   }
 
   Future<void> _send() async {
+    if (_closing ||
+        _controller.isStreaming ||
+        _controller.loadingHistory ||
+        _pickingAttachment ||
+        _voiceTyping) {
+      return;
+    }
     final text = _input.text;
-    _input.clear();
+    final file = _attachment;
+    if (text.trim().isEmpty && file == null) return;
+    final strings = context.l10n;
+    if (text.trim().runes.length > 4000) {
+      AppNotice.error(context, strings.chatMessageTooLong);
+      return;
+    }
     FocusManager.instance.primaryFocus?.unfocus();
-    await _controller.send(text);
+    final sent = await _controller.send(
+      text.trim().isEmpty ? strings.chatReadAttachment : text,
+      attachment: file,
+      locale: strings.localeName,
+    );
+    if (!mounted || _closing) return;
+    if (sent) {
+      _input.clear();
+      setState(() => _attachment = null);
+    }
     _jumpToBottom();
   }
 
@@ -413,8 +452,16 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
                                             _buildList(strings),
                                       ),
                                     ),
-                                    _buildSuggestions(strings),
-                                    _buildComposer(strings),
+                                    ListenableBuilder(
+                                      listenable: _controller,
+                                      builder: (context, _) => Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          _buildSuggestions(strings),
+                                          _buildComposer(strings),
+                                        ],
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -682,7 +729,12 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
   }
 
   Widget _buildSuggestions(AppLocalizations strings) {
-    final showChips = !_controller.isStreaming && !_voiceTyping && _atBottom;
+    final showChips =
+        !_controller.isStreaming &&
+        !_voiceTyping &&
+        !_pickingAttachment &&
+        _attachment == null &&
+        _atBottom;
     // .at-sug：流式进行中淡出，完成后浮现（opacity 0 → 1 + 位移）
     return AnimatedOpacity(
       opacity: showChips ? 1 : 0,
@@ -712,34 +764,157 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
   }
 
   Future<void> _sendText(String text, {String? statDate}) async {
-    await _controller.send(text, statDate: statDate);
+    if (_voiceTyping || _pickingAttachment || _closing) return;
+    await _controller.send(
+      text,
+      statDate: statDate,
+      locale: context.l10n.localeName,
+    );
     _jumpToBottom();
   }
 
-  /// `ouvir`：逐字把默认问题写进输入框（每 45ms 一个字符），停 300ms 后
-  /// 发送。进行中再点动作钮 = 取消（源码 parar 的语义）。
   Future<void> _voiceAsk(AppLocalizations strings) async {
-    if (_voiceTyping || _controller.isStreaming) return;
-    setState(() => _voiceTyping = true);
-    final phrase = strings.chatSug1;
-    _input.clear();
-    for (var i = 1; i <= phrase.length; i++) {
-      if (!mounted || !_voiceTyping) return;
-      _input.value = TextEditingValue(
-        text: phrase.substring(0, i),
-        selection: TextSelection.collapsed(offset: i),
-      );
-      await Future<void>.delayed(const Duration(milliseconds: 45));
+    if (_voiceTyping ||
+        _controller.isStreaming ||
+        _pickingAttachment ||
+        _closing) {
+      return;
     }
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    if (!mounted) return;
-    setState(() => _voiceTyping = false);
-    await _send();
+    FocusManager.instance.primaryFocus?.unfocus();
+    final session = ++_speechSession;
+    final done = Completer<void>();
+    _voiceDone = done;
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final initialText = _input.text.trimRight();
+    setState(() => _voiceTyping = true);
+    bool current() =>
+        mounted && !_closing && _voiceTyping && _speechSession == session;
+    void finish([String? message]) {
+      if (!current()) return;
+      if (!done.isCompleted) done.complete();
+      setState(() => _voiceTyping = false);
+      unawaited(_speech.cancel().catchError((Object _) {}));
+      if (message != null) AppNotice.error(context, message);
+    }
+
+    try {
+      if (!await _speech.initialize()) {
+        finish(strings.chatVoiceUnavailable);
+        return;
+      }
+      if (!current()) return;
+      final locales = await _speech.locales();
+      if (!current()) return;
+      final speechLocale =
+          speechRecognitionLocale(
+            locale,
+            locales.map((entry) => entry.localeId),
+          ) ??
+          locale;
+      _speech.statusListener = (status) {
+        if (status == SpeechToText.doneStatus) finish();
+      };
+      _speech.errorListener = (error) {
+        finish(
+          error.errorMsg.startsWith('error_language_')
+              ? strings.diarySpeechLanguageUnavailable
+              : strings.chatVoiceUnrecognized,
+        );
+      };
+      await _speech.listen(
+        listenOptions: SpeechListenOptions(
+          localeId: speechLocale,
+          listenMode: ListenMode.dictation,
+          listenFor: const Duration(seconds: 45),
+          pauseFor: const Duration(seconds: 4),
+        ),
+        onResult: (result) {
+          if (!current()) return;
+          final words = result.recognizedWords.trim();
+          if (words.isEmpty) return;
+          final text = String.fromCharCodes(
+            '${initialText.isEmpty ? '' : '$initialText '}$words'.runes.take(
+              4000,
+            ),
+          );
+          _input.value = TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: text.length),
+          );
+        },
+      );
+    } catch (_) {
+      finish(strings.chatVoiceUnavailable);
+    }
   }
 
-  void _cancelVoice() {
-    setState(() => _voiceTyping = false);
-    _input.clear();
+  Future<void> _stopVoice({bool cancel = false}) async {
+    if (!_voiceTyping) return;
+    final session = _speechSession;
+    final done = _voiceDone;
+    if (cancel) _speechSession++;
+    try {
+      if (cancel) {
+        await _speech.cancel();
+      } else {
+        await _speech.stop();
+        await done?.future.timeout(
+          const Duration(milliseconds: 1200),
+          onTimeout: () {},
+        );
+      }
+    } catch (_) {
+      // The draft already contains the last recognised text.
+    } finally {
+      if (done != null && !done.isCompleted) done.complete();
+      if (mounted && !_closing && (cancel || session == _speechSession)) {
+        setState(() => _voiceTyping = false);
+      }
+    }
+  }
+
+  Future<void> _pickAttachment(AtlasAttachmentSource source) async {
+    if (_pickingAttachment ||
+        _controller.isStreaming ||
+        _voiceTyping ||
+        _closing) {
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    final strings = context.l10n;
+    setState(() => _pickingAttachment = true);
+    try {
+      final capabilities = await _repository.fetchCapabilities();
+      if (!mounted || _closing) return;
+      if (source == AtlasAttachmentSource.pdf
+          ? !capabilities.pdfAttachments
+          : !capabilities.imageAttachments) {
+        AppNotice.error(context, strings.chatAttachmentUnavailable);
+        return;
+      }
+      final file = await widget.pickAttachment(source);
+      if (mounted && !_closing && file != null) {
+        setState(() => _attachment = file);
+      }
+    } on AtlasFileProblem catch (error) {
+      if (!mounted || _closing) return;
+      AppNotice.error(context, switch (error) {
+        AtlasFileProblem.tooLarge => strings.chatAttachmentTooLarge,
+        AtlasFileProblem.unsupported => strings.chatAttachmentType,
+        AtlasFileProblem.unreadable => strings.chatAttachmentFailed,
+      });
+    } catch (_) {
+      if (mounted && !_closing) {
+        AppNotice.error(
+          context,
+          source == AtlasAttachmentSource.camera
+              ? strings.chatCameraUnavailable
+              : strings.chatAttachmentFailed,
+        );
+      }
+    } finally {
+      if (mounted && !_closing) setState(() => _pickingAttachment = false);
+    }
   }
 
   Widget _buildComposer(AppLocalizations strings) {
@@ -754,35 +929,40 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
         controller: _input,
         streaming: _controller.isStreaming,
         voiceTyping: _voiceTyping,
+        picking: _pickingAttachment,
+        readingAttachment: _controller.phase == 'reading_attachment',
+        attachment: _attachment,
+        onRemoveAttachment: () => setState(() => _attachment = null),
         onSend: _send,
         onStop: () => _controller.stop(),
         onMic: () => _voiceAsk(strings),
-        onStopVoice: _cancelVoice,
+        onStopVoice: _stopVoice,
         onNewConversation: _startNewConversation,
         onHistory: () => setState(() => _conversationsOpen = true),
-        onImage: _attachmentsComingSoon,
-        onCamera: _attachmentsComingSoon,
-        onPdf: _attachmentsComingSoon,
+        onImage: () => _pickAttachment(AtlasAttachmentSource.gallery),
+        onCamera: () => _pickAttachment(AtlasAttachmentSource.camera),
+        onPdf: () => _pickAttachment(AtlasAttachmentSource.pdf),
       ),
     );
   }
 
   void _startNewConversation() {
+    if (_controller.isStreaming || _pickingAttachment || _voiceTyping) return;
     _controller.startNewConversation();
     _input.clear();
+    setState(() => _attachment = null);
     _jumpToBottom(smooth: false);
   }
 
-  void _attachmentsComingSoon() => AppNotice.show(
-    context,
-    kind: AppNoticeKind.info,
-    message: context.l10n.sectionComingSoon,
-  );
-
   Future<void> _openConversation(AtlasConversation conversation) async {
+    if (_controller.isStreaming || _pickingAttachment || _voiceTyping) return;
+    _input.clear();
     await _controller.openConversation(conversation.id);
     if (!mounted) return;
-    setState(() => _conversationsOpen = false);
+    setState(() {
+      _attachment = null;
+      _conversationsOpen = false;
+    });
     _jumpToBottom(smooth: false);
   }
 }
@@ -1014,9 +1194,20 @@ class _UserBubble extends StatelessWidget {
               bottomRight: Radius.circular(5),
             ),
           ),
-          child: Text(
-            message.content,
-            style: const TextStyle(color: _AtlasCss.textFull, fontSize: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (message.attachment case final attachment?)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: _AtlasFileTile(info: attachment),
+                ),
+              Text(
+                message.content,
+                style: const TextStyle(color: _AtlasCss.textFull, fontSize: 16),
+              ),
+            ],
           ),
         ),
       ),
@@ -1132,6 +1323,10 @@ class _ComposerBox extends StatefulWidget {
     required this.controller,
     required this.streaming,
     required this.voiceTyping,
+    required this.picking,
+    required this.readingAttachment,
+    required this.attachment,
+    required this.onRemoveAttachment,
     required this.onSend,
     required this.onStop,
     required this.onMic,
@@ -1146,6 +1341,9 @@ class _ComposerBox extends StatefulWidget {
   final TextEditingController controller;
   final bool streaming;
   final bool voiceTyping;
+  final bool picking, readingAttachment;
+  final AtlasDraftAttachment? attachment;
+  final VoidCallback onRemoveAttachment;
   final VoidCallback onSend;
   final VoidCallback onStop;
   final VoidCallback onMic;
@@ -1262,9 +1460,41 @@ class _ComposerBoxState extends State<_ComposerBox> {
                 ),
                 padding: const EdgeInsets.fromLTRB(14, 12, 8, 8),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (widget.attachment case final draft?)
+                      if (!widget.streaming)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _AtlasFileTile(
+                            info: draft.info,
+                            draft: draft,
+                            onRemove: widget.onRemoveAttachment,
+                          ),
+                        ),
+                    if (widget.picking ||
+                        widget.voiceTyping ||
+                        widget.readingAttachment)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          widget.voiceTyping
+                              ? strings.chatListening
+                              : widget.readingAttachment
+                              ? strings.chatReadingAttachment
+                              : strings.chatOpeningAttachment,
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
                     TextField(
                       controller: widget.controller,
+                      readOnly:
+                          widget.streaming ||
+                          widget.voiceTyping ||
+                          widget.picking,
+                      inputFormatters: [LengthLimitingTextInputFormatter(4000)],
                       minLines: 1,
                       maxLines: 4,
                       textInputAction: TextInputAction.send,
@@ -1291,8 +1521,13 @@ class _ComposerBoxState extends State<_ComposerBox> {
                           link: _menuLink,
                           child: _ComposerIcon(
                             icon: _menuOpen ? Icons.close : Icons.attach_file,
-                            tooltip: strings.chatTitle,
-                            onTap: _toggleMenu,
+                            tooltip: strings.chatAttachments,
+                            onTap:
+                                widget.streaming ||
+                                    widget.voiceTyping ||
+                                    widget.picking
+                                ? null
+                                : _toggleMenu,
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -1301,6 +1536,8 @@ class _ComposerBoxState extends State<_ComposerBox> {
                           controller: widget.controller,
                           streaming: widget.streaming,
                           voiceTyping: widget.voiceTyping,
+                          hasAttachment: widget.attachment != null,
+                          disabled: widget.picking,
                           onSend: widget.onSend,
                           onStop: widget.onStop,
                           onMic: widget.onMic,
@@ -1319,6 +1556,65 @@ class _ComposerBoxState extends State<_ComposerBox> {
   }
 }
 
+class _AtlasFileTile extends StatelessWidget {
+  const _AtlasFileTile({required this.info, this.draft, this.onRemove});
+
+  final AtlasAttachment info;
+  final AtlasDraftAttachment? draft;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: _AtlasCss.inputBase,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.only(left: 8, top: 4, bottom: 4, right: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (draft != null && !info.isPdf)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Image.memory(
+                draft!.bytes,
+                width: 34,
+                height: 34,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) =>
+                    const Icon(Icons.image_outlined, size: 22),
+              ),
+            )
+          else
+            Icon(
+              info.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined,
+              size: 20,
+              color: AppColors.textSecondary,
+            ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              info.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.caption.copyWith(
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+          if (onRemove != null)
+            IconButton(
+              tooltip: context.l10n.chatRemoveAttachment,
+              onPressed: onRemove,
+              icon: const Icon(Icons.close, size: 17),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
 /// `.gx-red`：无底色的 34 图标钮。
 class _ComposerIcon extends StatelessWidget {
   const _ComposerIcon({
@@ -1329,7 +1625,7 @@ class _ComposerIcon extends StatelessWidget {
 
   final IconData icon;
   final String tooltip;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => IconButton(
@@ -1362,59 +1658,62 @@ class _ComposerAttachmentMenu extends StatelessWidget {
   final VoidCallback onPdf;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.transparent,
-    child: Container(
-      width: 236,
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        color: const Color(0xEB242830),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0x1AFFFFFF)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x73000000),
-            blurRadius: 40,
-            offset: Offset(0, 14),
-          ),
-        ],
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        width: 236,
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: const Color(0xEB242830),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0x1AFFFFFF)),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x73000000),
+              blurRadius: 40,
+              offset: Offset(0, 14),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _AttachmentMenuItem(
+              icon: Icons.add_to_queue_outlined,
+              label: l.chatNew,
+              onTap: onNewConversation,
+            ),
+            _AttachmentMenuItem(
+              icon: Icons.history,
+              label: l.chatPreviousConversations,
+              onTap: onHistory,
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+              child: Divider(height: 1, color: Color(0x12FFFFFF)),
+            ),
+            _AttachmentMenuItem(
+              icon: Icons.image_outlined,
+              label: l.chatChooseImage,
+              onTap: onImage,
+            ),
+            _AttachmentMenuItem(
+              icon: Icons.camera_alt_outlined,
+              label: l.chatTakePhoto,
+              onTap: onCamera,
+            ),
+            _AttachmentMenuItem(
+              icon: Icons.picture_as_pdf_outlined,
+              label: l.chatChoosePdf,
+              onTap: onPdf,
+            ),
+          ],
+        ),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _AttachmentMenuItem(
-            icon: Icons.add_to_queue_outlined,
-            label: 'Nova conversa',
-            onTap: onNewConversation,
-          ),
-          _AttachmentMenuItem(
-            icon: Icons.history,
-            label: 'Conversas anteriores',
-            onTap: onHistory,
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-            child: Divider(height: 1, color: Color(0x12FFFFFF)),
-          ),
-          _AttachmentMenuItem(
-            icon: Icons.image_outlined,
-            label: 'Enviar imagem',
-            onTap: onImage,
-          ),
-          _AttachmentMenuItem(
-            icon: Icons.camera_alt_outlined,
-            label: 'Tirar foto',
-            onTap: onCamera,
-          ),
-          _AttachmentMenuItem(
-            icon: Icons.picture_as_pdf_outlined,
-            label: 'Enviar exame (PDF)',
-            onTap: onPdf,
-          ),
-        ],
-      ),
-    ),
-  );
+    );
+  }
 }
 
 class _AttachmentMenuItem extends StatelessWidget {
@@ -1438,12 +1737,14 @@ class _AttachmentMenuItem extends StatelessWidget {
         children: [
           Icon(icon, size: 18, color: const Color(0xBFF4F5F7)),
           const SizedBox(width: 12),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Color(0xFFF4F5F7),
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
+          Flexible(
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: Color(0xFFF4F5F7),
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],
@@ -1457,6 +1758,8 @@ class _SendButton extends StatefulWidget {
     required this.controller,
     required this.streaming,
     required this.voiceTyping,
+    required this.hasAttachment,
+    required this.disabled,
     required this.onSend,
     required this.onStop,
     required this.onMic,
@@ -1466,6 +1769,7 @@ class _SendButton extends StatefulWidget {
   final TextEditingController controller;
   final bool streaming;
   final bool voiceTyping;
+  final bool hasAttachment, disabled;
   final VoidCallback onSend;
   final VoidCallback onStop;
   final VoidCallback onMic;
@@ -1504,40 +1808,53 @@ class _SendButtonState extends State<_SendButton> {
   @override
   Widget build(BuildContext context) {
     final busy = widget.streaming || widget.voiceTyping;
-    final hasText = widget.controller.text.trim().isNotEmpty;
-    return SizedBox(
-      width: 38,
-      height: 38,
-      child: Material(
-        color: _AtlasCss.textFull,
-        borderRadius: BorderRadius.circular(19),
-        child: InkWell(
+    final canSend =
+        widget.hasAttachment || widget.controller.text.trim().isNotEmpty;
+    final l = context.l10n;
+    return Tooltip(
+      message: widget.streaming
+          ? l.chatStopGeneration
+          : widget.voiceTyping
+          ? l.chatStopVoice
+          : canSend
+          ? l.chatSend
+          : l.chatVoiceInput,
+      child: SizedBox(
+        width: 38,
+        height: 38,
+        child: Material(
+          color: _AtlasCss.textFull,
           borderRadius: BorderRadius.circular(19),
-          onTap: widget.streaming
-              ? widget.onStop
-              : widget.voiceTyping
-              ? widget.onStopVoice
-              : hasText
-              ? widget.onSend
-              : widget.onMic,
-          child: Center(
-            child: busy
-                ? Container(
-                    // .gx-quad：12x12 圆角 3 的深色方块
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF14181D),
-                      borderRadius: BorderRadius.circular(3),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(19),
+            onTap: widget.disabled
+                ? null
+                : widget.streaming
+                ? widget.onStop
+                : widget.voiceTyping
+                ? widget.onStopVoice
+                : canSend
+                ? widget.onSend
+                : widget.onMic,
+            child: Center(
+              child: busy
+                  ? Container(
+                      // .gx-quad：12x12 圆角 3 的深色方块
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF14181D),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    )
+                  : Icon(
+                      canSend ? Icons.arrow_upward : Icons.mic_none,
+                      size: 18,
+                      color: canSend
+                          ? const Color(0xFF14181D)
+                          : const Color(0x5A14181D),
                     ),
-                  )
-                : Icon(
-                    hasText ? Icons.arrow_upward : Icons.mic_none,
-                    size: 18,
-                    color: hasText
-                        ? const Color(0xFF14181D)
-                        : const Color(0x5A14181D),
-                  ),
+            ),
           ),
         ),
       ),
@@ -1574,7 +1891,7 @@ class _TypingDotsState extends State<_TypingDots>
         for (var i = 0; i < 3; i++)
           FadeTransition(
             opacity: CurveTween(
-              curve: Interval(i * .2, (i + 3) * .3, curve: Curves.easeInOut),
+              curve: Interval(i * .2, .55 + i * .2, curve: Curves.easeInOut),
             ).animate(_pulse),
             child: Container(
               margin: const EdgeInsets.symmetric(horizontal: 2),

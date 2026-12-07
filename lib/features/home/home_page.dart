@@ -780,7 +780,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 onClose: () => setState(() => _menuOpen = false),
                 onSettings: _openSettings,
                 onDevice: _openDevice,
-                onOtherSelected: _otherMenuItem,
+                onOtherSelected: _otherMenuItem
               ),
             ],
           ),

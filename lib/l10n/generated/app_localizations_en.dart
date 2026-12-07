@@ -2252,6 +2252,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Read the Terms of Use and Data Protection Policy before continuing.';
 
   @override
+  String get authLegalAgreementLabel =>
+      'I have read and agree to the Terms of Use and the Data Protection Policy.';
+
+  @override
   String get authRestore => 'Preparing your access…';
 
   @override
@@ -2585,6 +2589,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatTitle => 'Atlas';
 
   @override
+  String get chatAttachments => 'Attachments and conversations';
+
+  @override
+  String get chatPreviousConversations => 'Previous conversations';
+
+  @override
+  String get chatChooseImage => 'Send image';
+
+  @override
+  String get chatTakePhoto => 'Take photo';
+
+  @override
+  String get chatChoosePdf => 'Send exam (PDF)';
+
+  @override
+  String get chatRemoveAttachment => 'Remove attachment';
+
+  @override
+  String get chatSend => 'Send message';
+
+  @override
+  String get chatStopGeneration => 'Stop response';
+
+  @override
+  String get chatStopVoice => 'Stop dictation';
+
+  @override
+  String get chatVoiceInput => 'Dictate a question';
+
+  @override
+  String get chatListening => 'Listening…';
+
+  @override
+  String get chatOpeningAttachment => 'Opening file…';
+
+  @override
+  String get chatReadingAttachment => 'Reading attachment…';
+
+  @override
+  String get chatReadAttachment => 'What can you read in this attachment?';
+
+  @override
+  String get chatAttachmentUnavailable =>
+      'Atlas cannot accept attachments right now.';
+
+  @override
+  String get chatAttachmentTooLarge => 'Choose a file of up to 6 MB.';
+
+  @override
+  String get chatAttachmentType =>
+      'Choose a JPEG, PNG or WebP image, or a PDF file.';
+
+  @override
+  String get chatAttachmentFailed => 'The file could not be opened. Try again.';
+
+  @override
+  String get chatCameraUnavailable =>
+      'The camera is unavailable. Check the permission or pick an image.';
+
+  @override
+  String get chatVoiceUnavailable =>
+      'Dictation is unavailable. Check microphone permissions or type your question.';
+
+  @override
+  String get chatVoiceUnrecognized =>
+      'I couldn’t understand the audio. Try speaking again.';
+
+  @override
+  String get chatMessageTooLong =>
+      'Shorten the message to 4,000 characters or fewer.';
+
+  @override
   String get chatNew => 'New conversation';
 
   @override
@@ -2635,6 +2711,77 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get healthGroupLongevity => 'Longevity';
+
+  @override
+  String get healthPanelTitle => 'Health dashboard';
+
+  @override
+  String get healthPanelRecoveryScore => 'Recovery score';
+
+  @override
+  String get healthPanelSleepScore => 'Sleep score';
+
+  @override
+  String get healthPanelFairSleep => 'Fair';
+
+  @override
+  String get healthPanelRhythmLate => 'Delayed';
+
+  @override
+  String get healthPanelRhythmEarly => 'Earlier';
+
+  @override
+  String get healthPanelRhythmAligned => 'On schedule';
+
+  @override
+  String get healthPanelRhythmBaseline => 'Baseline unavailable';
+
+  @override
+  String get healthPanelMind => 'Mind';
+
+  @override
+  String get healthPanelRecordedStress => 'Recorded stress';
+
+  @override
+  String get healthPanelRestingHeartRate => 'Resting heart rate';
+
+  @override
+  String get healthPanelDeficit => 'Deficit';
+
+  @override
+  String get healthPanelSurplus => 'Surplus';
+
+  @override
+  String get healthPanelMap => 'Mapa';
+
+  @override
+  String get healthPanelPatterns => 'What repeats';
+
+  @override
+  String get healthPanelPatternUnit => 'patterns';
+
+  @override
+  String get healthPanelCycleDay => 'Cycle day';
+
+  @override
+  String healthPanelCycleTotal(int length) {
+    return 'of $length';
+  }
+
+  @override
+  String get healthPanelLabs => 'BYND Labs';
+
+  @override
+  String get healthPanelExams => 'Lab results';
+
+  @override
+  String get healthPanelBiologicalAge => 'Biological age';
+
+  @override
+  String get healthPanelUnavailable => 'Unavailable in the app';
+
+  @override
+  String get healthPanelLoading => 'Loading…';
 
   @override
   String get memoriaTitle => 'Memory';

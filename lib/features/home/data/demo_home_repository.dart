@@ -65,6 +65,8 @@ class DemoHomeRepository implements HomeRepository {
       userId: 'demo',
       firstName: 'Clara',
       patterns: past ? null : 3,
+      sleepScore: past ? 72 : 82,
+      stressScore: past ? 66 : 61,
       alert: HomeAlert(
         'short_sleep',
         en ? 'Resting heart rate' : 'FC em repouso',

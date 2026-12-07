@@ -13,6 +13,8 @@ class AiCapabilities {
     required this.rawHistoryDays,
     required this.baselineWindows,
     required this.sources,
+    this.imageAttachments = false,
+    this.pdfAttachments = false,
   });
 
   final String tier;
@@ -26,8 +28,10 @@ class AiCapabilities {
   final int rawHistoryDays;
   final List<int> baselineWindows;
   final List<CapabilitySource> sources;
+  final bool imageAttachments, pdfAttachments;
 
   factory AiCapabilities.fromJson(Map<String, dynamic> json) {
+    final features = json['features'] as Map?;
     return AiCapabilities(
       tier: readString(json, 'tier'),
       tierLabel: readString(json, 'tierLabel'),
@@ -36,6 +40,8 @@ class AiCapabilities {
       rawHistoryDays: readInt(json, 'rawHistoryDays'),
       baselineWindows: _intList(json['baselineWindows']),
       sources: readObjectList(json, 'sources', CapabilitySource.fromJson),
+      imageAttachments: features?['imageAttachments'] == true,
+      pdfAttachments: features?['pdfAttachments'] == true,
     );
   }
 

@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/local_timezone.dart';
+import '../../atlas/data/models/mapa.dart';
 import '../../community/data/remote_community_repository.dart';
 import '../domain/home_models.dart';
 import '../domain/home_feed.dart';
@@ -164,10 +165,14 @@ class RemoteHomeRepository implements HomeRepository {
     return value is num && value.isFinite ? value : null;
   }
 
-  Future<Map<HomeSignal, HomeMeasurement>> readSignalChanges(
-    HomeSnapshot previous, {
-    String? accessToken,
-  }) async {
+  Future<
+    ({
+      Map<HomeSignal, HomeMeasurement> measurements,
+      double? sleepScore,
+      double? stressScore,
+    })
+  >
+  readSignalChanges(HomeSnapshot previous, {String? accessToken}) async {
     Future<Map<String, dynamic>?> available(
       Future<Map<String, dynamic>> read,
     ) async {
@@ -203,7 +208,15 @@ class RemoteHomeRepository implements HomeRepository {
       // The old qualitative explanation may describe a different reading.
       changes[signal] = HomeMeasurement(signal, value: value);
     }
-    return changes;
+    return (
+      measurements: changes,
+      sleepScore: sleep == null
+          ? previous.sleepScore
+          : _sleepScore(sleep['summary']),
+      stressScore: summary == null
+          ? previous.stressScore
+          : healthPanelScore(summary['stressScore']),
+    );
   }
 
   @override
@@ -293,11 +306,19 @@ class RemoteHomeRepository implements HomeRepository {
           .first,
       avatarUrl: profile['avatarUrl'] as String?,
       patterns: relationships is List ? relationships.length : null,
+      mapa: mapa.isEmpty ? null : MapaOverview.fromJson(mapa),
+      sleepScore: _sleepScore(sleep),
+      stressScore: healthPanelScore(summary['stressScore']),
       partial: partial,
       feed: feed,
       alert: HomeAlert.fromJson(direction['alert']),
     );
   }
+
+  double? _sleepScore(Object? summary) =>
+      summary is Map && summary['hasData'] == true
+      ? healthPanelScore(summary['sleepScore'])
+      : null;
 
   @override
   Future<List<HomeHistoryPoint>> history(

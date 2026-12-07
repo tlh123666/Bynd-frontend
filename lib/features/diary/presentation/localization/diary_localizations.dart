@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/localization/speech_recognition_locale.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/diary_models.dart';
@@ -16,18 +17,8 @@ String diaryDisplayDate(BuildContext context, DateTime date) =>
 
 /// Native recognizers use different separators and may expose only a region variant.
 /// Never silently recognize English with a Portuguese system default, or vice versa.
-String? diarySpeechLocale(String requested, Iterable<String> available) {
-  String normalized(String value) => value.toLowerCase().replaceAll('_', '-');
-  final target = normalized(requested);
-  for (final locale in available) {
-    if (normalized(locale) == target) return locale;
-  }
-  final language = target.split('-').first;
-  for (final locale in available) {
-    if (normalized(locale).split('-').first == language) return locale;
-  }
-  return null;
-}
+String? diarySpeechLocale(String requested, Iterable<String> available) =>
+    speechRecognitionLocale(requested, available);
 
 // Translate reference copy only. IDs, API values and user-authored text stay intact.
 String _builtinLabel(BuildContext context, String key, String raw) {

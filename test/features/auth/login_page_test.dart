@@ -62,7 +62,16 @@ Future<void> mountLogin(
   await tester.pumpAndSettle();
 }
 
+Future<void> acceptLegal(WidgetTester tester) async {
+  final consent = find.byKey(const Key('auth-legal-consent'));
+  await tester.ensureVisible(consent);
+  await tester.pumpAndSettle();
+  await tester.tap(consent);
+  await tester.pumpAndSettle();
+}
+
 Future<void> openEmail(WidgetTester tester) async {
+  await acceptLegal(tester);
   await tester.ensureVisible(find.byKey(const Key('auth-email-continue')));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('auth-email-continue')));
@@ -136,6 +145,36 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+  testWidgets('sign-in stays disabled until the legal agreement is checked', (
+    tester,
+  ) async {
+    final h = AuthHarness(
+      google: FakeGoogleIdentity(),
+      apple: FakeAppleIdentity(),
+    );
+    final flow = LoginController(h.auth);
+    addTearDown(() {
+      flow.dispose();
+      h.dispose();
+    });
+    await mountLogin(tester, flow);
+    final email = find.byKey(const Key('auth-email-continue'));
+    final apple = find.descendant(
+      of: find.byKey(const Key('auth-apple-continue')),
+      matching: find.byType(FilledButton),
+    );
+    expect(tester.widget<AppButton>(email).onPressed, isNull);
+    expect(tester.widget<FilledButton>(apple).onPressed, isNull);
+    await tester.ensureVisible(find.text('Continuar com Google'));
+    await tester.tap(find.text('Continuar com Google'));
+    await tester.pumpAndSettle();
+    expect(h.requests, isEmpty);
+    expect(find.byType(LegalDocumentPage), findsNothing);
+    await acceptLegal(tester);
+    expect(tester.widget<AppButton>(email).onPressed, isNotNull);
+    expect(tester.widget<FilledButton>(apple).onPressed, isNotNull);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('landing and email modal fit compact screens with large text', (
     tester,
   ) async {
@@ -207,7 +246,11 @@ void main() {
     await sendCode(tester);
     await tester.enterText(find.byKey(const Key('auth-code-field')), '123456');
     await tester.pumpAndSettle();
-    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+    final sheetTerms = find.descendant(
+      of: find.byKey(const Key('auth-terms-acceptance')),
+      matching: find.byType(Checkbox),
+    );
+    expect(tester.widget<Checkbox>(sheetTerms).value, isFalse);
     expect(
       tester
           .widget<FilledButton>(
@@ -219,8 +262,8 @@ void main() {
           .onPressed,
       isNull,
     );
-    await tester.ensureVisible(find.byType(Checkbox));
-    await tester.tap(find.byType(Checkbox));
+    await tester.ensureVisible(sheetTerms);
+    await tester.tap(sheetTerms);
     await tester.pumpAndSettle();
     final healthConsent = find.byKey(const Key('auth-health-consent'));
     expect(tester.widget<CheckboxListTile>(healthConsent).value, isFalse);
@@ -249,11 +292,8 @@ void main() {
         h.dispose();
       });
       await mountLogin(tester, flow);
+      await acceptLegal(tester);
       await tester.tap(find.text('Continuar com Google'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('auth-terms-acceptance')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Concordar e continuar'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Agora não'));
       await tester.pumpAndSettle();
@@ -272,6 +312,7 @@ void main() {
       h.dispose();
     });
     await mountLogin(tester, flow, size: const Size(320, 640), scale: 1.4);
+    await acceptLegal(tester);
     await tester.ensureVisible(find.byKey(const Key('auth-apple-continue')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('auth-apple-continue')));
@@ -291,6 +332,7 @@ void main() {
       h.dispose();
     });
     await mountLogin(tester, flow);
+    await acceptLegal(tester);
     final signing = flow.appleSignIn();
     await tester.pump();
     expect(
