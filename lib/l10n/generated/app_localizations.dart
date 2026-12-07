@@ -99,6 +99,546 @@ abstract class AppLocalizations {
     Locale('pt', 'BR'),
   ];
 
+  /// No description provided for @goalChoose.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Qual é o seu objetivo?'**
+  String get goalChoose;
+
+  /// No description provided for @goalChooseNext.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Qual objetivo agora?'**
+  String get goalChooseNext;
+
+  /// No description provided for @goalYourGoals.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seus objetivos'**
+  String get goalYourGoals;
+
+  /// No description provided for @goalActiveCount.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{count, plural, one{1 objetivo ativo} other{{count} objetivos ativos}}'**
+  String goalActiveCount(int count);
+
+  /// No description provided for @goalHeroSummary.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Cada objetivo cuida dos seus próprios números, sem um passar por cima do outro.'**
+  String get goalHeroSummary;
+
+  /// No description provided for @goalOngoing.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Em andamento'**
+  String get goalOngoing;
+
+  /// No description provided for @goalNew.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Novo objetivo'**
+  String get goalNew;
+
+  /// No description provided for @goalActive.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ativo'**
+  String get goalActive;
+
+  /// No description provided for @goalAlreadyActive.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Você já tem este'**
+  String get goalAlreadyActive;
+
+  /// No description provided for @goalContinue.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Continuar'**
+  String get goalContinue;
+
+  /// No description provided for @goalOptions.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Opções'**
+  String get goalOptions;
+
+  /// No description provided for @goalAtlasPlan.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Monte com o Atlas'**
+  String get goalAtlasPlan;
+
+  /// No description provided for @goalAtlasAsk.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Montar com o Atlas'**
+  String get goalAtlasAsk;
+
+  /// No description provided for @goalAtlasPrompt.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ajude-me a montar um plano para meu objetivo de {name}. Comece perguntando sobre minha rotina e minhas preferências.'**
+  String goalAtlasPrompt(String name);
+
+  /// No description provided for @goalSubscription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ver BYND ONE'**
+  String get goalSubscription;
+
+  /// No description provided for @goalPremiumRequired.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Este plano faz parte do BYND ONE.'**
+  String get goalPremiumRequired;
+
+  /// No description provided for @goalConfigure.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Defina suas metas'**
+  String get goalConfigure;
+
+  /// No description provided for @goalConfigureHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Escolha o que acompanhar e em quantos dias da semana.'**
+  String get goalConfigureHint;
+
+  /// No description provided for @goalYourPlan.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seu plano'**
+  String get goalYourPlan;
+
+  /// No description provided for @goalMetrics.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Suas metas'**
+  String get goalMetrics;
+
+  /// No description provided for @goalPlanSummary.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O progresso acompanha seus registros e as leituras sincronizadas.'**
+  String get goalPlanSummary;
+
+  /// No description provided for @goalStart.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Começar plano'**
+  String get goalStart;
+
+  /// No description provided for @goalEdit.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Rever plano'**
+  String get goalEdit;
+
+  /// No description provided for @goalSaveChanges.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Salvar alterações'**
+  String get goalSaveChanges;
+
+  /// No description provided for @goalEnd.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Encerrar objetivo'**
+  String get goalEnd;
+
+  /// No description provided for @goalEndBody.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O objetivo sai da lista de ativos. Os seus registros ficam guardados.'**
+  String get goalEndBody;
+
+  /// No description provided for @goalWeek.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Semana {week}'**
+  String goalWeek(int week);
+
+  /// No description provided for @goalWeekProgress.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sua semana'**
+  String get goalWeekProgress;
+
+  /// No description provided for @goalDays.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{days, plural, one{1 dia por semana} other{{days} dias por semana}}'**
+  String goalDays(int days);
+
+  /// No description provided for @goalDaysDone.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{count} de {target} dias'**
+  String goalDaysDone(int count, int target);
+
+  /// No description provided for @goalPercent.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{count}% da semana'**
+  String goalPercent(int count);
+
+  /// No description provided for @goalNoData.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sem dados registrados na semana.'**
+  String get goalNoData;
+
+  /// No description provided for @goalNoDataDay.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sem registro'**
+  String get goalNoDataDay;
+
+  /// No description provided for @goalTargetReached.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Meta cumprida'**
+  String get goalTargetReached;
+
+  /// No description provided for @goalTargetMissed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Meta ainda não cumprida'**
+  String get goalTargetMissed;
+
+  /// No description provided for @goalRecord.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registrar'**
+  String get goalRecord;
+
+  /// No description provided for @goalRecordMetric.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registrar no dia'**
+  String get goalRecordMetric;
+
+  /// No description provided for @goalAtLeast.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pelo menos {value}'**
+  String goalAtLeast(String value);
+
+  /// No description provided for @goalAtMost.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Até {value}'**
+  String goalAtMost(String value);
+
+  /// No description provided for @goalBy.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Até às {time}'**
+  String goalBy(String time);
+
+  /// No description provided for @goalLoadError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível carregar seus objetivos.'**
+  String get goalLoadError;
+
+  /// No description provided for @goalSaveError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível salvar o objetivo. Tente de novo.'**
+  String get goalSaveError;
+
+  /// No description provided for @goalPickLimit.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Escolha até quatro metas.'**
+  String get goalPickLimit;
+
+  /// No description provided for @goalSleepName.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sono & Recuperação'**
+  String get goalSleepName;
+
+  /// No description provided for @goalSleepHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dormir melhor e acordar recuperado'**
+  String get goalSleepHint;
+
+  /// No description provided for @goalMoveName.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Movimento'**
+  String get goalMoveName;
+
+  /// No description provided for @goalMoveHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mais fôlego, força e constância'**
+  String get goalMoveHint;
+
+  /// No description provided for @goalMetabolismName.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Metabolismo'**
+  String get goalMetabolismName;
+
+  /// No description provided for @goalMetabolismHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Acompanhar peso e movimento'**
+  String get goalMetabolismHint;
+
+  /// No description provided for @goalMindName.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mente & Equilíbrio'**
+  String get goalMindName;
+
+  /// No description provided for @goalMindHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Menos estresse, mais foco'**
+  String get goalMindHint;
+
+  /// No description provided for @goalGlpName.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'GLP-1'**
+  String get goalGlpName;
+
+  /// No description provided for @goalGlpHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Acompanhar registros durante o tratamento'**
+  String get goalGlpHint;
+
+  /// No description provided for @goalCycleName.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ciclo & Hormônios'**
+  String get goalCycleName;
+
+  /// No description provided for @goalCycleHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Entender o ciclo e os sintomas'**
+  String get goalCycleHint;
+
+  /// No description provided for @goalCustomName.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Criar o meu'**
+  String get goalCustomName;
+
+  /// No description provided for @goalCustomHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Você escolhe o que acompanhar'**
+  String get goalCustomHint;
+
+  /// No description provided for @goalNutritionName.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nutrição'**
+  String get goalNutritionName;
+
+  /// No description provided for @goalNutritionHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Um plano de alimentação do seu jeito'**
+  String get goalNutritionHint;
+
+  /// No description provided for @goalTrainingName.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Treino'**
+  String get goalTrainingName;
+
+  /// No description provided for @goalTrainingHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Treinos ajustados à sua rotina'**
+  String get goalTrainingHint;
+
+  /// No description provided for @goalMetricSleep.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Horas de sono'**
+  String get goalMetricSleep;
+
+  /// No description provided for @goalMetricBedtime.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Hora de deitar'**
+  String get goalMetricBedtime;
+
+  /// No description provided for @goalMetricRecovery.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Recuperação'**
+  String get goalMetricRecovery;
+
+  /// No description provided for @goalMetricSteps.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Passos'**
+  String get goalMetricSteps;
+
+  /// No description provided for @goalMetricActive.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Minutos ativos'**
+  String get goalMetricActive;
+
+  /// No description provided for @goalMetricWeight.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Peso'**
+  String get goalMetricWeight;
+
+  /// No description provided for @goalMetricStress.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Estresse'**
+  String get goalMetricStress;
+
+  /// No description provided for @goalMetricPauses.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pausas para respirar'**
+  String get goalMetricPauses;
+
+  /// No description provided for @goalMetricDose.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registro de dose'**
+  String get goalMetricDose;
+
+  /// No description provided for @goalMetricCycle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registros do ciclo'**
+  String get goalMetricCycle;
+
+  /// No description provided for @goalMetricWater.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Água'**
+  String get goalMetricWater;
+
+  /// No description provided for @goalMetricMeals.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Refeições'**
+  String get goalMetricMeals;
+
+  /// No description provided for @goalMetricWorkouts.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Treinos'**
+  String get goalMetricWorkouts;
+
+  /// No description provided for @helpSearch.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Buscar entre {count} dúvidas'**
+  String helpSearch(int count);
+
+  /// No description provided for @helpAll.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Todas'**
+  String get helpAll;
+
+  /// No description provided for @helpPopular.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mais buscadas'**
+  String get helpPopular;
+
+  /// No description provided for @helpResults.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{count, plural, one{1 resposta} other{{count} respostas}}'**
+  String helpResults(int count);
+
+  /// No description provided for @helpNoResults.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nada encontrado para “{query}”. Tente outra palavra ou fale com o suporte.'**
+  String helpNoResults(String query);
+
+  /// No description provided for @helpLoadError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível carregar a ajuda.'**
+  String get helpLoadError;
+
+  /// No description provided for @helpHelpful.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Isso ajudou?'**
+  String get helpHelpful;
+
+  /// No description provided for @helpYes.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sim'**
+  String get helpYes;
+
+  /// No description provided for @helpNo.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não'**
+  String get helpNo;
+
+  /// No description provided for @helpThanks.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Obrigado pela resposta.'**
+  String get helpThanks;
+
+  /// No description provided for @helpTalk.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Falar com a gente'**
+  String get helpTalk;
+
+  /// No description provided for @helpSupport.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Falar com o suporte'**
+  String get helpSupport;
+
+  /// No description provided for @helpAtlasIntro.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Conte ao Atlas o que aconteceu. Ele pode ajudar com os seus números, a pulseira e o app.'**
+  String get helpAtlasIntro;
+
+  /// No description provided for @helpAskAtlas.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Perguntar ao Atlas'**
+  String get helpAskAtlas;
+
+  /// No description provided for @helpSupportPrompt.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Preciso de ajuda com o app ou a pulseira BYND. Pergunte o que aconteceu para me ajudar.'**
+  String get helpSupportPrompt;
+
+  /// No description provided for @helpOpen.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Abrir {feature}'**
+  String helpOpen(String feature);
+
   /// No description provided for @stepsTitle.
   ///
   /// In pt_BR, this message translates to:
