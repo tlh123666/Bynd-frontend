@@ -17,6 +17,7 @@ enum LoginFailure {
   rateLimited,
   storage,
   google,
+  googleConfiguration,
   apple,
   server,
 }
@@ -181,9 +182,13 @@ class LoginController extends ChangeNotifier {
       );
     } catch (error) {
       if (_current(revision)) {
-        failure = error is ApiException && error.code.startsWith('google_')
-            ? LoginFailure.google
-            : _failure(error);
+        failure = switch (error) {
+          ApiException(code: 'google_configuration') =>
+            LoginFailure.googleConfiguration,
+          ApiException(:final code) when code.startsWith('google_') =>
+            LoginFailure.google,
+          _ => _failure(error),
+        };
       }
     } finally {
       if (_current(revision)) {

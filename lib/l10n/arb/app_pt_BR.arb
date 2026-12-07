@@ -796,6 +796,7 @@
   "authRateLimited": "Aguarde um pouco antes de tentar novamente.",
   "authStorageError": "Não foi possível salvar seu acesso neste dispositivo. Tente novamente.",
   "authGoogleError": "Não foi possível entrar com Google. Tente novamente ou use seu e-mail.",
+  "authGoogleConfigurationError": "Esta versão precisa de uma atualização na configuração do login com Google. Use seu e-mail para continuar.",
   "authAppleError": "Não foi possível entrar com Apple. Tente novamente ou use seu e-mail.",
   "authSessionExpired": "Seu acesso expirou. Entre novamente para continuar.",
   "authConsentTitle": "Seus dados de saúde, sua escolha",

@@ -1,12 +1,57 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/core/auth/auth_token_store.dart';
+import 'package:new_jcvital/core/auth/google_identity.dart';
+import 'package:new_jcvital/core/config/app_config.dart';
 import 'package:new_jcvital/features/auth/application/login_controller.dart';
 import '../../support/auth_fakes.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => AuthTokenStore.instance.clear());
   tearDown(() => AuthTokenStore.instance.clear());
+  for (final (code, message, expected) in [
+    (
+      'sign_in_failed',
+      'com.google.android.gms.common.api.ApiException: 10: ',
+      LoginFailure.googleConfiguration,
+    ),
+    ('sign_in_failed', 'ApiException: 7: ', LoginFailure.connection),
+    ('sign_in_canceled', null, null),
+  ]) {
+    test(
+      'Google platform failure $code $message is mapped before the API call',
+      () async {
+        final previousPlatform = debugDefaultTargetPlatformOverride;
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        const channel = MethodChannel('plugins.flutter.io/google_sign_in');
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'signIn') {
+            throw PlatformException(code: code, message: message);
+          }
+          return null;
+        });
+        final h = AuthHarness(
+          google: PlatformGoogleIdentity(AppConfig.current),
+        );
+        final flow = LoginController(h.auth);
+        addTearDown(() {
+          messenger.setMockMethodCallHandler(channel, null);
+          debugDefaultTargetPlatformOverride = previousPlatform;
+          flow.dispose();
+          h.dispose();
+        });
+        await flow.googleSignIn(termsAccepted: true);
+        expect(flow.failure, expected);
+        expect(flow.busy, isFalse);
+        expect(h.requests, isEmpty);
+      },
+    );
+  }
   test(
     'new accounts require terms acceptance and separate health consent',
     () async {
