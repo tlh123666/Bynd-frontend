@@ -90,6 +90,7 @@ flutter run -d chrome --dart-define-from-file=config/local.desktop.example.json
 
 - Android 已加入正式包联网、蓝牙、定位等原项目能力声明；硬件保持可选。未迁入的通知接收器或原生服务不在 Manifest 中注册空类。Windows Kotlin 增量缓存关闭，沿用原项目设置；机器级代理和 SDK 路径由本机配置。
 - Android release 使用 `android/key.properties`，格式和相对路径规则与原项目一致，必须引用原上传证书。原项目本机没有这些私有文件，已提供示例；缺失会阻止 release 构建，不使用 debug 证书替代。下一次商店上传 build number 必须高于原25。
+- Android Google 登录要求 `com.byndhealth.app` 与当前安装包证书的 SHA-1 对应同一个 Android OAuth 客户端。在 `android` 目录运行 `./gradlew :app:signingReport`（Windows 用 `gradlew.bat`）查看本地 debug 签名。若 debug 使用默认签名，在 BYND Firebase 项目的 Android 应用里登记对应 SHA-1，并从同一项目下载更新的 `google-services.json`。若安装包来自 Google Play，核对 Play App Signing 的证书。 [Google 客户端签名说明](https://developers.google.com/android/guides/client-auth)
 - iOS 已沿用原应用ID、Team、iOS15最低版本和权限说明，加入安全存储 Keychain entitlement；macOS 补客户端联网及 Keychain 配置。iOS/macOS 签名和构建仍需在有原 Team 证书的 Mac 验证。
 - Web、桌面显示名称统一为 ByndHealth；桌面可执行文件名保持项目构建约定。Linux 安全存储还需要系统 `libsecret` 开发依赖。
 - Android Firebase客户端文件已复制，Google Services 构建插件已接入。推送、Google登录、订阅、地图、蓝牙驱动等业务 SDK 的服务初始化仍随各功能迁移；配置就绪不代表这些功能已经全部迁移。原项目没有可用的 iOS Firebase配置文件，因此没有生成虚假配置。

@@ -2175,6 +2175,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível entrar com Google. Tente novamente ou use seu e-mail.';
 
   @override
+  String get authGoogleConfigurationError =>
+      'Esta versão precisa de uma atualização na configuração do login com Google. Use seu e-mail para continuar.';
+
+  @override
   String get authAppleError =>
       'Não foi possível entrar com Apple. Tente novamente ou use seu e-mail.';
 
@@ -10686,6 +10690,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get authGoogleError =>
       'Não foi possível entrar com Google. Tente novamente ou use seu e-mail.';
+
+  @override
+  String get authGoogleConfigurationError =>
+      'Esta versão precisa de uma atualização na configuração do login com Google. Use seu e-mail para continuar.';
 
   @override
   String get authAppleError =>

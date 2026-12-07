@@ -13,6 +13,7 @@ String loginErrorMessage(AppLocalizations s, LoginFailure failure) =>
       LoginFailure.rateLimited => s.authRateLimited,
       LoginFailure.storage => s.authStorageError,
       LoginFailure.google => s.authGoogleError,
+      LoginFailure.googleConfiguration => s.authGoogleConfigurationError,
       LoginFailure.apple => s.authAppleError,
       LoginFailure.server => s.authServerError,
     };

@@ -2164,6 +2164,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t sign in with Google. Try again or use your email.';
 
   @override
+  String get authGoogleConfigurationError =>
+      'This app build needs an updated Google sign-in configuration. Use email to continue.';
+
+  @override
   String get authAppleError =>
       'Couldn\'t sign in with Apple. Try again or use your email.';
 

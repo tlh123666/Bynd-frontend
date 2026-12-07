@@ -3973,6 +3973,12 @@ abstract class AppLocalizations {
   /// **'Não foi possível entrar com Google. Tente novamente ou use seu e-mail.'**
   String get authGoogleError;
 
+  /// No description provided for @authGoogleConfigurationError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Esta versão precisa de uma atualização na configuração do login com Google. Use seu e-mail para continuar.'**
+  String get authGoogleConfigurationError;
+
   /// No description provided for @authAppleError.
   ///
   /// In pt_BR, this message translates to:

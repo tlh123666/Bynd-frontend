@@ -774,6 +774,7 @@
   "authRateLimited": "Please wait a little before trying again.",
   "authStorageError": "Couldn't save your access on this device. Please try again.",
   "authGoogleError": "Couldn't sign in with Google. Try again or use your email.",
+  "authGoogleConfigurationError": "This app build needs an updated Google sign-in configuration. Use email to continue.",
   "authAppleError": "Couldn't sign in with Apple. Try again or use your email.",
   "authSessionExpired": "Your access expired. Sign in again to continue.",
   "authConsentTitle": "Your health data, your choice",
