@@ -47,6 +47,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _email() async {
+    if (_flow!.busy || _emailOpen || _consentOpen || !_legalAgreed) return;
     setState(() => _emailOpen = true);
     await showAppContentSheet<void>(
       context,
@@ -62,7 +63,7 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _socialSignIn(
     Future<void> Function({bool termsAccepted}) signIn,
   ) async {
-    if (_flow!.busy || _consentOpen || !_legalAgreed) return;
+    if (_flow!.busy || _emailOpen || _consentOpen || !_legalAgreed) return;
     _consentOpen = true;
     try {
       final accepted = await showHealthConsent(context);
@@ -251,27 +252,6 @@ class _LoginPageState extends State<LoginPage> {
                                     ],
                                   ),
                                   const SizedBox(height: 12),
-                                  CheckboxListTile(
-                                    key: const Key('auth-legal-consent'),
-                                    contentPadding: EdgeInsets.zero,
-                                    controlAffinity:
-                                        ListTileControlAffinity.leading,
-                                    value: _legalAgreed,
-                                    onChanged: flow.busy
-                                        ? null
-                                        : (value) => setState(
-                                            () => _legalAgreed = value ?? false,
-                                          ),
-                                    activeColor: AppColors.textPrimary,
-                                    checkColor: AppColors.onAction,
-                                    title: Text(
-                                      s.authLegalAgreementLabel,
-                                      style: AppTypography.caption.copyWith(
-                                        color: AppColors.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
                                   if (flow.supportsApple) ...[
                                     _SocialSignInButton(
                                       key: const Key('auth-apple-continue'),
@@ -312,6 +292,7 @@ class _LoginPageState extends State<LoginPage> {
                                     key: const Key('auth-email-continue'),
                                     label: s.authEmailContinue,
                                     expanded: true,
+                                    wrapLabel: true,
                                     onPressed: flow.busy || !_legalAgreed
                                         ? null
                                         : _email,
@@ -334,11 +315,50 @@ class _LoginPageState extends State<LoginPage> {
                                         ),
                                       ),
                                     ),
-                                  const SizedBox(height: 18),
-                                  Text(
-                                    s.authLegalFootnote,
-                                    style: AppTypography.caption.copyWith(
-                                      color: AppColors.textMuted,
+                                  const SizedBox(height: 10),
+                                  InkWell(
+                                    onTap: flow.busy
+                                        ? null
+                                        : () => setState(
+                                            () => _legalAgreed = !_legalAgreed,
+                                          ),
+                                    borderRadius: AppRadii.pillBorder,
+                                    child: Row(
+                                      children: [
+                                        SizedBox(
+                                          width: 40,
+                                          height: 40,
+                                          child: Checkbox(
+                                            key: const Key(
+                                              'auth-legal-consent',
+                                            ),
+                                            value: _legalAgreed,
+                                            onChanged: flow.busy
+                                                ? null
+                                                : (value) => setState(
+                                                    () => _legalAgreed =
+                                                        value ?? false,
+                                                  ),
+                                            activeColor: AppColors.textPrimary,
+                                            checkColor: AppColors.onAction,
+                                            materialTapTargetSize:
+                                                MaterialTapTargetSize
+                                                    .shrinkWrap,
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                          ),
+                                        ),
+                                        const SizedBox(width: AppSpacing.xs),
+                                        Expanded(
+                                          child: Text(
+                                            s.authLegalAgreementLabel,
+                                            style: AppTypography.caption
+                                                .copyWith(
+                                                  color: AppColors.textMuted,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                   Wrap(
@@ -390,11 +410,12 @@ class _SocialSignInButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     width: double.infinity,
-    height: AppSizes.buttonRegular,
     child: FilledButton(
       style: FilledButton.styleFrom(
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
+        minimumSize: const Size(0, AppSizes.buttonRegular),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       ),
       onPressed: loading || onPressed == null ? null : onPressed,
       child: loading

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/core/auth/auth_token_store.dart';
@@ -148,10 +149,8 @@ void main() {
   testWidgets('sign-in stays disabled until the legal agreement is checked', (
     tester,
   ) async {
-    final h = AuthHarness(
-      google: FakeGoogleIdentity(),
-      apple: FakeAppleIdentity(),
-    );
+    final google = FakeGoogleIdentity();
+    final h = AuthHarness(google: google, apple: FakeAppleIdentity());
     final flow = LoginController(h.auth);
     addTearDown(() {
       flow.dispose();
@@ -163,16 +162,27 @@ void main() {
       of: find.byKey(const Key('auth-apple-continue')),
       matching: find.byType(FilledButton),
     );
+    final googleButton = find.widgetWithText(
+      FilledButton,
+      'Continuar com Google',
+    );
     expect(tester.widget<AppButton>(email).onPressed, isNull);
     expect(tester.widget<FilledButton>(apple).onPressed, isNull);
+    expect(tester.widget<FilledButton>(googleButton).onPressed, isNull);
     await tester.ensureVisible(find.text('Continuar com Google'));
     await tester.tap(find.text('Continuar com Google'));
     await tester.pumpAndSettle();
     expect(h.requests, isEmpty);
+    expect(google.requests, 0);
     expect(find.byType(LegalDocumentPage), findsNothing);
     await acceptLegal(tester);
     expect(tester.widget<AppButton>(email).onPressed, isNotNull);
     expect(tester.widget<FilledButton>(apple).onPressed, isNotNull);
+    expect(tester.widget<FilledButton>(googleButton).onPressed, isNotNull);
+    await acceptLegal(tester);
+    expect(tester.widget<AppButton>(email).onPressed, isNull);
+    expect(tester.widget<FilledButton>(apple).onPressed, isNull);
+    expect(tester.widget<FilledButton>(googleButton).onPressed, isNull);
     expect(tester.takeException(), isNull);
   });
   testWidgets('landing and email modal fit compact screens with large text', (
@@ -187,6 +197,67 @@ void main() {
     await mountLogin(tester, flow, size: const Size(320, 640), scale: 1.4);
     await openEmail(tester);
     expect(find.text('Qual é o seu e-mail?'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('email form stays usable with a landscape keyboard', (
+    tester,
+  ) async {
+    final h = AuthHarness();
+    final flow = LoginController(h.auth);
+    addTearDown(() {
+      flow.dispose();
+      h.dispose();
+    });
+    await mountLogin(tester, flow, size: const Size(568, 320), scale: 2);
+    await openEmail(tester);
+    final field = find.byKey(const Key('auth-email-field'));
+    await tester.ensureVisible(field);
+    await tester.enterText(field, 'person@example.test');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 210);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    final submit = find.byKey(const Key('auth-submit'));
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(submit.hitTestable(), findsOneWidget);
+    expect(tester.getRect(submit).bottom, lessThanOrEqualTo(110));
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(h.requests.single.url.path, endsWith('/email/code'));
+    expect(find.byKey(const Key('auth-code-field')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    flow.dispose();
+  });
+  testWidgets('sign-in button labels can wrap at large text sizes', (
+    tester,
+  ) async {
+    final h = AuthHarness(
+      google: FakeGoogleIdentity(),
+      apple: FakeAppleIdentity(),
+    );
+    final flow = LoginController(h.auth);
+    addTearDown(() {
+      flow.dispose();
+      h.dispose();
+    });
+    await mountLogin(tester, flow, size: const Size(320, 568), scale: 2);
+    for (final label in [
+      'Continuar com Google',
+      'Continuar com Apple',
+      'Continuar com e-mail',
+    ]) {
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(label));
+      expect(paragraph.didExceedMaxLines, isFalse, reason: label);
+      expect(
+        paragraph.size.height,
+        greaterThanOrEqualTo(
+          paragraph.getMaxIntrinsicHeight(paragraph.size.width),
+        ),
+      );
+    }
     expect(tester.takeException(), isNull);
   });
   testWidgets(

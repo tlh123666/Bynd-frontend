@@ -20,6 +20,7 @@ class AppButton extends StatelessWidget {
     this.trailingIcon,
     this.loading = false,
     this.expanded = false,
+    this.wrapLabel = false,
     this.height,
     this.horizontalPadding = AppSpacing.lg,
     super.key,
@@ -33,6 +34,7 @@ class AppButton extends StatelessWidget {
   final IconData? trailingIcon;
   final bool loading;
   final bool expanded;
+  final bool wrapLabel;
   final double? height;
   final double horizontalPadding;
 
@@ -59,7 +61,10 @@ class AppButton extends StatelessWidget {
     final style = baseStyle.copyWith(
       minimumSize: WidgetStatePropertyAll(Size(0, height)),
       padding: WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: horizontalPadding),
+        EdgeInsets.symmetric(
+          horizontal: horizontalPadding,
+          vertical: wrapLabel ? AppSpacing.xs : 0,
+        ),
       ),
     );
     final content = Stack(
@@ -81,8 +86,11 @@ class AppButton extends StatelessWidget {
               Flexible(
                 child: Text(
                   label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: wrapLabel ? null : 1,
+                  overflow: wrapLabel
+                      ? TextOverflow.clip
+                      : TextOverflow.ellipsis,
+                  textAlign: wrapLabel ? TextAlign.center : null,
                 ),
               ),
               if (trailingIcon != null) ...[
