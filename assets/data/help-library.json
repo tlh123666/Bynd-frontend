@@ -1,0 +1,930 @@
+{
+  "featured": [
+    "ecg",
+    "rec-caiu",
+    "faltou"
+  ],
+  "topics": [
+    "pulseira",
+    "sono",
+    "coracao",
+    "ciclo",
+    "comecando",
+    "rec",
+    "mente",
+    "atv",
+    "metab",
+    "idade",
+    "diario",
+    "viagem",
+    "atlas",
+    "com",
+    "conta"
+  ],
+  "groups": [
+    {
+      "id": "comecando",
+      "pt": "Começando",
+      "chip": "Começando",
+      "en": "Getting started",
+      "articles": [
+        {
+          "id": "colocar",
+          "pt": [
+            "Colocar e ajustar a pulseira",
+            "Use a pulseira um dedo acima do osso do pulso, com o sensor encostado na pele. Ela deve ficar firme, sem girar, mas sem apertar nem deixar marca.",
+            "Para dormir, pode deixar um pouco mais solta. No treino, aperte um pouco mais: com o movimento, a leitura do coração fica mais estável.",
+            "Em Ajustes, em \"Pulso em que usa\", diga em qual braço ela está. A BYND usa isso para ler os seus movimentos do jeito certo."
+          ],
+          "en": [
+            "How to wear and adjust the band",
+            "Wear the band slightly above your wrist bone with the sensor against your skin. The fit should be snug enough to keep the band in place while leaving your wrist comfortable."
+          ]
+        },
+        {
+          "id": "carregar",
+          "pt": [
+            "Carregar e bateria",
+            "A carga da pulseira aparece no alto dos Ajustes, ao lado do nome dela.",
+            "Carregue antes de ela acabar, numa hora em que você está acordado e parado, como no banho ou no café da manhã. Assim você não perde a noite nem o treino.",
+            "Enquanto carrega, a pulseira não mede. O que ela não mediu fica em branco nas páginas, e a BYND avisa quando um número ficou de fora."
+          ],
+          "en": [
+            "Charging and battery",
+            "Open the band page to see the current charge. Charge it when you can take a break from recording. The band does not take measurements while charging."
+          ],
+          "actions": [
+            "device"
+          ]
+        },
+        {
+          "id": "ligar",
+          "pt": [
+            "Ligar a pulseira ao celular",
+            "Ligue o Bluetooth e deixe a pulseira carregada perto dele. Abra a página da pulseira pelo menu lateral, toque em Parear pulseira e permita o acesso ao Bluetooth."
+          ],
+          "en": [
+            "Connect the band to your phone",
+            "Turn Bluetooth on and keep the charged band close to the phone. Open the band page from the left menu and choose Pair band. Grant Bluetooth access when asked."
+          ],
+          "actions": [
+            "device"
+          ]
+        },
+        {
+          "id": "sinc",
+          "pt": [
+            "Sincronizar os dados",
+            "A pulseira guarda o que mede e manda para o app sempre que os dois estão perto. Você não precisa fazer nada.",
+            "Para buscar agora, puxe a página para baixo: o app atualiza na hora e mostra \"Atualizado\" com o horário."
+          ],
+          "en": [
+            "Sync your data",
+            "Your band stores measurements until they can sync to your phone. Open the app with Bluetooth on and the band nearby. Pull down on Home to retry a sync."
+          ],
+          "actions": [
+            "device"
+          ]
+        },
+        {
+          "id": "dias14",
+          "pt": [
+            "Os primeiros 14 dias",
+            "Nos primeiros dias a BYND está conhecendo você. Os números aparecem desde a primeira noite, mas as comparações ficam mais certas com o tempo.",
+            "O seu normal, a faixa clara dos gráficos, começa a aparecer com cerca de 14 noites e fica mais firme a cada semana, até juntar 60 dias.",
+            "Para ir mais rápido, use a pulseira dia e noite, principalmente para dormir, e marque no Diário o que ela não vê."
+          ],
+          "en": [
+            "The first 14 days",
+            "Measurements appear as they are synced. Comparisons with your usual range become more informative as consistent measurements accumulate."
+          ]
+        },
+        {
+          "id": "qualpulso",
+          "pt": [
+            "Em qual pulso usar?",
+            "Pode usar em qualquer um. Muita gente prefere o braço que usa menos: a pulseira fica mais parada e a leitura sai mais limpa.",
+            "Depois diga em Ajustes, em \"Pulso em que usa\", qual é o braço. A BYND usa isso para contar os seus passos do jeito certo."
+          ],
+          "en": [
+            "Which wrist should I wear it on?",
+            "Either wrist can work. Try the wrist where the band stays secure and makes consistent contact with your skin."
+          ]
+        },
+        {
+          "id": "agua",
+          "pt": [
+            "Banho, piscina e mar",
+            "Confira a resistência à água e as orientações do seu modelo antes de molhar a pulseira. Mantenha os contatos de carga secos."
+          ],
+          "en": [
+            "Shower, pool and sea",
+            "Check the water-resistance rating and care instructions for your specific band before exposing it to water. Keep the charging contacts dry."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pulseira",
+      "pt": "Pulseira",
+      "chip": "Pulseira",
+      "en": "Band",
+      "articles": [
+        {
+          "id": "vib",
+          "pt": [
+            "Vibração e despertador",
+            "As opções de vibração e despertador dependem do modelo e do firmware. Confira os controles disponíveis na página da sua pulseira."
+          ],
+          "en": [
+            "Vibration and alarms",
+            "Vibration features depend on the band firmware and the controls available in the app. Check the band page for the options supported by your device."
+          ]
+        },
+        {
+          "id": "atualizar",
+          "pt": [
+            "Atualizar a pulseira",
+            "Na página da pulseira, confira a versão do firmware e os controles disponíveis para o seu dispositivo."
+          ],
+          "en": [
+            "Update the band",
+            "Open the band page to check the firmware version and available options. Update availability depends on your device and its firmware."
+          ],
+          "actions": [
+            "device"
+          ]
+        },
+        {
+          "id": "luz",
+          "pt": [
+            "Luz verde acesa à noite",
+            "É normal. A luz verde por baixo da pulseira lê o seu pulso, inclusive enquanto você dorme. É assim que a BYND mede o coração, a VFC e as fases do sono.",
+            "Com a pulseira bem ajustada, a luz fica virada para a pele e quase não aparece. Se ela escapa, aperte um pouco."
+          ],
+          "en": [
+            "Green light at night",
+            "The green light is part of the optical pulse sensor. It can be active while the band collects measurements during sleep."
+          ]
+        },
+        {
+          "id": "conecta",
+          "pt": [
+            "A pulseira não conecta",
+            "Confira se o Bluetooth está ligado, se o app tem permissão e se a pulseira tem carga. Aproxime a pulseira e tente de novo na página da pulseira."
+          ],
+          "en": [
+            "The band won’t connect",
+            "Check the band’s charge, Bluetooth and the app’s Bluetooth permission. Keep the band close, reopen the app and retry from the band page."
+          ],
+          "actions": [
+            "device"
+          ]
+        },
+        {
+          "id": "limpar",
+          "pt": [
+            "Limpar e trocar a pulseira",
+            "Lave a pulseira com água e sabão neutro uma vez por semana e seque bem, principalmente o sensor.",
+            "Para trocar, solte o sensor da pulseira usada e encaixe na nova, com o sensor virado para a pele."
+          ],
+          "en": [
+            "Clean or change the band",
+            "Follow the care instructions for your band. Keep the sensor and charging contacts free of residue, and let the band dry before charging."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sono",
+      "pt": "Sono",
+      "chip": "Sono",
+      "en": "Sleep",
+      "articles": [
+        {
+          "id": "sono",
+          "pt": [
+            "Fases, dívida e hora de deitar",
+            "A noite passa por sono leve, sono profundo e REM, em ciclos que se repetem. O profundo ajuda o corpo a se recuperar; o REM ajuda a memória e o humor.",
+            "A dívida de sono é o sono que faltou nas últimas noites, somado. Se você precisa de 8h e dormiu 7h, a dívida cresce 1h. Ela diminui quando você dorme um pouco mais por alguns dias.",
+            "A hora de deitar parte da hora em que você quer acordar e volta o sono que você precisa. Você muda as duas nos Ajustes do Sono."
+          ],
+          "en": [
+            "Sleep stages, debt and bedtime",
+            "Sleep can include light, deep and REM stages. Sleep debt compares recorded sleep with your target across several nights. The sleep page shows details the band could measure."
+          ],
+          "actions": [
+            "sleep"
+          ]
+        },
+        {
+          "id": "sono-nota",
+          "pt": [
+            "Como a nota do sono é feita?",
+            "É um número de 0 a 100 que resume a sua noite: quanto você dormiu perto do que precisa, o horário, as fases e quantas vezes acordou.",
+            "Ao lado da nota, a página diz se a noite ficou dentro do seu normal.",
+            "A pulseira estima as fases pelo coração e pelos movimentos. É uma estimativa, não um exame de sono."
+          ],
+          "en": [
+            "How is the sleep score calculated?",
+            "The sleep score summarizes the night on a 0–100 scale when the app has enough data. Open Sleep to see the recorded duration and stages."
+          ]
+        },
+        {
+          "id": "cochilo",
+          "pt": [
+            "Cochilo conta?",
+            "Conta, se você quiser. Ligue \"Contar cochilos\" nos Ajustes do Sono e os cochilos passam a diminuir a dívida de sono.",
+            "Cochilos longos no fim da tarde podem atrasar o sono da noite."
+          ],
+          "en": [
+            "Do naps count?",
+            "The sleep page can show recorded naps separately. Open Sleep settings to see which sleep sections are visible."
+          ]
+        },
+        {
+          "id": "sono-falta",
+          "pt": [
+            "Por que o sono não apareceu?",
+            "A pulseira precisa estar no pulso, com carga, durante a noite. Se ela ficou solta ou foi tirada, a noite pode não sair.",
+            "Noites muito curtas também podem ficar de fora. Abra o app de manhã, com a pulseira perto, para ela mandar a noite."
+          ],
+          "en": [
+            "Why is my sleep missing?",
+            "Wear the charged band securely throughout the night, then sync it. The app leaves the day empty if the band did not record sufficient sleep data."
+          ]
+        },
+        {
+          "id": "deitar",
+          "pt": [
+            "Melhor hora para dormir",
+            "A BYND parte da hora em que você quer acordar e volta o sono que você precisa. Com 8h de sono e acordando às 6h50, a hora de deitar é 22h50.",
+            "Você muda a hora de acordar e a necessidade de sono nos Ajustes do Sono."
+          ],
+          "en": [
+            "The suggested bedtime",
+            "Sleep settings let you choose a target sleep duration and a wake-up time. You can also edit your schedule and bedtime reminders there."
+          ],
+          "actions": [
+            "sleep"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rec",
+      "pt": "Recuperação e energia",
+      "chip": "Recuperação",
+      "en": "Recovery and energy",
+      "articles": [
+        {
+          "id": "rec",
+          "pt": [
+            "VFC, FC em repouso e a nota",
+            "A recuperação é um número de 0 a 100 que mostra o quanto o seu corpo está pronto para o dia. Ela é medida durante a noite e fica pronta quando você acorda.",
+            "A BYND compara os sinais da sua noite com o seu normal: a VFC, a FC em repouso, a respiração, o sono e a temperatura da pele.",
+            "A VFC é a variação de tempo entre uma batida do coração e a próxima. Costuma ser maior com o corpo descansado. A FC em repouso é quantas vezes o coração bate por minuto parado, medida no sono."
+          ],
+          "en": [
+            "HRV, resting heart rate and recovery",
+            "Recovery summarizes supported overnight signals such as heart-rate variability and resting heart rate. Open Recovery to see the score and the factors available that day."
+          ],
+          "actions": [
+            "recovery"
+          ]
+        },
+        {
+          "id": "energia",
+          "pt": [
+            "Como a energia do dia é calculada?",
+            "A BYND junta quatro coisas: como você dormiu, a sua recuperação, o estresse ao longo do dia e quanto você se mexeu.",
+            "O número vai de 0 a 100. Ele começa alto de manhã, se a noite foi boa, e cai com o estresse e o cansaço. Pausas, sol e uma caminhada curta seguram a queda."
+          ],
+          "en": [
+            "How is daily energy calculated?",
+            "BYND uses available sleep, recovery and daily activity signals to estimate energy. The Energy page shows which factors were available."
+          ],
+          "actions": [
+            "energy"
+          ]
+        },
+        {
+          "id": "rec-caiu",
+          "pt": [
+            "Por que a recuperação caiu se dormi bem?",
+            "Dormir bem é só uma parte da conta. A recuperação também olha a VFC, a FC em repouso, a respiração e a temperatura da pele durante a noite.",
+            "Um treino forte na véspera, álcool, estresse ou o começo de uma gripe deixam o corpo em alerta mesmo com horas de sono. A página da Recuperação diz o que mais pesou hoje."
+          ],
+          "en": [
+            "Why did recovery fall after a good night?",
+            "Sleep is one input. Your overnight heart-rate variability and resting heart rate can also differ from your usual pattern. Compare several days to see the trend."
+          ]
+        },
+        {
+          "id": "faixa",
+          "pt": [
+            "O que é a faixa habitual?",
+            "É a faixa onde os seus números costumam ficar. A BYND olha os seus últimos 60 dias, deixa de fora os dias mais altos e os mais baixos e fica com a metade do meio.",
+            "Por isso o normal é só seu: ele não compara você com outras pessoas. Abaixo da faixa, o dia está mais pesado que o de costume; acima, mais leve."
+          ],
+          "en": [
+            "What is my usual range?",
+            "Your usual range summarizes how your previous readings have varied. Comparisons become available once there are enough readings for the metric."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "coracao",
+      "pt": "Coração",
+      "chip": "Coração",
+      "en": "Heart",
+      "articles": [
+        {
+          "id": "ecg",
+          "pt": [
+            "Como registrar a onda de pulso (PPG)?",
+            "Em Coração, abra PPG. Apoie o braço, mantenha o dedo no contato metálico da pulseira e fique imóvel por cerca de 30 segundos.",
+            "Se aparecer o aviso de sinal fraco, ajuste a pulseira e tente novamente."
+          ],
+          "en": [
+            "How do I record a pulse wave (PPG)?",
+            "In Heart, open PPG. Rest your arm, keep your finger on the band’s metal contact and hold still for about 30 seconds. If the app reports a weak signal, try again."
+          ],
+          "actions": [
+            "ppg"
+          ]
+        },
+        {
+          "id": "ecg-res",
+          "pt": [
+            "O que o resultado de PPG mostra?",
+            "A pulseira registra uma onda de pulso óptica. O app mostra o traçado e as medidas de pulso disponíveis.",
+            "O PPG não é um ECG elétrico e não classifica ritmos cardíacos."
+          ],
+          "en": [
+            "What does a PPG result show?",
+            "The band records an optical pulse wave. The app can show a waveform and available pulse measurements. The reading is not an electrical ECG and does not classify heart rhythms."
+          ],
+          "actions": [
+            "heart"
+          ]
+        },
+        {
+          "id": "alerta",
+          "pt": [
+            "Alerta do corpo: o que é",
+            "É o aviso de que os seus sinais da noite saíram do normal ao mesmo tempo: temperatura, frequência do coração e respiração.",
+            "Pode ser cansaço ou o começo de uma gripe. Em \"Ver em detalhes\", marque como você está e a BYND diz qual causa ficou mais provável."
+          ],
+          "en": [
+            "What is a body alert?",
+            "A body alert draws attention to a change in available signals. Open the alert on Home to see which signals contributed."
+          ]
+        },
+        {
+          "id": "o2",
+          "pt": [
+            "Oxigênio no sangue",
+            "É quanto oxigênio o seu sangue carrega, em porcentagem. A pulseira mede durante o sono.",
+            "O normal fica entre 95 e 99%. Quedas curtas à noite podem acontecer; se ficar baixo por várias noites, leve ao seu médico."
+          ],
+          "en": [
+            "Blood oxygen",
+            "Blood oxygen is displayed as a percentage. Go to Heart to view supported readings. The app leaves gaps when there are no valid readings for that time."
+          ],
+          "actions": [
+            "heart"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mente",
+      "pt": "Mente",
+      "chip": "Mente",
+      "en": "Mind",
+      "articles": [
+        {
+          "id": "mente",
+          "pt": [
+            "Estresse, foco e fadiga",
+            "O estresse vai de 0 a 100 e é medido pelo coração: quando você está parado e a VFC cai enquanto a FC sobe, o corpo está em alerta. Um treino também sobe o número.",
+            "A janela de foco é a parte do dia em que a sua cabeça costuma render mais, segundo o seu sono e o seu ritmo.",
+            "A fadiga mental cresce com horas seguidas de esforço sem pausa e com pouco sono. Pausas curtas e sol ajudam a baixar."
+          ],
+          "en": [
+            "Stress, focus and fatigue",
+            "The app displays supported stress estimates and lets you record how you feel in the Diary. Use your own history to put individual readings in context."
+          ]
+        },
+        {
+          "id": "respirar",
+          "pt": [
+            "Respirar para baixar o estresse",
+            "Respirar devagar, com a saída do ar mais longa que a entrada, acalma o corpo em poucos minutos.",
+            "Na tela Respirar, a BYND guia o ritmo para você. 5 minutos já fazem diferença."
+          ],
+          "en": [
+            "Take a breathing break",
+            "Open Breathe from the + menu and follow the pacing on the screen. You can also record a pause in the Diary so it appears in your goals."
+          ],
+          "actions": [
+            "breathe"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "atv",
+      "pt": "Atividades",
+      "chip": "Atividades",
+      "en": "Activities",
+      "articles": [
+        {
+          "id": "atividades",
+          "pt": [
+            "Treinos, ao vivo e resumos",
+            "Em Atividades, toque em \"Iniciar atividade\" e escolha a modalidade. O treino ao vivo mostra o tempo, o coração e a carga enquanto você treina.",
+            "No fim, o resumo mostra o esforço, as zonas do coração e as calorias do treino."
+          ],
+          "en": [
+            "Workouts, live sessions and summaries",
+            "Choose Start activity from the + menu, then select an activity. The live page displays the session metrics the app can record."
+          ],
+          "actions": [
+            "activity"
+          ]
+        },
+        {
+          "id": "atv-reg",
+          "pt": [
+            "Registrar um treino",
+            "Para um treino que você já fez, toque em \"Registrar\", escolha a modalidade e diga quando começou e quanto durou. Ele entra nos números do dia."
+          ],
+          "en": [
+            "Log a workout",
+            "Choose Log activity, select the activity and enter its start time and duration. The saved session appears in your workout history."
+          ],
+          "actions": [
+            "activity"
+          ]
+        },
+        {
+          "id": "zonas",
+          "pt": [
+            "Zonas de frequência",
+            "As zonas dividem o esforço pela frequência do coração, da zona 1, bem leve, até a zona 5, o máximo.",
+            "A zona 2 é aquele ritmo em que dá para conversar: é a que mais treina o fôlego. No resumo de cada treino, a BYND mostra quanto tempo você ficou em cada zona."
+          ],
+          "en": [
+            "Heart-rate zones",
+            "Heart-rate zones group a workout by effort. Open the workout or Heart settings to see which ranges and recorded values apply."
+          ]
+        },
+        {
+          "id": "passos",
+          "pt": [
+            "Minutos ativos e passos",
+            "A pulseira registra os passos do dia. Abra Passos no início para ver o total, a meta e o gráfico por horário quando houver registros sincronizados."
+          ],
+          "en": [
+            "Active minutes and steps",
+            "The band records daily steps. Open Steps from Home to see the daily total, progress toward your target and the intraday breakdown when available."
+          ],
+          "actions": [
+            "steps"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "metab",
+      "pt": "Metabolismo",
+      "chip": "Metabolismo",
+      "en": "Metabolism",
+      "articles": [
+        {
+          "id": "metab",
+          "pt": [
+            "Proteína, calorias e glicose",
+            "O gasto soma as calorias que o corpo usa parado e as dos seus movimentos e treinos, medidos pela pulseira. Do outro lado ficam as refeições que você registra.",
+            "A nota do prato, de 0 a 100, diz o quanto o dia está equilibrado: proteína, fibras e o total de calorias perto da sua meta."
+          ],
+          "en": [
+            "Protein, calories and glucose",
+            "Movement and meal entries describe different parts of your day. Food records only contain the information that has been logged or confirmed."
+          ]
+        },
+        {
+          "id": "comida",
+          "pt": [
+            "Registrar comida ou bebida",
+            "No Diário ou no menu +, abra o registro de refeição. Confira os alimentos e a data antes de salvar."
+          ],
+          "en": [
+            "Record food or drink",
+            "Open the Diary or choose Log meal in the + menu. Review food information before saving so it appears under the correct day."
+          ],
+          "actions": [
+            "diary"
+          ]
+        },
+        {
+          "id": "deficit",
+          "pt": [
+            "O que é o déficit calórico?",
+            "É quando você gasta mais calorias do que come. O corpo cobre a diferença com a reserva, e é assim que se perde gordura.",
+            "A página do Metabolismo mostra o saldo do dia. Um déficit pequeno e constante funciona melhor que um grande, e comer proteína ajuda a manter os músculos."
+          ],
+          "en": [
+            "What is a calorie deficit?",
+            "A calorie deficit means energy intake is lower than energy use over time. Logged intake and wearable estimates are approximate."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ciclo",
+      "pt": "Saúde da mulher",
+      "chip": "Ciclo",
+      "en": "Women’s health",
+      "articles": [
+        {
+          "id": "ciclo",
+          "pt": [
+            "Fases do ciclo e previsões",
+            "A BYND parte do dia em que a menstruação começou, que você marca no Diário, e da duração média do seu ciclo. A temperatura da pele durante a noite ajuda a confirmar a fase.",
+            "Com a duração média, ela conta os dias desde o último começo e mostra quando deve vir a próxima. Quanto mais ciclos você marca, mais certa fica a previsão."
+          ],
+          "en": [
+            "Cycle phases and predictions",
+            "Cycle predictions use the period starts you record and your cycle settings. They are estimates and should be viewed together with your tracked symptoms."
+          ]
+        },
+        {
+          "id": "ciclo-ligar",
+          "pt": [
+            "Ligar o acompanhamento",
+            "No Perfil, com o sexo biológico Feminino, ligue \"Acompanhar o ciclo\". Depois marque no Diário o dia em que a menstruação começou.",
+            "A duração média do ciclo e o método ficam nos Ajustes da Saúde da mulher."
+          ],
+          "en": [
+            "Turn on cycle tracking",
+            "Open Profile and enable cycle tracking in Women’s health. Record the day your period starts in the Diary."
+          ],
+          "actions": [
+            "cycle"
+          ]
+        },
+        {
+          "id": "temp",
+          "pt": [
+            "Temperatura da pele",
+            "A pulseira mede a temperatura da pele durante a noite e compara com o seu normal.",
+            "Depois da ovulação, ela costuma subir um pouco e ficar mais alta até a menstruação. A BYND usa essa subida para confirmar a fase. Febre, álcool e um quarto quente também sobem o número."
+          ],
+          "en": [
+            "Skin temperature",
+            "Skin temperature can vary from night to night. When supported readings are available, compare them with your own recent values."
+          ]
+        },
+        {
+          "id": "contra",
+          "pt": [
+            "Anticoncepcional e gravidez",
+            "Métodos com hormônio mudam o ciclo, e a BYND usa isso para ler as suas fases. Você escolhe o método nos Ajustes da Saúde da mulher.",
+            "As previsões são estimativas: a BYND não serve para evitar nem para planejar uma gravidez."
+          ],
+          "en": [
+            "Contraception and pregnancy",
+            "Cycle settings can reflect the method you use. The app’s cycle estimates vary with the information you record and are not a contraception or pregnancy test."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "idade",
+      "pt": "Idade e Labs",
+      "chip": "Idade e Labs",
+      "en": "Age and Labs",
+      "articles": [
+        {
+          "id": "idade",
+          "pt": [
+            "Como a idade do corpo é estimada?",
+            "A Idade BYND é uma estimativa da idade do seu corpo, a partir dos seus números: VO₂ máx., FC em repouso, VFC, sono e quanto você se mexe.",
+            "Abaixo da sua idade de verdade é bom sinal."
+          ],
+          "en": [
+            "How is BYND Age estimated?",
+            "Where available, BYND Age is an estimate based on recorded signals such as sleep, activity and heart data. It can change as those records change."
+          ]
+        },
+        {
+          "id": "idade-mudou",
+          "pt": [
+            "Por que a minha idade mudou?",
+            "A Idade BYND acompanha os seus números das últimas semanas. Quando o sono, o fôlego ou a FC em repouso melhoram, ela desce; quando pioram, sobe.",
+            "Ela muda devagar: uma semana ruim mexe pouco. Dormir com regularidade, mexer-se todo dia e treinar o fôlego são o que mais pesa."
+          ],
+          "en": [
+            "Why has my BYND Age changed?",
+            "The estimate reflects patterns across recent measurements. Review the underlying signals to see which have changed over time."
+          ]
+        },
+        {
+          "id": "exame",
+          "pt": [
+            "Adicionar um exame",
+            "Procure a área de exames se ela estiver disponível na sua versão. Envie apenas resultados que deseja guardar na sua conta."
+          ],
+          "en": [
+            "Add a lab result",
+            "Look for the Labs area if it is available in your version. Only upload a result you want saved to your account."
+          ]
+        },
+        {
+          "id": "faixas",
+          "pt": [
+            "Ideal, adequado e fora",
+            "Cada resultado do exame cai numa de três faixas. Ideal é onde ele faz mais bem para a saúde. Adequado está dentro do esperado, mas ainda dá para melhorar.",
+            "Fora pede atenção: leve o resultado ao seu médico."
+          ],
+          "en": [
+            "Ideal, adequate and outside range",
+            "A result range is a label for how a value compares with a reference. Read the lab’s own reference and discuss questions with the professional who ordered the test."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "diario",
+      "pt": "Diário, Objetivos e Mapa",
+      "chip": "Diário",
+      "en": "Diary, Goals and Map",
+      "articles": [
+        {
+          "id": "diario",
+          "pt": [
+            "Diário: o que marcar",
+            "O que a pulseira não vê: café, álcool, água, refeições, sol, pausas, como você se sentiu e o começo da menstruação. Abra o Diário e marque com um toque.",
+            "O que você marca entra nas explicações das páginas. Com o tempo, a BYND mostra o que melhora e o que piora o seu sono, a sua energia e a sua recuperação."
+          ],
+          "en": [
+            "What to record in the Diary",
+            "Record context the band cannot see, such as drinks, meals, breaks, how you feel and period starts. You can review these entries in the Diary timeline."
+          ],
+          "actions": [
+            "diary"
+          ]
+        },
+        {
+          "id": "objetivos",
+          "pt": [
+            "Objetivos: planos e metas",
+            "Em Objetivos, escolha um objetivo, defina suas metas e comece o plano.",
+            "Abra um plano ativo para ver a semana e o progresso a partir das leituras sincronizadas e dos registros feitos no app."
+          ],
+          "en": [
+            "Goals: plans and targets",
+            "Open Goals from the left menu, select a goal, set your targets and start the plan. Open the active plan to see the week’s progress from synced readings and saved entries."
+          ],
+          "actions": [
+            "goals"
+          ]
+        },
+        {
+          "id": "mapa",
+          "pt": [
+            "Como o Mapa descobre padrões?",
+            "O Mapa cruza o que você marca no Diário com o que a pulseira mede. Quando uma coisa aparece junto com uma mudança várias vezes, como café depois das 15h e sono menos profundo, vira um padrão.",
+            "Quanto mais dias marcados, mais padrões aparecem."
+          ],
+          "en": [
+            "How does Map find patterns?",
+            "Map compares records from your Diary with measured signals over time. Repeated associations may appear after there are enough comparable days."
+          ],
+          "actions": [
+            "map"
+          ]
+        },
+        {
+          "id": "confirmado",
+          "pt": [
+            "Confirmado ou em teste",
+            "Confirmado: a ligação se repetiu o bastante para valer para você, como \"em 12 de 12 noites\".",
+            "Em teste: a BYND viu a ligação poucas vezes e ainda está conferindo. Esses padrões ficam no fim do Mapa, no cartão Em estudo."
+          ],
+          "en": [
+            "Confirmed or still testing",
+            "A confirmed pattern has been observed repeatedly in your data. A pattern still being tested needs more observations. Neither label identifies a cause on its own."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "viagem",
+      "pt": "Viagem",
+      "chip": "Viagem",
+      "en": "Travel",
+      "articles": [
+        {
+          "id": "viagem",
+          "pt": [
+            "Planejar uma viagem",
+            "No +, toque em \"Planejar viagem\" e diga de onde sai, para onde vai e os horários dos voos. A BYND monta um plano para o fuso, dia a dia."
+          ],
+          "en": [
+            "Plan a trip",
+            "Choose Plan trip from the + menu and enter the departure and arrival airports and times. You can review the trip from its plan."
+          ],
+          "actions": [
+            "trip"
+          ]
+        },
+        {
+          "id": "jetlag",
+          "pt": [
+            "Como o plano de jet lag funciona?",
+            "O plano diz, a cada dia, quando buscar luz, quando evitar e a hora de dormir, para o relógio do corpo chegar ao fuso novo mais rápido.",
+            "Ele segue até você se ajustar ao lugar novo."
+          ],
+          "en": [
+            "How does the jet lag plan work?",
+            "The trip page organizes the plan around your route, local times and time-zone change. Open the plan to review the suggestions by day."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "atlas",
+      "pt": "Atlas",
+      "chip": "Atlas",
+      "en": "Atlas",
+      "articles": [
+        {
+          "id": "atlas",
+          "pt": [
+            "O que perguntar ao Atlas?",
+            "O Atlas é o assistente da BYND. Ele conhece os seus números e responde em linguagem simples, como uma conversa.",
+            "Pergunte qualquer coisa sobre os seus dados: por que a recuperação caiu, se dá para treinar forte hoje, o que comer depois do treino. Dentro de uma página, ele responde sobre aquela página."
+          ],
+          "en": [
+            "What can I ask Atlas?",
+            "Ask Atlas about your available measurements, band, or how to use the app. Atlas can help you find and interpret the information available in your account."
+          ]
+        },
+        {
+          "id": "atlas-fonte",
+          "pt": [
+            "De onde vêm as respostas",
+            "O Atlas responde com base nos seus números: o que a pulseira mediu, o que você marcou no Diário e os seus exames.",
+            "Ele não faz diagnóstico. Para decidir sobre a sua saúde, fale com o seu médico."
+          ],
+          "en": [
+            "Where Atlas answers come from",
+            "Atlas can use available measurements and records you have saved. Check the linked readings in the app, especially if the data is incomplete."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "com",
+      "pt": "Comunidade",
+      "chip": "Comunidade",
+      "en": "Community",
+      "articles": [
+        {
+          "id": "grupos",
+          "pt": [
+            "Times: criar, entrar com código e sair",
+            "Na Comunidade, toque no + para criar um time. Depois convide os amigos com o código, o link ou pelos contatos.",
+            "Para entrar num time, peça o código para quem criou e digite na Comunidade. Para sair, abra o time e toque em \"Sair do time\"."
+          ],
+          "en": [
+            "Teams: create, join by code and leave",
+            "Open Community to create a team or use an invitation to join one. Team details show the options available to members."
+          ],
+          "actions": [
+            "community"
+          ]
+        },
+        {
+          "id": "desafios",
+          "pt": [
+            "Desafios: como funcionam",
+            "Cada desafio tem uma meta e um prazo, como passos na semana. A pulseira conta sozinha e o placar do time atualiza ao longo do dia."
+          ],
+          "en": [
+            "How challenges work",
+            "Each challenge shows its goal, time frame and tracking method. Some challenges use synced activity and others ask you to check in."
+          ],
+          "actions": [
+            "community"
+          ]
+        },
+        {
+          "id": "com-dados",
+          "pt": [
+            "Quem vê os meus dados no time",
+            "Só quem está no time. Eles veem o seu nome da Comunidade, a foto e o seu dia em palavras, como \"bom\" ou \"baixo\".",
+            "Os números exatos só aparecem se você escolher mostrar, e a escolha é por time: você pode mostrar tudo para a família e só o estado para os amigos."
+          ],
+          "en": [
+            "Who sees my data in a team?",
+            "Your community profile and the details you share depend on the team and its settings. Review the group before posting personal information."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "conta",
+      "pt": "Conta e assinatura",
+      "chip": "Conta",
+      "en": "Account and subscription",
+      "articles": [
+        {
+          "id": "assinatura",
+          "pt": [
+            "Assinatura e pagamento",
+            "Em Ajustes, abra o plano BYND ONE para ver as opções. Você pode gerenciar a assinatura na loja em que fez a compra."
+          ],
+          "en": [
+            "Subscription and payments",
+            "Open Settings and select your BYND ONE plan to view membership options. You can manage store subscriptions through the store where you purchased them."
+          ],
+          "actions": [
+            "membership"
+          ]
+        },
+        {
+          "id": "senha",
+          "pt": [
+            "Trocar e-mail ou senha",
+            "Use as opções de entrada e recuperação de senha da sua conta. Para dúvidas sobre trocar o e-mail de entrada, fale com o suporte."
+          ],
+          "en": [
+            "Change your email or password",
+            "Use the sign-in and password reset options for the account you registered. For a question about changing your sign-in email, contact support."
+          ]
+        },
+        {
+          "id": "dados",
+          "pt": [
+            "Baixar ou apagar os seus dados",
+            "Em Ajustes, consulte a política de proteção de dados e a opção de apagar sua conta. Leia a confirmação antes de excluir."
+          ],
+          "en": [
+            "Access or delete your data",
+            "Open Settings to find account deletion and the data protection policy. Read the confirmation before deleting your account."
+          ],
+          "actions": [
+            "settings"
+          ]
+        },
+        {
+          "id": "sair",
+          "pt": [
+            "Sair da conta",
+            "No menu lateral, toque em Sair. Para voltar a ver seus dados sincronizados, entre na mesma conta."
+          ],
+          "en": [
+            "Sign out",
+            "Choose Sign out at the bottom of the left menu. Sign in again with the same account to access your synced information."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "suporte",
+      "pt": "Falar com a gente",
+      "chip": "Falar com a gente",
+      "en": "Talk to us",
+      "articles": [
+        {
+          "id": "suporte",
+          "pt": [
+            "Conversar com o suporte"
+          ],
+          "en": [
+            "Talk to support",
+            "Tell Atlas what happened or ask how to use the app."
+          ]
+        }
+      ]
+    }
+  ],
+  "extra": {
+    "id": "faltou",
+    "pt": [
+      "Por que um número não apareceu?",
+      "A pulseira só mede enquanto está no pulso, encostada na pele e com carga. Se ela ficou solta, foi tirada ou estava carregando, aquele número fica em branco.",
+      "Alguns números precisam de uma noite inteira, como a recuperação. Se a noite foi curta demais, ela pode não sair."
+    ],
+    "en": [
+      "Why is a measurement missing?",
+      "The band needs skin contact, charge and enough time to collect a valid measurement. Some metrics, such as recovery, need overnight data. Sync the band and check the date."
+    ]
+  }
+}

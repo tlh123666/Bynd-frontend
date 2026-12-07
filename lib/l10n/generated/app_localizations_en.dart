@@ -9,6 +9,326 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get goalChoose => 'What is your goal?';
+
+  @override
+  String get goalChooseNext => 'What’s your next goal?';
+
+  @override
+  String get goalYourGoals => 'Your goals';
+
+  @override
+  String goalActiveCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count active goals',
+      one: '1 active goal',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get goalHeroSummary =>
+      'Each goal tracks its own numbers so you can see your progress clearly.';
+
+  @override
+  String get goalOngoing => 'In progress';
+
+  @override
+  String get goalNew => 'New goal';
+
+  @override
+  String get goalActive => 'Active';
+
+  @override
+  String get goalAlreadyActive => 'You already have this goal';
+
+  @override
+  String get goalContinue => 'Continue';
+
+  @override
+  String get goalOptions => 'Options';
+
+  @override
+  String get goalAtlasPlan => 'Build with Atlas';
+
+  @override
+  String get goalAtlasAsk => 'Build with Atlas';
+
+  @override
+  String goalAtlasPrompt(String name) {
+    return 'Help me build a plan for my $name goal. Start by asking about my routine and preferences.';
+  }
+
+  @override
+  String get goalSubscription => 'View BYND ONE';
+
+  @override
+  String get goalPremiumRequired => 'This plan is included in BYND ONE.';
+
+  @override
+  String get goalConfigure => 'Set your targets';
+
+  @override
+  String get goalConfigureHint =>
+      'Choose what to track and how many days of the week.';
+
+  @override
+  String get goalYourPlan => 'Your plan';
+
+  @override
+  String get goalMetrics => 'Your targets';
+
+  @override
+  String get goalPlanSummary =>
+      'Progress updates from your records and synced measurements.';
+
+  @override
+  String get goalStart => 'Start plan';
+
+  @override
+  String get goalEdit => 'Review plan';
+
+  @override
+  String get goalSaveChanges => 'Save changes';
+
+  @override
+  String get goalEnd => 'End goal';
+
+  @override
+  String get goalEndBody =>
+      'The goal leaves your active list. Your records stay saved.';
+
+  @override
+  String goalWeek(int week) {
+    return 'Week $week';
+  }
+
+  @override
+  String get goalWeekProgress => 'Your week';
+
+  @override
+  String goalDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days per week',
+      one: '1 day per week',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String goalDaysDone(int count, int target) {
+    return '$count of $target days';
+  }
+
+  @override
+  String goalPercent(int count) {
+    return '$count% of the week';
+  }
+
+  @override
+  String get goalNoData => 'No records for this week yet.';
+
+  @override
+  String get goalNoDataDay => 'No record';
+
+  @override
+  String get goalTargetReached => 'Target met';
+
+  @override
+  String get goalTargetMissed => 'Target not yet met';
+
+  @override
+  String get goalRecord => 'Record';
+
+  @override
+  String get goalRecordMetric => 'Record on the day';
+
+  @override
+  String goalAtLeast(String value) {
+    return 'At least $value';
+  }
+
+  @override
+  String goalAtMost(String value) {
+    return 'Up to $value';
+  }
+
+  @override
+  String goalBy(String time) {
+    return 'By $time';
+  }
+
+  @override
+  String get goalLoadError => 'Could not load your goals.';
+
+  @override
+  String get goalSaveError => 'Could not save the goal. Try again.';
+
+  @override
+  String get goalPickLimit => 'Choose up to four targets.';
+
+  @override
+  String get goalSleepName => 'Sleep & Recovery';
+
+  @override
+  String get goalSleepHint => 'Sleep better and wake up recovered';
+
+  @override
+  String get goalMoveName => 'Movement';
+
+  @override
+  String get goalMoveHint => 'More stamina, strength and consistency';
+
+  @override
+  String get goalMetabolismName => 'Metabolism';
+
+  @override
+  String get goalMetabolismHint => 'Track weight and movement';
+
+  @override
+  String get goalMindName => 'Mind & Balance';
+
+  @override
+  String get goalMindHint => 'Less stress, more focus';
+
+  @override
+  String get goalGlpName => 'GLP-1';
+
+  @override
+  String get goalGlpHint => 'Keep track of records during treatment';
+
+  @override
+  String get goalCycleName => 'Cycle & Hormones';
+
+  @override
+  String get goalCycleHint => 'Understand your cycle and symptoms';
+
+  @override
+  String get goalCustomName => 'Create my own';
+
+  @override
+  String get goalCustomHint => 'Choose what you want to track';
+
+  @override
+  String get goalNutritionName => 'Nutrition';
+
+  @override
+  String get goalNutritionHint => 'A nutrition plan that fits your routine';
+
+  @override
+  String get goalTrainingName => 'Training';
+
+  @override
+  String get goalTrainingHint => 'Training that fits your routine';
+
+  @override
+  String get goalMetricSleep => 'Sleep duration';
+
+  @override
+  String get goalMetricBedtime => 'Bedtime';
+
+  @override
+  String get goalMetricRecovery => 'Recovery';
+
+  @override
+  String get goalMetricSteps => 'Steps';
+
+  @override
+  String get goalMetricActive => 'Active minutes';
+
+  @override
+  String get goalMetricWeight => 'Weight';
+
+  @override
+  String get goalMetricStress => 'Stress';
+
+  @override
+  String get goalMetricPauses => 'Breathing breaks';
+
+  @override
+  String get goalMetricDose => 'Dose log';
+
+  @override
+  String get goalMetricCycle => 'Cycle logs';
+
+  @override
+  String get goalMetricWater => 'Water';
+
+  @override
+  String get goalMetricMeals => 'Meals';
+
+  @override
+  String get goalMetricWorkouts => 'Workouts';
+
+  @override
+  String helpSearch(int count) {
+    return 'Search $count questions';
+  }
+
+  @override
+  String get helpAll => 'All';
+
+  @override
+  String get helpPopular => 'Popular questions';
+
+  @override
+  String helpResults(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count answers',
+      one: '1 answer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String helpNoResults(String query) {
+    return 'No results for “$query”. Try another word or contact support.';
+  }
+
+  @override
+  String get helpLoadError => 'Could not load Help.';
+
+  @override
+  String get helpHelpful => 'Was this helpful?';
+
+  @override
+  String get helpYes => 'Yes';
+
+  @override
+  String get helpNo => 'No';
+
+  @override
+  String get helpThanks => 'Thanks for your feedback.';
+
+  @override
+  String get helpTalk => 'Talk to us';
+
+  @override
+  String get helpSupport => 'Contact support';
+
+  @override
+  String get helpAtlasIntro =>
+      'Tell Atlas what happened. It can help with your numbers, the band and the app.';
+
+  @override
+  String get helpAskAtlas => 'Ask Atlas';
+
+  @override
+  String get helpSupportPrompt =>
+      'I need help with the BYND app or band. Ask what happened so you can help.';
+
+  @override
+  String helpOpen(String feature) {
+    return 'Open $feature';
+  }
+
+  @override
   String get stepsTitle => 'Steps';
 
   @override

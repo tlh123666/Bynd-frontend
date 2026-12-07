@@ -9,6 +9,327 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
+  String get goalChoose => 'Qual é o seu objetivo?';
+
+  @override
+  String get goalChooseNext => 'Qual objetivo agora?';
+
+  @override
+  String get goalYourGoals => 'Seus objetivos';
+
+  @override
+  String goalActiveCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count objetivos ativos',
+      one: '1 objetivo ativo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get goalHeroSummary =>
+      'Cada objetivo cuida dos seus próprios números, sem um passar por cima do outro.';
+
+  @override
+  String get goalOngoing => 'Em andamento';
+
+  @override
+  String get goalNew => 'Novo objetivo';
+
+  @override
+  String get goalActive => 'Ativo';
+
+  @override
+  String get goalAlreadyActive => 'Você já tem este';
+
+  @override
+  String get goalContinue => 'Continuar';
+
+  @override
+  String get goalOptions => 'Opções';
+
+  @override
+  String get goalAtlasPlan => 'Monte com o Atlas';
+
+  @override
+  String get goalAtlasAsk => 'Montar com o Atlas';
+
+  @override
+  String goalAtlasPrompt(String name) {
+    return 'Ajude-me a montar um plano para meu objetivo de $name. Comece perguntando sobre minha rotina e minhas preferências.';
+  }
+
+  @override
+  String get goalSubscription => 'Ver BYND ONE';
+
+  @override
+  String get goalPremiumRequired => 'Este plano faz parte do BYND ONE.';
+
+  @override
+  String get goalConfigure => 'Defina suas metas';
+
+  @override
+  String get goalConfigureHint =>
+      'Escolha o que acompanhar e em quantos dias da semana.';
+
+  @override
+  String get goalYourPlan => 'Seu plano';
+
+  @override
+  String get goalMetrics => 'Suas metas';
+
+  @override
+  String get goalPlanSummary =>
+      'O progresso acompanha seus registros e as leituras sincronizadas.';
+
+  @override
+  String get goalStart => 'Começar plano';
+
+  @override
+  String get goalEdit => 'Rever plano';
+
+  @override
+  String get goalSaveChanges => 'Salvar alterações';
+
+  @override
+  String get goalEnd => 'Encerrar objetivo';
+
+  @override
+  String get goalEndBody =>
+      'O objetivo sai da lista de ativos. Os seus registros ficam guardados.';
+
+  @override
+  String goalWeek(int week) {
+    return 'Semana $week';
+  }
+
+  @override
+  String get goalWeekProgress => 'Sua semana';
+
+  @override
+  String goalDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days dias por semana',
+      one: '1 dia por semana',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String goalDaysDone(int count, int target) {
+    return '$count de $target dias';
+  }
+
+  @override
+  String goalPercent(int count) {
+    return '$count% da semana';
+  }
+
+  @override
+  String get goalNoData => 'Sem dados registrados na semana.';
+
+  @override
+  String get goalNoDataDay => 'Sem registro';
+
+  @override
+  String get goalTargetReached => 'Meta cumprida';
+
+  @override
+  String get goalTargetMissed => 'Meta ainda não cumprida';
+
+  @override
+  String get goalRecord => 'Registrar';
+
+  @override
+  String get goalRecordMetric => 'Registrar no dia';
+
+  @override
+  String goalAtLeast(String value) {
+    return 'Pelo menos $value';
+  }
+
+  @override
+  String goalAtMost(String value) {
+    return 'Até $value';
+  }
+
+  @override
+  String goalBy(String time) {
+    return 'Até às $time';
+  }
+
+  @override
+  String get goalLoadError => 'Não foi possível carregar seus objetivos.';
+
+  @override
+  String get goalSaveError =>
+      'Não foi possível salvar o objetivo. Tente de novo.';
+
+  @override
+  String get goalPickLimit => 'Escolha até quatro metas.';
+
+  @override
+  String get goalSleepName => 'Sono & Recuperação';
+
+  @override
+  String get goalSleepHint => 'Dormir melhor e acordar recuperado';
+
+  @override
+  String get goalMoveName => 'Movimento';
+
+  @override
+  String get goalMoveHint => 'Mais fôlego, força e constância';
+
+  @override
+  String get goalMetabolismName => 'Metabolismo';
+
+  @override
+  String get goalMetabolismHint => 'Acompanhar peso e movimento';
+
+  @override
+  String get goalMindName => 'Mente & Equilíbrio';
+
+  @override
+  String get goalMindHint => 'Menos estresse, mais foco';
+
+  @override
+  String get goalGlpName => 'GLP-1';
+
+  @override
+  String get goalGlpHint => 'Acompanhar registros durante o tratamento';
+
+  @override
+  String get goalCycleName => 'Ciclo & Hormônios';
+
+  @override
+  String get goalCycleHint => 'Entender o ciclo e os sintomas';
+
+  @override
+  String get goalCustomName => 'Criar o meu';
+
+  @override
+  String get goalCustomHint => 'Você escolhe o que acompanhar';
+
+  @override
+  String get goalNutritionName => 'Nutrição';
+
+  @override
+  String get goalNutritionHint => 'Um plano de alimentação do seu jeito';
+
+  @override
+  String get goalTrainingName => 'Treino';
+
+  @override
+  String get goalTrainingHint => 'Treinos ajustados à sua rotina';
+
+  @override
+  String get goalMetricSleep => 'Horas de sono';
+
+  @override
+  String get goalMetricBedtime => 'Hora de deitar';
+
+  @override
+  String get goalMetricRecovery => 'Recuperação';
+
+  @override
+  String get goalMetricSteps => 'Passos';
+
+  @override
+  String get goalMetricActive => 'Minutos ativos';
+
+  @override
+  String get goalMetricWeight => 'Peso';
+
+  @override
+  String get goalMetricStress => 'Estresse';
+
+  @override
+  String get goalMetricPauses => 'Pausas para respirar';
+
+  @override
+  String get goalMetricDose => 'Registro de dose';
+
+  @override
+  String get goalMetricCycle => 'Registros do ciclo';
+
+  @override
+  String get goalMetricWater => 'Água';
+
+  @override
+  String get goalMetricMeals => 'Refeições';
+
+  @override
+  String get goalMetricWorkouts => 'Treinos';
+
+  @override
+  String helpSearch(int count) {
+    return 'Buscar entre $count dúvidas';
+  }
+
+  @override
+  String get helpAll => 'Todas';
+
+  @override
+  String get helpPopular => 'Mais buscadas';
+
+  @override
+  String helpResults(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count respostas',
+      one: '1 resposta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String helpNoResults(String query) {
+    return 'Nada encontrado para “$query”. Tente outra palavra ou fale com o suporte.';
+  }
+
+  @override
+  String get helpLoadError => 'Não foi possível carregar a ajuda.';
+
+  @override
+  String get helpHelpful => 'Isso ajudou?';
+
+  @override
+  String get helpYes => 'Sim';
+
+  @override
+  String get helpNo => 'Não';
+
+  @override
+  String get helpThanks => 'Obrigado pela resposta.';
+
+  @override
+  String get helpTalk => 'Falar com a gente';
+
+  @override
+  String get helpSupport => 'Falar com o suporte';
+
+  @override
+  String get helpAtlasIntro =>
+      'Conte ao Atlas o que aconteceu. Ele pode ajudar com os seus números, a pulseira e o app.';
+
+  @override
+  String get helpAskAtlas => 'Perguntar ao Atlas';
+
+  @override
+  String get helpSupportPrompt =>
+      'Preciso de ajuda com o app ou a pulseira BYND. Pergunte o que aconteceu para me ajudar.';
+
+  @override
+  String helpOpen(String feature) {
+    return 'Abrir $feature';
+  }
+
+  @override
   String get stepsTitle => 'Passos';
 
   @override
@@ -7547,6 +7868,327 @@ class AppLocalizationsPt extends AppLocalizations {
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
 class AppLocalizationsPtBr extends AppLocalizationsPt {
   AppLocalizationsPtBr() : super('pt_BR');
+
+  @override
+  String get goalChoose => 'Qual é o seu objetivo?';
+
+  @override
+  String get goalChooseNext => 'Qual objetivo agora?';
+
+  @override
+  String get goalYourGoals => 'Seus objetivos';
+
+  @override
+  String goalActiveCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count objetivos ativos',
+      one: '1 objetivo ativo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get goalHeroSummary =>
+      'Cada objetivo cuida dos seus próprios números, sem um passar por cima do outro.';
+
+  @override
+  String get goalOngoing => 'Em andamento';
+
+  @override
+  String get goalNew => 'Novo objetivo';
+
+  @override
+  String get goalActive => 'Ativo';
+
+  @override
+  String get goalAlreadyActive => 'Você já tem este';
+
+  @override
+  String get goalContinue => 'Continuar';
+
+  @override
+  String get goalOptions => 'Opções';
+
+  @override
+  String get goalAtlasPlan => 'Monte com o Atlas';
+
+  @override
+  String get goalAtlasAsk => 'Montar com o Atlas';
+
+  @override
+  String goalAtlasPrompt(String name) {
+    return 'Ajude-me a montar um plano para meu objetivo de $name. Comece perguntando sobre minha rotina e minhas preferências.';
+  }
+
+  @override
+  String get goalSubscription => 'Ver BYND ONE';
+
+  @override
+  String get goalPremiumRequired => 'Este plano faz parte do BYND ONE.';
+
+  @override
+  String get goalConfigure => 'Defina suas metas';
+
+  @override
+  String get goalConfigureHint =>
+      'Escolha o que acompanhar e em quantos dias da semana.';
+
+  @override
+  String get goalYourPlan => 'Seu plano';
+
+  @override
+  String get goalMetrics => 'Suas metas';
+
+  @override
+  String get goalPlanSummary =>
+      'O progresso acompanha seus registros e as leituras sincronizadas.';
+
+  @override
+  String get goalStart => 'Começar plano';
+
+  @override
+  String get goalEdit => 'Rever plano';
+
+  @override
+  String get goalSaveChanges => 'Salvar alterações';
+
+  @override
+  String get goalEnd => 'Encerrar objetivo';
+
+  @override
+  String get goalEndBody =>
+      'O objetivo sai da lista de ativos. Os seus registros ficam guardados.';
+
+  @override
+  String goalWeek(int week) {
+    return 'Semana $week';
+  }
+
+  @override
+  String get goalWeekProgress => 'Sua semana';
+
+  @override
+  String goalDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days dias por semana',
+      one: '1 dia por semana',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String goalDaysDone(int count, int target) {
+    return '$count de $target dias';
+  }
+
+  @override
+  String goalPercent(int count) {
+    return '$count% da semana';
+  }
+
+  @override
+  String get goalNoData => 'Sem dados registrados na semana.';
+
+  @override
+  String get goalNoDataDay => 'Sem registro';
+
+  @override
+  String get goalTargetReached => 'Meta cumprida';
+
+  @override
+  String get goalTargetMissed => 'Meta ainda não cumprida';
+
+  @override
+  String get goalRecord => 'Registrar';
+
+  @override
+  String get goalRecordMetric => 'Registrar no dia';
+
+  @override
+  String goalAtLeast(String value) {
+    return 'Pelo menos $value';
+  }
+
+  @override
+  String goalAtMost(String value) {
+    return 'Até $value';
+  }
+
+  @override
+  String goalBy(String time) {
+    return 'Até às $time';
+  }
+
+  @override
+  String get goalLoadError => 'Não foi possível carregar seus objetivos.';
+
+  @override
+  String get goalSaveError =>
+      'Não foi possível salvar o objetivo. Tente de novo.';
+
+  @override
+  String get goalPickLimit => 'Escolha até quatro metas.';
+
+  @override
+  String get goalSleepName => 'Sono & Recuperação';
+
+  @override
+  String get goalSleepHint => 'Dormir melhor e acordar recuperado';
+
+  @override
+  String get goalMoveName => 'Movimento';
+
+  @override
+  String get goalMoveHint => 'Mais fôlego, força e constância';
+
+  @override
+  String get goalMetabolismName => 'Metabolismo';
+
+  @override
+  String get goalMetabolismHint => 'Acompanhar peso e movimento';
+
+  @override
+  String get goalMindName => 'Mente & Equilíbrio';
+
+  @override
+  String get goalMindHint => 'Menos estresse, mais foco';
+
+  @override
+  String get goalGlpName => 'GLP-1';
+
+  @override
+  String get goalGlpHint => 'Acompanhar registros durante o tratamento';
+
+  @override
+  String get goalCycleName => 'Ciclo & Hormônios';
+
+  @override
+  String get goalCycleHint => 'Entender o ciclo e os sintomas';
+
+  @override
+  String get goalCustomName => 'Criar o meu';
+
+  @override
+  String get goalCustomHint => 'Você escolhe o que acompanhar';
+
+  @override
+  String get goalNutritionName => 'Nutrição';
+
+  @override
+  String get goalNutritionHint => 'Um plano de alimentação do seu jeito';
+
+  @override
+  String get goalTrainingName => 'Treino';
+
+  @override
+  String get goalTrainingHint => 'Treinos ajustados à sua rotina';
+
+  @override
+  String get goalMetricSleep => 'Horas de sono';
+
+  @override
+  String get goalMetricBedtime => 'Hora de deitar';
+
+  @override
+  String get goalMetricRecovery => 'Recuperação';
+
+  @override
+  String get goalMetricSteps => 'Passos';
+
+  @override
+  String get goalMetricActive => 'Minutos ativos';
+
+  @override
+  String get goalMetricWeight => 'Peso';
+
+  @override
+  String get goalMetricStress => 'Estresse';
+
+  @override
+  String get goalMetricPauses => 'Pausas para respirar';
+
+  @override
+  String get goalMetricDose => 'Registro de dose';
+
+  @override
+  String get goalMetricCycle => 'Registros do ciclo';
+
+  @override
+  String get goalMetricWater => 'Água';
+
+  @override
+  String get goalMetricMeals => 'Refeições';
+
+  @override
+  String get goalMetricWorkouts => 'Treinos';
+
+  @override
+  String helpSearch(int count) {
+    return 'Buscar entre $count dúvidas';
+  }
+
+  @override
+  String get helpAll => 'Todas';
+
+  @override
+  String get helpPopular => 'Mais buscadas';
+
+  @override
+  String helpResults(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count respostas',
+      one: '1 resposta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String helpNoResults(String query) {
+    return 'Nada encontrado para “$query”. Tente outra palavra ou fale com o suporte.';
+  }
+
+  @override
+  String get helpLoadError => 'Não foi possível carregar a ajuda.';
+
+  @override
+  String get helpHelpful => 'Isso ajudou?';
+
+  @override
+  String get helpYes => 'Sim';
+
+  @override
+  String get helpNo => 'Não';
+
+  @override
+  String get helpThanks => 'Obrigado pela resposta.';
+
+  @override
+  String get helpTalk => 'Falar com a gente';
+
+  @override
+  String get helpSupport => 'Falar com o suporte';
+
+  @override
+  String get helpAtlasIntro =>
+      'Conte ao Atlas o que aconteceu. Ele pode ajudar com os seus números, a pulseira e o app.';
+
+  @override
+  String get helpAskAtlas => 'Perguntar ao Atlas';
+
+  @override
+  String get helpSupportPrompt =>
+      'Preciso de ajuda com o app ou a pulseira BYND. Pergunte o que aconteceu para me ajudar.';
+
+  @override
+  String helpOpen(String feature) {
+    return 'Abrir $feature';
+  }
 
   @override
   String get stepsTitle => 'Passos';

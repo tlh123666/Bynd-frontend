@@ -13,13 +13,19 @@ import '../profile/account_settings_page.dart';
 import 'application/home_controller.dart';
 import 'presentation/widgets/home_content.dart';
 import '../activity/presentation/pages/activity_overview_page.dart';
+import '../activity/presentation/pages/breathing_page.dart';
+import '../activity/presentation/widgets/activity_registration_sheet.dart';
 import '../community/presentation/community_page.dart';
+import '../diary/presentation/diary_page.dart';
+import '../goals/presentation/goal_plans_page.dart';
+import '../help/presentation/help_page.dart';
 import 'presentation/pages/home_diary_page.dart';
 import 'presentation/widgets/home_account_guard.dart';
 import '../profile/profile_page.dart';
 import '../atlas/application/atlas_greeting_store.dart';
 import '../atlas/application/atlas_scope.dart';
 import '../atlas/presentation/pages/atlas_chat_page.dart';
+import '../atlas/presentation/pages/mapa_page.dart';
 import 'presentation/pages/home_signals_page.dart';
 import '../device/presentation/pages/device_management_page.dart';
 import '../device/application/device_controller.dart';
@@ -27,9 +33,17 @@ import '../device/application/device_scope.dart';
 import '../device/data/device_gateways.dart';
 import '../heart/application/heart_history_sync.dart';
 import '../heart/data/heart_band_gateway.dart';
+import '../heart/presentation/pages/heart_page.dart';
+import '../membership/presentation/pages/subscription_page.dart';
 import '../sleep/application/band_sleep_sync.dart';
+import '../sleep/presentation/pages/sleep_page.dart';
 import '../steps/data/band_steps_sync.dart';
+import '../travel/presentation/travel_page.dart';
+import '../vitality/domain/vitality_models.dart';
+import '../vitality/presentation/pages/vitality_page.dart';
 import 'data/home_band_activity.dart';
+import 'domain/home_models.dart';
+import 'presentation/home_signal_destination.dart';
 
 /// Home owns navigation; content and data live in the home feature layers.
 class HomePage extends StatefulWidget {
@@ -395,11 +409,107 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       );
       return;
     }
+    if (label == context.l10n.goals) {
+      unawaited(_pushReference(context, _goalPlansPage()));
+      return;
+    }
+    if (label == context.l10n.help) {
+      final userId = AuthScope.maybeOf(context)?.userId;
+      unawaited(
+        _pushReference(
+          context,
+          HelpPage(openFeature: _openHelpFeature, userId: userId),
+        ),
+      );
+      return;
+    }
     AppNotice.show(
       context,
       kind: AppNoticeKind.info,
       message: context.l10n.comingSoon(label),
     );
+  }
+
+  Widget _guardReference(Widget child) =>
+      HomeAccountGuard(controller: _home, child: child);
+
+  Future<void> _pushReference(BuildContext context, Widget child) =>
+      Navigator.of(
+        context,
+      ).push<void>(MaterialPageRoute(builder: (_) => _guardReference(child)));
+
+  GoalPlansPage _goalPlansPage() => GoalPlansPage(
+    config: widget.config,
+    onRecord: _recordGoalEvidence,
+    onDestinationSelected: _featureDestination,
+    wrapRoute: _guardReference,
+  );
+
+  Future<void> _recordGoalEvidence(BuildContext routeContext, String metric) {
+    if (metric == 'weight') {
+      return _pushReference(routeContext, const ProfilePage());
+    }
+    if (metric == 'workouts') {
+      return ActivityRegistrationSheet.show(routeContext);
+    }
+    return _pushReference(
+      routeContext,
+      DiaryPage(
+        openRecord: true,
+        initialTracker: switch (metric) {
+          'pauses' => 'resp',
+          'dose' => 'glp',
+          'water' => 'agua',
+          'cycle_log' => 'c_menstr',
+          'meals' => 'almoco',
+          _ => null,
+        },
+      ),
+    );
+  }
+
+  Future<void> _openHelpFeature(BuildContext routeContext, String key) async {
+    if (key == 'support') {
+      if (!AtlasOverlayScope.ask(
+        routeContext,
+        routeContext.l10n.helpSupportPrompt,
+      )) {
+        AppNotice.error(routeContext, routeContext.l10n.homeUnavailable);
+      }
+      return;
+    }
+    if (key == 'breathe') return BreathingPage.show(routeContext);
+    if (key == 'trip') return TravelPage.show(routeContext);
+    final page = switch (key) {
+      'device' => const DeviceManagementPage(),
+      'sleep' => SleepPage(config: widget.config, demo: _home.demoData),
+      'heart' || 'ppg' => HeartPage(
+        config: widget.config,
+        demo: _home.demoData,
+        openRecording: key == 'ppg',
+        onDestinationSelected: _featureDestination,
+      ),
+      'steps' => homeSignalDestination(
+        _home,
+        HomeSignal.steps,
+        onDestinationSelected: _featureDestination,
+      ),
+      'recovery' || 'energy' => VitalityPage(
+        kind: key == 'energy' ? VitalityKind.energy : VitalityKind.recovery,
+        demo: _home.demoData,
+        onDestinationSelected: _featureDestination,
+      ),
+      'activity' => const ActivityOverviewPage(),
+      'diary' => const DiaryPage(),
+      'cycle' => const ProfilePage(),
+      'map' => MapaPage(useDemoData: _home.demoData),
+      'goals' => _goalPlansPage(),
+      'membership' => const SubscriptionPage(),
+      'settings' => const AccountSettingsPage(),
+      'community' => const CommunityPage(),
+      _ => null,
+    };
+    if (page != null) await _pushReference(routeContext, page);
   }
 
   Future<void> _signOut() async {
