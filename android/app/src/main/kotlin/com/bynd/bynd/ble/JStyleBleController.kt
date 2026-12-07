@@ -70,6 +70,8 @@ class JStyleBleController(
     private var managementResult: MethodChannel.Result? = null
     private var managementTimeout: Runnable? = null
     private var managementExpectedSerial: String? = null
+    private var restartResult: MethodChannel.Result? = null
+    private var restartTimeout: Runnable? = null
     private val managementReplies = mutableSetOf<String>()
     private var pendingProfileSyncResult: MethodChannel.Result? = null
     private var profileSyncTimeout: Runnable? = null
@@ -261,6 +263,7 @@ class JStyleBleController(
         Log.d(TAG, "disconnect() called from " + Throwable().stackTrace.take(6).joinToString(" <- "))
         cancelScan()
         failManagement("device_disconnected", "The band disconnected.")
+        finishRestart("device_disconnected")
         failHistoryRead("disconnected", "The band disconnected.")
         failProfileSync("disconnected", "Disconnected before profile sync completed.")
         failConnect("disconnected", "Disconnected before the band was ready.")
@@ -732,7 +735,7 @@ class JStyleBleController(
         if (!connectionReady || currentGatt == null) {
             result.error("device_disconnected", "The band is not connected.", null); return
         }
-        if (managementResult != null) { result.error("busy", "A status read is already running.", null); return }
+        if (managementResult != null || restartResult != null) { result.error("busy", "A band operation is already running.", null); return }
         managementResult = result
         managementExpectedSerial = expectedSerial
         managementReplies.clear()
@@ -742,6 +745,39 @@ class JStyleBleController(
         deviceInfo.remove("battery")
         managementTimeout = Runnable { finishManagement() }.also { mainHandler.postDelayed(it, 8000L) }
         enqueueCommands(listOf(BleSDK.GetDeviceMacAddress(), BleSDK.GetDeviceBatteryLevel(), BleSDK.GetDeviceVersion()))
+    }
+
+    fun restart(address: String?, expectedSerial: String?, result: MethodChannel.Result) {
+        if (!ensureConnectPermission(result)) return
+        if (!connectionReady || currentGatt == null || address == null || address != currentDevice?.id) {
+            result.error("device_disconnected", "Connect the linked band first.", null)
+            return
+        }
+        val actualSerial = BandDeviceIdentity.serial(deviceInfo)
+        if (expectedSerial == null || actualSerial == null || !BandDeviceIdentity.matches(expectedSerial, actualSerial)) {
+            result.error("identity_mismatch", "Could not confirm the linked band.", null)
+            return
+        }
+        if (restartResult != null || managementResult != null || pendingHistoryResult != null ||
+            pendingProfileSyncResult != null || ecgActive || spo2OnDemandActive) {
+            result.error("busy", "A band operation is already running.", null)
+            return
+        }
+        restartResult = result
+        restartTimeout = Runnable {
+            finishRestart("operation_timeout")
+            disconnect()
+        }.also { mainHandler.postDelayed(it, 8000L) }
+        enqueueCommands(listOf(BleSDK.MCUReset()))
+    }
+
+    private fun finishRestart(error: String? = null) {
+        val result = restartResult ?: return
+        restartResult = null
+        restartTimeout?.let { mainHandler.removeCallbacks(it) }
+        restartTimeout = null
+        if (error == null) result.success(null)
+        else result.error(error, "The band did not acknowledge the restart.", null)
     }
 
     private fun finishManagement() {
@@ -855,6 +891,7 @@ class JStyleBleController(
 
                         BluetoothProfile.STATE_DISCONNECTED -> {
                             failManagement("device_disconnected", "The band disconnected while reading status.")
+                            finishRestart("device_disconnected")
                             val wasReady = connectionReady
                             clearGatt(gatt)
                             if (!wasReady) {
@@ -1070,6 +1107,12 @@ class JStyleBleController(
         Log.d(TAG, "BLE parsed dataType=$dataType")
 
         when (dataType) {
+            BleConst.CMD_MCUReset -> {
+                if (restartResult != null) {
+                    finishRestart()
+                    disconnect()
+                }
+            }
             BleConst.Getppg -> {
                 if (!ecgActive) return
                 if (!ecgWaveformSeen) {

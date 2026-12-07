@@ -14795,6 +14795,348 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Distância'**
   String get workoutHistoryDistance;
+
+  /// No description provided for @settingsBand.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pulseira'**
+  String get settingsBand;
+
+  /// No description provided for @settingsBandNone.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Parear pulseira'**
+  String get settingsBandNone;
+
+  /// No description provided for @settingsBandConnected.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Conectada'**
+  String get settingsBandConnected;
+
+  /// No description provided for @settingsBandDisconnected.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Desconectada'**
+  String get settingsBandDisconnected;
+
+  /// No description provided for @settingsWrist.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pulso em que usa'**
+  String get settingsWrist;
+
+  /// No description provided for @settingsWristQuestion.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Em qual braço está a pulseira?'**
+  String get settingsWristQuestion;
+
+  /// No description provided for @settingsWristNote.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A escolha fica salva na sua conta. A pulseira continua contando os passos com o algoritmo do próprio firmware.'**
+  String get settingsWristNote;
+
+  /// No description provided for @settingsWristLeft.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Esquerdo'**
+  String get settingsWristLeft;
+
+  /// No description provided for @settingsWristRight.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Direito'**
+  String get settingsWristRight;
+
+  /// No description provided for @settingsVibration.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Vibração'**
+  String get settingsVibration;
+
+  /// No description provided for @settingsVibrationUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A versão atual da pulseira não permite ajustar a intensidade de vibração pelo app.'**
+  String get settingsVibrationUnavailable;
+
+  /// No description provided for @settingsBandPairFirst.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pareie uma pulseira para escolher o pulso.'**
+  String get settingsBandPairFirst;
+
+  /// No description provided for @settingsBandVersion.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Versão da pulseira'**
+  String get settingsBandVersion;
+
+  /// No description provided for @settingsFaceId.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Entrar com Face ID'**
+  String get settingsFaceId;
+
+  /// No description provided for @settingsFaceIdReason.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Confirme sua identidade para abrir a sessão salva neste iPhone.'**
+  String get settingsFaceIdReason;
+
+  /// No description provided for @settingsFaceIdUnlock.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Desbloquear com Face ID'**
+  String get settingsFaceIdUnlock;
+
+  /// No description provided for @settingsFaceIdError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível confirmar com o Face ID. Tente novamente ou entre com e-mail.'**
+  String get settingsFaceIdError;
+
+  /// No description provided for @settingsFaceIdUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Disponível em um iPhone com Face ID configurado.'**
+  String get settingsFaceIdUnavailable;
+
+  /// No description provided for @settingsEmailNote.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O e-mail com que você entra no app.'**
+  String get settingsEmailNote;
+
+  /// No description provided for @settingsEmailVerify.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Enviaremos um código para seu e-mail atual e outro para o novo endereço.'**
+  String get settingsEmailVerify;
+
+  /// No description provided for @settingsCurrentCode.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Código do e-mail atual'**
+  String get settingsCurrentCode;
+
+  /// No description provided for @settingsNewCode.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Código do novo e-mail'**
+  String get settingsNewCode;
+
+  /// No description provided for @settingsEmailSaved.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'E-mail atualizado.'**
+  String get settingsEmailSaved;
+
+  /// No description provided for @settingsEmailSendError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível enviar os códigos. Confira o endereço e tente novamente em um minuto.'**
+  String get settingsEmailSendError;
+
+  /// No description provided for @settingsEmailConflict.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Este endereço já está em uso.'**
+  String get settingsEmailConflict;
+
+  /// No description provided for @settingsUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Indisponível nesta versão'**
+  String get settingsUnavailable;
+
+  /// No description provided for @goalSetupDeviceNote.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seu progresso usa os registros disponíveis na pulseira e no Diário.'**
+  String get goalSetupDeviceNote;
+
+  /// No description provided for @goalSetupReview.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Revise o que vai acompanhar'**
+  String get goalSetupReview;
+
+  /// No description provided for @goalPhases.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Etapas do plano'**
+  String get goalPhases;
+
+  /// No description provided for @goalPhaseStart.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Começar a rotina'**
+  String get goalPhaseStart;
+
+  /// No description provided for @goalPhaseBuild.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ganhar constância'**
+  String get goalPhaseBuild;
+
+  /// No description provided for @goalPhaseReview.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Revisar o progresso'**
+  String get goalPhaseReview;
+
+  /// No description provided for @goalPhaseStartBody.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nos primeiros 7 dias, registre sua rotina e veja quais metas cabem no seu dia.'**
+  String get goalPhaseStartBody;
+
+  /// No description provided for @goalPhaseBuildBody.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nas duas semanas seguintes, acompanhe suas metas e repita o que funcionou.'**
+  String get goalPhaseBuildBody;
+
+  /// No description provided for @goalPhaseReviewBody.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A partir da quarta semana, confira seus registros e ajuste as metas se precisar.'**
+  String get goalPhaseReviewBody;
+
+  /// No description provided for @goalGenerate.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Montar meu plano'**
+  String get goalGenerate;
+
+  /// No description provided for @goalGenerateError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O Atlas não conseguiu montar o plano agora. Tente novamente.'**
+  String get goalGenerateError;
+
+  /// No description provided for @goalDraftDescription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O Atlas usa as respostas desta etapa para montar as metas e ações. Você pode revisar antes de salvar.'**
+  String get goalDraftDescription;
+
+  /// No description provided for @goalWeekOne.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Semana 1'**
+  String get goalWeekOne;
+
+  /// No description provided for @goalWeekTwo.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Semanas 2 e 3'**
+  String get goalWeekTwo;
+
+  /// No description provided for @goalWeekFour.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Semana 4 em diante'**
+  String get goalWeekFour;
+
+  /// No description provided for @helpFeatureUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O recurso descrito neste artigo ainda não está disponível neste app.'**
+  String get helpFeatureUnavailable;
+
+  /// No description provided for @helpOpenEmail.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Alterar e-mail'**
+  String get helpOpenEmail;
+
+  /// No description provided for @helpOpenBandWrist.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pulso em que usa'**
+  String get helpOpenBandWrist;
+
+  /// No description provided for @helpOpenBandVibration.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Vibração'**
+  String get helpOpenBandVibration;
+
+  /// No description provided for @goalQuestionMultiple.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Escolha as opções que combinam com você.'**
+  String get goalQuestionMultiple;
+
+  /// No description provided for @helpNoBodyAlert.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhum alerta do corpo para o dia selecionado.'**
+  String get helpNoBodyAlert;
+
+  /// No description provided for @helpPPGHistory.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Histórico de PPG'**
+  String get helpPPGHistory;
+
+  /// No description provided for @settingsOperationUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Esta operação ainda não está disponível para esta pulseira.'**
+  String get settingsOperationUnavailable;
+
+  /// No description provided for @goalPlanAnswers.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Suas escolhas'**
+  String get goalPlanAnswers;
+
+  /// No description provided for @goalKickoffSleep.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Acompanhe a hora de deitar e o sono desta semana. Comece pelos hábitos que você escolheu.'**
+  String get goalKickoffSleep;
+
+  /// No description provided for @goalKickoffMovement.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Reserve um momento para se mexer no horário que você escolheu e acompanhe os passos da semana.'**
+  String get goalKickoffMovement;
+
+  /// No description provided for @goalKickoffMetabolism.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registre o peso no Perfil e acompanhe os minutos ativos conforme as metas que você selecionou.'**
+  String get goalKickoffMetabolism;
+
+  /// No description provided for @goalKickoffMind.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Experimente a pausa que você escolheu e registre quando conseguiu fazê-la.'**
+  String get goalKickoffMind;
+
+  /// No description provided for @goalKickoffGlp.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registre no Diário as doses já previstas no seu tratamento. Use o plano para acompanhar os registros.'**
+  String get goalKickoffGlp;
+
+  /// No description provided for @goalKickoffCycle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registre no Diário os sintomas ou o início do ciclo quando acontecerem.'**
+  String get goalKickoffCycle;
+
+  /// No description provided for @settingsPairRequired.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pareie uma pulseira para continuar.'**
+  String get settingsPairRequired;
 }
 
 class _AppLocalizationsDelegate

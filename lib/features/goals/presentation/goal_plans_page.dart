@@ -7,10 +7,11 @@ import '../../../design_system/components/app_reference_page.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/app_localizations_context.dart';
 import '../../../shared/navigation/app_quick_action_navigation.dart';
-import '../../atlas/presentation/pages/atlas_chat_page.dart';
 import '../data/goal_plans_repository.dart';
 import 'goal_plan_copy.dart';
 import 'goal_plan_editor.dart';
+import 'goal_plan_phases.dart';
+import 'goal_questionnaire_page.dart';
 
 class GoalPlansPage extends StatefulWidget {
   const GoalPlansPage({
@@ -59,17 +60,11 @@ class _GoalPlansPageState extends State<GoalPlansPage> {
 
   Widget _wrap(Widget child) => widget.wrapRoute?.call(child) ?? child;
 
-  void _openAtlas(BuildContext context, GoalTemplate template) {
-    final name = goalTemplateCopy(context, template.key).name;
-    if (!AtlasOverlayScope.ask(context, context.l10n.goalAtlasPrompt(name))) {
-      AppNotice.error(context, context.l10n.homeUnavailable);
-    }
-  }
-
   Future<bool> _editor(
     BuildContext context,
     GoalTemplate template, {
     GoalPlan? plan,
+    GoalDraft? draft,
   }) async =>
       await Navigator.of(context).push<bool>(
         MaterialPageRoute(
@@ -78,11 +73,33 @@ class _GoalPlansPageState extends State<GoalPlansPage> {
               template: template,
               repository: _repository,
               plan: plan,
+              draft: draft,
             ),
           ),
         ),
       ) ==
       true;
+
+  Future<bool> _startPlan(BuildContext context, GoalTemplate template) async {
+    final repository = _repository;
+    if (repository is! GuidedGoalPlans ||
+        !GoalQuestionnairePage.supports(template)) {
+      return _editor(context, template);
+    }
+    return await Navigator.of(context).push<bool>(
+          MaterialPageRoute(
+            builder: (_) => _wrap(
+              GoalQuestionnairePage(
+                template: template,
+                repository: repository as GuidedGoalPlans,
+                review: (context, draft) =>
+                    _editor(context, template, draft: draft),
+              ),
+            ),
+          ),
+        ) ==
+        true;
+  }
 
   Future<void> _openPlan(GoalPlans plans, GoalPlan plan) async {
     final template = plans.template(plan.template);
@@ -110,9 +127,8 @@ class _GoalPlansPageState extends State<GoalPlansPage> {
           _GoalChooser(
             plans: plans,
             openActive: (plan) => Navigator.pop(routeContext, plan),
-            openAtlas: _openAtlas,
             editor: (context, template) async {
-              if (await _editor(context, template) && routeContext.mounted) {
+              if (await _startPlan(context, template) && routeContext.mounted) {
                 Navigator.pop(routeContext);
               }
             },
@@ -154,10 +170,9 @@ class _GoalPlansPageState extends State<GoalPlansPage> {
         if (plans.active.isEmpty) {
           return _GoalChooser(
             plans: plans,
-            openAtlas: _openAtlas,
             openActive: (plan) => _openPlan(plans, plan),
             editor: (context, template) async {
-              if (await _editor(context, template)) await _reload();
+              if (await _startPlan(context, template)) await _reload();
             },
           );
         }
@@ -215,12 +230,10 @@ class _GoalPlansPageState extends State<GoalPlansPage> {
 class _GoalChooser extends StatefulWidget {
   const _GoalChooser({
     required this.plans,
-    required this.openAtlas,
     required this.editor,
     required this.openActive,
   });
   final GoalPlans plans;
-  final void Function(BuildContext, GoalTemplate) openAtlas;
   final Future<void> Function(BuildContext, GoalTemplate) editor;
   final ValueChanged<GoalPlan> openActive;
 
@@ -230,18 +243,12 @@ class _GoalChooser extends StatefulWidget {
 
 class _GoalChooserState extends State<_GoalChooser> {
   GoalTemplate? _selection;
-  String? _atlasOpenedFor;
   bool _opening = false;
 
   Future<void> _continue(GoalTemplate template) async {
     if (_opening) return;
     setState(() => _opening = true);
     try {
-      if (template.premium && _atlasOpenedFor != template.key) {
-        setState(() => _atlasOpenedFor = template.key);
-        widget.openAtlas(context, template);
-        return;
-      }
       await widget.editor(context, template);
     } finally {
       if (mounted) setState(() => _opening = false);
@@ -290,9 +297,7 @@ class _GoalChooserState extends State<_GoalChooser> {
         child: AppButton(
           expanded: true,
           height: 48,
-          label: selected?.premium == true && _atlasOpenedFor != selected?.key
-              ? l.goalAtlasAsk
-              : l.goalContinue,
+          label: selected?.premium == true ? l.goalAtlasAsk : l.goalContinue,
           onPressed: selected == null || _opening
               ? null
               : () => _continue(selected),
@@ -604,6 +609,14 @@ class _PlanDetailState extends State<_PlanDetail> {
               padding: EdgeInsets.fromLTRB(16, inset + 16, 16, 32),
               children: [
                 _PlanCard(plan: _plan, template: template),
+                if (_plan.setup case final setup?) ...[
+                  const SizedBox(height: 24),
+                  GoalPlanPhases(
+                    setup: setup,
+                    template: template.key,
+                    week: _plan.week,
+                  ),
+                ],
                 if (chart != null) ...[
                   const SizedBox(height: 12),
                   _PlanTrend(chart, metric: template.metric(chart.target.key)),

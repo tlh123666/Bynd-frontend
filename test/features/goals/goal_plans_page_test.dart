@@ -45,7 +45,64 @@ class _Plans implements GoalPlansRepository {
   void dispose() {}
 }
 
+class _GuidedPlans extends _Plans implements GuidedGoalPlans {
+  GoalSetup? accepted;
+  @override
+  Future<GoalDraft> draft(
+    GoalTemplate template,
+    GoalSetup setup,
+    String locale,
+  ) => throw StateError('A standard goal never calls the model');
+
+  @override
+  Future<void> startGuided(
+    GoalTemplate template,
+    List<GoalTarget> targets,
+    GoalSetup setup,
+  ) async {
+    accepted = setup;
+    await start(template, targets);
+  }
+}
+
 void main() {
+  testWidgets('movement questionnaire saves the chosen target and answers', (
+    tester,
+  ) async {
+    final plans = _GuidedPlans();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        locale: const Locale('pt', 'BR'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: GoalPlansPage(repository: plans),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> tap(String text) async {
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Movimento');
+    await tap('Continuar');
+    for (final answer in [
+      'Mais disposição',
+      'Em pé ou andando',
+      'No almoço',
+      '6000 passos',
+    ]) {
+      await tap(answer);
+      await tap('Continuar');
+    }
+    expect(find.text('Seu plano'), findsOneWidget);
+    await tap('Começar plano');
+    expect(plans.accepted!.answers['window'], ['lunch']);
+    expect(plans.active.single.progress.single.target.value, 6000);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('selects a goal, starts a plan and opens measured progress', (
     tester,
   ) async {

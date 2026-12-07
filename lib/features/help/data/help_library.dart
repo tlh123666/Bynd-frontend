@@ -14,6 +14,7 @@ class HelpArticle {
   Iterable<String> paragraphs(bool english) => _copy(english).skip(1);
   List<String> get actions =>
       (json['actions'] as List? ?? const []).cast<String>();
+  bool get featureUnavailable => json['unavailable'] == true;
 
   bool matches(String query, bool english) {
     final copy = _searchText(

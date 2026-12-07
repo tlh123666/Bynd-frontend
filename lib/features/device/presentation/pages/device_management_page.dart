@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../../design_system/design_system.dart';
+import '../../../../l10n/app_localizations_context.dart';
 import '../../application/device_controller.dart';
 import '../../application/device_scope.dart';
 import '../../domain/device_models.dart';
@@ -27,10 +28,29 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
     required String confirm,
     required Future<void> Function() action,
     required String success,
+    DeviceOperationType? operation,
     bool danger = false,
   }) async {
     if (_confirming || controller.busy) return;
     _confirming = true;
+    if (operation != null) {
+      var supported = false;
+      try {
+        supported = await controller.supportsOperation(operation);
+      } catch (_) {
+        // The confirmation is only shown when the native bridge supports it.
+      }
+      if (!mounted) return;
+      if (!supported) {
+        _confirming = false;
+        AppNotice.show(
+          context,
+          kind: AppNoticeKind.info,
+          message: context.l10n.settingsOperationUnavailable,
+        );
+        return;
+      }
+    }
     final accepted = await AppConfirmationSheet.show(
       context,
       title: title,
@@ -263,6 +283,7 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
             message:
                 'A conexão será interrompida por alguns instantes. Seus dados ficam guardados.',
             confirm: 'Reiniciar',
+            operation: DeviceOperationType.restart,
             action: () => controller.perform(DeviceOperationType.restart),
             success: 'Reinício confirmado pela pulseira.',
           ),
@@ -283,6 +304,7 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
             message:
                 'Os batimentos e o sono que ainda não foram enviados serão apagados. Não dá para recuperar. Os dados já sincronizados com sua conta ficam guardados.',
             confirm: 'Apagar dados',
+            operation: DeviceOperationType.eraseData,
             danger: true,
             action: () => controller.perform(DeviceOperationType.eraseData),
             success: 'Dados locais da pulseira apagados.',

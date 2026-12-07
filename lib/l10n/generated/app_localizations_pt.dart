@@ -7863,6 +7863,200 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get workoutHistoryDistance => 'Distância';
+
+  @override
+  String get settingsBand => 'Pulseira';
+
+  @override
+  String get settingsBandNone => 'Parear pulseira';
+
+  @override
+  String get settingsBandConnected => 'Conectada';
+
+  @override
+  String get settingsBandDisconnected => 'Desconectada';
+
+  @override
+  String get settingsWrist => 'Pulso em que usa';
+
+  @override
+  String get settingsWristQuestion => 'Em qual braço está a pulseira?';
+
+  @override
+  String get settingsWristNote =>
+      'A escolha fica salva na sua conta. A pulseira continua contando os passos com o algoritmo do próprio firmware.';
+
+  @override
+  String get settingsWristLeft => 'Esquerdo';
+
+  @override
+  String get settingsWristRight => 'Direito';
+
+  @override
+  String get settingsVibration => 'Vibração';
+
+  @override
+  String get settingsVibrationUnavailable =>
+      'A versão atual da pulseira não permite ajustar a intensidade de vibração pelo app.';
+
+  @override
+  String get settingsBandPairFirst =>
+      'Pareie uma pulseira para escolher o pulso.';
+
+  @override
+  String get settingsBandVersion => 'Versão da pulseira';
+
+  @override
+  String get settingsFaceId => 'Entrar com Face ID';
+
+  @override
+  String get settingsFaceIdReason =>
+      'Confirme sua identidade para abrir a sessão salva neste iPhone.';
+
+  @override
+  String get settingsFaceIdUnlock => 'Desbloquear com Face ID';
+
+  @override
+  String get settingsFaceIdError =>
+      'Não foi possível confirmar com o Face ID. Tente novamente ou entre com e-mail.';
+
+  @override
+  String get settingsFaceIdUnavailable =>
+      'Disponível em um iPhone com Face ID configurado.';
+
+  @override
+  String get settingsEmailNote => 'O e-mail com que você entra no app.';
+
+  @override
+  String get settingsEmailVerify =>
+      'Enviaremos um código para seu e-mail atual e outro para o novo endereço.';
+
+  @override
+  String get settingsCurrentCode => 'Código do e-mail atual';
+
+  @override
+  String get settingsNewCode => 'Código do novo e-mail';
+
+  @override
+  String get settingsEmailSaved => 'E-mail atualizado.';
+
+  @override
+  String get settingsEmailSendError =>
+      'Não foi possível enviar os códigos. Confira o endereço e tente novamente em um minuto.';
+
+  @override
+  String get settingsEmailConflict => 'Este endereço já está em uso.';
+
+  @override
+  String get settingsUnavailable => 'Indisponível nesta versão';
+
+  @override
+  String get goalSetupDeviceNote =>
+      'Seu progresso usa os registros disponíveis na pulseira e no Diário.';
+
+  @override
+  String get goalSetupReview => 'Revise o que vai acompanhar';
+
+  @override
+  String get goalPhases => 'Etapas do plano';
+
+  @override
+  String get goalPhaseStart => 'Começar a rotina';
+
+  @override
+  String get goalPhaseBuild => 'Ganhar constância';
+
+  @override
+  String get goalPhaseReview => 'Revisar o progresso';
+
+  @override
+  String get goalPhaseStartBody =>
+      'Nos primeiros 7 dias, registre sua rotina e veja quais metas cabem no seu dia.';
+
+  @override
+  String get goalPhaseBuildBody =>
+      'Nas duas semanas seguintes, acompanhe suas metas e repita o que funcionou.';
+
+  @override
+  String get goalPhaseReviewBody =>
+      'A partir da quarta semana, confira seus registros e ajuste as metas se precisar.';
+
+  @override
+  String get goalGenerate => 'Montar meu plano';
+
+  @override
+  String get goalGenerateError =>
+      'O Atlas não conseguiu montar o plano agora. Tente novamente.';
+
+  @override
+  String get goalDraftDescription =>
+      'O Atlas usa as respostas desta etapa para montar as metas e ações. Você pode revisar antes de salvar.';
+
+  @override
+  String get goalWeekOne => 'Semana 1';
+
+  @override
+  String get goalWeekTwo => 'Semanas 2 e 3';
+
+  @override
+  String get goalWeekFour => 'Semana 4 em diante';
+
+  @override
+  String get helpFeatureUnavailable =>
+      'O recurso descrito neste artigo ainda não está disponível neste app.';
+
+  @override
+  String get helpOpenEmail => 'Alterar e-mail';
+
+  @override
+  String get helpOpenBandWrist => 'Pulso em que usa';
+
+  @override
+  String get helpOpenBandVibration => 'Vibração';
+
+  @override
+  String get goalQuestionMultiple => 'Escolha as opções que combinam com você.';
+
+  @override
+  String get helpNoBodyAlert =>
+      'Nenhum alerta do corpo para o dia selecionado.';
+
+  @override
+  String get helpPPGHistory => 'Histórico de PPG';
+
+  @override
+  String get settingsOperationUnavailable =>
+      'Esta operação ainda não está disponível para esta pulseira.';
+
+  @override
+  String get goalPlanAnswers => 'Suas escolhas';
+
+  @override
+  String get goalKickoffSleep =>
+      'Acompanhe a hora de deitar e o sono desta semana. Comece pelos hábitos que você escolheu.';
+
+  @override
+  String get goalKickoffMovement =>
+      'Reserve um momento para se mexer no horário que você escolheu e acompanhe os passos da semana.';
+
+  @override
+  String get goalKickoffMetabolism =>
+      'Registre o peso no Perfil e acompanhe os minutos ativos conforme as metas que você selecionou.';
+
+  @override
+  String get goalKickoffMind =>
+      'Experimente a pausa que você escolheu e registre quando conseguiu fazê-la.';
+
+  @override
+  String get goalKickoffGlp =>
+      'Registre no Diário as doses já previstas no seu tratamento. Use o plano para acompanhar os registros.';
+
+  @override
+  String get goalKickoffCycle =>
+      'Registre no Diário os sintomas ou o início do ciclo quando acontecerem.';
+
+  @override
+  String get settingsPairRequired => 'Pareie uma pulseira para continuar.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -15724,4 +15918,198 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get workoutHistoryDistance => 'Distância';
+
+  @override
+  String get settingsBand => 'Pulseira';
+
+  @override
+  String get settingsBandNone => 'Parear pulseira';
+
+  @override
+  String get settingsBandConnected => 'Conectada';
+
+  @override
+  String get settingsBandDisconnected => 'Desconectada';
+
+  @override
+  String get settingsWrist => 'Pulso em que usa';
+
+  @override
+  String get settingsWristQuestion => 'Em qual braço está a pulseira?';
+
+  @override
+  String get settingsWristNote =>
+      'A escolha fica salva na sua conta. A pulseira continua contando os passos com o algoritmo do próprio firmware.';
+
+  @override
+  String get settingsWristLeft => 'Esquerdo';
+
+  @override
+  String get settingsWristRight => 'Direito';
+
+  @override
+  String get settingsVibration => 'Vibração';
+
+  @override
+  String get settingsVibrationUnavailable =>
+      'A versão atual da pulseira não permite ajustar a intensidade de vibração pelo app.';
+
+  @override
+  String get settingsBandPairFirst =>
+      'Pareie uma pulseira para escolher o pulso.';
+
+  @override
+  String get settingsBandVersion => 'Versão da pulseira';
+
+  @override
+  String get settingsFaceId => 'Entrar com Face ID';
+
+  @override
+  String get settingsFaceIdReason =>
+      'Confirme sua identidade para abrir a sessão salva neste iPhone.';
+
+  @override
+  String get settingsFaceIdUnlock => 'Desbloquear com Face ID';
+
+  @override
+  String get settingsFaceIdError =>
+      'Não foi possível confirmar com o Face ID. Tente novamente ou entre com e-mail.';
+
+  @override
+  String get settingsFaceIdUnavailable =>
+      'Disponível em um iPhone com Face ID configurado.';
+
+  @override
+  String get settingsEmailNote => 'O e-mail com que você entra no app.';
+
+  @override
+  String get settingsEmailVerify =>
+      'Enviaremos um código para seu e-mail atual e outro para o novo endereço.';
+
+  @override
+  String get settingsCurrentCode => 'Código do e-mail atual';
+
+  @override
+  String get settingsNewCode => 'Código do novo e-mail';
+
+  @override
+  String get settingsEmailSaved => 'E-mail atualizado.';
+
+  @override
+  String get settingsEmailSendError =>
+      'Não foi possível enviar os códigos. Confira o endereço e tente novamente em um minuto.';
+
+  @override
+  String get settingsEmailConflict => 'Este endereço já está em uso.';
+
+  @override
+  String get settingsUnavailable => 'Indisponível nesta versão';
+
+  @override
+  String get goalSetupDeviceNote =>
+      'Seu progresso usa os registros disponíveis na pulseira e no Diário.';
+
+  @override
+  String get goalSetupReview => 'Revise o que vai acompanhar';
+
+  @override
+  String get goalPhases => 'Etapas do plano';
+
+  @override
+  String get goalPhaseStart => 'Começar a rotina';
+
+  @override
+  String get goalPhaseBuild => 'Ganhar constância';
+
+  @override
+  String get goalPhaseReview => 'Revisar o progresso';
+
+  @override
+  String get goalPhaseStartBody =>
+      'Nos primeiros 7 dias, registre sua rotina e veja quais metas cabem no seu dia.';
+
+  @override
+  String get goalPhaseBuildBody =>
+      'Nas duas semanas seguintes, acompanhe suas metas e repita o que funcionou.';
+
+  @override
+  String get goalPhaseReviewBody =>
+      'A partir da quarta semana, confira seus registros e ajuste as metas se precisar.';
+
+  @override
+  String get goalGenerate => 'Montar meu plano';
+
+  @override
+  String get goalGenerateError =>
+      'O Atlas não conseguiu montar o plano agora. Tente novamente.';
+
+  @override
+  String get goalDraftDescription =>
+      'O Atlas usa as respostas desta etapa para montar as metas e ações. Você pode revisar antes de salvar.';
+
+  @override
+  String get goalWeekOne => 'Semana 1';
+
+  @override
+  String get goalWeekTwo => 'Semanas 2 e 3';
+
+  @override
+  String get goalWeekFour => 'Semana 4 em diante';
+
+  @override
+  String get helpFeatureUnavailable =>
+      'O recurso descrito neste artigo ainda não está disponível neste app.';
+
+  @override
+  String get helpOpenEmail => 'Alterar e-mail';
+
+  @override
+  String get helpOpenBandWrist => 'Pulso em que usa';
+
+  @override
+  String get helpOpenBandVibration => 'Vibração';
+
+  @override
+  String get goalQuestionMultiple => 'Escolha as opções que combinam com você.';
+
+  @override
+  String get helpNoBodyAlert =>
+      'Nenhum alerta do corpo para o dia selecionado.';
+
+  @override
+  String get helpPPGHistory => 'Histórico de PPG';
+
+  @override
+  String get settingsOperationUnavailable =>
+      'Esta operação ainda não está disponível para esta pulseira.';
+
+  @override
+  String get goalPlanAnswers => 'Suas escolhas';
+
+  @override
+  String get goalKickoffSleep =>
+      'Acompanhe a hora de deitar e o sono desta semana. Comece pelos hábitos que você escolheu.';
+
+  @override
+  String get goalKickoffMovement =>
+      'Reserve um momento para se mexer no horário que você escolheu e acompanhe os passos da semana.';
+
+  @override
+  String get goalKickoffMetabolism =>
+      'Registre o peso no Perfil e acompanhe os minutos ativos conforme as metas que você selecionou.';
+
+  @override
+  String get goalKickoffMind =>
+      'Experimente a pausa que você escolheu e registre quando conseguiu fazê-la.';
+
+  @override
+  String get goalKickoffGlp =>
+      'Registre no Diário as doses já previstas no seu tratamento. Use o plano para acompanhar os registros.';
+
+  @override
+  String get goalKickoffCycle =>
+      'Registre no Diário os sintomas ou o início do ciclo quando acontecerem.';
+
+  @override
+  String get settingsPairRequired => 'Pareie uma pulseira para continuar.';
 }

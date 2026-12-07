@@ -7967,4 +7967,198 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get workoutHistoryDistance => 'Distance';
+
+  @override
+  String get settingsBand => 'Band';
+
+  @override
+  String get settingsBandNone => 'Pair band';
+
+  @override
+  String get settingsBandConnected => 'Connected';
+
+  @override
+  String get settingsBandDisconnected => 'Disconnected';
+
+  @override
+  String get settingsWrist => 'Wearing wrist';
+
+  @override
+  String get settingsWristQuestion => 'Which wrist do you wear the band on?';
+
+  @override
+  String get settingsWristNote =>
+      'Your selection is saved to your account. The band counts steps using its own firmware.';
+
+  @override
+  String get settingsWristLeft => 'Left';
+
+  @override
+  String get settingsWristRight => 'Right';
+
+  @override
+  String get settingsVibration => 'Vibration';
+
+  @override
+  String get settingsVibrationUnavailable =>
+      'This band version does not expose vibration strength controls to the app.';
+
+  @override
+  String get settingsBandPairFirst =>
+      'Pair a band to select your wearing wrist.';
+
+  @override
+  String get settingsBandVersion => 'Band version';
+
+  @override
+  String get settingsFaceId => 'Sign in with Face ID';
+
+  @override
+  String get settingsFaceIdReason =>
+      'Confirm your identity to open the saved session on this iPhone.';
+
+  @override
+  String get settingsFaceIdUnlock => 'Unlock with Face ID';
+
+  @override
+  String get settingsFaceIdError =>
+      'Face ID could not confirm your identity. Try again or sign in by email.';
+
+  @override
+  String get settingsFaceIdUnavailable =>
+      'Available on an iPhone with Face ID set up.';
+
+  @override
+  String get settingsEmailNote => 'The email you use to sign in to the app.';
+
+  @override
+  String get settingsEmailVerify =>
+      'We’ll send one code to your current email and another to your new address.';
+
+  @override
+  String get settingsCurrentCode => 'Code from current email';
+
+  @override
+  String get settingsNewCode => 'Code from new email';
+
+  @override
+  String get settingsEmailSaved => 'Email updated.';
+
+  @override
+  String get settingsEmailSendError =>
+      'Could not send the codes. Check the address and try again in a minute.';
+
+  @override
+  String get settingsEmailConflict => 'This email address is already in use.';
+
+  @override
+  String get settingsUnavailable => 'Unavailable in this version';
+
+  @override
+  String get goalSetupDeviceNote =>
+      'Your progress uses the available band and Diary records.';
+
+  @override
+  String get goalSetupReview => 'Review what you will track';
+
+  @override
+  String get goalPhases => 'Plan stages';
+
+  @override
+  String get goalPhaseStart => 'Start the routine';
+
+  @override
+  String get goalPhaseBuild => 'Build consistency';
+
+  @override
+  String get goalPhaseReview => 'Review progress';
+
+  @override
+  String get goalPhaseStartBody =>
+      'For the first 7 days, record your routine and see how your targets fit your day.';
+
+  @override
+  String get goalPhaseBuildBody =>
+      'Over the next two weeks, track your targets and repeat what worked.';
+
+  @override
+  String get goalPhaseReviewBody =>
+      'From week four, review your records and adjust your targets if needed.';
+
+  @override
+  String get goalGenerate => 'Build my plan';
+
+  @override
+  String get goalGenerateError =>
+      'Atlas could not build your plan right now. Try again.';
+
+  @override
+  String get goalDraftDescription =>
+      'Atlas uses your answers in this step to build targets and actions. You can review the plan before saving.';
+
+  @override
+  String get goalWeekOne => 'Week 1';
+
+  @override
+  String get goalWeekTwo => 'Weeks 2 and 3';
+
+  @override
+  String get goalWeekFour => 'Week 4 onward';
+
+  @override
+  String get helpFeatureUnavailable =>
+      'The feature described in this article is currently unavailable in this app.';
+
+  @override
+  String get helpOpenEmail => 'Change email';
+
+  @override
+  String get helpOpenBandWrist => 'Wearing wrist';
+
+  @override
+  String get helpOpenBandVibration => 'Vibration';
+
+  @override
+  String get goalQuestionMultiple => 'Choose the options that fit you.';
+
+  @override
+  String get helpNoBodyAlert =>
+      'There are no body alerts for the selected day.';
+
+  @override
+  String get helpPPGHistory => 'PPG history';
+
+  @override
+  String get settingsOperationUnavailable =>
+      'This operation is currently unavailable for this band.';
+
+  @override
+  String get goalPlanAnswers => 'Your answers';
+
+  @override
+  String get goalKickoffSleep =>
+      'Track your bedtime and sleep this week. Start with the habits you chose.';
+
+  @override
+  String get goalKickoffMovement =>
+      'Make time to move during the window you chose and track your steps this week.';
+
+  @override
+  String get goalKickoffMetabolism =>
+      'Log your weight in Profile and track active minutes according to your selected targets.';
+
+  @override
+  String get goalKickoffMind =>
+      'Try the break you chose and record when you were able to take it.';
+
+  @override
+  String get goalKickoffGlp =>
+      'Use the Diary to record the doses already scheduled in your care plan. Follow those records in your goal plan.';
+
+  @override
+  String get goalKickoffCycle =>
+      'Log symptoms or the start of your cycle in the Diary when they happen.';
+
+  @override
+  String get settingsPairRequired => 'Pair a band to continue.';
 }

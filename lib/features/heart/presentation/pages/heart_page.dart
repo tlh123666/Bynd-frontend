@@ -42,6 +42,7 @@ class HeartPage extends StatefulWidget {
     this.config,
     this.initialMetric,
     this.openRecording = false,
+    this.openRecordingHistory = false,
     this.onDestinationSelected,
     super.key,
   });
@@ -52,6 +53,7 @@ class HeartPage extends StatefulWidget {
   final AppConfig? config;
   final HeartMetric? initialMetric;
   final bool openRecording;
+  final bool openRecordingHistory;
   final ValueChanged<int>? onDestinationSelected;
   @override
   State<HeartPage> createState() => _HeartPageState();
@@ -114,6 +116,10 @@ class _HeartPageState extends State<HeartPage> {
         await load;
         if (mounted && !_initialOpened) {
           _initialOpened = true;
+          if (widget.openRecordingHistory) {
+            await _history();
+            return;
+          }
           if (widget.initialMetric != null && _controller.snapshot != null) {
             await _metric(widget.initialMetric!);
           }
