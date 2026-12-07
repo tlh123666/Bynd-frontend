@@ -9,7 +9,7 @@ import 'package:new_jcvital/features/home/presentation/widgets/home_tips_sheet.d
 import 'package:new_jcvital/features/profile/profile_page.dart';
 import 'package:new_jcvital/features/profile/account_settings_page.dart';
 import 'package:new_jcvital/features/home/presentation/widgets/home_content.dart';
-import 'package:new_jcvital/features/home/presentation/pages/home_signals_page.dart';
+import 'package:new_jcvital/features/home/presentation/pages/health_panel_page.dart';
 import 'package:new_jcvital/features/atlas/presentation/pages/atlas_chat_page.dart';
 import 'package:new_jcvital/features/community/presentation/community_page.dart';
 import 'package:new_jcvital/features/diary/presentation/diary_page.dart';
@@ -460,7 +460,19 @@ void main() {
     await select('Hoje');
     await openFromMenu('Diário');
     await select('Saúde');
-    expect(find.byType(HomeSignalsPage), findsOneWidget);
+    expect(find.byType(HealthPanelPage), findsOneWidget);
+    expect(find.text('Painel de saúde'), findsOneWidget);
+    final recovery = tester.getRect(
+      find.byKey(const ValueKey('health-recovery')),
+    );
+    final sleep = tester.getRect(
+      find.byKey(const ValueKey('health-sleep-score')),
+    );
+    final rhythm = tester.getRect(find.byKey(const ValueKey('health-rhythm')));
+    expect(recovery.bottom, lessThan(sleep.top));
+    expect(sleep.top, rhythm.top);
+    expect(sleep.right, lessThan(rhythm.left));
+    expect(recovery.width, greaterThan(sleep.width));
     expect(selected(), 3);
 
     await select('Hoje');

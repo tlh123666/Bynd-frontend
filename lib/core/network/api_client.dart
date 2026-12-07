@@ -257,22 +257,35 @@ class ApiClient {
   /// 都可能长时间没有字节，所以这里不走 receiveTimeout——断流由上层用
   /// generationId 调 cancel 端点处理，超时杀连接会把还活着的对话掐死。
   /// 非 2xx 的响应不是流：读完 body 按 envelope 抛 [ApiException]。
-  Stream<String> postSseLines(String path, {required Object body}) async* {
+  Stream<String> postSseLines(
+    String path, {
+    required Object body,
+    String? expectedAccessToken,
+    Future<void>? abortTrigger,
+  }) async* {
     final token = await tokenProvider();
+    if (expectedAccessToken != null && token != expectedAccessToken) {
+      throw const ApiException('Account changed', code: 'account_changed');
+    }
     if (token == null || token.isEmpty) {
       throw const ApiException(
         'Entre na sua conta para continuar.',
         code: 'authentication_required',
       );
     }
-    final request = http.Request('POST', endpoint(path))
-      ..body = jsonEncode(body)
-      ..headers.addAll({
-        'Authorization': 'Bearer $token',
-        'Content-Type': 'application/json',
-        'Accept': 'text/event-stream',
-        'Accept-Language': _localeProvider(),
-      });
+    final request =
+        http.AbortableRequest(
+            'POST',
+            endpoint(path),
+            abortTrigger: abortTrigger,
+          )
+          ..body = jsonEncode(body)
+          ..headers.addAll({
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+            'Accept': 'text/event-stream',
+            'Accept-Language': _localeProvider(),
+          });
     final response = await _client.send(request);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final raw = await response.stream.bytesToString();
@@ -282,6 +295,9 @@ class ApiClient {
         final envelope = jsonDecode(raw) as Map<String, dynamic>;
         serverCode = int.tryParse('${envelope['code']}');
         final data = envelope['data'];
+        if (envelope['msg'] case final String detail when detail.isNotEmpty) {
+          message = detail;
+        }
         if (data is Map &&
             data['message'] is String &&
             (data['message'] as String).isNotEmpty) {

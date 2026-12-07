@@ -1,4 +1,10 @@
+import '../../atlas/data/models/mapa.dart';
 import 'home_feed.dart';
+
+double? healthPanelScore(Object? value) =>
+    value is num && value.isFinite && value >= 0 && value <= 100
+    ? value.toDouble()
+    : null;
 
 /// The reference's 13 Home signals. A missing measurement stays null, including
 /// metrics not yet collected by a device or uploaded by its source.
@@ -93,6 +99,9 @@ class HomeSnapshot {
     this.firstName = '',
     this.avatarUrl,
     this.patterns,
+    this.mapa,
+    this.sleepScore,
+    this.stressScore,
     this.recommendation = '',
     this.partial = false,
     this.feed = const HomeFeed(),
@@ -104,27 +113,35 @@ class HomeSnapshot {
   final List<String> paragraphs;
   final Map<HomeSignal, HomeMeasurement> measurements;
   final int? patterns;
+  final MapaOverview? mapa;
+  final double? sleepScore, stressScore;
   final bool partial;
   final HomeFeed feed;
   final HomeAlert? alert;
   HomeMeasurement measurement(HomeSignal signal) =>
       measurements[signal] ?? HomeMeasurement(signal);
 
-  HomeSnapshot withSignalChanges(Map<HomeSignal, HomeMeasurement> changes) =>
-      HomeSnapshot(
-        date: date,
-        title: title,
-        paragraphs: paragraphs,
-        measurements: Map.unmodifiable({...measurements, ...changes}),
-        userId: userId,
-        firstName: firstName,
-        avatarUrl: avatarUrl,
-        patterns: patterns,
-        recommendation: recommendation,
-        partial: partial,
-        feed: feed,
-        alert: alert,
-      );
+  HomeSnapshot withSignalChanges(
+    Map<HomeSignal, HomeMeasurement> changes, {
+    required double? sleepScore,
+    required double? stressScore,
+  }) => HomeSnapshot(
+    date: date,
+    title: title,
+    paragraphs: paragraphs,
+    measurements: Map.unmodifiable({...measurements, ...changes}),
+    userId: userId,
+    firstName: firstName,
+    avatarUrl: avatarUrl,
+    patterns: patterns,
+    mapa: mapa,
+    sleepScore: sleepScore,
+    stressScore: stressScore,
+    recommendation: recommendation,
+    partial: partial,
+    feed: feed,
+    alert: alert,
+  );
 }
 
 class HomeNarrative {

@@ -4123,6 +4123,12 @@ abstract class AppLocalizations {
   /// **'Leia os Termos de Uso e a Política de Proteção de Dados antes de continuar.'**
   String get authLegalFootnote;
 
+  /// No description provided for @authLegalAgreementLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Li e concordo com os Termos de Uso e a Política de Proteção de Dados.'**
+  String get authLegalAgreementLabel;
+
   /// No description provided for @authRestore.
   ///
   /// In pt_BR, this message translates to:
@@ -4729,6 +4735,138 @@ abstract class AppLocalizations {
   /// **'Atlas'**
   String get chatTitle;
 
+  /// No description provided for @chatAttachments.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Anexos e conversas'**
+  String get chatAttachments;
+
+  /// No description provided for @chatPreviousConversations.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Conversas anteriores'**
+  String get chatPreviousConversations;
+
+  /// No description provided for @chatChooseImage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Enviar imagem'**
+  String get chatChooseImage;
+
+  /// No description provided for @chatTakePhoto.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tirar foto'**
+  String get chatTakePhoto;
+
+  /// No description provided for @chatChoosePdf.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Enviar exame (PDF)'**
+  String get chatChoosePdf;
+
+  /// No description provided for @chatRemoveAttachment.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Remover anexo'**
+  String get chatRemoveAttachment;
+
+  /// No description provided for @chatSend.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Enviar mensagem'**
+  String get chatSend;
+
+  /// No description provided for @chatStopGeneration.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Parar resposta'**
+  String get chatStopGeneration;
+
+  /// No description provided for @chatStopVoice.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Parar ditado'**
+  String get chatStopVoice;
+
+  /// No description provided for @chatVoiceInput.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ditar pergunta'**
+  String get chatVoiceInput;
+
+  /// No description provided for @chatListening.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ouvindo…'**
+  String get chatListening;
+
+  /// No description provided for @chatOpeningAttachment.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Abrindo arquivo…'**
+  String get chatOpeningAttachment;
+
+  /// No description provided for @chatReadingAttachment.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Lendo anexo…'**
+  String get chatReadingAttachment;
+
+  /// No description provided for @chatReadAttachment.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O que você consegue ler neste anexo?'**
+  String get chatReadAttachment;
+
+  /// No description provided for @chatAttachmentUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O Atlas não consegue receber anexos no momento.'**
+  String get chatAttachmentUnavailable;
+
+  /// No description provided for @chatAttachmentTooLarge.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Escolha um arquivo de até 6 MB.'**
+  String get chatAttachmentTooLarge;
+
+  /// No description provided for @chatAttachmentType.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Escolha uma imagem JPEG, PNG ou WebP, ou um arquivo PDF.'**
+  String get chatAttachmentType;
+
+  /// No description provided for @chatAttachmentFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível abrir o arquivo. Tente novamente.'**
+  String get chatAttachmentFailed;
+
+  /// No description provided for @chatCameraUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A câmera não está disponível. Verifique a permissão ou escolha uma imagem.'**
+  String get chatCameraUnavailable;
+
+  /// No description provided for @chatVoiceUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O ditado está indisponível. Verifique a permissão do microfone ou digite sua pergunta.'**
+  String get chatVoiceUnavailable;
+
+  /// No description provided for @chatVoiceUnrecognized.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não consegui entender o áudio. Tente falar de novo.'**
+  String get chatVoiceUnrecognized;
+
+  /// No description provided for @chatMessageTooLong.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Encurte a mensagem para até 4.000 caracteres.'**
+  String get chatMessageTooLong;
+
   /// No description provided for @chatNew.
   ///
   /// In pt_BR, this message translates to:
@@ -4830,6 +4968,144 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Longevidade'**
   String get healthGroupLongevity;
+
+  /// No description provided for @healthPanelTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Painel de saúde'**
+  String get healthPanelTitle;
+
+  /// No description provided for @healthPanelRecoveryScore.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nota de recuperação'**
+  String get healthPanelRecoveryScore;
+
+  /// No description provided for @healthPanelSleepScore.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nota do sono'**
+  String get healthPanelSleepScore;
+
+  /// No description provided for @healthPanelFairSleep.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Regular'**
+  String get healthPanelFairSleep;
+
+  /// No description provided for @healthPanelRhythmLate.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Atrasado'**
+  String get healthPanelRhythmLate;
+
+  /// No description provided for @healthPanelRhythmEarly.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Adiantado'**
+  String get healthPanelRhythmEarly;
+
+  /// No description provided for @healthPanelRhythmAligned.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'No horário'**
+  String get healthPanelRhythmAligned;
+
+  /// No description provided for @healthPanelRhythmBaseline.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sem referência habitual'**
+  String get healthPanelRhythmBaseline;
+
+  /// No description provided for @healthPanelMind.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mente'**
+  String get healthPanelMind;
+
+  /// No description provided for @healthPanelRecordedStress.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Estresse registrado'**
+  String get healthPanelRecordedStress;
+
+  /// No description provided for @healthPanelRestingHeartRate.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'FC em repouso'**
+  String get healthPanelRestingHeartRate;
+
+  /// No description provided for @healthPanelDeficit.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Déficit'**
+  String get healthPanelDeficit;
+
+  /// No description provided for @healthPanelSurplus.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Superávit'**
+  String get healthPanelSurplus;
+
+  /// No description provided for @healthPanelMap.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mapa'**
+  String get healthPanelMap;
+
+  /// No description provided for @healthPanelPatterns.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O que se repete'**
+  String get healthPanelPatterns;
+
+  /// No description provided for @healthPanelPatternUnit.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'padrões'**
+  String get healthPanelPatternUnit;
+
+  /// No description provided for @healthPanelCycleDay.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dia do ciclo'**
+  String get healthPanelCycleDay;
+
+  /// No description provided for @healthPanelCycleTotal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'de {length}'**
+  String healthPanelCycleTotal(int length);
+
+  /// No description provided for @healthPanelLabs.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'BYND Labs'**
+  String get healthPanelLabs;
+
+  /// No description provided for @healthPanelExams.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Exames'**
+  String get healthPanelExams;
+
+  /// No description provided for @healthPanelBiologicalAge.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Idade biológica'**
+  String get healthPanelBiologicalAge;
+
+  /// No description provided for @healthPanelUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Indisponível no app'**
+  String get healthPanelUnavailable;
+
+  /// No description provided for @healthPanelLoading.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carregando…'**
+  String get healthPanelLoading;
 
   /// No description provided for @memoriaTitle.
   ///

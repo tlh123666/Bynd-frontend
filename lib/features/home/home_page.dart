@@ -29,7 +29,7 @@ import '../atlas/application/atlas_greeting_store.dart';
 import '../atlas/application/atlas_scope.dart';
 import '../atlas/presentation/pages/atlas_chat_page.dart';
 import '../atlas/presentation/pages/mapa_page.dart';
-import 'presentation/pages/home_signals_page.dart';
+import 'presentation/pages/health_panel_page.dart';
 import '../device/presentation/pages/device_management_page.dart';
 import '../device/presentation/pages/device_firmware_page.dart';
 import '../device/application/device_controller.dart';
@@ -723,9 +723,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 onDestinationSelected: _featureDestination,
               ),
               HomeAccountGuard(controller: _home, child: const CommunityPage()),
-              HomeSignalsPage(
+              HealthPanelPage(
                 controller: _home,
-                showClose: false,
+                active: _selectedIndex == 3,
+                onRefresh: _refreshHealth,
                 onDestinationSelected: _featureDestination,
               ),
             ],

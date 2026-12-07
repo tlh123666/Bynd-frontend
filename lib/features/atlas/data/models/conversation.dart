@@ -4,6 +4,8 @@
 // 与 insight.dart 同一约定：未知字段忽略、缺省字段给安全默认值——
 // 后端加字段不应弄坏旧构建。
 
+import 'attachment.dart';
+
 class AtlasConversation {
   const AtlasConversation({
     required this.id,
@@ -55,6 +57,7 @@ class AtlasMessage {
     required this.content,
     required this.status,
     required this.createdAt,
+    this.attachment,
   });
 
   factory AtlasMessage.fromJson(Map<String, dynamic> json) => AtlasMessage(
@@ -64,6 +67,9 @@ class AtlasMessage {
     content: (json['content'] as String?) ?? (json['text'] as String?) ?? '',
     status: (json['status'] as String?) ?? '',
     createdAt: (json['createdAt'] as String?) ?? '',
+    attachment: json['attachment'] is Map<String, dynamic>
+        ? AtlasAttachment.fromJson(json['attachment'] as Map<String, dynamic>)
+        : null,
   );
 
   final String id;
@@ -71,6 +77,7 @@ class AtlasMessage {
   final String content;
   final String status;
   final String createdAt;
+  final AtlasAttachment? attachment;
 
   bool get isUser => role == 'user';
 }

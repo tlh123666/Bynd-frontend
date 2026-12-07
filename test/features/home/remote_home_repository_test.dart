@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:new_jcvital/core/network/api_client.dart';
 import 'package:new_jcvital/features/home/application/home_controller.dart';
+import 'package:new_jcvital/features/home/data/home_health_panel_repository.dart';
 import 'package:new_jcvital/features/home/data/remote_home_repository.dart';
 import 'package:new_jcvital/features/home/domain/home_models.dart';
 
@@ -33,12 +34,14 @@ void main() {
       final remote = repository((request) async {
         final path = request.url.path;
         if (path.endsWith('daily-summary')) {
-          return updated ? response({'steps': 0}) : response({});
+          return updated
+              ? response({'steps': 0, 'stressScore': 43})
+              : response({});
         }
         if (path.endsWith('/sleep/experience')) {
           if (updated) return response(null, status: 503);
           return response({
-            'summary': {'hasData': true, 'sleepMinutes': 440},
+            'summary': {'hasData': true, 'sleepMinutes': 440, 'sleepScore': 82},
           });
         }
         if (path.endsWith('/heart-rate/experience') && updated) {
@@ -60,6 +63,8 @@ void main() {
       await controller.refreshSignals();
       final after = controller.snapshot!;
       expect(after.measurement(HomeSignal.sleep).value, 440);
+      expect(after.sleepScore, 82);
+      expect(after.stressScore, 43);
       expect(after.measurement(HomeSignal.steps).value, 0);
       expect(after.measurement(HomeSignal.rhr).value, 61);
       expect(after.feed, same(before.feed));
@@ -67,6 +72,36 @@ void main() {
       expect(controller.error, isNull);
     },
   );
+
+  test('health panel accepts only results for the selected day', () async {
+    final remote = repository((request) async {
+      final date = request.url.queryParameters['date'];
+      expect(date, '2026-12-07');
+      expect(request.headers['authorization'], 'Bearer test-token');
+      if (request.url.path.contains('/vitality/recovery/')) {
+        return response({'date': date, 'score': 57});
+      }
+      if (request.url.path.contains('/vitality/energy/')) {
+        return response({'date': '2026-12-06', 'score': 89});
+      }
+      if (request.url.path.contains('/rhythm/')) {
+        return response({'date': date, 'shiftMinutes': 29});
+      }
+      return response({
+        'day': {'date': date, 'balance': -339},
+      });
+    });
+    final panel = await HomeHealthPanelDetails.load(
+      remote.client,
+      DateTime(2026, 12, 7),
+      accessToken: 'test-token',
+    );
+    expect(panel.recovery, 57);
+    expect(panel.energy, isNull);
+    expect(panel.rhythm?.shift, 29);
+    expect(panel.metabolism?.day.balance, -339);
+    expect(panel.incomplete, isTrue);
+  });
 
   test('a pending refresh cannot replace a different selected day', () async {
     final pending = Completer<http.Response>();
