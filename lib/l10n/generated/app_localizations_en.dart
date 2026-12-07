@@ -8161,4 +8161,211 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsPairRequired => 'Pair a band to continue.';
+
+  @override
+  String get metTitle => 'Metabolism';
+
+  @override
+  String get metEntry => 'Meals, energy and nutrition goals';
+
+  @override
+  String get metCalories => 'Calories';
+
+  @override
+  String get metProtein => 'Protein';
+
+  @override
+  String get metFiber => 'Fiber';
+
+  @override
+  String get metFiberGrams => 'Fiber (g)';
+
+  @override
+  String get metCarbs => 'Carbohydrates';
+
+  @override
+  String get metFat => 'Fat';
+
+  @override
+  String get metTargets => 'Nutrition goals';
+
+  @override
+  String get metTargetsNote =>
+      'Set your own goals. Leave a field blank to track that nutrient without a target.';
+
+  @override
+  String get metTargetInvalid => 'Check your nutrition target values.';
+
+  @override
+  String get metShowCalories => 'Show calories';
+
+  @override
+  String get metPlate => 'Your plate';
+
+  @override
+  String get metLoggedIntake => 'Logged intake';
+
+  @override
+  String get metLoggedBalance => 'Logged balance';
+
+  @override
+  String get metExpenditure => 'Reported expenditure';
+
+  @override
+  String get metBasal => 'Basal expenditure';
+
+  @override
+  String get metActive => 'Active expenditure';
+
+  @override
+  String get metEnergyMissing =>
+      'The balance needs both basal and active expenditure for the day. Individual workout calories are shown under Activities.';
+
+  @override
+  String get metIntakeMissing =>
+      'The balance appears when every logged meal has a calorie value.';
+
+  @override
+  String get metBalanceNote =>
+      'Difference between logged intake and reported expenditure. Unlogged meals are excluded.';
+
+  @override
+  String get metPartial =>
+      'Partial total from records that include this nutrient.';
+
+  @override
+  String get metMeals => 'What you ate and drank';
+
+  @override
+  String get metNoMeals => 'No meals logged on this day.';
+
+  @override
+  String get metAddMeal => 'Add meal';
+
+  @override
+  String get metActivities => 'Your workouts';
+
+  @override
+  String get metNoActivities => 'No workouts logged on this day.';
+
+  @override
+  String get metRun => 'Run';
+
+  @override
+  String get metWalk => 'Walk';
+
+  @override
+  String get metStrength => 'Strength training';
+
+  @override
+  String get metCycling => 'Cycling';
+
+  @override
+  String get metWeek => 'Your week';
+
+  @override
+  String get metNoTrend => 'There is not enough data for this series yet.';
+
+  @override
+  String get wellnessDirection => 'Day guidance';
+
+  @override
+  String get wellnessAtlasDirection => 'Priority selected by Atlas';
+
+  @override
+  String get metDirectionLog =>
+      'Log a meal or drink in the Diary to get started.';
+
+  @override
+  String get metDirectionComplete =>
+      'Review your logged meals and add the nutrition information you know.';
+
+  @override
+  String get metDirectionProtein =>
+      'Review your logged protein against the goal you set.';
+
+  @override
+  String get metDirectionWeek =>
+      'Compare days with data this week and see which entries are complete.';
+
+  @override
+  String get rhythmTitle => 'Circadian rhythm';
+
+  @override
+  String get rhythmEntry => 'Sleep timing, regularity and recent nights';
+
+  @override
+  String get rhythmShift => 'Shift from usual timing';
+
+  @override
+  String get rhythmLater => 'Later than usual';
+
+  @override
+  String get rhythmEarlier => 'Earlier than usual';
+
+  @override
+  String get rhythmStable => 'At your usual time';
+
+  @override
+  String get rhythmMainMetrics => 'Key metrics';
+
+  @override
+  String get rhythmBedtime => 'Sleep session start';
+
+  @override
+  String get rhythmMidpoint => 'Sleep midpoint';
+
+  @override
+  String get rhythmUsualMidpoint => 'Usual sleep midpoint';
+
+  @override
+  String get rhythmWake => 'Woke up';
+
+  @override
+  String get rhythmUsualWake => 'Usual wake time';
+
+  @override
+  String get rhythmWakeTarget => 'Wake time goal';
+
+  @override
+  String get rhythmBedtimeTarget => 'Bedtime goal';
+
+  @override
+  String get rhythmRegularity => 'Usual midpoint variation';
+
+  @override
+  String get rhythmRecentNights => 'Your recent nights';
+
+  @override
+  String get rhythmNoNight => 'No main sleep session on record for this day.';
+
+  @override
+  String get rhythmNeedsBaseline =>
+      'At least five complete nights with comparable timings are needed to show a shift.';
+
+  @override
+  String get rhythmBaselineCount => 'Valid nights used for comparison';
+
+  @override
+  String get rhythmPartialNight => 'Partial recording';
+
+  @override
+  String get rhythmMethod =>
+      'The comparison uses up to 14 earlier nights in the same time zone. The midpoint is halfway between estimated sleep onset and the end of the session. This is a timing estimate based on the band record.';
+
+  @override
+  String get rhythmDirectionCollect =>
+      'Sync the next few nights to build a reference for your usual timing.';
+
+  @override
+  String get rhythmDirectionSteady =>
+      'Try to keep sleep and wake times similar throughout the week.';
+
+  @override
+  String get rhythmDirectionWake =>
+      'Review the wake time goal you set in Sleep settings.';
+
+  @override
+  String get rhythmDirectionWindDown =>
+      'Set aside some time to wind down before bed.';
 }

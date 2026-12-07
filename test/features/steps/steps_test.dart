@@ -8,6 +8,29 @@ import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 
 void main() {
   test(
+    'band activity energy stays separate from steps and exercise sessions',
+    () {
+      final records = bandStepRecords(
+        {
+          'totalActivity': [
+            {'date': '2026.12.07', 'step': 1200, 'calories': '52.80'},
+            {'date': '2026.12.07', 'step': 1230, 'calories': 55},
+            {'date': '2026.12.06', 'step': 0, 'calories': 0},
+          ],
+        },
+        'BAND-A',
+        DateTime(2026, 12, 7, 15),
+      );
+      final energy = records.where(
+        (row) => row['context'] == 'band_activity_kcal',
+      );
+      expect(energy.map((row) => row['value']), [0, 55]);
+      expect(energy.every((row) => row['unit'] == 'kcal'), isTrue);
+      expect(records.where((row) => row['metricType'] == 'steps').length, 2);
+    },
+  );
+
+  test(
     'normalizes Android and iOS step history without counting the same bucket twice',
     () {
       final now = DateTime(2026, 12, 7, 11, 43);

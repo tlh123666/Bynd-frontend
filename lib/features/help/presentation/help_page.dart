@@ -408,6 +408,8 @@ String _featureLabel(BuildContext context, String action) {
     'breathe' => AppQuickAction.breathe.localizedLabel(l).replaceAll('\n', ' '),
     'activity' => l.activities,
     'diary' => l.diary,
+    'metabolism' => l.metTitle,
+    'rhythm' => l.rhythmTitle,
     'cycle' => l.goalCycleName,
     'goals' => l.goals,
     'map' => l.atlas,

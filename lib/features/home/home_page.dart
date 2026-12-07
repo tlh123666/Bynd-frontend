@@ -44,6 +44,8 @@ import '../steps/data/band_steps_sync.dart';
 import '../travel/presentation/travel_page.dart';
 import '../vitality/domain/vitality_models.dart';
 import '../vitality/presentation/pages/vitality_page.dart';
+import '../wellness/presentation/metabolism_page.dart';
+import '../wellness/presentation/rhythm_page.dart';
 import 'data/home_band_activity.dart';
 import 'domain/home_models.dart';
 import 'presentation/home_signal_destination.dart';
@@ -549,6 +551,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ),
       'activity' => const ActivityOverviewPage(),
       'diary' => const DiaryPage(),
+      'metabolism' => MetabolismPage(
+        date: _home.date,
+        demo: _home.demoData,
+        config: widget.config,
+      ),
+      'rhythm' => RhythmPage(
+        date: _home.date,
+        demo: _home.demoData,
+        config: widget.config,
+      ),
       'cycle' => const ProfilePage(openCycleSettings: true),
       'map' => MapaPage(useDemoData: _home.demoData),
       'goals' => _goalPlansPage(),

@@ -8057,6 +8057,213 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsPairRequired => 'Pareie uma pulseira para continuar.';
+
+  @override
+  String get metTitle => 'Metabolismo';
+
+  @override
+  String get metEntry => 'Refeições, gasto e metas de nutrição';
+
+  @override
+  String get metCalories => 'Calorias';
+
+  @override
+  String get metProtein => 'Proteína';
+
+  @override
+  String get metFiber => 'Fibra';
+
+  @override
+  String get metFiberGrams => 'Fibra (g)';
+
+  @override
+  String get metCarbs => 'Carboidratos';
+
+  @override
+  String get metFat => 'Gordura';
+
+  @override
+  String get metTargets => 'Metas de nutrição';
+
+  @override
+  String get metTargetsNote =>
+      'Defina suas próprias metas. Deixe um campo vazio para usar o registro sem meta.';
+
+  @override
+  String get metTargetInvalid => 'Confira os valores das metas de nutrição.';
+
+  @override
+  String get metShowCalories => 'Mostrar calorias';
+
+  @override
+  String get metPlate => 'Seu prato';
+
+  @override
+  String get metLoggedIntake => 'Ingestão registrada';
+
+  @override
+  String get metLoggedBalance => 'Saldo registrado';
+
+  @override
+  String get metExpenditure => 'Gasto informado';
+
+  @override
+  String get metBasal => 'Gasto basal';
+
+  @override
+  String get metActive => 'Gasto ativo';
+
+  @override
+  String get metEnergyMissing =>
+      'O saldo precisa do gasto basal e ativo do mesmo dia. Calorias de treinos individuais aparecem em Atividades.';
+
+  @override
+  String get metIntakeMissing =>
+      'O saldo aparece quando todas as refeições registradas têm calorias informadas.';
+
+  @override
+  String get metBalanceNote =>
+      'Diferença entre ingestão registrada e gasto informado. Refeições não registradas ficam de fora.';
+
+  @override
+  String get metPartial =>
+      'Total parcial dos registros com este nutriente informado.';
+
+  @override
+  String get metMeals => 'O que você comeu e bebeu';
+
+  @override
+  String get metNoMeals => 'Nenhuma refeição registrada neste dia.';
+
+  @override
+  String get metAddMeal => 'Adicionar refeição';
+
+  @override
+  String get metActivities => 'Seus exercícios';
+
+  @override
+  String get metNoActivities => 'Nenhum treino registrado neste dia.';
+
+  @override
+  String get metRun => 'Corrida';
+
+  @override
+  String get metWalk => 'Caminhada';
+
+  @override
+  String get metStrength => 'Treino de força';
+
+  @override
+  String get metCycling => 'Ciclismo';
+
+  @override
+  String get metWeek => 'Sua semana';
+
+  @override
+  String get metNoTrend => 'Ainda não há dados suficientes para esta série.';
+
+  @override
+  String get wellnessDirection => 'Direção do dia';
+
+  @override
+  String get wellnessAtlasDirection => 'Prioridade escolhida pelo Atlas';
+
+  @override
+  String get metDirectionLog =>
+      'Registre uma refeição ou bebida no Diário para começar.';
+
+  @override
+  String get metDirectionComplete =>
+      'Revise as refeições registradas e preencha os dados nutricionais que você conhece.';
+
+  @override
+  String get metDirectionProtein =>
+      'Confira o registro de proteína em relação à meta que você definiu.';
+
+  @override
+  String get metDirectionWeek =>
+      'Compare os dias com dados na semana e veja quais registros estão completos.';
+
+  @override
+  String get rhythmTitle => 'Ritmo circadiano';
+
+  @override
+  String get rhythmEntry => 'Horários, regularidade e suas últimas noites';
+
+  @override
+  String get rhythmShift => 'Desvio do horário habitual';
+
+  @override
+  String get rhythmLater => 'Mais tarde que o habitual';
+
+  @override
+  String get rhythmEarlier => 'Mais cedo que o habitual';
+
+  @override
+  String get rhythmStable => 'No horário habitual';
+
+  @override
+  String get rhythmMainMetrics => 'Principais métricas';
+
+  @override
+  String get rhythmBedtime => 'Início da sessão de sono';
+
+  @override
+  String get rhythmMidpoint => 'Ponto médio do sono';
+
+  @override
+  String get rhythmUsualMidpoint => 'Ponto médio habitual';
+
+  @override
+  String get rhythmWake => 'Acordou';
+
+  @override
+  String get rhythmUsualWake => 'Horário habitual de acordar';
+
+  @override
+  String get rhythmWakeTarget => 'Meta de acordar';
+
+  @override
+  String get rhythmBedtimeTarget => 'Meta de deitar';
+
+  @override
+  String get rhythmRegularity => 'Variação habitual do ponto médio';
+
+  @override
+  String get rhythmRecentNights => 'Suas últimas noites';
+
+  @override
+  String get rhythmNoNight => 'Nenhum sono principal registrado neste dia.';
+
+  @override
+  String get rhythmNeedsBaseline =>
+      'Precisamos de pelo menos cinco noites completas e com horários comparáveis para mostrar um desvio.';
+
+  @override
+  String get rhythmBaselineCount => 'Noites válidas usadas na comparação';
+
+  @override
+  String get rhythmPartialNight => 'Registro parcial';
+
+  @override
+  String get rhythmMethod =>
+      'A comparação usa até 14 noites anteriores no mesmo fuso. O ponto médio é a metade do intervalo entre o início estimado do sono e o fim da sessão. É uma estimativa de horário baseada no registro da pulseira.';
+
+  @override
+  String get rhythmDirectionCollect =>
+      'Sincronize as próximas noites para criar uma referência do seu horário habitual.';
+
+  @override
+  String get rhythmDirectionSteady =>
+      'Tente manter horários de sono e de acordar semelhantes ao longo da semana.';
+
+  @override
+  String get rhythmDirectionWake =>
+      'Revise a meta de acordar que você definiu nos ajustes do Sono.';
+
+  @override
+  String get rhythmDirectionWindDown =>
+      'Reserve um tempo para desacelerar antes de dormir.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -16112,4 +16319,211 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get settingsPairRequired => 'Pareie uma pulseira para continuar.';
+
+  @override
+  String get metTitle => 'Metabolismo';
+
+  @override
+  String get metEntry => 'Refeições, gasto e metas de nutrição';
+
+  @override
+  String get metCalories => 'Calorias';
+
+  @override
+  String get metProtein => 'Proteína';
+
+  @override
+  String get metFiber => 'Fibra';
+
+  @override
+  String get metFiberGrams => 'Fibra (g)';
+
+  @override
+  String get metCarbs => 'Carboidratos';
+
+  @override
+  String get metFat => 'Gordura';
+
+  @override
+  String get metTargets => 'Metas de nutrição';
+
+  @override
+  String get metTargetsNote =>
+      'Defina suas próprias metas. Deixe um campo vazio para usar o registro sem meta.';
+
+  @override
+  String get metTargetInvalid => 'Confira os valores das metas de nutrição.';
+
+  @override
+  String get metShowCalories => 'Mostrar calorias';
+
+  @override
+  String get metPlate => 'Seu prato';
+
+  @override
+  String get metLoggedIntake => 'Ingestão registrada';
+
+  @override
+  String get metLoggedBalance => 'Saldo registrado';
+
+  @override
+  String get metExpenditure => 'Gasto informado';
+
+  @override
+  String get metBasal => 'Gasto basal';
+
+  @override
+  String get metActive => 'Gasto ativo';
+
+  @override
+  String get metEnergyMissing =>
+      'O saldo precisa do gasto basal e ativo do mesmo dia. Calorias de treinos individuais aparecem em Atividades.';
+
+  @override
+  String get metIntakeMissing =>
+      'O saldo aparece quando todas as refeições registradas têm calorias informadas.';
+
+  @override
+  String get metBalanceNote =>
+      'Diferença entre ingestão registrada e gasto informado. Refeições não registradas ficam de fora.';
+
+  @override
+  String get metPartial =>
+      'Total parcial dos registros com este nutriente informado.';
+
+  @override
+  String get metMeals => 'O que você comeu e bebeu';
+
+  @override
+  String get metNoMeals => 'Nenhuma refeição registrada neste dia.';
+
+  @override
+  String get metAddMeal => 'Adicionar refeição';
+
+  @override
+  String get metActivities => 'Seus exercícios';
+
+  @override
+  String get metNoActivities => 'Nenhum treino registrado neste dia.';
+
+  @override
+  String get metRun => 'Corrida';
+
+  @override
+  String get metWalk => 'Caminhada';
+
+  @override
+  String get metStrength => 'Treino de força';
+
+  @override
+  String get metCycling => 'Ciclismo';
+
+  @override
+  String get metWeek => 'Sua semana';
+
+  @override
+  String get metNoTrend => 'Ainda não há dados suficientes para esta série.';
+
+  @override
+  String get wellnessDirection => 'Direção do dia';
+
+  @override
+  String get wellnessAtlasDirection => 'Prioridade escolhida pelo Atlas';
+
+  @override
+  String get metDirectionLog =>
+      'Registre uma refeição ou bebida no Diário para começar.';
+
+  @override
+  String get metDirectionComplete =>
+      'Revise as refeições registradas e preencha os dados nutricionais que você conhece.';
+
+  @override
+  String get metDirectionProtein =>
+      'Confira o registro de proteína em relação à meta que você definiu.';
+
+  @override
+  String get metDirectionWeek =>
+      'Compare os dias com dados na semana e veja quais registros estão completos.';
+
+  @override
+  String get rhythmTitle => 'Ritmo circadiano';
+
+  @override
+  String get rhythmEntry => 'Horários, regularidade e suas últimas noites';
+
+  @override
+  String get rhythmShift => 'Desvio do horário habitual';
+
+  @override
+  String get rhythmLater => 'Mais tarde que o habitual';
+
+  @override
+  String get rhythmEarlier => 'Mais cedo que o habitual';
+
+  @override
+  String get rhythmStable => 'No horário habitual';
+
+  @override
+  String get rhythmMainMetrics => 'Principais métricas';
+
+  @override
+  String get rhythmBedtime => 'Início da sessão de sono';
+
+  @override
+  String get rhythmMidpoint => 'Ponto médio do sono';
+
+  @override
+  String get rhythmUsualMidpoint => 'Ponto médio habitual';
+
+  @override
+  String get rhythmWake => 'Acordou';
+
+  @override
+  String get rhythmUsualWake => 'Horário habitual de acordar';
+
+  @override
+  String get rhythmWakeTarget => 'Meta de acordar';
+
+  @override
+  String get rhythmBedtimeTarget => 'Meta de deitar';
+
+  @override
+  String get rhythmRegularity => 'Variação habitual do ponto médio';
+
+  @override
+  String get rhythmRecentNights => 'Suas últimas noites';
+
+  @override
+  String get rhythmNoNight => 'Nenhum sono principal registrado neste dia.';
+
+  @override
+  String get rhythmNeedsBaseline =>
+      'Precisamos de pelo menos cinco noites completas e com horários comparáveis para mostrar um desvio.';
+
+  @override
+  String get rhythmBaselineCount => 'Noites válidas usadas na comparação';
+
+  @override
+  String get rhythmPartialNight => 'Registro parcial';
+
+  @override
+  String get rhythmMethod =>
+      'A comparação usa até 14 noites anteriores no mesmo fuso. O ponto médio é a metade do intervalo entre o início estimado do sono e o fim da sessão. É uma estimativa de horário baseada no registro da pulseira.';
+
+  @override
+  String get rhythmDirectionCollect =>
+      'Sincronize as próximas noites para criar uma referência do seu horário habitual.';
+
+  @override
+  String get rhythmDirectionSteady =>
+      'Tente manter horários de sono e de acordar semelhantes ao longo da semana.';
+
+  @override
+  String get rhythmDirectionWake =>
+      'Revise a meta de acordar que você definiu nos ajustes do Sono.';
+
+  @override
+  String get rhythmDirectionWindDown =>
+      'Reserve um tempo para desacelerar antes de dormir.';
 }
