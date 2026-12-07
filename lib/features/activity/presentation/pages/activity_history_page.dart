@@ -137,7 +137,17 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
   }
 
   void _onQuickAction(AppQuickAction action) {
-    if (AppQuickActionNavigation.open(context, action)) return;
+    if (AppQuickActionNavigation.open(
+      context,
+      action,
+      onActivityChanged: action == AppQuickAction.logActivity
+          ? () {
+              if (mounted) _loadFirstPage();
+            }
+          : null,
+    )) {
+      return;
+    }
     if (action == AppQuickAction.dayReview || action == AppQuickAction.meal) {
       Navigator.of(context).push(
         MaterialPageRoute<void>(

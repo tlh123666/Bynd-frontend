@@ -664,13 +664,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _handleQuickAction(AppQuickAction action) async {
-    if (AppQuickActionNavigation.open(
-      context,
-      action,
-      demo: _home.demoData,
-      date: _home.date,
-      onDestinationSelected: _featureDestination,
-    )) {
+    if (AppQuickActionNavigation.open(context, action, demo: _home.demoData)) {
       return;
     }
     if (action == AppQuickAction.dayReview || action == AppQuickAction.meal) {

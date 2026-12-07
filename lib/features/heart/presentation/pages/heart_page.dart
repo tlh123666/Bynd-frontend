@@ -440,9 +440,7 @@ class _HeartPageState extends State<HeartPage> {
                   origin: _origin!,
                   onClose: () => setState(() => _more = false),
                   onActionSelected: (action) {
-                    if (action == AppQuickAction.ecg) {
-                      _record();
-                    } else if (AppQuickActionNavigation.open(context, action)) {
+                    if (AppQuickActionNavigation.open(context, action)) {
                       return;
                     } else if (action == AppQuickAction.dayReview ||
                         action == AppQuickAction.meal) {

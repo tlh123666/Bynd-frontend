@@ -1,14 +1,30 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:new_jcvital/core/auth/auth_token_store.dart';
+import 'package:new_jcvital/core/network/api_client.dart';
 import 'package:new_jcvital/design_system/components/app_frosted_modal_sheet.dart';
+import 'package:new_jcvital/design_system/design_system.dart' show AppButton;
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_registration_sheet.dart';
 import 'package:new_jcvital/features/activity/data/local_activity_session_store.dart';
+import 'package:new_jcvital/features/activity/data/activity_workout_upload_service.dart';
+import 'package:new_jcvital/features/activity/presentation/widgets/activity_effort_scale.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_saved_session_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(
+    () => SharedPreferences.setMockInitialValues({
+      'activity.exercise_catalog.cache.v1': File(
+        'assets/data/exercise_catalog.json',
+      ).readAsStringSync(),
+    }),
+  );
   testWidgets('persists a manual activity and opens its saved detail', (
     tester,
   ) async {
@@ -37,7 +53,15 @@ void main() {
     expect(find.byType(AppFrostedModalSheet), findsOneWidget);
     expect(find.text('Registrar atividade'), findsOneWidget);
     expect(find.text('53'), findsOneWidget);
-    expect(find.textContaining('carga estimada de exemplo'), findsOneWidget);
+    expect(find.text('CARGA ESTIMADA'), findsOneWidget);
+    final save = find.widgetWithText(AppButton, 'Salvar');
+    expect(tester.widget<AppButton>(save).onPressed, isNull);
+    await tester.ensureVisible(find.text('Duração'));
+    await tester.tap(find.text('Duração'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Concluído'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<AppButton>(save).onPressed, isNull);
     await tester.scrollUntilVisible(
       find.byKey(const Key('registration-effort')),
       250,
@@ -46,21 +70,129 @@ void main() {
     final scale = find.byKey(const Key('registration-effort'));
     await tester.tapAt(tester.getTopLeft(scale) + const Offset(10, 40));
     await tester.pumpAndSettle();
-    expect(find.text('12'), findsOneWidget);
+    expect(tester.widget<ActivityEffortScale>(scale).value, 1);
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.byType(ActivitySavedSessionSheet), findsOneWidget);
     expect(find.byType(AppFrostedModalSheet), findsOneWidget);
-    expect(find.text('Funcional'), findsOneWidget);
+    expect(find.text('Corrida'), findsOneWidget);
     final record = (await LocalActivitySessionStore(null).load()).single;
-    expect(record['activityId'], 'funcional');
+    expect(record['activityId'], 'corrida');
+    expect(record['source'], 'manual');
+    expect(record.containsKey('distanceMeters'), isFalse);
     expect(record['durationMilliseconds'], 45 * 60000);
     expect(record['effort'], 1);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Abrir'), findsOneWidget);
     expect(find.text('Registrar atividade'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('manual distance uploads without attaching a GPS route', () async {
+    const userId = 'manual-workout-fixture';
+    AuthTokenStore.instance.setAccessToken('fixture-token');
+    addTearDown(AuthTokenStore.instance.clear);
+    final store = LocalActivitySessionStore(userId);
+    final startedAt = DateTime.utc(2026, 12, 5, 10);
+    final session = await store.save({
+      'activityId': 'corrida',
+      'source': 'manual',
+      'startedAt': startedAt.toIso8601String(),
+      'endedAt': startedAt.add(const Duration(minutes: 45)).toIso8601String(),
+      'durationMilliseconds': 45 * 60000,
+      'effort': 6,
+      'distanceMeters': 5000,
+      'distanceSource': 'manual',
+    });
+    final uploads = <Map<String, dynamic>>[];
+    final client = ApiClient(
+      baseUrl: Uri.parse('https://unit.example/api/v1'),
+      tokenProvider: () async => AuthTokenStore.instance.accessToken,
+      client: MockClient((request) async {
+        uploads.add(jsonDecode(request.body) as Map<String, dynamic>);
+        return http.Response(
+          '{"code":200,"data":{"id":"workout-fixture"}}',
+          200,
+        );
+      }),
+    );
+    addTearDown(client.close);
+    await ActivityWorkoutUploadService(client: client).syncOne(userId, session);
+    expect(uploads.single['distanceMeters'], 5000);
+    expect(uploads.single['source'], 'manual');
+    expect(uploads.single['distanceSource'], 'manual');
+    expect(uploads.single['routePoints'], isEmpty);
+    expect((await store.load()).single['syncStatus'], 'uploaded');
+  });
+
+  testWidgets('strength registration saves a selected exercise and its sets', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  ActivityRegistrationSheet.show(context, initialDay: 1),
+              child: const Text('Abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Corrida'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Musculação');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Musculação').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Duração'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Concluído'));
+    await tester.pumpAndSettle();
+    final effort = find.byKey(const Key('registration-effort'));
+    await tester.scrollUntilVisible(
+      effort,
+      185,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(effort);
+    await tester.tap(effort);
+    final add = find.text('Adicionar exercícios');
+    await tester.scrollUntilVisible(
+      add,
+      170,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(add);
+    await tester.pumpAndSettle();
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'supino inclinado');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Supino inclinado com barra'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    final record = (await LocalActivitySessionStore(null).load()).single;
+    expect(record['activityId'], 'musculacao');
+    expect(record['completedSets'], 1);
+    expect(record['workout']['exercises'][0]['id'], 'supino-incl-barra');
+    expect(find.byType(ActivitySavedSessionSheet), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets('窄屏可选择运动并取消时间滚轮', (tester) async {
@@ -86,12 +218,12 @@ void main() {
     );
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Funcional'));
+    await tester.tap(find.text('Corrida'));
     await tester.pumpAndSettle();
     expect(find.text('MODALIDADE'), findsWidgets);
-    await tester.tap(find.text('Corrida').first);
+    await tester.tap(find.text('Caminhada').first);
     await tester.pumpAndSettle();
-    expect(find.text('Corrida'), findsOneWidget);
+    expect(find.text('Caminhada'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Começou às'),
       180,
@@ -103,13 +235,32 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('07:15'), findsOneWidget);
+    await tester.ensureVisible(find.text('Distância'));
+    await tester.tap(find.text('Distância'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Concluído'));
+    await tester.pumpAndSettle();
+    expect(find.text('0,5 km'), findsOneWidget);
+    await tester.ensureVisible(find.text('Duração'));
+    await tester.tap(find.text('Duração'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Concluído'));
+    await tester.pumpAndSettle();
+    final effort = find.byKey(const Key('registration-effort'));
+    await tester.scrollUntilVisible(
+      effort,
+      230,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(effort);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();
-    expect(find.text('Corrida'), findsOneWidget);
-    expect(
-      (await LocalActivitySessionStore(null).load()).single['activityId'],
-      'corrida',
-    );
+    expect(find.text('Caminhada'), findsOneWidget);
+    final record = (await LocalActivitySessionStore(null).load()).single;
+    expect(record['activityId'], 'caminhada');
+    expect(record['distanceMeters'], 500);
+    expect(record['distanceSource'], 'manual');
     expect(find.byType(ActivitySavedSessionSheet), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

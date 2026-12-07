@@ -1440,8 +1440,26 @@ abstract class AppLocalizations {
   /// No description provided for @registrationEstimated.
   ///
   /// In pt_BR, this message translates to:
-  /// **'carga estimada de exemplo'**
+  /// **'Carga estimada'**
   String get registrationEstimated;
+
+  /// No description provided for @registrationVeryLight.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Muito leve'**
+  String get registrationVeryLight;
+
+  /// No description provided for @registrationUseSavedWorkout.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Usar um treino salvo'**
+  String get registrationUseSavedWorkout;
+
+  /// No description provided for @registrationSets.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{count, plural, one{1 série} other{{count} séries}}'**
+  String registrationSets(int count);
 
   /// No description provided for @registrationSave.
   ///

@@ -9,11 +9,13 @@ class ActivityEffortScale extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.uniformColor = false,
+    this.scaleHeight,
     super.key,
   });
   final int value;
   final ValueChanged<int> onChanged;
   final bool uniformColor;
+  final double? scaleHeight;
   static const colors = [
     Color(0xff91c7ee),
     Color(0xff91c7ee),
@@ -63,7 +65,7 @@ class ActivityEffortScale extends StatelessWidget {
             onTapDown: (d) => update(d.localPosition.dx),
             onHorizontalDragUpdate: (d) => update(d.localPosition.dx),
             child: SizedBox(
-              height: 62,
+              height: scaleHeight ?? 62,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -72,7 +74,9 @@ class ActivityEffortScale extends StatelessWidget {
                       child: Padding(
                         padding: EdgeInsets.only(right: i == 9 ? 0 : 6),
                         child: Container(
-                          height: 14 + i * 4.2,
+                          height: scaleHeight == null
+                              ? 14 + i * 4.2
+                              : scaleHeight! * (.34 + i * .073),
                           decoration: BoxDecoration(
                             color: i < value
                                 ? colors[uniformColor ? value - 1 : i]

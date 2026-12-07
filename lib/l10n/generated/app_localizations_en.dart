@@ -781,7 +781,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get registrationOfTen => 'of 10';
 
   @override
-  String get registrationEstimated => 'Estimated demo load';
+  String get registrationEstimated => 'Estimated load';
+
+  @override
+  String get registrationVeryLight => 'Very light';
+
+  @override
+  String get registrationUseSavedWorkout => 'Use a saved workout';
+
+  @override
+  String registrationSets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sets',
+      one: '1 set',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get registrationSave => 'Save';

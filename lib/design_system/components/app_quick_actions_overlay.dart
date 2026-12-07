@@ -18,8 +18,7 @@ enum AppQuickAction {
   startActivity('Iniciar\natividade', AppSvgAssets.startActivity),
   dayReview('Como foi\no dia', AppSvgAssets.dayReview),
   logActivity('Registrar\natividade', AppSvgAssets.logActivity),
-  planTrip('Planejar\nviagem', AppSvgAssets.planTrip),
-  ecg('Fazer\nECG', AppSvgAssets.ecg);
+  planTrip('Planejar\nviagem', AppSvgAssets.planTrip);
 
   const AppQuickAction(this.label, this.iconAsset);
 
@@ -33,7 +32,6 @@ enum AppQuickAction {
     AppQuickAction.dayReview => strings.reviewDay,
     AppQuickAction.logActivity => strings.logActivity,
     AppQuickAction.planTrip => strings.planTrip,
-    AppQuickAction.ecg => strings.doEcg,
   };
 }
 
@@ -57,6 +55,16 @@ class AppQuickActionsOverlay extends StatefulWidget {
 
 class _AppQuickActionsOverlayState extends State<AppQuickActionsOverlay>
     with TickerProviderStateMixin {
+  static const _tileWidth = 92.0;
+  static const _offsets = {
+    AppQuickAction.breathe: Offset(-5, -278),
+    AppQuickAction.meal: Offset(-111, -244),
+    AppQuickAction.startActivity: Offset(-37, -156),
+    AppQuickAction.dayReview: Offset(-193, -164),
+    AppQuickAction.logActivity: Offset(-103, -90),
+    AppQuickAction.planTrip: Offset(-213, -308),
+  };
+
   late final AnimationController _enter = AnimationController(
     vsync: this,
     duration: AppMotion.quickEnter,
@@ -202,17 +210,11 @@ class _AppQuickActionsOverlayState extends State<AppQuickActionsOverlay>
           animation: Listenable.merge([_enter, _exit]),
           builder: (context, _) {
             final center = widget.origin.center;
-            final headlineTop =
-                math.max(20.0, MediaQuery.paddingOf(context).top) + 110;
-            final positions = <AppQuickAction, Offset>{
-              AppQuickAction.breathe: center + const Offset(-5, -278),
-              AppQuickAction.meal: center + const Offset(-111, -244),
-              AppQuickAction.startActivity: center + const Offset(-37, -156),
-              AppQuickAction.dayReview: center + const Offset(-193, -164),
-              AppQuickAction.logActivity: center + const Offset(-103, -90),
-              AppQuickAction.planTrip: center + const Offset(-213, -308),
-              AppQuickAction.ecg: center + const Offset(-225, -56),
-            };
+            final padding = MediaQuery.paddingOf(context);
+            final headlineTop = math.max(20.0, padding.top) + 110;
+            final compact =
+                center.dy - headlineTop < 435 ||
+                MediaQuery.textScalerOf(context).scale(15) > 19.5;
 
             return Stack(
               children: [
@@ -232,40 +234,51 @@ class _AppQuickActionsOverlayState extends State<AppQuickActionsOverlay>
                     ),
                   ),
                 ),
-                Positioned(
-                  top: headlineTop,
-                  left: 22,
-                  right: 120,
-                  child: IgnorePointer(
-                    child: Opacity(
-                      opacity: _headlineProgress,
+                if (compact)
+                  Positioned(
+                    top: padding.top + AppSpacing.md,
+                    left: padding.left + AppSpacing.md,
+                    right: padding.right + AppSpacing.md,
+                    height: math.max(
+                      0,
+                      widget.origin.top - padding.top - AppSpacing.xl,
+                    ),
+                    child: SingleChildScrollView(
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            context.l10n.quickActionsHeading,
-                            style: AppTypography.kicker.copyWith(
-                              color: AppColors.textKicker,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            _suggestion(context.l10n),
-                            style: const TextStyle(
-                              fontFamily: AppFontFamilies.geist,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w400,
-                              height: 1.4,
-                              color: AppColors.textPrimary,
-                            ),
+                          _headline(context),
+                          const SizedBox(height: AppSpacing.md),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: AppSpacing.xs,
+                            runSpacing: AppSpacing.xs,
+                            children: [
+                              for (final action in AppQuickAction.values)
+                                SizedBox(
+                                  width: _tileWidth,
+                                  child: _bubble(action),
+                                ),
+                            ],
                           ),
                         ],
                       ),
                     ),
+                  )
+                else ...[
+                  Positioned(
+                    top: headlineTop,
+                    left: 22,
+                    right: 120,
+                    child: _headline(context),
                   ),
-                ),
-                for (final action in AppQuickAction.values)
-                  _bubble(action, positions[action]!),
+                  for (final action in AppQuickAction.values)
+                    _positionedBubble(
+                      action,
+                      center,
+                      padding.left,
+                      MediaQuery.sizeOf(context).width - padding.right,
+                    ),
+                ],
                 Positioned.fromRect(
                   rect: widget.origin,
                   child: IgnorePointer(
@@ -292,28 +305,73 @@ class _AppQuickActionsOverlayState extends State<AppQuickActionsOverlay>
     );
   }
 
-  Widget _bubble(AppQuickAction action, Offset center) {
-    final iconSize = action == AppQuickAction.logActivity ? 52.0 : 46.0;
-    final state = _bubbleState(action.index);
+  Widget _headline(BuildContext context) => IgnorePointer(
+    child: Opacity(
+      opacity: _headlineProgress,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.l10n.quickActionsHeading,
+            style: AppTypography.kicker.copyWith(
+              fontFamily: AppFontFamilies.urbanist,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textKicker,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            _suggestion(context.l10n),
+            style: AppTypography.listItem.copyWith(
+              fontFamily: AppFontFamilies.urbanist,
+              fontSize: 15,
+              fontWeight: FontWeight.w400,
+              height: 1.4,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  double _iconFrame(AppQuickAction action) =>
+      action == AppQuickAction.logActivity ? 52 : 46;
+
+  Widget _positionedBubble(
+    AppQuickAction action,
+    Offset center,
+    double left,
+    double right,
+  ) {
+    final position = center + _offsets[action]!;
     return Positioned(
-      left: center.dx - 46,
-      top: center.dy - iconSize / 2,
-      width: 92,
-      child: IgnorePointer(
-        ignoring: _closing || state.opacity < 0.8,
-        child: Opacity(
-          key: Key('quick-bubble-${action.name}'),
-          opacity: state.opacity,
-          child: Transform.translate(
-            offset: Offset(0, state.dy),
-            child: Transform.scale(
-              scale: state.scale,
-              alignment: Alignment.topCenter,
-              child: _QuickActionTile(
-                action: action,
-                iconSize: iconSize,
-                onTap: () => _close(action),
-              ),
+      left: (position.dx - _tileWidth / 2).clamp(
+        left,
+        math.max(left, right - _tileWidth),
+      ),
+      top: position.dy - _iconFrame(action) / 2,
+      width: _tileWidth,
+      child: _bubble(action),
+    );
+  }
+
+  Widget _bubble(AppQuickAction action) {
+    final state = _bubbleState(action.index);
+    return IgnorePointer(
+      ignoring: _closing || state.opacity < 0.8,
+      child: Opacity(
+        key: Key('quick-bubble-${action.name}'),
+        opacity: state.opacity,
+        child: Transform.translate(
+          offset: Offset(0, state.dy),
+          child: Transform.scale(
+            scale: state.scale,
+            alignment: Alignment.topCenter,
+            child: _QuickActionTile(
+              action: action,
+              iconSize: _iconFrame(action),
+              onTap: () => _close(action),
             ),
           ),
         ),
@@ -354,15 +412,18 @@ class _QuickActionTile extends StatelessWidget {
                 ),
               ),
             ),
-            Text(
-              action.localizedLabel(context.l10n),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontFamily: AppFontFamilies.geist,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w500,
-                height: 1.25,
-                color: AppColors.textOnVeil,
+            Transform.translate(
+              offset: const Offset(0, -2),
+              child: Text(
+                action.localizedLabel(context.l10n),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: AppFontFamilies.urbanist,
+                  fontSize: AppFontSizes.note,
+                  fontWeight: FontWeight.w500,
+                  height: 1.25,
+                  color: AppColors.textOnVeil,
+                ),
               ),
             ),
           ],
