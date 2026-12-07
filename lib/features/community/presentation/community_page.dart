@@ -16,21 +16,10 @@ import 'community_summary_copy.dart';
 import 'group_chat_page.dart';
 import 'group_summary_sheet.dart';
 
-/// 社区主页 —— 对齐客户 11-22 设计源码 `src/screens/comunidade/Comunidade.jsx`
-/// （Luiz 11-20/21 的「modelo Whoop Teams com a cara da BYND」清单式改版，
-/// 含 11-24 渲染核对）：
-///
-/// 头图是**全出血背景层**（.cmb > .cmb-foto：absolute top 0，高约 90% 屏高，
-/// cover 50% 30%，65% 处 mask 渐隐；再叠暗化渐变 .25/.05@25%/.55@62%/.85），
-/// 头部与内容行浮在照片上，随内容一起滚动。之后是邀请玻璃条（仅一条 +
-/// 计数徽章）→「Seus times」行（名 + 人数 + 集体进度）→「Seus desafios」行
-/// （dia X de Y + 今日 selo 三色）→ 底部「玻璃 + 白」双按钮；邀请/菜单/
-/// 完成列表走底部弹层。
-///
-/// 版式与颜色逐项对齐 `styles/comunidade.css` 的 `.cmm` 块与 `.cmb-ln`；字体
-/// Urbanist 已在全局。**按客户 11-24 的零游戏化口径，这里不放名次、排行榜
-/// 或记分板**：小组的第二个数字只取 `/groups/:id/goals` 的集体进度，
-/// 小组摘要与逐指标授权从右上角菜单进入。
+part 'community_home_surface.dart';
+part 'community_browse_sections.dart';
+
+/// Community landing page: scrolling tabs, stories and snapping team cards.
 class CommunityPage extends StatefulWidget {
   const CommunityPage({this.repository, super.key});
 
@@ -44,47 +33,38 @@ class _CommunityPageState extends State<CommunityPage> {
   late final RemoteCommunityRepository _repo =
       widget.repository ?? RemoteCommunityRepository(ApiClient.configured());
 
-  final ScrollController _scroll = ScrollController();
-  double _glass = 0;
+  final Map<String, List<CommunityRankingEntry>> _rankings = {};
+  final Map<String, CommunityMessage?> _previews = {};
+  List<CuratedChallenge> _catalog = const [];
   bool _loading = true;
   String? _error;
   List<CommunityGroup> _groups = const [];
   List<CommunityInvitation> _invitations = const [];
   List<CuratedChallenge> _mine = const [];
-  // 每个已加入小组的第一个进行中目标，只用于展示**集体**进度。
-  // 绝不再取 goalRanking /「我的名次」——客户书面要求零游戏化。
+  // The supplied December 7 reference restores the team standings carousel.
   final Map<String, CommunityGoal?> _teamGoals = {};
 
   @override
   void initState() {
     super.initState();
-    _scroll.addListener(_onScroll);
     _reload();
   }
 
-  // 标题和操作栏始终固定，滚动距离只驱动下方玻璃背景的渐进叠加。
-  void _onScroll() {
-    final glass = (_scroll.offset / 80).clamp(0.0, 1.0);
-    if ((glass - _glass).abs() > 0.01 && mounted) {
-      setState(() => _glass = glass);
-    }
-  }
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
   Future<void> _reload() async {
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final groups = await _repo.listGroups();
-      final invitations = await _repo.listInvitations();
-      final catalog = await _repo.listChallenges();
+      final initial = await Future.wait<Object>([
+        _repo.listGroups(),
+        _repo.listInvitations(),
+        _repo.listChallenges(),
+      ]);
+      final groups = initial[0] as List<CommunityGroup>;
+      final invitations = initial[1] as List<CommunityInvitation>;
+      final catalog = initial[2] as List<CuratedChallenge>;
       // 目录接口可能不带逐日数据，报名中的挑战拉详情补齐。
       final mine = <CuratedChallenge>[];
       for (final challenge in catalog) {
@@ -95,25 +75,54 @@ class _CommunityPageState extends State<CommunityPage> {
           mine.add(challenge);
         }
       }
-      // 群列表会连同「可发现的公开群」一起返回；取每个已加入群的集体目标，
-      // 只缓存 `teamProgressPercent`，不请求任何排名接口。
+      // Only load standings for joined teams, using the existing permission boundary.
       final joinedGroups = groups
           .where((g) => g.membershipState == 'joined')
           .toList(growable: false);
       final teamGoals = <String, CommunityGoal?>{};
-      for (final group in joinedGroups) {
-        try {
-          final goals = await _repo.groupGoals(group.id);
-          teamGoals[group.id] = goals.isEmpty ? null : goals.first;
-        } catch (_) {
-          teamGoals[group.id] = null;
-        }
-      }
+      final rankings = <String, List<CommunityRankingEntry>>{};
+      final previews = <String, CommunityMessage?>{};
+      await Future.wait(
+        joinedGroups.map((group) async {
+          await Future.wait([
+            () async {
+              try {
+                final goals = await _repo.groupGoals(group.id);
+                teamGoals[group.id] = goals.isEmpty ? null : goals.first;
+                if (goals.isNotEmpty) {
+                  rankings[group.id] = await _repo.goalRanking(
+                    group.id,
+                    goals.first.id,
+                  );
+                }
+              } catch (_) {
+                /* A missing summary never hides the conversation. */
+              }
+            }(),
+            () async {
+              try {
+                final messages = await _repo.listMessages(group.id);
+                messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+                previews[group.id] = messages.lastOrNull;
+              } catch (_) {
+                /* Keep the group usable without a message preview. */
+              }
+            }(),
+          ]);
+        }),
+      );
       if (!mounted) return;
       setState(() {
         _teamGoals
           ..clear()
           ..addAll(teamGoals);
+        _rankings
+          ..clear()
+          ..addAll(rankings);
+        _previews
+          ..clear()
+          ..addAll(previews);
+        _catalog = catalog;
         _groups = groups;
         _invitations = invitations;
         _mine = mine;
@@ -170,8 +179,8 @@ class _CommunityPageState extends State<CommunityPage> {
     );
   }
 
-  void _openChat(CommunityGroup group) {
-    Navigator.of(context).push<void>(
+  Future<void> _openChat(CommunityGroup group) async {
+    await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => GroupChatPage(
           groupId: group.id,
@@ -181,6 +190,7 @@ class _CommunityPageState extends State<CommunityPage> {
         ),
       ),
     );
+    if (mounted) await _reload();
   }
 
   Future<void> _openNew({bool code = false}) async {
@@ -271,243 +281,53 @@ class _CommunityPageState extends State<CommunityPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final strings = context.l10n;
-    final joined = _groups
-        .where((g) => g.membershipState == 'joined')
-        .toList(growable: false);
-    final concluded = _mine.where(
-      (c) => (c.today?.dayNumber ?? 0) >= c.durationDays,
-    );
-    final active = _mine
-        .where((c) => (c.today?.dayNumber ?? 0) < c.durationDays)
-        .toList(growable: false);
-    return Scaffold(
-      backgroundColor: CommunityStyle.neutralBase,
-      body: Stack(
-        children: [
-          // app.css 02/11 `.screen:has(> .page.cm)`：中性渐变是固定铺满整屏
-          // 的背景层，页面内容（含头图）浮在上面。数据不足一屏时下半部
-          // 仍是 #121418，不会露出纯黑空白；头图渐隐后也落回这层渐变。
-          const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: CommunityStyle.neutralBackground,
-              ),
-            ),
-          ),
-          _loading
-              ? const Center(child: AppLoadingIndicator())
-              : _error != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      _error!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: CommunityStyle.text72,
-                        fontSize: 14,
-                        height: 1.5,
-                      ),
-                    ),
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _reload,
-                  child: ListView(
-                    controller: _scroll,
-                    padding: EdgeInsets.zero,
-                    children: [
-                      // 源码 `.cm` 有 min-height:100%：内容不足一屏时，照片层
-                      // 仍有完整一屏的高度可以渐隐，不会被 Stack 硬裁出一条
-                      // 水平边，下面也不会剩一整块黑色空白。
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: MediaQuery.sizeOf(context).height,
-                        ),
-                        child: Stack(
-                          children: [
-                            _heroBackdrop(),
-                            SafeArea(
-                              bottom: false,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const SizedBox(height: 54),
-                                    if (_invitations.isNotEmpty) ...[
-                                      const SizedBox(height: 12),
-                                      _invitesRow(strings),
-                                    ],
-                                    _sectionTitle(
-                                      strings,
-                                      icon: Icons.groups_rounded,
-                                      title: strings.communityMyTeams,
-                                      marginTop: _invitations.isNotEmpty
-                                          ? 24
-                                          : 36,
-                                    ),
-                                    if (joined.isEmpty)
-                                      Padding(
-                                        padding: EdgeInsets.zero,
-                                        child: _EmptyText(
-                                          strings.communityTeamsEmpty,
-                                        ),
-                                      )
-                                    else
-                                      ...joined.map(
-                                        (g) => _teamRow(strings, g),
-                                      ),
-                                    _sectionTitle(
-                                      strings,
-                                      icon: Icons.emoji_events_outlined,
-                                      title: strings.communityMyChallenges,
-                                      marginTop: 36,
-                                    ),
-                                    if (active.isEmpty && concluded.isEmpty)
-                                      Padding(
-                                        padding: EdgeInsets.zero,
-                                        child: _EmptyText(
-                                          strings.communityChallengesEmpty,
-                                        ),
-                                      )
-                                    else ...[
-                                      ...active.map(
-                                        (c) => _challengeRow(strings, c),
-                                      ),
-                                      if (concluded.isNotEmpty)
-                                        _concludedRow(
-                                          strings,
-                                          concluded.length,
-                                        ),
-                                    ],
-                                    _bottomButtons(strings),
-                                    const SizedBox(height: 72),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                    ],
-                  ),
-                ),
-          Positioned(top: 0, left: 0, right: 0, child: _pinnedHeader(strings)),
-        ],
-      ),
-    );
-  }
-
-  // .sn-cab：吸顶头部（sticky top 0, z 5/6）。滚动后 .rolou：玻璃 =
-  // blur(16px) + 渐变纱 rgba(34,44,56,.96) 70% → 透明，内容从下面滚过时
-  // 被模糊化（与原型一致）。
-  Widget _pinnedHeader(AppLocalizations strings) {
-    final header = SizedBox(
-      height: 54,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Text(
-            strings.community,
-            style: const TextStyle(
-              color: CommunityStyle.textBright,
-              fontSize: 17,
-              fontWeight: FontWeight.w500,
-              fontFamily: 'Urbanist',
-            ),
-          ),
-          Positioned(
-            right: 8,
-            child: IconButton(
-              onPressed: _openMenu,
-              icon: const Icon(Icons.more_horiz, size: 22),
-              color: CommunityStyle.text72,
-            ),
-          ),
-        ],
-      ),
-    );
-    return SafeArea(
-      bottom: false,
-      child: SizedBox(
-        height: 54,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            IgnorePointer(
-              child: Opacity(
-                opacity: _glass,
-                child: ClipRect(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-              ),
-            ),
-            header,
-          ],
+  Widget build(BuildContext context) => _CommunityHomeSurface(
+    loading: _loading,
+    error: _error,
+    groups: _groups.where((g) => g.membershipState == 'joined').toList(),
+    challenges: _mine,
+    recommendations: _catalog.where((c) => !c.enrolled).toList(),
+    goals: _teamGoals,
+    rankings: _rankings,
+    previews: _previews,
+    onCreate: () => _openNew(),
+    onCode: () => _openNew(code: true),
+    invitationCount: _invitations.length,
+    onRefresh: _reload,
+    onInvitations: _openInvitesSheet,
+    onMenu: _openMenu,
+    onGroup: _openChat,
+    onChallenge: _openChallengeSheet,
+    onJoin: _joinRecommendation,
+    groupRows: [
+      if (_invitations.isNotEmpty) _invitesRow(context.l10n),
+      ..._groups
+          .where((g) => g.membershipState == 'joined')
+          .map((g) => _teamRow(context.l10n, g)),
+      _bottomButtons(context.l10n),
+    ],
+    challengeRows: [
+      ..._mine.map((c) => _challengeRow(context.l10n, c)),
+      if (_mine.isNotEmpty)
+        _concludedRow(
+          context.l10n,
+          _mine.where((c) => c.enrollmentStatus == 'completed').length,
         ),
-      ),
-    );
-  }
+    ],
+  );
 
-  // .cmb > .cmb-foto：全出血照片背景层。高约 90% 屏高（原型 --foto-topo-h
-  // 760px / 844 视口），background-position 50% 30%；65% 处开始 mask 渐隐；
-  // 内叠暗化渐变 rgba(18,20,24,.25)→.05@25%→.55@62%→.85。
-  Widget _heroBackdrop() {
-    final height = MediaQuery.sizeOf(context).height * 0.90;
-    return Positioned(
-      top: 0,
-      left: 0,
-      right: 0,
-      height: height,
-      child: ShaderMask(
-        shaderCallback: (bounds) => const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.black, Colors.black, Colors.transparent],
-          stops: [0, 0.60, 1],
-        ).createShader(bounds),
-        blendMode: BlendMode.dstIn,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.asset(
-              'assets/images/comunidade-maos.webp',
-              fit: BoxFit.cover,
-              alignment: const Alignment(0, -0.4),
-              errorBuilder: (_, _, _) => const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: CommunityStyle.coverFallback,
-                ),
-              ),
-            ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: [0, 0.30, 0.60, 1],
-                  colors: [
-                    Color(0x80121418), // rgba(18,20,24,.50)
-                    Color(0x94121418), // rgba(18,20,24,.58)
-                    Color(0xC7121418), // rgba(18,20,24,.78)
-                    Color(0xEB121418), // rgba(18,20,24,.92)
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  Future<void> _joinRecommendation(CuratedChallenge challenge) async {
+    try {
+      await _repo.joinChallenge(challenge.id);
+      if (mounted) await _reload();
+    } catch (_) {
+      if (!mounted) return;
+      AppNotice.show(
+        context,
+        kind: AppNoticeKind.error,
+        message: context.l10n.homeChallengeSaveError,
+      );
+    }
   }
 
   // .cmt-cvl：邀请玻璃条（一条，计数徽章），点开邀请弹层。
@@ -543,37 +363,6 @@ class _CommunityPageState extends State<CommunityPage> {
             onTap: _openInvitesSheet,
           ),
         ),
-      ),
-    );
-  }
-
-  // .cmm-st：20/300 字重，图标 18，间距 10；cmb 作用域 margin 36/14。
-  Widget _sectionTitle(
-    AppLocalizations strings, {
-    required IconData icon,
-    required String title,
-    required double marginTop,
-  }) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(4, marginTop, 4, 14),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: CommunityStyle.text72),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                color: CommunityStyle.textBright,
-                fontSize: 20,
-                fontWeight: FontWeight.w300,
-                height: 25 / 20,
-                letterSpacing: -0.2,
-                fontFamily: 'Urbanist',
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -960,7 +749,9 @@ class _CommunityPageState extends State<CommunityPage> {
 
   void _openChallengeSheet(CuratedChallenge challenge) {
     final strings = context.l10n;
-    final (label, color) = _seloHoje(challenge, strings);
+    final (label, color) = challenge.isCompleted
+        ? (strings.communityConcluded, CommunityStyle.text72)
+        : _seloHoje(challenge, strings);
     final done = challenge.today?.completed ?? false;
     showModalBottomSheet<void>(
       context: context,
@@ -1009,7 +800,7 @@ class _CommunityPageState extends State<CommunityPage> {
                   fontFamily: 'Urbanist',
                 ),
               ),
-              if (challenge.today != null) ...[
+              if (challenge.today != null && !challenge.isCompleted) ...[
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
@@ -1141,28 +932,6 @@ class _CommunityPageState extends State<CommunityPage> {
         Icons.chevron_right_rounded,
         size: 18,
         color: CommunityStyle.text50,
-      ),
-    );
-  }
-}
-
-class _EmptyText extends StatelessWidget {
-  const _EmptyText(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 14, 0, 0),
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: CommunityStyle.text50,
-          fontSize: 13,
-          height: 1.5,
-          fontFamily: 'Urbanist',
-        ),
       ),
     );
   }

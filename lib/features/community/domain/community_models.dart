@@ -7,7 +7,8 @@ library;
 List<String> _stringList(Object? value) =>
     (value as List<Object?>?)?.cast<String>() ?? const [];
 
-String? _optString(Object? value) => value is String && value.isNotEmpty ? value : null;
+String? _optString(Object? value) =>
+    value is String && value.isNotEmpty ? value : null;
 
 /// 群组摘要，对应 `GroupData`。
 class CommunityGroup {
@@ -66,13 +67,14 @@ class CommunityMember {
     required this.isMe,
   });
 
-  factory CommunityMember.fromJson(Map<String, dynamic> json) => CommunityMember(
-    userId: json['userId'] as String,
-    displayName: json['displayName'] as String? ?? '',
-    avatarUrl: _optString(json['avatarUrl']),
-    role: json['role'] as String? ?? 'member',
-    isMe: json['isMe'] as bool? ?? false,
-  );
+  factory CommunityMember.fromJson(Map<String, dynamic> json) =>
+      CommunityMember(
+        userId: json['userId'] as String,
+        displayName: json['displayName'] as String? ?? '',
+        avatarUrl: _optString(json['avatarUrl']),
+        role: json['role'] as String? ?? 'member',
+        isMe: json['isMe'] as bool? ?? false,
+      );
 
   final String userId;
   final String displayName;
@@ -110,15 +112,14 @@ class CommunityMessage {
       authorDisplayName: json['authorDisplayName'] as String? ?? '',
       authorAvatarUrl: _optString(json['authorAvatarUrl']),
       content: json['content'] as String? ?? '',
-      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+      createdAt:
+          DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
       isMine: json['isMine'] as bool? ?? false,
       isRecalled: json['isRecalled'] as bool? ?? false,
       canRecall: json['canRecall'] as bool? ?? false,
       mentionsMe: json['mentionsMe'] as bool? ?? false,
-      replyToContent: replyTo is Map
-          ? replyTo['content'] as String? ?? ''
-          : '',
+      replyToContent: replyTo is Map ? replyTo['content'] as String? ?? '' : '',
       replyToAuthor: replyTo is Map
           ? replyTo['authorDisplayName'] as String? ?? ''
           : '',
@@ -156,14 +157,16 @@ class CommunityInvitation {
     required this.createdAt,
   });
 
-  factory CommunityInvitation.fromJson(Map<String, dynamic> json) => CommunityInvitation(
-    id: json['id'] as String,
-    groupId: json['groupId'] as String? ?? '',
-    groupName: json['groupName'] as String? ?? '',
-    inviterName: json['inviterName'] as String? ?? '',
-    createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
-        DateTime.fromMillisecondsSinceEpoch(0),
-  );
+  factory CommunityInvitation.fromJson(Map<String, dynamic> json) =>
+      CommunityInvitation(
+        id: json['id'] as String,
+        groupId: json['groupId'] as String? ?? '',
+        groupName: json['groupName'] as String? ?? '',
+        inviterName: json['inviterName'] as String? ?? '',
+        createdAt:
+            DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+            DateTime.fromMillisecondsSinceEpoch(0),
+      );
 
   final String id;
   final String groupId;
@@ -213,6 +216,9 @@ class CuratedChallenge {
     required this.enrollmentStatus,
     required this.premiumRequired,
     required this.days,
+    this.coverUrl,
+    this.expertName = '',
+    this.availableUntil,
     this.slug = '',
     this.startedAt,
     this.accessState = '',
@@ -221,6 +227,13 @@ class CuratedChallenge {
 
   factory CuratedChallenge.fromJson(Map<String, dynamic> json) =>
       CuratedChallenge(
+        coverUrl: _optString(json['coverUrl']),
+        expertName: json['expert'] is Map
+            ? (json['expert'] as Map)['name'] as String? ?? ''
+            : '',
+        availableUntil: DateTime.tryParse(
+          json['availableUntil'] as String? ?? '',
+        ),
         id: json['id'] as String,
         title: json['title'] as String? ?? '',
         summary: json['summary'] as String? ?? '',
@@ -241,6 +254,9 @@ class CuratedChallenge {
             const [],
       );
 
+  final String? coverUrl;
+  final String expertName;
+  final DateTime? availableUntil;
   final String id;
   final String title;
   final String summary;
@@ -256,7 +272,22 @@ class CuratedChallenge {
   final int completedDayCount;
 
   bool get enrolled =>
-      enrollmentStatus.isNotEmpty && enrollmentStatus != 'none';
+      enrollmentStatus.isNotEmpty &&
+      !['none', 'left', 'cancelled'].contains(enrollmentStatus);
+
+  bool get isCompleted =>
+      enrolled &&
+      (enrollmentStatus == 'completed' ||
+          status == 'completed' ||
+          (durationDays > 0 && completedDayCount >= durationDays) ||
+          (durationDays > 0 &&
+              days.length >= durationDays &&
+              days.every((d) => d.completed)) ||
+          (startedAt != null &&
+              durationDays > 0 &&
+              !DateTime.now().isBefore(
+                startedAt!.add(Duration(days: durationDays)),
+              )));
 
   /// 今天要做的那一天：第一个未完成日；全部完成则取最后一天。
   ChallengeDay? get today {
@@ -277,13 +308,14 @@ class CommunityAtlasInsight {
     required this.actionableSteps,
   });
 
-  factory CommunityAtlasInsight.fromJson(Map<String, dynamic> json) => CommunityAtlasInsight(
-    insightId: json['insightId'] as String,
-    type: json['type'] as String? ?? '',
-    title: json['title'] as String? ?? '',
-    summary: json['summary'] as String? ?? '',
-    actionableSteps: _stringList(json['actionableSteps']),
-  );
+  factory CommunityAtlasInsight.fromJson(Map<String, dynamic> json) =>
+      CommunityAtlasInsight(
+        insightId: json['insightId'] as String,
+        type: json['type'] as String? ?? '',
+        title: json['title'] as String? ?? '',
+        summary: json['summary'] as String? ?? '',
+        actionableSteps: _stringList(json['actionableSteps']),
+      );
 
   final String insightId;
   final String type;
@@ -295,6 +327,7 @@ class CommunityAtlasInsight {
 /// 群内排名条目，对应 `GroupGoalRankingEntryData`。
 class CommunityRankingEntry {
   const CommunityRankingEntry({
+    this.avatarUrl,
     required this.rank,
     required this.userId,
     required this.displayName,
@@ -303,15 +336,18 @@ class CommunityRankingEntry {
     required this.isMe,
   });
 
-  factory CommunityRankingEntry.fromJson(Map<String, dynamic> json) => CommunityRankingEntry(
-    rank: (json['rank'] as num?)?.toInt() ?? 0,
-    userId: json['userId'] as String? ?? '',
-    displayName: json['displayName'] as String? ?? '',
-    currentValue: (json['currentValue'] as num?)?.toDouble() ?? 0,
-    progressPercent: (json['progressPercent'] as num?)?.toDouble() ?? 0,
-    isMe: json['isMe'] as bool? ?? false,
-  );
+  factory CommunityRankingEntry.fromJson(Map<String, dynamic> json) =>
+      CommunityRankingEntry(
+        avatarUrl: _optString(json['avatarUrl']),
+        rank: (json['rank'] as num?)?.toInt() ?? 0,
+        userId: json['userId'] as String? ?? '',
+        displayName: json['displayName'] as String? ?? '',
+        currentValue: (json['currentValue'] as num?)?.toDouble() ?? 0,
+        progressPercent: (json['progressPercent'] as num?)?.toDouble() ?? 0,
+        isMe: json['isMe'] as bool? ?? false,
+      );
 
+  final String? avatarUrl;
   final int rank;
   final String userId;
   final String displayName;
@@ -323,6 +359,7 @@ class CommunityRankingEntry {
 /// 群目标，对应 `GroupGoalData`。排名与「谁完成了今天」都挂在目标上。
 class CommunityGoal {
   const CommunityGoal({
+    this.endsAt,
     required this.id,
     required this.groupId,
     required this.title,
@@ -339,6 +376,7 @@ class CommunityGoal {
   });
 
   factory CommunityGoal.fromJson(Map<String, dynamic> json) => CommunityGoal(
+    endsAt: DateTime.tryParse(json['endsAt'] as String? ?? ''),
     id: json['id'] as String,
     groupId: json['groupId'] as String? ?? '',
     title: json['title'] as String? ?? '',
@@ -354,6 +392,7 @@ class CommunityGoal {
     canManage: json['canManage'] as bool? ?? false,
   );
 
+  final DateTime? endsAt;
   final String id;
   final String groupId;
   final String title;
