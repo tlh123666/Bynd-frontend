@@ -46,7 +46,9 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
         AppNotice.show(
           context,
           kind: AppNoticeKind.info,
-          message: context.l10n.settingsOperationUnavailable,
+          message: operation == DeviceOperationType.eraseData
+              ? context.l10n.deviceEraseUnavailable
+              : context.l10n.settingsOperationUnavailable,
         );
         return;
       }
@@ -57,9 +59,7 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
       message: message,
       confirmLabel: confirm,
       danger: danger,
-      note: controller.isDemo
-          ? 'Demonstração: nenhuma pulseira física será alterada.'
-          : null,
+      note: controller.isDemo ? context.l10n.deviceHardwareDemoNotice : null,
     );
     _confirming = false;
     if (!accepted || !mounted) return;
@@ -268,8 +268,8 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
           ),
         ),
         _action(
-          'Atualizar o firmware',
-          'Procura e instala a versão mais recente do sistema da pulseira.',
+          context.l10n.deviceFirmwareAction,
+          context.l10n.deviceFirmwareActionDescription,
           AppSvgAssets.deviceFirmware,
           () => _open(const DeviceFirmwarePage()),
         ),
@@ -295,19 +295,18 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
           () => _open(const DeviceInformationPage(safety: true)),
         ),
         _action(
-          'Apagar dados da pulseira',
-          'Apaga os batimentos e o sono guardados na pulseira que ainda não foram enviados. Não dá para recuperar.',
+          context.l10n.deviceEraseTitle,
+          context.l10n.deviceEraseDescription,
           AppSvgAssets.deviceErase,
           () => _confirm(
             controller,
-            title: 'Apagar dados da pulseira?',
-            message:
-                'Os batimentos e o sono que ainda não foram enviados serão apagados. Não dá para recuperar. Os dados já sincronizados com sua conta ficam guardados.',
-            confirm: 'Apagar dados',
+            title: context.l10n.deviceEraseConfirmTitle,
+            message: context.l10n.deviceEraseConfirmation,
+            confirm: context.l10n.deviceEraseConfirm,
             operation: DeviceOperationType.eraseData,
             danger: true,
             action: () => controller.perform(DeviceOperationType.eraseData),
-            success: 'Dados locais da pulseira apagados.',
+            success: context.l10n.deviceEraseSuccess,
           ),
           danger: true,
         ),

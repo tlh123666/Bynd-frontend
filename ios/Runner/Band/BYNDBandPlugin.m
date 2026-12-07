@@ -191,8 +191,12 @@ static NSString *BYNDWallTime(NSString *value) {
         result(nil);
         return;
     }
-    if ([@[@"eraseUnsyncedData", @"installFirmware"] containsObject:method]) {
-        result(BYNDError(@"unsupported_operation", @"This device operation has not been verified for the V8 SDK."));
+    if ([method isEqualToString:@"eraseUnsyncedData"]) {
+        result(BYNDError(@"unsupported_operation", @"The V8 history deletion mode erases the entire category."));
+        return;
+    }
+    if ([method isEqualToString:@"installFirmware"]) {
+        result(BYNDError(@"unsupported_operation", @"The bundled V8 SDK does not expose a firmware installation API."));
         return;
     }
     NSDictionary *args = [call.arguments isKindOfClass:NSDictionary.class] ? call.arguments : @{};
