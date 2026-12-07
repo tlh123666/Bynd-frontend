@@ -28,6 +28,7 @@ import '../device/data/device_gateways.dart';
 import '../heart/application/heart_history_sync.dart';
 import '../heart/data/heart_band_gateway.dart';
 import '../sleep/application/band_sleep_sync.dart';
+import '../steps/data/band_steps_sync.dart';
 import 'data/home_band_activity.dart';
 
 /// Home owns navigation; content and data live in the home feature layers.
@@ -182,6 +183,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           : 'Syncing band';
       try {
         await devices.syncHealthHistory(label, (current) async {
+          final steps = await _importHistory(
+            () => BandStepsSync(client).sync(current),
+          );
+          if (!_canSyncBand) return;
           // Complete the two imports independently. Some bands report one
           // kind of history even when another stream is empty or times out.
           final sleep = await _importHistory(
@@ -191,7 +196,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           final heart = await _importHistory(
             () => HeartHistorySync(client, gateway).sync(current),
           );
-          _lastSyncComplete = sleep && heart;
+          _lastSyncComplete = steps && sleep && heart;
           if (account == null ||
               token == null ||
               !_canSyncBand ||

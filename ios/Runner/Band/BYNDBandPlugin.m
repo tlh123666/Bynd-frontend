@@ -38,6 +38,7 @@ typedef NS_ENUM(NSUInteger, BYNDBandOperation) {
     BYNDBandSleep,
     BYNDBandHistory,
     BYNDBandExercise,
+    BYNDBandSteps,
     BYNDBandPPG,
     BYNDBandSpO2,
 };
@@ -169,7 +170,8 @@ static NSString *BYNDWallTime(NSString *value) {
     NSString *method = call.method;
     if ([method isEqualToString:@"capabilities"]) {
         result(@{@"scan": @YES, @"connect": @YES, @"readStatus": @YES, @"readSleepHistory": @YES,
-                 @"readHeartHistory": @YES, @"readExerciseHistory": @YES, @"heartRecording": @YES, @"onDemandSpo2": @YES,
+                 @"readHeartHistory": @YES, @"readExerciseHistory": @YES, @"readStepsHistory": @YES,
+                 @"heartRecording": @YES, @"onDemandSpo2": @YES,
                  @"electricalECG": @NO, @"restart": @NO, @"eraseUnsyncedData": @NO, @"installFirmware": @NO});
         return;
     }
@@ -205,6 +207,7 @@ static NSString *BYNDWallTime(NSString *value) {
         @"scanDevices": @(BYNDBandScan), @"connect": @(BYNDBandConnect), @"readStatus": @(BYNDBandStatus),
         @"readSleepHistory": @(BYNDBandSleep), @"readHeartHistory": @(BYNDBandHistory),
         @"readExerciseHistory": @(BYNDBandExercise),
+        @"readStepsHistory": @(BYNDBandSteps),
         @"startHeartRecording": @(BYNDBandPPG), @"startOnDemandSpo2": @(BYNDBandSpO2),
     };
     NSNumber *operation = operations[method];
@@ -546,6 +549,7 @@ static NSString *BYNDWallTime(NSString *value) {
                 case BYNDBandStatus: [self readBattery]; return;
                 case BYNDBandSleep:
                 case BYNDBandExercise:
+                case BYNDBandSteps:
                 case BYNDBandHistory: [self startHistory]; return;
                 case BYNDBandPPG: [self startPPG]; return;
                 case BYNDBandSpO2: [self startSpO2]; return;
@@ -622,10 +626,13 @@ static NSString *BYNDWallTime(NSString *value) {
     } else if (self.operation == BYNDBandExercise) {
         self.historyTypes = @[@(ActivityModeData_V8)];
         self.historyDeadline = [self now] + 15;
+    } else if (self.operation == BYNDBandSteps) {
+        self.historyTypes = @[@(TotalActivityData_V8), @(DetailActivityData_V8)];
+        self.historyDeadline = [self now] + 30;
     } else {
         self.historyTypes = @[
             @(StaticHR_V8), @(DynamicHR_V8), @(HRVData_V8), @(AutomaticSpo2Data_V8),
-            @(TemperatureData_V8), @(TotalActivityData_V8),
+            @(TemperatureData_V8),
         ];
     }
     self.history = [NSMutableDictionary dictionary];
@@ -659,6 +666,7 @@ static NSString *BYNDWallTime(NSString *value) {
         case AutomaticSpo2Data_V8: command = [sdk GetAutomaticSpo2DataWithMode:mode withStartDate:nil]; break;
         case TemperatureData_V8: command = [sdk GetTemperatureDataWithMode:mode withStartDate:nil]; break;
         case TotalActivityData_V8: command = [sdk GetTotalActivityDataWithMode:mode withStartDate:nil]; break;
+        case DetailActivityData_V8: command = [sdk GetDetailActivityDataWithMode:mode withStartDate:nil]; break;
         case ActivityModeData_V8: command = [sdk GetActivityModeDataWithMode:mode withStartDate:nil needMETS:NO]; break;
         default: [self finishHistoryType:NO]; return;
     }
@@ -680,6 +688,7 @@ static NSString *BYNDWallTime(NSString *value) {
         case AutomaticSpo2Data_V8: return @"bloodOxygen";
         case TemperatureData_V8: return @"temperature";
         case TotalActivityData_V8: return @"totalActivity";
+        case DetailActivityData_V8: return @"detailActivity";
         case ActivityModeData_V8: return @"exercise";
         default: return nil;
     }
@@ -744,7 +753,11 @@ static NSString *BYNDWallTime(NSString *value) {
             break;
         case TotalActivityData_V8:
             arrayKey = @"arrayTotalActivityData";
-            fields = @{@"steps": @"step"};
+            fields = @{@"step": @"step"};
+            break;
+        case DetailActivityData_V8:
+            arrayKey = @"arrayDetailActivityData";
+            fields = @{@"step": @"step"};
             break;
         case ActivityModeData_V8:
             arrayKey = @"arrayActivityModeData";
@@ -856,6 +869,7 @@ static NSString *BYNDWallTime(NSString *value) {
     switch (self.operation) {
         case BYNDBandSleep:
         case BYNDBandExercise:
+        case BYNDBandSteps:
         case BYNDBandHistory: [self receiveHistory:packet]; return;
         case BYNDBandPPG: [self receivePPG:packet]; return;
         case BYNDBandSpO2: [self receiveSpO2:packet]; return;

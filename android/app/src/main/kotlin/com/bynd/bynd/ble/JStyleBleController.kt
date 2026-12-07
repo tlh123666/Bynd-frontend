@@ -282,7 +282,9 @@ class JStyleBleController(
         }
     }
 
-    fun readHistory(sleep: Boolean, result: MethodChannel.Result, exercise: Boolean = false) {
+    enum class HistoryKind { SLEEP, HEART, EXERCISE, STEPS }
+
+    fun readHistory(kind: HistoryKind, result: MethodChannel.Result) {
         if (!ensureConnectPermission(result)) return
 
         if (!connectionReady || currentGatt == null || currentDevice == null) {
@@ -295,18 +297,20 @@ class JStyleBleController(
             return
         }
 
-        pendingHrvWindows = if (sleep || exercise) null else runCatching {
+        pendingHrvWindows = if (kind != HistoryKind.HEART) null else runCatching {
             ppgHistory.windows(requireNotNull(BandDeviceIdentity.serial(deviceInfo)))
         }.getOrElse {
             result.error("history_storage_unavailable", "Unable to verify band history.", null)
             return
         }
-        val commands = if (exercise) {
-            mapOf("exercise" to BleSDK.GetActivityModeDataWithMode(READ_START))
-        } else if (sleep) {
-            mapOf("sleep" to BleSDK.GetDetailSleepDataWithMode(READ_START, ""))
-        } else {
-            mapOf(
+        val commands = when (kind) {
+            HistoryKind.EXERCISE -> mapOf("exercise" to BleSDK.GetActivityModeDataWithMode(READ_START))
+            HistoryKind.SLEEP -> mapOf("sleep" to BleSDK.GetDetailSleepDataWithMode(READ_START, ""))
+            HistoryKind.STEPS -> mapOf(
+                "totalActivity" to BleSDK.GetTotalActivityDataWithMode(READ_START, ""),
+                "detailActivity" to BleSDK.GetDetailActivityDataWithMode(READ_START, ""),
+            )
+            HistoryKind.HEART -> mapOf(
                 "dynamicHeartRate" to BleSDK.GetDynamicHRWithMode(READ_START, ""),
                 "staticHeartRate" to BleSDK.GetStaticHRWithMode(READ_START, ""),
                 "hrv" to BleSDK.GetHRVDataWithMode(READ_START, ""),
@@ -322,9 +326,19 @@ class JStyleBleController(
                 finishHistoryRead()
                 // Clear the GATT session so late pages cannot complete a retry's transfer.
                 clearGatt()
-            }.also { mainHandler.postDelayed(it, if (exercise) 15000L else HISTORY_TIMEOUT_MS) }
+            }.also {
+                val timeout = when (kind) {
+                    HistoryKind.EXERCISE -> 15000L
+                    HistoryKind.STEPS -> 30000L
+                    else -> HISTORY_TIMEOUT_MS
+                }
+                mainHandler.postDelayed(it, timeout)
+            }
 
-        enqueueCommands(commands.values.toList())
+        // Send the detailed step command after the daily stream's end marker.
+        // Older V8 firmware can use the same transfer buffer for these streams.
+        enqueueCommands(if (kind == HistoryKind.STEPS) listOf(commands.getValue("totalActivity"))
+            else commands.values.toList())
     }
 
     fun syncUserProfile(
@@ -1114,16 +1128,28 @@ class JStyleBleController(
 
             BleConst.GetTotalActivityData -> {
                 val records = storeHistory("totalActivity", maps)
-                val entry = records.firstOrNull()
+                val entry = records.maxByOrNull { it[DeviceKey.Date]?.toString().orEmpty() }
                 steps = entry.intValue(DeviceKey.Step) ?: steps
                 calories = entry.intValue(DeviceKey.Calories) ?: calories
                 distance = entry.doubleValue(DeviceKey.Distance) ?: distance
                 exerciseTime = entry.intValue(DeviceKey.ActiveMinutes) ?: exerciseTime
                 exerciseMinutes = entry.intValue(DeviceKey.ExerciseMinutes) ?: exerciseMinutes
+                val startDetails = maps.dataEnded() && pendingHistory?.let {
+                    it.isPending("totalActivity") && it.isPending("detailActivity")
+                } == true
+                receiveHistoryPage("totalActivity", maps) {
+                    BleSDK.GetTotalActivityDataWithMode(READ_CONTINUE, "")
+                }
+                if (startDetails) {
+                    enqueueCommands(listOf(BleSDK.GetDetailActivityDataWithMode(READ_START, "")))
+                }
             }
 
             BleConst.GetDetailActivityData -> {
                 storeHistory("detailActivity", maps)
+                receiveHistoryPage("detailActivity", maps) {
+                    BleSDK.GetDetailActivityDataWithMode(READ_CONTINUE, "")
+                }
             }
 
             BleConst.GetStaticHR -> {

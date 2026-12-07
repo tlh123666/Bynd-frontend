@@ -10,6 +10,8 @@ internal class BandHistoryRead(private val requestedStreams: Set<String>) {
     val complete: Boolean
         get() = remaining.isEmpty()
 
+    fun isPending(stream: String): Boolean = stream in remaining
+
     fun receivePage(stream: String, ended: Boolean): Boolean {
         val previous = remaining[stream] ?: return false
         if (ended) {
