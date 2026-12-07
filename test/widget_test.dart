@@ -9,6 +9,11 @@ import 'package:new_jcvital/features/home/presentation/widgets/home_tips_sheet.d
 import 'package:new_jcvital/features/profile/profile_page.dart';
 import 'package:new_jcvital/features/profile/account_settings_page.dart';
 import 'package:new_jcvital/features/home/presentation/widgets/home_content.dart';
+import 'package:new_jcvital/features/home/presentation/pages/home_signals_page.dart';
+import 'package:new_jcvital/features/atlas/presentation/pages/atlas_chat_page.dart';
+import 'package:new_jcvital/features/community/presentation/community_page.dart';
+import 'package:new_jcvital/features/diary/presentation/diary_page.dart';
+import 'package:new_jcvital/features/activity/presentation/pages/activity_history_page.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_overview_page.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_preparation_page.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_selection_sheet.dart';
@@ -402,6 +407,97 @@ void main() {
     await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
     expect(find.byType(ProfilePage), findsNothing);
+  });
+
+  testWidgets('diary and activity bottom navigation opens the main tabs', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      ByndApp(
+        config: AppConfig.resolve(
+          defines: const {'MAPA_USE_DEMO_DATA': 'true'},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> openFromMenu(String label) async {
+      await tester.tap(find.byTooltip('Menu'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('side-menu-panel')),
+          matching: find.text(label),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> select(String label) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppBottomNav),
+          matching: find.bySemanticsLabel(label),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    int? selected() =>
+        tester.widget<AppBottomNav>(find.byType(AppBottomNav)).selectedIndex;
+
+    await openFromMenu('Diário');
+    expect(find.byType(DiaryPage), findsOneWidget);
+    await select('Comunidade');
+    expect(find.byType(DiaryPage), findsNothing);
+    expect(find.byType(CommunityPage), findsOneWidget);
+    expect(selected(), 2);
+
+    await select('Hoje');
+    await openFromMenu('Diário');
+    await select('Saúde');
+    expect(find.byType(HomeSignalsPage), findsOneWidget);
+    expect(selected(), 3);
+
+    await select('Hoje');
+    await openFromMenu('Atividades');
+    await select('Atlas');
+    expect(
+      tester.widget<AtlasChatPage>(find.byType(AtlasChatPage)).origin,
+      'activity',
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AtlasChatPage),
+        matching: find.byTooltip('Fechar'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ActivityOverviewPage), findsOneWidget);
+    await select('Saúde');
+    expect(find.byType(ActivityOverviewPage), findsNothing);
+    expect(selected(), 3);
+
+    await select('Hoje');
+    await openFromMenu('Atividades');
+    final history = find
+        .descendant(
+          of: find.byType(AppPageHeader).first,
+          matching: find.byType(IconButton),
+        )
+        .last;
+    await tester.tap(history);
+    await tester.pumpAndSettle();
+    expect(find.byType(ActivityHistoryPage), findsOneWidget);
+    await select('Comunidade');
+    expect(find.byType(ActivityHistoryPage), findsNothing);
+    expect(find.byType(ActivityOverviewPage), findsNothing);
+    expect(selected(), 2);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('共享 loading 可显示与隐藏，并遵守减少动画设置', (tester) async {

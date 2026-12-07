@@ -8,6 +8,7 @@ import '../../core/network/api_client.dart';
 
 import '../../design_system/design_system.dart';
 import '../../shared/navigation/app_side_menu.dart';
+import '../../shared/navigation/app_tab_navigation.dart';
 import '../../l10n/app_localizations_context.dart';
 import '../profile/account_settings_page.dart';
 import '../profile/account_email_page.dart';
@@ -65,6 +66,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   final GlobalKey _moreButtonKey = GlobalKey();
   int _selectedIndex = 0;
+  ValueNotifier<int>? _tabSelection;
   late final HomeController _home;
   String? _homeLocale;
   DeviceController? _devices;
@@ -91,6 +93,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _tabSelection = AppTabNavigation.selectionOf(context);
+    final selectedIndex = _tabSelection?.value ?? _selectedIndex;
+    final tabChanged = selectedIndex != _selectedIndex;
+    _selectedIndex = selectedIndex;
     _devices = DeviceScope.maybeOf(context);
     final revision = _devices?.healthHistoryRevision ?? 0;
     final historyChanged = revision != _healthHistoryRevision;
@@ -105,9 +111,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         (_) => _checkHealth(),
       );
       if (current &&
-          (returnedToHome || historyChanged || _devices?.device != null)) {
+          (tabChanged ||
+              returnedToHome ||
+              historyChanged ||
+              _devices?.device != null)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          _checkHealth(refreshSignals: returnedToHome || historyChanged);
+          _checkHealth(
+            refreshSignals: tabChanged || returnedToHome || historyChanged,
+          );
         });
       }
     } else {
@@ -115,11 +126,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _healthTimer = null;
     }
     final locale = context.l10n.localeName;
-    if (_homeLocale == locale) return;
-    _homeLocale = locale;
-    scheduleMicrotask(() {
-      if (mounted) unawaited(_home.setLocale(locale));
-    });
+    final localeChanged = _homeLocale != locale;
+    if (localeChanged) {
+      _homeLocale = locale;
+      scheduleMicrotask(() {
+        if (mounted) unawaited(_home.setLocale(locale));
+      });
+    }
+    if (localeChanged || tabChanged) _prepareAtlasGreeting();
+  }
+
+  void _prepareAtlasGreeting() {
     // 当前 tab 的开场白在页面层预取：用户点开 Atlas 弹窗之前就绪。
     unawaited(
       AtlasGreetingStore.instance.prepare(
@@ -629,17 +646,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       return;
     }
     _showTab(index);
-    // 切 tab 即预取对应模块的开场白。
-    unawaited(
-      AtlasGreetingStore.instance.prepare(
-        _originForTab(index),
-        AtlasScope.of(context),
-      ),
-    );
   }
 
   void _showTab(int index) {
-    setState(() => _selectedIndex = index);
+    final selection = _tabSelection;
+    if (selection != null && selection.value != index) {
+      selection.value = index;
+      return;
+    }
+    if (_selectedIndex != index) {
+      setState(() => _selectedIndex = index);
+      _prepareAtlasGreeting();
+    }
     _checkHealth();
   }
 

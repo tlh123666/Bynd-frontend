@@ -1,8 +1,8 @@
 import '../../../shared/navigation/app_quick_action_navigation.dart';
+import '../../../shared/navigation/app_tab_navigation.dart';
 import '../../../l10n/app_localizations_context.dart';
 import '../../atlas/application/atlas_greeting_store.dart';
 import '../../atlas/application/atlas_scope.dart';
-import '../../atlas/presentation/pages/atlas_chat_page.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/auth/auth_session.dart';
@@ -439,19 +439,7 @@ class _DiaryPageState extends State<DiaryPage> {
             moreOpen: _quickOpen,
             onDestinationSelected: (index) {
               if (_pending) return;
-              if (index == 0) {
-                Navigator.popUntil(context, (r) => r.isFirst);
-              } else if (index == 1) {
-                // Atlas：与首页底栏同款，滑出对话浮层；来源=diary，
-                // 开场白按日记上下文生成（此前误报 coming soon）
-                AtlasOverlayScope.show(context, origin: 'diary');
-              } else {
-                AppNotice.show(
-                  context,
-                  kind: AppNoticeKind.info,
-                  message: context.l10n.sectionComingSoon,
-                );
-              }
+              AppTabNavigation.open(context, index, origin: 'diary');
             },
             onMorePressed: () {
               if (_pending) return;
