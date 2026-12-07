@@ -762,7 +762,7 @@ static NSString *BYNDWallTime(NSString *value) {
             break;
         case TotalActivityData_V8:
             arrayKey = @"arrayTotalActivityData";
-            fields = @{@"step": @"step"};
+            fields = @{@"step": @"step", @"calories": @"calories"};
             break;
         case DetailActivityData_V8:
             arrayKey = @"arrayDetailActivityData";

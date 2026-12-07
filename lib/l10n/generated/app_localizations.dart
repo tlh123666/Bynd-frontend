@@ -15137,6 +15137,390 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Pareie uma pulseira para continuar.'**
   String get settingsPairRequired;
+
+  /// No description provided for @metTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Metabolismo'**
+  String get metTitle;
+
+  /// No description provided for @metEntry.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Refeições, gasto e metas de nutrição'**
+  String get metEntry;
+
+  /// No description provided for @metCalories.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Calorias'**
+  String get metCalories;
+
+  /// No description provided for @metProtein.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Proteína'**
+  String get metProtein;
+
+  /// No description provided for @metFiber.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Fibra'**
+  String get metFiber;
+
+  /// No description provided for @metFiberGrams.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Fibra (g)'**
+  String get metFiberGrams;
+
+  /// No description provided for @metCarbs.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carboidratos'**
+  String get metCarbs;
+
+  /// No description provided for @metFat.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Gordura'**
+  String get metFat;
+
+  /// No description provided for @metTargets.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Metas de nutrição'**
+  String get metTargets;
+
+  /// No description provided for @metTargetsNote.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Defina suas próprias metas. Deixe um campo vazio para usar o registro sem meta.'**
+  String get metTargetsNote;
+
+  /// No description provided for @metTargetInvalid.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Confira os valores das metas de nutrição.'**
+  String get metTargetInvalid;
+
+  /// No description provided for @metShowCalories.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mostrar calorias'**
+  String get metShowCalories;
+
+  /// No description provided for @metPlate.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seu prato'**
+  String get metPlate;
+
+  /// No description provided for @metLoggedIntake.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ingestão registrada'**
+  String get metLoggedIntake;
+
+  /// No description provided for @metLoggedBalance.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Saldo registrado'**
+  String get metLoggedBalance;
+
+  /// No description provided for @metExpenditure.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Gasto informado'**
+  String get metExpenditure;
+
+  /// No description provided for @metBasal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Gasto basal'**
+  String get metBasal;
+
+  /// No description provided for @metActive.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Gasto ativo'**
+  String get metActive;
+
+  /// No description provided for @metEnergyMissing.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O saldo precisa do gasto basal e ativo do mesmo dia. Calorias de treinos individuais aparecem em Atividades.'**
+  String get metEnergyMissing;
+
+  /// No description provided for @metIntakeMissing.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O saldo aparece quando todas as refeições registradas têm calorias informadas.'**
+  String get metIntakeMissing;
+
+  /// No description provided for @metBalanceNote.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Diferença entre ingestão registrada e gasto informado. Refeições não registradas ficam de fora.'**
+  String get metBalanceNote;
+
+  /// No description provided for @metPartial.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Total parcial dos registros com este nutriente informado.'**
+  String get metPartial;
+
+  /// No description provided for @metMeals.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O que você comeu e bebeu'**
+  String get metMeals;
+
+  /// No description provided for @metNoMeals.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhuma refeição registrada neste dia.'**
+  String get metNoMeals;
+
+  /// No description provided for @metAddMeal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Adicionar refeição'**
+  String get metAddMeal;
+
+  /// No description provided for @metActivities.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seus exercícios'**
+  String get metActivities;
+
+  /// No description provided for @metNoActivities.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhum treino registrado neste dia.'**
+  String get metNoActivities;
+
+  /// No description provided for @metRun.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Corrida'**
+  String get metRun;
+
+  /// No description provided for @metWalk.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Caminhada'**
+  String get metWalk;
+
+  /// No description provided for @metStrength.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Treino de força'**
+  String get metStrength;
+
+  /// No description provided for @metCycling.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ciclismo'**
+  String get metCycling;
+
+  /// No description provided for @metWeek.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sua semana'**
+  String get metWeek;
+
+  /// No description provided for @metNoTrend.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ainda não há dados suficientes para esta série.'**
+  String get metNoTrend;
+
+  /// No description provided for @wellnessDirection.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Direção do dia'**
+  String get wellnessDirection;
+
+  /// No description provided for @wellnessAtlasDirection.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Prioridade escolhida pelo Atlas'**
+  String get wellnessAtlasDirection;
+
+  /// No description provided for @metDirectionLog.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registre uma refeição ou bebida no Diário para começar.'**
+  String get metDirectionLog;
+
+  /// No description provided for @metDirectionComplete.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Revise as refeições registradas e preencha os dados nutricionais que você conhece.'**
+  String get metDirectionComplete;
+
+  /// No description provided for @metDirectionProtein.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Confira o registro de proteína em relação à meta que você definiu.'**
+  String get metDirectionProtein;
+
+  /// No description provided for @metDirectionWeek.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Compare os dias com dados na semana e veja quais registros estão completos.'**
+  String get metDirectionWeek;
+
+  /// No description provided for @rhythmTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ritmo circadiano'**
+  String get rhythmTitle;
+
+  /// No description provided for @rhythmEntry.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Horários, regularidade e suas últimas noites'**
+  String get rhythmEntry;
+
+  /// No description provided for @rhythmShift.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Desvio do horário habitual'**
+  String get rhythmShift;
+
+  /// No description provided for @rhythmLater.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mais tarde que o habitual'**
+  String get rhythmLater;
+
+  /// No description provided for @rhythmEarlier.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mais cedo que o habitual'**
+  String get rhythmEarlier;
+
+  /// No description provided for @rhythmStable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'No horário habitual'**
+  String get rhythmStable;
+
+  /// No description provided for @rhythmMainMetrics.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Principais métricas'**
+  String get rhythmMainMetrics;
+
+  /// No description provided for @rhythmBedtime.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Início da sessão de sono'**
+  String get rhythmBedtime;
+
+  /// No description provided for @rhythmMidpoint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ponto médio do sono'**
+  String get rhythmMidpoint;
+
+  /// No description provided for @rhythmUsualMidpoint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ponto médio habitual'**
+  String get rhythmUsualMidpoint;
+
+  /// No description provided for @rhythmWake.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Acordou'**
+  String get rhythmWake;
+
+  /// No description provided for @rhythmUsualWake.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Horário habitual de acordar'**
+  String get rhythmUsualWake;
+
+  /// No description provided for @rhythmWakeTarget.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Meta de acordar'**
+  String get rhythmWakeTarget;
+
+  /// No description provided for @rhythmBedtimeTarget.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Meta de deitar'**
+  String get rhythmBedtimeTarget;
+
+  /// No description provided for @rhythmRegularity.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Variação habitual do ponto médio'**
+  String get rhythmRegularity;
+
+  /// No description provided for @rhythmRecentNights.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Suas últimas noites'**
+  String get rhythmRecentNights;
+
+  /// No description provided for @rhythmNoNight.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhum sono principal registrado neste dia.'**
+  String get rhythmNoNight;
+
+  /// No description provided for @rhythmNeedsBaseline.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Precisamos de pelo menos cinco noites completas e com horários comparáveis para mostrar um desvio.'**
+  String get rhythmNeedsBaseline;
+
+  /// No description provided for @rhythmBaselineCount.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Noites válidas usadas na comparação'**
+  String get rhythmBaselineCount;
+
+  /// No description provided for @rhythmPartialNight.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registro parcial'**
+  String get rhythmPartialNight;
+
+  /// No description provided for @rhythmMethod.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A comparação usa até 14 noites anteriores no mesmo fuso. O ponto médio é a metade do intervalo entre o início estimado do sono e o fim da sessão. É uma estimativa de horário baseada no registro da pulseira.'**
+  String get rhythmMethod;
+
+  /// No description provided for @rhythmDirectionCollect.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sincronize as próximas noites para criar uma referência do seu horário habitual.'**
+  String get rhythmDirectionCollect;
+
+  /// No description provided for @rhythmDirectionSteady.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tente manter horários de sono e de acordar semelhantes ao longo da semana.'**
+  String get rhythmDirectionSteady;
+
+  /// No description provided for @rhythmDirectionWake.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Revise a meta de acordar que você definiu nos ajustes do Sono.'**
+  String get rhythmDirectionWake;
+
+  /// No description provided for @rhythmDirectionWindDown.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Reserve um tempo para desacelerar antes de dormir.'**
+  String get rhythmDirectionWindDown;
 }
 
 class _AppLocalizationsDelegate

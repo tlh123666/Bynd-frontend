@@ -283,6 +283,7 @@
             "Sleep settings let you choose a target sleep duration and a wake-up time. You can also edit your schedule and bedtime reminders there."
           ],
           "actions": [
+            "rhythm",
             "sleep"
           ]
         }
@@ -532,14 +533,15 @@
           "id": "metab",
           "pt": [
             "Proteína, calorias e glicose",
-            "O gasto soma as calorias que o corpo usa parado e as dos seus movimentos e treinos, medidos pela pulseira. Do outro lado ficam as refeições que você registra.",
-            "A nota do prato, de 0 a 100, diz o quanto o dia está equilibrado: proteína, fibras e o total de calorias perto da sua meta."
+            "Em Metabolismo, veja as refeições registradas, as metas que você definiu e os dados de gasto disponíveis. O saldo usa a ingestão registrada e o gasto informado para o mesmo dia."
           ],
           "en": [
             "Protein, calories and glucose",
-            "Movement and meal entries describe different parts of your day. Food records only contain the information that has been logged or confirmed."
+            "In Metabolism, see logged meals, the goals you set and available expenditure data. The balance uses logged intake and reported expenditure for the same day."
           ],
-          "unavailable": true
+          "actions": [
+            "metabolism"
+          ]
         },
         {
           "id": "comida",
@@ -552,6 +554,7 @@
             "Open the Diary or choose Log meal in the + menu. Review food information before saving so it appears under the correct day."
           ],
           "actions": [
+            "metabolism",
             "diary"
           ]
         },
@@ -559,14 +562,15 @@
           "id": "deficit",
           "pt": [
             "O que é o déficit calórico?",
-            "É quando você gasta mais calorias do que come. O corpo cobre a diferença com a reserva, e é assim que se perde gordura.",
-            "A página do Metabolismo mostra o saldo do dia. Um déficit pequeno e constante funciona melhor que um grande, e comer proteína ajuda a manter os músculos."
+            "O saldo registrado é a ingestão menos o gasto informado no mesmo dia. Refeições omitidas e dados ausentes limitam a comparação."
           ],
           "en": [
             "What is a calorie deficit?",
-            "A calorie deficit means energy intake is lower than energy use over time. Logged intake and wearable estimates are approximate."
+            "Logged balance is logged intake minus reported expenditure for the same day. Unlogged meals and missing data limit the comparison."
           ],
-          "unavailable": true
+          "actions": [
+            "metabolism"
+          ]
         }
       ]
     },
