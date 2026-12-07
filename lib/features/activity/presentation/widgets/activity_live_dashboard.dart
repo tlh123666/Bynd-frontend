@@ -13,8 +13,8 @@ import 'exercise_selection_sheet.dart';
 import 'workout_set_picker_sheet.dart';
 import '../models/workout_draft_exercise.dart';
 import '../../domain/models/activity_type.dart';
+import '../../domain/models/activity_workout_heart_rate_sample.dart';
 import '../localization/activity_gps_localizations.dart';
-import 'activity_preparation_heart_rate.dart';
 import 'activity_heart_rate_chart.dart';
 import 'activity_route_map.dart';
 import '../format_activity_time.dart';
@@ -48,6 +48,7 @@ class ActivityLiveDashboard extends StatefulWidget {
     required this.running,
     required this.pausedInBackground,
     this.initialCompletedSets = 0,
+    this.heartRateSamples = const [],
     required this.onFinish,
     this.onClose,
     required this.onPause,
@@ -63,6 +64,7 @@ class ActivityLiveDashboard extends StatefulWidget {
   final bool running;
   final bool pausedInBackground;
   final int initialCompletedSets;
+  final List<ActivityWorkoutHeartRateSample> heartRateSamples;
   final VoidCallback onFinish;
   final VoidCallback? onClose;
   final VoidCallback onPause;
@@ -282,8 +284,9 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                         padding: EdgeInsets.only(top: top, bottom: bottom),
                         child: _HeartPage(
                           time: time,
-                          recordRoute: true,
+                          recordRoute: widget.recordRoute,
                           location: widget.location,
+                          samples: widget.heartRateSamples,
                         ),
                       ),
                       Padding(
@@ -515,6 +518,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                       time: time,
                       recordRoute: _map,
                       location: widget.location,
+                      samples: widget.heartRateSamples,
                     ),
                     _LoadPage(time: time),
                     if (_hasStrengthPlan && _restDeadline != null)

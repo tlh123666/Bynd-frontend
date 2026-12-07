@@ -128,6 +128,63 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('恢复会话时保留心率样本和来源设备并写入已完成记录', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final location = ActivityLocationController();
+    addTearDown(location.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityLiveSessionPage(
+          location: location,
+          recordRoute: false,
+          activityName: 'Corrida',
+          initialSession: {
+            'sessionId': 'recover-heart-session',
+            'activityName': 'Corrida',
+            'startedAt': '2026-12-07T08:00:00Z',
+            'updatedAt': '2026-12-07T08:10:00Z',
+            'elapsedMilliseconds': 600000,
+            'completedSets': 0,
+            'segments': [
+              {
+                'index': 0,
+                'startAt': '2026-12-07T08:00:00Z',
+                'endAt': '2026-12-07T08:10:00Z',
+                'startReason': 'start',
+                'endReason': 'interruption',
+              },
+            ],
+            'heartRateSamples': [
+              {'measuredAt': '2026-12-07T08:05:00Z', 'bpm': 141},
+              {'measuredAt': 'invalid', 'bpm': 500},
+            ],
+            'heartRateDeviceSerial': 'BYND-RECOVER-1',
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Encerrar'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Salvar treino'));
+    await tester.tap(find.text('Salvar treino'));
+    await tester.pumpAndSettle();
+    await flushPendingWork(tester);
+
+    expect(find.text('Treino salvo neste dispositivo'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    final key = prefs.getKeys().singleWhere(
+      (key) => key.startsWith('activity.sessions.v1.'),
+    );
+    final saved = (jsonDecode(prefs.getString(key)!) as List).single as Map;
+    expect(saved['heartRateDeviceSerial'], 'BYND-RECOVER-1');
+    expect(saved['heartRateSamples'], [
+      {'measuredAt': '2026-12-07T08:05:00.000Z', 'bpm': 141},
+    ]);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('会话保存失败后恢复原有运行状态', (tester) async {
     SharedPreferences.setMockInitialValues({
       'activity.sessions.v1.Z3Vlc3Q6': '{invalid',
