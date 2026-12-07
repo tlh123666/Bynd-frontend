@@ -197,6 +197,7 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
                                   clipBehavior: Clip.none,
                                   children: [
                                     IconButton(
+                                      key: const Key('community-notifications'),
                                       tooltip: context.l10n.communityInvites,
                                       onPressed: widget.onInvitations,
                                       icon: const Icon(

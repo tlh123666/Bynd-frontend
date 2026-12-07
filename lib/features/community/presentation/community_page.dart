@@ -10,6 +10,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../data/remote_community_repository.dart';
 import '../domain/community_models.dart';
 import 'community_avatar.dart';
+import 'community_invitations_page.dart';
 import 'community_new_page.dart';
 import 'community_style.dart';
 import 'community_summary_copy.dart';
@@ -159,26 +160,6 @@ class _CommunityPageState extends State<CommunityPage> {
     }
   }
 
-  Future<void> _respond(
-    CommunityInvitation invitation, {
-    required bool accept,
-  }) async {
-    await _repo.respondInvitation(invitation.id, accept: accept);
-    if (!accept || !mounted) {
-      await _reload();
-      return;
-    }
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => GroupChatPage(
-          groupId: invitation.groupId,
-          groupName: invitation.groupName,
-          repository: _repo,
-        ),
-      ),
-    );
-  }
-
   Future<void> _openChat(CommunityGroup group) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -294,7 +275,7 @@ class _CommunityPageState extends State<CommunityPage> {
     onCode: () => _openNew(code: true),
     invitationCount: _invitations.length,
     onRefresh: _reload,
-    onInvitations: _openInvitesSheet,
+    onInvitations: _openInvitations,
     onMenu: _openMenu,
     onGroup: _openChat,
     onChallenge: _openChallengeSheet,
@@ -360,7 +341,7 @@ class _CommunityPageState extends State<CommunityPage> {
                 : strings.communityInvites,
             subtitle: subtitle,
             trailing: _countBadge(n),
-            onTap: _openInvitesSheet,
+            onTap: _openInvitations,
           ),
         ),
       ),
@@ -662,89 +643,18 @@ class _CommunityPageState extends State<CommunityPage> {
     );
   }
 
-  void _openInvitesSheet() {
-    final strings = context.l10n;
-    final invites = _invitations;
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: CommunityStyle.sheet,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-          children: [
-            Text(
-              strings.communityInvites,
-              style: const TextStyle(
-                color: CommunityStyle.textBright,
-                fontSize: 17,
-                fontWeight: FontWeight.w500,
-                fontFamily: 'Urbanist',
-              ),
-            ),
-            const SizedBox(height: 8),
-            for (final invite in invites) ...[
-              const SizedBox(height: 8),
-              Text(
-                invite.groupName,
-                style: const TextStyle(
-                  color: CommunityStyle.textBright,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                  fontFamily: 'Urbanist',
-                ),
-              ),
-              Text(
-                '${strings.communityInviteTeam} · ${strings.communityInviteFromShort(invite.inviterName)}',
-                style: const TextStyle(
-                  color: CommunityStyle.text72,
-                  fontSize: 13,
-                  fontFamily: 'Urbanist',
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  _pillButton(
-                    label: strings.communityDecline,
-                    glass: true,
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      _respond(invite, accept: false);
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                  _pillButton(
-                    label: strings.communityAccept,
-                    glass: false,
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      _respond(invite, accept: true);
-                    },
-                  ),
-                ],
-              ),
-            ],
-            if (invites.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Text(
-                  strings.communityInviteNone,
-                  style: const TextStyle(
-                    color: CommunityStyle.text50,
-                    fontSize: 13,
-                    fontFamily: 'Urbanist',
-                  ),
-                ),
-              ),
-          ],
+  Future<void> _openInvitations() async {
+    var changed = false;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => CommunityInvitationsPage(
+          repository: _repo,
+          invitations: _invitations,
+          onChanged: () => changed = true,
         ),
       ),
     );
+    if (mounted && changed) await _reload();
   }
 
   void _openChallengeSheet(CuratedChallenge challenge) {

@@ -150,6 +150,8 @@ class CommunityMessage {
 /// 收到的入群邀请，对应 `GroupInvitationData`。
 class CommunityInvitation {
   const CommunityInvitation({
+    this.groupAvatarUrl,
+    this.memberCount,
     required this.id,
     required this.groupId,
     required this.groupName,
@@ -159,6 +161,8 @@ class CommunityInvitation {
 
   factory CommunityInvitation.fromJson(Map<String, dynamic> json) =>
       CommunityInvitation(
+        groupAvatarUrl: _optString(json['groupAvatarUrl']),
+        memberCount: (json['memberCount'] as num?)?.toInt(),
         id: json['id'] as String,
         groupId: json['groupId'] as String? ?? '',
         groupName: json['groupName'] as String? ?? '',
@@ -168,6 +172,8 @@ class CommunityInvitation {
             DateTime.fromMillisecondsSinceEpoch(0),
       );
 
+  final String? groupAvatarUrl;
+  final int? memberCount;
   final String id;
   final String groupId;
   final String groupName;

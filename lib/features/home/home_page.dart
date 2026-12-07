@@ -7,6 +7,7 @@ import '../../core/auth/auth_session.dart';
 import '../../core/network/api_client.dart';
 
 import '../../design_system/design_system.dart';
+import '../../design_system/navigation/root_exit_guard.dart';
 import '../../shared/navigation/app_side_menu.dart';
 import '../../shared/navigation/app_tab_navigation.dart';
 import '../../l10n/app_localizations_context.dart';
@@ -697,69 +698,81 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Scaffold(
-          // 所有主标签都延伸到悬浮玻璃导航后方，保证导航始终从真实页面
-          // 背景取样模糊，不露出 Scaffold 的固定深色底板。
-          extendBody: true,
-          backgroundColor: Colors.transparent,
-          // Atlas 不是 tab 页：TabBar.jsx 里点 Atlas 从底部滑出对话浮层
-          // （folha，盖住 tabbar），body 只驻留 Hoje / Comunidade / Saúde。
-          // body 索引映射：0→Hoje、2→Comunidade、3→Saúde。
-          body: IndexedStack(
-            index: _bodyIndex,
-            children: [
-              HomeContent(
-                controller: _home,
-                bandActivity: _pendingBandActivity(),
-                onReviewBandActivity: _reviewBandActivity,
-                config: widget.config,
-                onRefresh: _refreshHealth,
-                onMenu: () => setState(() => _menuOpen = true),
-                onProfile: _openProfile,
-                onDevice: _openDevice,
-                onDestinationSelected: _featureDestination,
+    return RootExitLease(
+      active: _menuOpen || _quickActionsOpen,
+      child: PopScope<Object?>(
+        canPop: !_menuOpen,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && _menuOpen) setState(() => _menuOpen = false);
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Scaffold(
+              // 所有主标签都延伸到悬浮玻璃导航后方，保证导航始终从真实页面
+              // 背景取样模糊，不露出 Scaffold 的固定深色底板。
+              extendBody: true,
+              backgroundColor: Colors.transparent,
+              // Atlas 不是 tab 页：TabBar.jsx 里点 Atlas 从底部滑出对话浮层
+              // （folha，盖住 tabbar），body 只驻留 Hoje / Comunidade / Saúde。
+              // body 索引映射：0→Hoje、2→Comunidade、3→Saúde。
+              body: IndexedStack(
+                index: _bodyIndex,
+                children: [
+                  HomeContent(
+                    controller: _home,
+                    bandActivity: _pendingBandActivity(),
+                    onReviewBandActivity: _reviewBandActivity,
+                    config: widget.config,
+                    onRefresh: _refreshHealth,
+                    onMenu: () => setState(() => _menuOpen = true),
+                    onProfile: _openProfile,
+                    onDevice: _openDevice,
+                    onDestinationSelected: _featureDestination,
+                  ),
+                  HomeAccountGuard(
+                    controller: _home,
+                    child: const CommunityPage(),
+                  ),
+                  HomeSignalsPage(
+                    controller: _home,
+                    showClose: false,
+                    onDestinationSelected: _featureDestination,
+                  ),
+                ],
               ),
-              HomeAccountGuard(controller: _home, child: const CommunityPage()),
-              HomeSignalsPage(
-                controller: _home,
-                showClose: false,
-                onDestinationSelected: _featureDestination,
+              bottomNavigationBar: AppBottomNav(
+                selectedIndex: _selectedIndex,
+                moreButtonKey: _moreButtonKey,
+                moreOpen: _quickActionsOpen,
+                onDestinationSelected: (index) {
+                  if (index == 1) {
+                    _openAtlasSheet();
+                    return;
+                  }
+                  _showTab(index);
+                },
+                onMorePressed: _openQuickActions,
               ),
-            ],
-          ),
-          bottomNavigationBar: AppBottomNav(
-            selectedIndex: _selectedIndex,
-            moreButtonKey: _moreButtonKey,
-            moreOpen: _quickActionsOpen,
-            onDestinationSelected: (index) {
-              if (index == 1) {
-                _openAtlasSheet();
-                return;
-              }
-              _showTab(index);
-            },
-            onMorePressed: _openQuickActions,
-          ),
-        ),
-        if (_quickActionsOpen)
-          Positioned.fill(
-            child: AppQuickActionsOverlay(
-              origin: _quickActionOrigin!,
-              onClose: () => setState(() => _quickActionsOpen = false),
-              onActionSelected: _handleQuickAction,
             ),
-          ),
-        AppSideMenu(
-          visible: _menuOpen,
-          onClose: () => setState(() => _menuOpen = false),
-          onSettings: _openSettings,
-          onDevice: _openDevice,
-          onOtherSelected: _otherMenuItem,
+            if (_quickActionsOpen)
+              Positioned.fill(
+                child: AppQuickActionsOverlay(
+                  origin: _quickActionOrigin!,
+                  onClose: () => setState(() => _quickActionsOpen = false),
+                  onActionSelected: _handleQuickAction,
+                ),
+              ),
+            AppSideMenu(
+              visible: _menuOpen,
+              onClose: () => setState(() => _menuOpen = false),
+              onSettings: _openSettings,
+              onDevice: _openDevice,
+              onOtherSelected: _otherMenuItem,
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

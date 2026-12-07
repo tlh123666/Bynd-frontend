@@ -55,6 +55,7 @@ class ApiEndpoints {
 
   // Product-facing cycle API aliases.
   static const String cycleOverview = '/api/v1/me/cycle/overview';
+  static const String cycleCalendar = '/api/v1/me/cycle/calendar';
   static const String cycleSettings = '/api/v1/me/cycle/settings';
   static const String cycleRecords = '/api/v1/me/cycle/records';
   static String cycleRecord(String id) =>

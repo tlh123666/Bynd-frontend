@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -129,10 +130,47 @@ void main() {
     await tester.tap(find.byTooltip('Fechar'));
     await tester.pumpAndSettle();
     expect(writes, 0);
-    await tester.tap(find.byType(AnimatedContainer));
+    await tester.tap(find.byKey(const Key('cycle-period-reminder')));
     await tester.pumpAndSettle();
     expect(saved!['periodReminderEnabled'], false);
     expect(find.text('Avisar com'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('double close while wheel reverses only closes the wheel', (
+    tester,
+  ) async {
+    await open(tester, (data) async => data);
+    await tester.tap(find.text('Avisos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Avisar com'));
+    await tester.pumpAndSettle();
+    final close = tester
+        .widget<IconButton>(
+          find.byWidgetPredicate(
+            (w) => w is IconButton && w.tooltip == 'Fechar',
+          ),
+        )
+        .onPressed!;
+    close();
+    close();
+    await tester.pumpAndSettle();
+    expect(find.text('Avisar com'), findsOneWidget);
+    expect(find.text('Seu momento'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets(
+    'pending settings save can finish after the entire page is removed',
+    (tester) async {
+      final saved = Completer<Map<String, dynamic>>();
+      await open(tester, (_) => saved.future);
+      await tester.tap(find.text('Seu momento'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Estou gr\u00e1vida'));
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox());
+      saved.complete({'reproductiveStage': 'pregnant'});
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

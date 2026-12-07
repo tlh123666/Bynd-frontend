@@ -7,6 +7,7 @@ import '../../core/utils/local_timezone.dart';
 import '../../design_system/design_system.dart';
 import '../diary/presentation/diary_page.dart';
 import 'profile_edit_widgets.dart';
+import 'cycle_calendar_page.dart';
 
 class WomenHealthPage extends StatefulWidget {
   const WomenHealthPage({
@@ -36,6 +37,7 @@ class _WomenHealthPageState extends State<WomenHealthPage> {
   final Map<String, Map<String, dynamic>> _summaryCache = {};
   int? _selectedTemperatureIndex;
   bool _loading = true, _expanded = false, _all = false;
+  bool _settingsOpen = false, _calendarOpen = false;
   int _dayOffset = 0, _generation = 0;
   String? _error;
 
@@ -56,18 +58,26 @@ class _WomenHealthPageState extends State<WomenHealthPage> {
   }
 
   Future<void> _openSettings() async {
-    final changed = await widget.onSettings();
+    if (_settingsOpen || !mounted) return;
+    _settingsOpen = true;
+    var changed = false;
+    try {
+      changed = await widget.onSettings();
+    } finally {
+      _settingsOpen = false;
+    }
     if (mounted && changed) await _load();
   }
 
   @override
   void dispose() {
     _generation++;
-    _api.close();
+    if (widget.api == null) _api.close();
     super.dispose();
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
     final generation = ++_generation;
     final date = _date;
     setState(() {
@@ -272,6 +282,12 @@ class _WomenHealthPageState extends State<WomenHealthPage> {
     return _date.difference(DateUtils.dateOnly(last)).inDays + 1;
   }
 
+  String _shortDate(String iso) {
+    final parsed = DateTime.tryParse(iso);
+    if (parsed == null) return iso;
+    return '${parsed.day.toString().padLeft(2, '0')}/${parsed.month.toString().padLeft(2, '0')}';
+  }
+
   String _number(Object? n, [int decimals = 0]) =>
       n is num ? n.toStringAsFixed(decimals).replaceAll('.', ',') : '—';
   String _temp(Object? n) =>
@@ -311,19 +327,40 @@ class _WomenHealthPageState extends State<WomenHealthPage> {
   };
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _date,
-      firstDate: DateTime(1900),
-      lastDate: DateTime.now(),
-    );
-    if (picked == null || !mounted) return;
-    setState(
-      () => _dayOffset = DateUtils.dateOnly(
-        DateTime.now(),
-      ).difference(picked).inDays,
-    );
-    await _load();
+    if (_calendarOpen) return;
+    _calendarOpen = true;
+    try {
+      final picked = await showCycleCalendar(
+        context: context,
+        selectedDate: _date,
+        api: _api,
+        recordedStart: DateTime.tryParse(
+          _settings['lastPeriodStartedOn']?.toString() ?? '',
+        ),
+      );
+      if (picked == null || !mounted) return;
+      if (picked.destination != null) {
+        Navigator.pop(context, picked.destination);
+        return;
+      }
+      if (picked.openDiary) {
+        await _diary();
+        return;
+      }
+      final selected = picked.date;
+      if (selected == null || DateUtils.isSameDay(selected, _date)) return;
+      final now = DateTime.now();
+      setState(
+        () => _dayOffset = DateTime.utc(now.year, now.month, now.day)
+            .difference(
+              DateTime.utc(selected.year, selected.month, selected.day),
+            )
+            .inDays,
+      );
+      await _load();
+    } finally {
+      _calendarOpen = false;
+    }
   }
 
   @override
@@ -552,11 +589,21 @@ class _WomenHealthPageState extends State<WomenHealthPage> {
                               : '—',
                         ),
                         if (_showFertile)
-                          _row(
-                            'Próxima janela fértil',
-                            'Previsão ainda indisponível',
-                            '—',
-                          ),
+                          _row('Próxima janela fértil', () {
+                            final window = _overview['fertileWindow'];
+                            if (_overview['fertilePredictionAvailable'] !=
+                                    true ||
+                                window is! Map) {
+                              return 'Previsão ainda indisponível';
+                            }
+                            final start = window['startDate']?.toString();
+                            final end = window['endDate']?.toString();
+                            if (start == null || end == null) {
+                              return 'Previsão ainda indisponível';
+                            }
+                            if (start == end) return _shortDate(start);
+                            return '${_shortDate(start)} – ${_shortDate(end)}';
+                          }(), 'estimativa'),
                         _row(
                           'Sintomas registrados',
                           'Registros deste dia no acompanhamento',
