@@ -27,6 +27,74 @@ RemoteHomeRepository repository(
 );
 void main() {
   test(
+    'signal refresh keeps independent data through a failed source',
+    () async {
+      var updated = false;
+      final remote = repository((request) async {
+        final path = request.url.path;
+        if (path.endsWith('daily-summary')) {
+          return updated ? response({'steps': 0}) : response({});
+        }
+        if (path.endsWith('/sleep/experience')) {
+          if (updated) return response(null, status: 503);
+          return response({
+            'summary': {'hasData': true, 'sleepMinutes': 440},
+          });
+        }
+        if (path.endsWith('/heart-rate/experience') && updated) {
+          return response({
+            'summary': {'restingHeartRate': 61},
+          });
+        }
+        return response({});
+      });
+      final controller = HomeController(
+        repository: remote,
+        preferences: MemoryHomePreferences(),
+        clock: () => DateTime(2026, 12, 7, 12),
+      );
+      addTearDown(controller.dispose);
+      await controller.initialize();
+      final before = controller.snapshot!;
+      updated = true;
+      await controller.refreshSignals();
+      final after = controller.snapshot!;
+      expect(after.measurement(HomeSignal.sleep).value, 440);
+      expect(after.measurement(HomeSignal.steps).value, 0);
+      expect(after.measurement(HomeSignal.rhr).value, 61);
+      expect(after.feed, same(before.feed));
+      expect(controller.loading, isFalse);
+      expect(controller.error, isNull);
+    },
+  );
+
+  test('a pending refresh cannot replace a different selected day', () async {
+    final pending = Completer<http.Response>();
+    var holdToday = false;
+    final remote = repository((request) async {
+      if (!request.url.path.endsWith('daily-summary')) return response({});
+      if (request.url.queryParameters['statDate'] == '2026-12-06') {
+        return response({'steps': 102});
+      }
+      return holdToday ? pending.future : response({'steps': 805});
+    });
+    final controller = HomeController(
+      repository: remote,
+      preferences: MemoryHomePreferences(),
+      clock: () => DateTime(2026, 12, 7, 12),
+    );
+    addTearDown(controller.dispose);
+    await controller.initialize();
+    holdToday = true;
+    final refresh = controller.refreshSignals();
+    await controller.setDay(1);
+    pending.complete(response({'steps': 1017}));
+    await refresh;
+    expect(controller.snapshot!.date, DateTime(2026, 12, 6));
+    expect(controller.snapshot!.measurement(HomeSignal.steps).value, 102);
+  });
+
+  test(
     'AI is optional and a late narrative cannot replace another day',
     () async {
       final pending = Completer<http.Response>();

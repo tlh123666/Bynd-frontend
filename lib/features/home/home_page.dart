@@ -61,16 +61,21 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
+  static const _signalsRefreshInterval = Duration(minutes: 1);
+
   final GlobalKey _moreButtonKey = GlobalKey();
   int _selectedIndex = 0;
   late final HomeController _home;
   String? _homeLocale;
   DeviceController? _devices;
+  Timer? _healthTimer;
+  bool? _healthRouteCurrent;
   int _healthHistoryRevision = 0;
   bool _syncingBand = false;
   bool _devicePageOpen = false;
   DateTime? _lastBandSync;
   String? _lastBandId;
+  String? _lastBandAccount;
   bool _lastSyncComplete = false;
   String? _bandActivityAccount;
   List<HomeBandActivity> _bandActivities = const [];
@@ -88,16 +93,26 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     super.didChangeDependencies();
     _devices = DeviceScope.maybeOf(context);
     final revision = _devices?.healthHistoryRevision ?? 0;
-    if (revision != _healthHistoryRevision) {
-      _healthHistoryRevision = revision;
-      scheduleMicrotask(() {
-        if (mounted) unawaited(_home.reload());
-      });
-    }
-    if (_devices?.device?.connected == true) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_syncBand());
-      });
+    final historyChanged = revision != _healthHistoryRevision;
+    _healthHistoryRevision = revision;
+    final current = ModalRoute.isCurrentOf(context) != false;
+    final returnedToHome = current && _healthRouteCurrent == false;
+    _healthRouteCurrent = current;
+    if (!_home.demoData &&
+        AuthScope.maybeOf(context)?.isAuthenticated == true) {
+      _healthTimer ??= Timer.periodic(
+        _signalsRefreshInterval,
+        (_) => _checkHealth(),
+      );
+      if (current &&
+          (returnedToHome || historyChanged || _devices?.device != null)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _checkHealth(refreshSignals: returnedToHome || historyChanged);
+        });
+      }
+    } else {
+      _healthTimer?.cancel();
+      _healthTimer = null;
     }
     final locale = context.l10n.localeName;
     if (_homeLocale == locale) return;
@@ -123,6 +138,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _healthTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     if (widget.controller == null) _home.dispose();
     super.dispose();
@@ -130,12 +146,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) return;
-    unawaited(_home.reload());
-    unawaited(_syncBand(reconnect: true));
+    if (state == AppLifecycleState.resumed) _checkHealth();
   }
 
-  bool get _canSyncBand =>
+  bool get _healthViewVisible =>
       mounted &&
       (WidgetsBinding.instance.lifecycleState == null ||
           WidgetsBinding.instance.lifecycleState ==
@@ -146,14 +160,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       !_menuOpen &&
       !_quickActionsOpen;
 
-  Future<void> _refreshHealth() async {
-    await _home.reload();
-    await _syncBand(reconnect: true, force: true);
+  void _checkHealth({bool refreshSignals = true}) {
+    if (!_healthViewVisible ||
+        _home.demoData ||
+        AuthScope.maybeOf(context)?.isAuthenticated != true) {
+      return;
+    }
+    if (refreshSignals) unawaited(_home.refreshSignals());
+    unawaited(_syncBand());
   }
 
-  Future<void> _syncBand({bool reconnect = false, bool force = false}) async {
+  Future<void> _refreshHealth() async {
+    await _home.reload();
+    await _syncBand(force: true);
+  }
+
+  Future<void> _syncBand({bool force = false}) async {
+    if (!_healthViewVisible) return;
     final devices = _devices;
     final device = devices?.device;
+    final auth = AuthScope.maybeOf(context);
+    final token = AuthSession.instance.accessToken;
     if (_syncingBand ||
         !supportsNativeBand ||
         _home.demoData ||
@@ -163,19 +190,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         devices.loading ||
         device == null ||
         device.transportId == null ||
-        !_canSyncBand ||
-        AuthScope.maybeOf(context)?.isAuthenticated != true ||
-        (!reconnect && !device.connected)) {
+        auth?.isAuthenticated != true ||
+        token == null) {
       return;
     }
     final now = DateTime.now();
-    final account = AuthScope.maybeOf(context)?.userId;
-    final token = AuthSession.instance.accessToken;
+    final account = auth?.userId;
     final last = _lastBandSync;
-    final interval = Duration(minutes: _lastSyncComplete ? 30 : 3);
+    final interval = Duration(
+      minutes: _lastSyncComplete && device.connected ? 10 : 3,
+    );
     if (!force &&
         last != null &&
         _lastBandId == device.id &&
+        _lastBandAccount == account &&
         DateUtils.isSameDay(last, now) &&
         !now.isBefore(last) &&
         now.difference(last) < interval) {
@@ -184,45 +212,48 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _syncingBand = true;
     _lastBandSync = now;
     _lastBandId = device.id;
+    _lastBandAccount = account;
     _lastSyncComplete = false;
+    bool canContinue() =>
+        _healthViewVisible &&
+        AuthSession.instance.accessToken == token &&
+        identical(_devices, devices) &&
+        devices.device?.id == device.id &&
+        devices.device?.connected == true;
+
+    Future<bool> importSignals(Future<int> Function() sync) async {
+      final complete = await _importHistory(sync);
+      // Even an incomplete import can have committed some readings.
+      if (canContinue()) unawaited(_home.refreshSignals());
+      return complete;
+    }
+
+    final label = context.l10n.localeName.startsWith('pt')
+        ? 'Sincronizando pulseira'
+        : 'Syncing band';
     try {
       if (!device.connected) await devices.refresh();
-      if (!mounted ||
-          !_canSyncBand ||
-          devices.busy ||
-          devices.loading ||
-          devices.device?.id != device.id ||
-          devices.device?.connected != true) {
-        return;
-      }
+      if (!canContinue() || devices.busy || devices.loading) return;
       final client = ApiClient.configured(config: widget.config);
       final gateway = NativeHeartBandGateway();
-      final label = context.l10n.localeName.startsWith('pt')
-          ? 'Sincronizando pulseira'
-          : 'Syncing band';
       try {
         await devices.syncHealthHistory(label, (current) async {
-          final steps = await _importHistory(
+          final steps = await importSignals(
             () => BandStepsSync(client).sync(current),
           );
-          if (!_canSyncBand) return;
+          if (!canContinue()) return;
           // Complete the two imports independently. Some bands report one
           // kind of history even when another stream is empty or times out.
-          final sleep = await _importHistory(
+          final sleep = await importSignals(
             () => BandSleepSync(client).sync(current),
           );
-          if (!_canSyncBand) return;
-          final heart = await _importHistory(
+          if (!canContinue()) return;
+          final heart = await importSignals(
             () => HeartHistorySync(client, gateway).sync(current),
           );
+          if (!canContinue()) return;
           _lastSyncComplete = steps && sleep && heart;
-          if (account == null ||
-              token == null ||
-              !_canSyncBand ||
-              devices.device?.id != current.id ||
-              devices.device?.connected != true) {
-            return;
-          }
+          if (account == null) return;
           await _importHistory(() async {
             final activities = await HomeBandActivityStore(
               account,
@@ -355,7 +386,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final selected = await Navigator.of(
       context,
     ).push<int>(MaterialPageRoute(builder: (_) => const ProfilePage()));
-    if (mounted && selected != null) setState(() => _selectedIndex = selected);
+    if (mounted && selected != null) _showTab(selected);
   }
 
   Future<void> _openDevice() async {
@@ -374,7 +405,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     } finally {
       _devicePageOpen = false;
     }
-    if (mounted) unawaited(_syncBand(reconnect: true));
+    _checkHealth();
   }
 
   void _otherMenuItem(String label) {
@@ -597,7 +628,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _openAtlasSheet();
       return;
     }
-    setState(() => _selectedIndex = index);
+    _showTab(index);
     // 切 tab 即预取对应模块的开场白。
     unawaited(
       AtlasGreetingStore.instance.prepare(
@@ -605,6 +636,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         AtlasScope.of(context),
       ),
     );
+  }
+
+  void _showTab(int index) {
+    setState(() => _selectedIndex = index);
+    _checkHealth();
   }
 
   Future<void> _handleQuickAction(AppQuickAction action) async {
@@ -685,7 +721,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 _openAtlasSheet();
                 return;
               }
-              setState(() => _selectedIndex = index);
+              _showTab(index);
             },
             onMorePressed: _openQuickActions,
           ),
