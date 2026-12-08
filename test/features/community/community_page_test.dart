@@ -103,9 +103,7 @@ void main() {
     expect(find.byType(TextField), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
-  testWidgets('home header stays fixed, tabs scroll away and team cards snap', (
-    tester,
-  ) async {
+  testWidgets('tabs retract on scroll and team cards snap', (tester) async {
     tester.view.physicalSize = const Size(375, 812);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -156,6 +154,7 @@ void main() {
             'items': [
               {
                 'id': 'goal',
+                'status': 'active',
                 'title': 'Sono do time',
                 'category': 'sleep',
                 'metric': 'sleep_minutes',
@@ -243,7 +242,7 @@ void main() {
     final title = find.text('Comunidade');
     final titleY = tester.getTopLeft(title).dy;
     expect(
-      tester.getTopLeft(find.byIcon(Icons.notifications_none_rounded)).dx,
+      tester.getTopLeft(find.byKey(const Key('community-notifications'))).dx,
       greaterThan(300),
     );
     final tabsY = tester
@@ -272,10 +271,27 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(title).dy, titleY);
-    final tabs = find.byKey(const Key('community-home-tabs'));
+    final backdrop = find.byKey(const Key('community-header-backdrop'));
+    expect(backdrop, findsOneWidget);
     expect(
-      tabs.evaluate().isEmpty || tester.getTopLeft(tabs).dy < tabsY,
-      isTrue,
+      find.ancestor(of: backdrop, matching: find.byType(ShaderMask)),
+      findsNothing,
+    );
+    expect(
+      find.ancestor(of: backdrop, matching: find.byType(Opacity)),
+      findsNothing,
+    );
+    final tabs = find.byKey(const Key('community-home-tabs'));
+    expect(tester.getTopLeft(tabs).dy, lessThan(tabsY));
+    expect(
+      tester
+          .widget<AnimatedOpacity>(
+            find
+                .ancestor(of: tabs, matching: find.byType(AnimatedOpacity))
+                .first,
+          )
+          .opacity,
+      0,
     );
     await capture('community-home-scrolled');
     final second = find.byKey(const ValueKey('community-card-g2'));
@@ -283,6 +299,16 @@ void main() {
     await tester.drag(carousel, const Offset(-280, 0));
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(second).dx, lessThan(secondX));
+    expect(tester.takeException(), isNull);
+    final standings = find.byKey(const ValueKey('community-standings-g2'));
+    await tester.ensureVisible(standings);
+    await tester.tap(standings);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('community-standings-list')), findsOneWidget);
+    expect(find.text('Placar do grupo'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('community-standings-close')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('community-standings-list')), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.ensureVisible(find.text('Caminhar todos os dias'));
     await tester.pumpAndSettle();
@@ -307,9 +333,27 @@ void main() {
         .getTopLeft(find.byKey(const Key('community-home-tabs')))
         .dy;
     await capture('community-challenges');
-    await tester.ensureVisible(find.text('Desafio terminado'));
+    await tester.scrollUntilVisible(
+      find.text('Desafio terminado'),
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const Key('community-home-scroll')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Resultado'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('community-home-tabs'))).dy,
+      lessThan(pinnedTabsY),
+    );
+    await tester.drag(
+      find.byKey(const Key('community-home-scroll')),
+      const Offset(0, 90),
+    );
+    await tester.pumpAndSettle();
     expect(
       tester.getTopLeft(find.byKey(const Key('community-home-tabs'))).dy,
       pinnedTabsY,

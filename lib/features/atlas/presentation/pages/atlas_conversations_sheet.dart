@@ -22,7 +22,7 @@ class AtlasConversationsLayer extends StatefulWidget {
 }
 
 class _AtlasConversationsLayerState extends State<AtlasConversationsLayer> {
-  late final Future<List<AtlasConversation>> _conversations = widget.loader();
+  late Future<List<AtlasConversation>> _conversations = widget.loader();
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +72,30 @@ class _AtlasConversationsLayerState extends State<AtlasConversationsLayer> {
                       width: 22,
                       height: 22,
                       child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  );
+                }
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            strings.homeHistoryError,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Color(0x8CF4F5F7)),
+                          ),
+                          const SizedBox(height: 16),
+                          OutlinedButton(
+                            onPressed: () => setState(() {
+                              _conversations = widget.loader();
+                            }),
+                            child: Text(strings.homeRetry),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 }

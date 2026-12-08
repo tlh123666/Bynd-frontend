@@ -8,12 +8,24 @@ import 'package:new_jcvital/features/community/data/checkin_metrics_source.dart'
 import 'package:new_jcvital/features/community/data/remote_community_repository.dart';
 
 Map<String, dynamic> _data(String path) {
-  if (path.contains('/daily-summary')) {
+  if (path.endsWith('/workouts')) {
+    final date = DateTime.now().toUtc().toIso8601String();
     return {
-      'sleepMinutes': 462,
-      'steps': 6240,
-      'activeMinutes': 35,
+      'items': [
+        {
+          'id': 'workout',
+          'activityId': 'running',
+          'startAt': date,
+          'endAt': date,
+          'activeSeconds': 2100,
+          'elapsedSeconds': 2400,
+        },
+      ],
+      'nextCursor': null,
     };
+  }
+  if (path.contains('/daily-summary')) {
+    return {'sleepMinutes': 462, 'steps': 6240, 'activeMinutes': 99};
   }
   if (path.contains('/vitality/recovery/experience')) {
     return {'score': 57};
@@ -106,9 +118,7 @@ void main() {
     await repo.syncChallengeWorkouts('c1');
     await repo.messageNotifications();
 
-    final calls = m.seen
-        .map((r) => '${r.method} ${r.url.path}')
-        .toList();
+    final calls = m.seen.map((r) => '${r.method} ${r.url.path}').toList();
     expect(calls[0], 'PATCH /api/v1/me/community/groups/g1');
     expect(calls[1], endsWith('/groups/g1/visibility'));
     expect(calls[2], 'DELETE /api/v1/me/community/groups/g1');
@@ -123,10 +133,7 @@ void main() {
     expect(calls[11], endsWith('/goals/goal1/end'));
     expect(calls[12], endsWith('/challenges/c1/sync-workouts'));
     expect(calls[13], endsWith('/message-notifications'));
-    expect(
-      m.seen[6].url.queryParameters['email'],
-      'a@b.com',
-    );
+    expect(m.seen[6].url.queryParameters['email'], 'a@b.com');
   });
 
   test('check-in metrics come from real readings only', () async {
@@ -139,7 +146,20 @@ void main() {
     expect(metrics[0].value, '7h42');
     expect(metrics[1].value, '57');
     expect(metrics[2].value, '6.240');
-    expect(metrics[3].value, '35 min');
+    expect(
+      metrics[3].value,
+      '35 min',
+      reason:
+          'Training comes from saved active session duration, not 99 daily active minutes',
+    );
+    final workoutRequest = m.seen.singleWhere(
+      (r) => r.url.path.endsWith('/workouts'),
+    );
+    expect(workoutRequest.url.queryParameters['startDate'], isNotEmpty);
+    expect(
+      workoutRequest.url.queryParameters['endDate'],
+      workoutRequest.url.queryParameters['startDate'],
+    );
   });
 
   test('missing readings are never invented', () async {

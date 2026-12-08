@@ -13,6 +13,7 @@ import '../../home/home_page.dart';
 import '../../device/application/device_controller.dart';
 import '../../device/application/device_scope.dart';
 import '../../atlas/application/atlas_scope.dart';
+import '../../atlas/application/atlas_session_store.dart';
 import '../../atlas/data/atlas_repository.dart';
 import '../../atlas/presentation/pages/atlas_chat_page.dart';
 import '../../membership/data/subscription_service.dart';
@@ -193,6 +194,7 @@ class _AuthenticatedServices extends StatefulWidget {
 class _AuthenticatedServicesState extends State<_AuthenticatedServices> {
   late final DeviceController _devices;
   late final AtlasRepository _atlas;
+  late final AtlasSessionStore _atlasSessions;
   String? _identifiedUserId;
 
   @override
@@ -222,12 +224,14 @@ class _AuthenticatedServicesState extends State<_AuthenticatedServices> {
     _atlas =
         widget.atlas ??
         AtlasRuntime.create(config: widget.config, locale: widget.locale);
+    _atlasSessions = AtlasSessionStore(_atlas);
     unawaited(_devices.initialize());
   }
 
   @override
   void dispose() {
     if (widget.devices == null) _devices.dispose();
+    _atlasSessions.dispose();
     if (widget.atlas == null) _atlas.dispose();
     super.dispose();
   }
@@ -237,6 +241,7 @@ class _AuthenticatedServicesState extends State<_AuthenticatedServices> {
     controller: _devices,
     child: AtlasScope(
       repository: _atlas,
+      sessions: _atlasSessions,
       child: SleepReminderScope(
         config: widget.config,
         child: ActivitySessionRecoveryHost(
@@ -260,6 +265,7 @@ class _AtlasOverlayHost extends StatefulWidget {
 }
 
 class _AtlasOverlayHostState extends State<_AtlasOverlayHost> {
+  String? _sessionKey;
   String? _origin;
   String? _initialQuestion;
   String? _initialStatDate;
@@ -267,9 +273,15 @@ class _AtlasOverlayHostState extends State<_AtlasOverlayHost> {
   var _visible = false;
   var _backgroundBlurFactor = 1.0;
 
-  void _open(String origin, {String? question, String? statDate}) {
+  void _open(
+    String origin, {
+    String? question,
+    String? statDate,
+    String? sessionKey,
+  }) {
     setState(() {
       _origin = origin;
+      _sessionKey = sessionKey ?? origin;
       _initialQuestion = question;
       _initialStatDate = statDate;
       _session++;
@@ -303,6 +315,12 @@ class _AtlasOverlayHostState extends State<_AtlasOverlayHost> {
       },
       child: AtlasOverlayScope(
         open: _open,
+        openPage: (origin, key, {question, statDate}) => _open(
+          origin,
+          sessionKey: key,
+          question: question,
+          statDate: statDate,
+        ),
         openQuestion: (origin, question, {statDate}) =>
             _open(origin, question: question, statDate: statDate),
         child: Stack(
@@ -324,6 +342,7 @@ class _AtlasOverlayHostState extends State<_AtlasOverlayHost> {
                 child: AtlasChatPage(
                   key: ValueKey('atlas-overlay-$_session'),
                   origin: _origin!,
+                  sessionKey: _sessionKey,
                   initialQuestion: _initialQuestion,
                   initialStatDate: _initialStatDate,
                   onClose: _close,

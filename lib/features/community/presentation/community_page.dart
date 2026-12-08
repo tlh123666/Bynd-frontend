@@ -8,6 +8,7 @@ import '../../../design_system/design_system.dart';
 import '../../../l10n/app_localizations_context.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/remote_community_repository.dart';
+import '../../membership/presentation/pages/subscription_page.dart';
 import '../domain/community_models.dart';
 import 'community_avatar.dart';
 import 'community_invitations_page.dart';
@@ -38,6 +39,8 @@ class _CommunityPageState extends State<CommunityPage> {
   final Map<String, CommunityMessage?> _previews = {};
   List<CuratedChallenge> _catalog = const [];
   bool _loading = true;
+  int _loadEpoch = 0;
+  bool _premiumPromptOpen = false;
   String? _error;
   List<CommunityGroup> _groups = const [];
   List<CommunityInvitation> _invitations = const [];
@@ -53,29 +56,45 @@ class _CommunityPageState extends State<CommunityPage> {
 
   Future<void> _reload() async {
     if (!mounted) return;
+    final epoch = ++_loadEpoch;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
+      var failures = 0;
+      Future<T> retainOnFailure<T>(Future<T> request, T previous) async {
+        try {
+          return await request;
+        } catch (_) {
+          failures++;
+          return previous;
+        }
+      }
+
       final initial = await Future.wait<Object>([
-        _repo.listGroups(),
-        _repo.listInvitations(),
-        _repo.listChallenges(),
+        retainOnFailure(_repo.listGroups(), _groups),
+        retainOnFailure(_repo.listInvitations(), _invitations),
+        retainOnFailure(_repo.listChallenges(), _catalog),
       ]);
+      if (failures == 3) {
+        throw StateError('Community is temporarily unavailable');
+      }
       final groups = initial[0] as List<CommunityGroup>;
       final invitations = initial[1] as List<CommunityInvitation>;
       final catalog = initial[2] as List<CuratedChallenge>;
-      // 目录接口可能不带逐日数据，报名中的挑战拉详情补齐。
-      final mine = <CuratedChallenge>[];
-      for (final challenge in catalog) {
-        if (!challenge.enrolled) continue;
-        try {
-          mine.add(await _repo.challengeDetail(challenge.id));
-        } catch (_) {
-          mine.add(challenge);
-        }
-      }
+      // New servers include a compact personal summary. Older deployments keep
+      // working via detail requests; opening the hub never marks days as read/done.
+      final mine = await Future.wait(
+        catalog.where((c) => c.enrolled).map((challenge) async {
+          if (challenge.progressSummaryAvailable) return challenge;
+          try {
+            return await _repo.challengeDetail(challenge.id);
+          } catch (_) {
+            return challenge;
+          }
+        }),
+      );
       // Only load standings for joined teams, using the existing permission boundary.
       final joinedGroups = groups
           .where((g) => g.membershipState == 'joined')
@@ -85,10 +104,15 @@ class _CommunityPageState extends State<CommunityPage> {
       final previews = <String, CommunityMessage?>{};
       await Future.wait(
         joinedGroups.map((group) async {
+          teamGoals[group.id] = _teamGoals[group.id];
+          rankings[group.id] = _rankings[group.id] ?? const [];
+          previews[group.id] = _previews[group.id];
           await Future.wait([
             () async {
               try {
-                final goals = await _repo.groupGoals(group.id);
+                final goals = (await _repo.groupGoals(
+                  group.id,
+                )).where((g) => g.status == 'active').toList();
                 teamGoals[group.id] = goals.isEmpty ? null : goals.first;
                 if (goals.isNotEmpty) {
                   rankings[group.id] = await _repo.goalRanking(
@@ -102,6 +126,10 @@ class _CommunityPageState extends State<CommunityPage> {
             }(),
             () async {
               try {
+                if (group.messagePreviewAvailable) {
+                  previews[group.id] = group.lastMessage;
+                  return;
+                }
                 final messages = await _repo.listMessages(group.id);
                 messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
                 previews[group.id] = messages.lastOrNull;
@@ -112,7 +140,7 @@ class _CommunityPageState extends State<CommunityPage> {
           ]);
         }),
       );
-      if (!mounted) return;
+      if (!mounted || epoch != _loadEpoch) return;
       setState(() {
         _teamGoals
           ..clear()
@@ -130,7 +158,7 @@ class _CommunityPageState extends State<CommunityPage> {
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || epoch != _loadEpoch) return;
       setState(() {
         _error = error.toString();
         _loading = false;
@@ -140,7 +168,11 @@ class _CommunityPageState extends State<CommunityPage> {
 
   Future<void> _markDone(CuratedChallenge challenge) async {
     final today = challenge.today;
-    if (today == null) return;
+    if (today == null ||
+        today.trackingMode == 'workout' ||
+        challenge.isCompleted) {
+      return;
+    }
     try {
       await _repo.markChallengeDay(
         challenge.id,
@@ -148,15 +180,11 @@ class _CommunityPageState extends State<CommunityPage> {
         completed: true,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.communityMarkedDone)));
+      AppNotice.success(context, context.l10n.communityMarkedDone);
       await _reload();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
+      AppNotice.error(context, context.l10n.homeChallengeSaveError);
     }
   }
 
@@ -297,17 +325,135 @@ class _CommunityPageState extends State<CommunityPage> {
     ],
   );
 
+  bool _premiumDenied(ApiException error, CuratedChallenge challenge) =>
+      error.statusCode == 403 &&
+      (challenge.premiumRequired ||
+          error.message.toLowerCase().contains('premium'));
+
+  String _premiumCopy(String pt, String en, String zh) =>
+      switch (Localizations.localeOf(context).languageCode) {
+        'zh' => zh,
+        'en' => en,
+        _ => pt,
+      };
+
+  Future<void> _showPremiumRequired() async {
+    if (!mounted || _premiumPromptOpen) return;
+    _premiumPromptOpen = true;
+    try {
+      final viewPlans = await AppFrostedModalSheet.show<bool>(
+        context,
+        waitForExit: true,
+        builder: (sheetContext) => Padding(
+          key: const Key('community-premium-required'),
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.lock_outline_rounded,
+                size: 28,
+                color: CommunityStyle.text72,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                _premiumCopy(
+                  'Desafios BYND Premium',
+                  'BYND Premium challenges',
+                  'BYND Premium 会员挑战',
+                ),
+                style: const TextStyle(
+                  fontFamily: 'Urbanist',
+                  fontSize: 22,
+                  color: CommunityStyle.textBright,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                _premiumCopy(
+                  'Para participar deste desafio, você precisa de uma assinatura BYND Premium ativa. Conheça os planos para liberar a participação e acompanhar seu progresso.',
+                  'An active BYND Premium subscription is required to join this challenge. View plans to unlock participation and track your progress.',
+                  '加入此挑战需要有效的 BYND Premium 会员。开通会员后，即可参与挑战并记录完成进度。',
+                ),
+                style: const TextStyle(
+                  fontFamily: 'Urbanist',
+                  fontSize: 15,
+                  height: 1.5,
+                  color: CommunityStyle.text72,
+                ),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton(
+                  key: const Key('community-premium-plans'),
+                  onPressed: () => Navigator.of(sheetContext).pop(true),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: CommunityStyle.textBright,
+                    foregroundColor: const Color(0xFF111519),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: Text(
+                    _premiumCopy('Ver planos', 'View plans', '查看会员方案'),
+                    style: const TextStyle(
+                      fontFamily: 'Urbanist',
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: TextButton(
+                  key: const Key('community-premium-later'),
+                  onPressed: () => Navigator.of(sheetContext).pop(false),
+                  child: Text(
+                    _premiumCopy('Agora não', 'Not now', '暂不开通'),
+                    style: const TextStyle(
+                      fontFamily: 'Urbanist',
+                      fontSize: 14,
+                      color: CommunityStyle.text72,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (!mounted || viewPlans != true) return;
+      await Navigator.of(
+        context,
+      ).push<void>(MaterialPageRoute(builder: (_) => const SubscriptionPage()));
+      if (mounted) await _reload();
+    } finally {
+      _premiumPromptOpen = false;
+    }
+  }
+
   Future<void> _joinRecommendation(CuratedChallenge challenge) async {
+    if (challenge.accessState == 'locked') {
+      await _showPremiumRequired();
+      return;
+    }
     try {
       await _repo.joinChallenge(challenge.id);
       if (mounted) await _reload();
-    } catch (_) {
+    } on ApiException catch (error) {
       if (!mounted) return;
-      AppNotice.show(
-        context,
-        kind: AppNoticeKind.error,
-        message: context.l10n.homeChallengeSaveError,
-      );
+      if (_premiumDenied(error, challenge)) {
+        await _showPremiumRequired();
+      } else {
+        AppNotice.error(context, context.l10n.homeChallengeSaveError);
+      }
+    } catch (_) {
+      if (mounted) {
+        AppNotice.error(context, context.l10n.homeChallengeSaveError);
+      }
     }
   }
 
@@ -657,7 +803,27 @@ class _CommunityPageState extends State<CommunityPage> {
     if (mounted && changed) await _reload();
   }
 
-  void _openChallengeSheet(CuratedChallenge challenge) {
+  Future<void> _openChallengeSheet(CuratedChallenge challenge) async {
+    if (challenge.accessState == 'locked') {
+      await _showPremiumRequired();
+      return;
+    }
+    try {
+      challenge = await _repo.challengeDetail(challenge.id);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      if (_premiumDenied(error, challenge)) {
+        await _showPremiumRequired();
+      } else {
+        AppNotice.error(context, context.l10n.homeChallengeSaveError);
+      }
+      return;
+    } catch (_) {
+      if (!mounted) return;
+      AppNotice.error(context, context.l10n.homeChallengeSaveError);
+      return;
+    }
+    if (!mounted) return;
     final strings = context.l10n;
     final (label, color) = challenge.isCompleted
         ? (strings.communityConcluded, CommunityStyle.text72)
@@ -710,7 +876,9 @@ class _CommunityPageState extends State<CommunityPage> {
                   fontFamily: 'Urbanist',
                 ),
               ),
-              if (challenge.today != null && !challenge.isCompleted) ...[
+              if (challenge.today != null &&
+                  !challenge.isCompleted &&
+                  challenge.today?.trackingMode != 'workout') ...[
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
@@ -753,9 +921,7 @@ class _CommunityPageState extends State<CommunityPage> {
 
   void _openConcludedSheet() {
     final strings = context.l10n;
-    final concluded = _mine.where(
-      (c) => (c.today?.dayNumber ?? 0) >= c.durationDays,
-    );
+    final concluded = _mine.where((c) => c.isCompleted);
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: CommunityStyle.sheet,
