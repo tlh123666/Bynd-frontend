@@ -11,12 +11,14 @@ class AppReferencePage extends StatelessWidget {
     this.trailing,
     this.footer,
     this.background,
+    this.headerTopSpacing = 0,
     super.key,
   });
 
   final String title;
   final Widget Function(double headerInset) body;
   final Widget? trailing, footer, background;
+  final double headerTopSpacing;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -35,26 +37,34 @@ class AppReferencePage extends StatelessWidget {
                   children: [
                     Expanded(
                       child: AppGlassScrollHeader(
-                        height: 58,
-                        header: AppPageHeader(
-                          height: 58,
-                          leading: IconButton(
-                            tooltip: context.l10n.back,
-                            icon: const AppSvgIcon(AppSvgAssets.back, size: 24),
-                            onPressed: () => Navigator.maybePop(context),
-                          ),
-                          title: Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: AppFontFamilies.urbanist,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.textPrimary,
+                        height: 58 + headerTopSpacing,
+                        topExtension: MediaQuery.paddingOf(context).top,
+                        tint: AppHealthStyle.canvas,
+                        header: Padding(
+                          padding: EdgeInsets.only(top: headerTopSpacing),
+                          child: AppPageHeader(
+                            height: 58,
+                            leading: IconButton(
+                              tooltip: context.l10n.back,
+                              icon: const AppSvgIcon(
+                                AppSvgAssets.back,
+                                size: 24,
+                              ),
+                              onPressed: () => Navigator.maybePop(context),
                             ),
+                            title: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: AppFontFamilies.urbanist,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            trailing: trailing,
                           ),
-                          trailing: trailing,
                         ),
                         body: body,
                       ),
