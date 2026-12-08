@@ -18,12 +18,13 @@ abstract final class AppQuickActionNavigation {
     VoidCallback? onActivityChanged,
     DiaryRepository? diaryRepository,
     ValueChanged<DiaryDay>? onMealSaved,
+    DateTime Function()? breathingClock,
   }) {
     switch (action) {
       case AppQuickAction.breathe:
       case AppQuickAction.startActivity:
         final destination = action == AppQuickAction.breathe
-            ? BreathingPage.show(context)
+            ? BreathingPage.show(context, clock: breathingClock)
             : openActivitySelection(context);
         unawaited(
           onActivityChanged == null

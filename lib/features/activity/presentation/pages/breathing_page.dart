@@ -110,18 +110,29 @@ enum _BreathingMode {
 }
 
 class BreathingPage extends StatelessWidget {
-  const BreathingPage({super.key});
+  const BreathingPage({super.key, this.clock = DateTime.now});
 
-  static Future<void> show(BuildContext context) => Navigator.of(
-    context,
-  ).push<void>(MaterialPageRoute(builder: (_) => const BreathingPage()));
+  final DateTime Function() clock;
+
+  static Future<void> show(BuildContext context, {DateTime Function()? clock}) =>
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => BreathingPage(clock: clock ?? DateTime.now),
+        ),
+      );
 
   Future<void> _start(BuildContext context, _BreathingMode mode) async {
+    final ownerUserId = AuthScope.maybeOf(context)?.userId;
     final session = await Navigator.of(context).push<Map<String, Object?>>(
-      MaterialPageRoute(builder: (_) => _BreathingSession(mode)),
+      MaterialPageRoute(
+        builder: (_) =>
+            _BreathingSession(mode, ownerUserId: ownerUserId, clock: clock),
+      ),
     );
     if (!context.mounted || session == null) return;
-    await ActivitySavedSessionSheet.show(context, session);
+    if (AuthScope.maybeOf(context)?.userId == ownerUserId) {
+      await ActivitySavedSessionSheet.show(context, session);
+    }
     if (context.mounted) Navigator.of(context).pop();
   }
 
@@ -252,8 +263,14 @@ class BreathingPage extends StatelessWidget {
 }
 
 class _BreathingSession extends StatefulWidget {
-  const _BreathingSession(this.mode);
+  const _BreathingSession(
+    this.mode, {
+    required this.ownerUserId,
+    required this.clock,
+  });
   final _BreathingMode mode;
+  final String? ownerUserId;
+  final DateTime Function() clock;
 
   @override
   State<_BreathingSession> createState() => _BreathingSessionState();
@@ -266,11 +283,15 @@ class _BreathingSessionState extends State<_BreathingSession>
     duration: Duration(seconds: widget.mode.totalSeconds),
     animationBehavior: AnimationBehavior.preserve,
   );
-  final _startedAt = DateTime.now();
+  late final _startedAt = _timestamp();
   DateTime? _activeSegmentStartedAt;
   String _activeSegmentStartReason = 'start';
-  final List<Map<String, Object?>> _timingSegments = [];
+  final _timingSegments =
+      <
+        ({DateTime start, DateTime end, String startReason, String endReason})
+      >[];
   bool _wasInterrupted = false;
+  bool _foreground = true;
   bool _paused = false;
   bool _finishing = false;
   _BreathPhase? _lastPhase;
@@ -315,7 +336,8 @@ class _BreathingSessionState extends State<_BreathingSession>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed && _timer.isAnimating) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (!_foreground && _timer.isAnimating) {
       _pause(reason: 'interruption');
       _wasInterrupted = true;
     }
@@ -323,21 +345,36 @@ class _BreathingSessionState extends State<_BreathingSession>
 
   void _pause({String reason = 'pause'}) {
     _timer.stop();
-    _closeTimingSegment(DateTime.now(), reason);
+    _closeTimingSegment(_timestamp(), reason);
     if (mounted) setState(() => _paused = true);
   }
 
-  void _closeTimingSegment(DateTime endedAt, String reason) {
+  void _resume() {
+    setState(() => _paused = false);
+    _activeSegmentStartedAt = _timestamp();
+    _activeSegmentStartReason = _wasInterrupted
+        ? 'recovery_resume'
+        : 'manual_resume';
+    _wasInterrupted = false;
+    _timer.forward();
+  }
+
+  DateTime _timestamp() => DateTime.fromMillisecondsSinceEpoch(
+    widget.clock().millisecondsSinceEpoch,
+    isUtc: true,
+  );
+
+  bool _closeTimingSegment(DateTime endedAt, String reason) {
     final startedAt = _activeSegmentStartedAt;
-    if (startedAt == null || !endedAt.isAfter(startedAt)) return;
-    _timingSegments.add({
-      'index': _timingSegments.length,
-      'startAt': startedAt.toUtc().toIso8601String(),
-      'endAt': endedAt.toUtc().toIso8601String(),
-      'startReason': _activeSegmentStartReason,
-      'endReason': reason,
-    });
     _activeSegmentStartedAt = null;
+    if (startedAt == null || !endedAt.isAfter(startedAt)) return false;
+    _timingSegments.add((
+      start: startedAt,
+      end: endedAt,
+      startReason: _activeSegmentStartReason,
+      endReason: reason,
+    ));
+    return true;
   }
 
   @override
@@ -353,23 +390,39 @@ class _BreathingSessionState extends State<_BreathingSession>
   Future<void> _finish() async {
     if (_finishing) return;
     final paused = _paused;
-    final elapsed = (_seconds * 1000).round();
+    final guidedElapsed = (_seconds * 1000).round();
     final complete = _timer.isCompleted;
-    if (_activeSegmentStartedAt != null) {
-      _closeTimingSegment(DateTime.now(), 'finish');
-    }
+    final endedAt = _timestamp();
+    final closedActiveSegment = _closeTimingSegment(endedAt, 'pause');
     _timer.stop();
     setState(() => _finishing = true);
-    final ownerUserId = AuthScope.maybeOf(context)?.userId;
+    final ownerUserId = widget.ownerUserId;
     final store = LocalActivitySessionStore(ownerUserId);
+    final elapsed = _timingSegments.fold<int>(
+      0,
+      (total, segment) =>
+          total + segment.end.difference(segment.start).inMilliseconds,
+    );
     final session = <String, Object?>{
       'activityId': 'respiracao',
       'activityName': widget.mode.title(context),
-      'startedAt': _startedAt.toUtc().toIso8601String(),
-      'endedAt': DateTime.now().toUtc().toIso8601String(),
+      'startedAt': _startedAt.toIso8601String(),
+      'endedAt': endedAt.toIso8601String(),
       'durationMilliseconds': elapsed,
-      'timezone': localIanaTimezone(_startedAt),
-      'segments': List<Map<String, Object?>>.unmodifiable(_timingSegments),
+      'timezone': localIanaTimezone(_startedAt.toLocal()),
+      'segments': [
+        for (final (index, segment) in _timingSegments.indexed)
+          {
+            'index': index,
+            'startAt': segment.start.toIso8601String(),
+            'endAt': segment.end.toIso8601String(),
+            'startReason': segment.startReason,
+            'endReason':
+                closedActiveSegment && index == _timingSegments.length - 1
+                ? 'finish'
+                : segment.endReason,
+          },
+      ],
     };
     Map<String, dynamic>? savedSession;
     final result = await AppFrostedModalSheet.show<bool>(
@@ -408,7 +461,7 @@ class _BreathingSessionState extends State<_BreathingSession>
                             ),
                             _stat(
                               _tr(sheet, 'Ciclos', 'Cycles'),
-                              '${elapsed ~/ (widget.mode.cycleSeconds * 1000)}',
+                              '${guidedElapsed ~/ (widget.mode.cycleSeconds * 1000)}',
                             ),
                             _stat(
                               _tr(sheet, 'Ritmo', 'Rhythm'),
@@ -420,7 +473,7 @@ class _BreathingSessionState extends State<_BreathingSession>
                         AppHealthRow(
                           label: widget.mode.title(sheet),
                           value:
-                              '${sheet.l10n.today}, ${DateFormat.Hm().format(_startedAt)}',
+                              '${sheet.l10n.today}, ${DateFormat.Hm().format(_startedAt.toLocal())}',
                         ),
                       ],
                     ),
@@ -465,11 +518,15 @@ class _BreathingSessionState extends State<_BreathingSession>
                                 try {
                                   savedSession = await store.save(session);
                                   if (mounted &&
+                                      ownerUserId != null &&
                                       AuthScope.maybeOf(context)?.userId ==
                                           ownerUserId) {
                                     unawaited(
                                       ActivityWorkoutUploadService()
-                                          .syncPending(ownerUserId),
+                                          .syncOne(ownerUserId, savedSession!)
+                                          .catchError((Object _) {
+                                            // The saved session can retry later.
+                                          }),
                                     );
                                   }
                                   if (sheet.mounted) Navigator.pop(sheet, true);
@@ -497,7 +554,16 @@ class _BreathingSessionState extends State<_BreathingSession>
       Navigator.of(context).pop(result ? savedSession : null);
     } else {
       setState(() => _finishing = false);
-      if (!paused && !complete) _timer.forward();
+      if (!paused && !complete) {
+        if (_foreground) {
+          _resume();
+        } else {
+          setState(() {
+            _paused = true;
+            _wasInterrupted = true;
+          });
+        }
+      }
     }
   }
 
@@ -623,13 +689,7 @@ class _BreathingSessionState extends State<_BreathingSession>
                                 : _tr(context, 'Pausar', 'Pause'),
                             onPressed: () {
                               if (_paused) {
-                                setState(() => _paused = false);
-                                _activeSegmentStartedAt = DateTime.now();
-                                _activeSegmentStartReason = _wasInterrupted
-                                    ? 'recovery_resume'
-                                    : 'manual_resume';
-                                _wasInterrupted = false;
-                                _timer.forward();
+                                _resume();
                               } else {
                                 _pause();
                               }

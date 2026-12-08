@@ -59,6 +59,7 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
   @override
   Widget build(BuildContext context) {
     final s = context.l10n;
+    final isTraining = session['isTraining'] != false;
     final milliseconds = session['durationMilliseconds'];
     final seconds =
         milliseconds is num && milliseconds.isFinite && milliseconds >= 0
@@ -171,7 +172,7 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                               const SizedBox(width: 8),
                               Flexible(
                                 child: Text(
-                                  widget.readOnly
+                                  widget.readOnly || !isTraining
                                       ? s.homeEntrySaved
                                       : s.activitySavedLocal,
                                   textAlign: TextAlign.center,
@@ -193,12 +194,13 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Text(
-                            s.activitySavedAnalysisUnavailable,
-                            style: AppTypography.body.copyWith(
-                              color: AppColors.textMuted,
+                          if (isTraining)
+                            Text(
+                              s.activitySavedAnalysisUnavailable,
+                              style: AppTypography.body.copyWith(
+                                color: AppColors.textMuted,
+                              ),
                             ),
-                          ),
                           const SizedBox(height: 30),
                           _SavedMetricRow(
                             leftLabel: s.activityDetailDuration,
@@ -305,31 +307,33 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                               ],
                             ),
                             const SizedBox(height: 28),
-                            Text(
-                              s.activitySavedTraining,
-                              style: AppTypography.section,
-                            ),
-                            const SizedBox(height: 18),
-                            _SavedMetricRow(
-                              leftLabel: s.liveStrengthSets,
-                              leftValue: count == null
-                                  ? '—'
-                                  : (total > 0 ? '$count/$total' : '$count'),
-                              rightLabel: s.registrationEffort,
-                              rightValue: session['effort'] is int
-                                  ? '${session['effort']} / 10'
-                                  : '—',
-                            ),
-                            if (exercises.isNotEmpty &&
-                                count != null &&
-                                count > 0) ...[
-                              const SizedBox(height: 20),
-                              _CompletedExerciseList(
-                                exercises: exercises,
-                                completed: count,
+                            if (isTraining) ...[
+                              Text(
+                                s.activitySavedTraining,
+                                style: AppTypography.section,
                               ),
+                              const SizedBox(height: 18),
+                              _SavedMetricRow(
+                                leftLabel: s.liveStrengthSets,
+                                leftValue: count == null
+                                    ? '—'
+                                    : (total > 0 ? '$count/$total' : '$count'),
+                                rightLabel: s.registrationEffort,
+                                rightValue: session['effort'] is int
+                                    ? '${session['effort']} / 10'
+                                    : '—',
+                              ),
+                              if (exercises.isNotEmpty &&
+                                  count != null &&
+                                  count > 0) ...[
+                                const SizedBox(height: 20),
+                                _CompletedExerciseList(
+                                  exercises: exercises,
+                                  completed: count,
+                                ),
+                              ],
+                              const SizedBox(height: 32),
                             ],
-                            const SizedBox(height: 32),
                           ],
                           _SavedUnavailableSection(
                             icon: Icons.timer_outlined,
