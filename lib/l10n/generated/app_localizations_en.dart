@@ -2506,6 +2506,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get communityNotifMessages => 'Messages';
 
   @override
+  String get communityChatMute => 'Mute messages';
+
+  @override
+  String get communityChatUnmute => 'Unmute messages';
+
+  @override
+  String get communityChatMutedHint => 'Only @mentions will notify you';
+
+  @override
   String get communityLeaveDoubleTap => 'Tap again to leave';
 
   @override

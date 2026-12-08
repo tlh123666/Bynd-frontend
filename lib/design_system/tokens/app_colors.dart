@@ -36,6 +36,9 @@ abstract final class AppColors {
   static const glass = Color(0x0DFFFFFF); // #ffffff0d
   static const glassLow = Color(0x05FFFFFF); // #ffffff05
   static const sheetGlassTint = Color(0x5714181E); // rgba(20,24,30,.34)
+  // Right-hand profile drawer: near-opaque dark glass so the home page behind
+  // never shows through as readable text (matches the website reference).
+  static const drawerGlass = Color(0xF014181E); // rgba(20,24,30,.94)
   static const noticeGlass = Color(0xCC14181E); // Diary .toast
   static const sheetGlassBorder = Color(0x1AFFFFFF); // rgba(255,255,255,.10)
   static const divider = Color(0x0FFFFFFF); // rgba(255,255,255,.06)

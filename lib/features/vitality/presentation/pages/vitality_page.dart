@@ -276,7 +276,7 @@ class _VitalityPageState extends State<VitalityPage> {
                   if (widget.onDestinationSelected != null) {
                     widget.onDestinationSelected!(i);
                   } else if (i == 1) {
-                    AtlasOverlayScope.show(c);
+                    AtlasOverlayScope.show(c, pageKey: 'vitality');
                   } else {
                     Navigator.maybePop(c);
                   }

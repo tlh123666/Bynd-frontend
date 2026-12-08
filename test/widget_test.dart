@@ -7,6 +7,7 @@ import 'package:new_jcvital/design_system/design_system.dart';
 import 'package:new_jcvital/main.dart';
 import 'package:new_jcvital/features/home/presentation/widgets/home_tips_sheet.dart';
 import 'package:new_jcvital/features/profile/profile_page.dart';
+import 'package:new_jcvital/features/profile/profile_summary_drawer.dart';
 import 'package:new_jcvital/features/profile/account_settings_page.dart';
 import 'package:new_jcvital/features/home/presentation/widgets/home_content.dart';
 import 'package:new_jcvital/features/home/presentation/pages/home_signals_page.dart';
@@ -414,8 +415,12 @@ void main() {
 
     await tester.tap(find.byTooltip('Perfil'));
     await tester.pumpAndSettle();
+    // 头像先打开右侧个人摘要抽屉，点抽屉头部才进入完整资料页。
+    expect(find.byType(ProfileSummaryDrawer), findsOneWidget);
+    await tester.tap(find.byKey(const Key('profile-summary-open-profile')));
+    await tester.pumpAndSettle();
     expect(find.byType(ProfilePage), findsOneWidget);
-    expect(find.text('Perfil'), findsOneWidget);
+    expect(find.text('Seu perfil'), findsOneWidget);
     // The real profile waits for the account's data, rather than rendering
     // the website's sample identity. It uses the shared refresh container.
     expect(find.text('Clara Nunes'), findsNothing);

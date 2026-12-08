@@ -541,6 +541,7 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
                           // Conversas anteriores: full Atlas sub-screen, as in
                           // the source UI; it inherits the existing glass layer.
                           AnimatedSlide(
+                            key: const Key('atlas-conversations-slide'),
                             offset: _conversationsOpen
                                 ? Offset.zero
                                 : const Offset(1, 0),
@@ -990,7 +991,14 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
   Future<void> _openConversation(AtlasConversation conversation) async {
     if (_controller.isStreaming || _pickingAttachment || _voiceTyping) return;
     _input.clear();
-    await _controller.openConversation(conversation.id);
+    try {
+      await _controller.openConversation(conversation.id);
+    } catch (_) {
+      // Loading a chat can fail (e.g. malformed history). The controller
+      // reports its own errors; never let it strand the history sub-screen.
+    }
+    // Always close the history layer, success or failure, or it keeps
+    // covering the composer and looks frozen.
     if (!mounted) return;
     setState(() {
       _attachment = null;

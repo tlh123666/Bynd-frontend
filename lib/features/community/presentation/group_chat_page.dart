@@ -74,6 +74,8 @@ class _GroupChatPageState extends State<GroupChatPage> {
   String? _groupAvatarUrl;
   String _groupDescription = '';
   String _groupRole = 'member';
+  bool _muted = false;
+  bool _togglingMute = false;
   bool _uploadingAvatar = false;
 
   @override
@@ -125,6 +127,7 @@ class _GroupChatPageState extends State<GroupChatPage> {
         _groupAvatarUrl = group.avatarUrl ?? _groupAvatarUrl;
         _groupDescription = group.description;
         _groupRole = group.role;
+        _muted = group.messageMuted;
         _loading = false;
       });
       if (messages.isNotEmpty) {
@@ -197,6 +200,28 @@ class _GroupChatPageState extends State<GroupChatPage> {
   }
 
   bool get _canEditGroup => _groupRole == 'owner' || _groupRole == 'admin';
+
+  /// 消息免打扰：静音后普通消息不推送，只有被 @ 时才通知。
+  /// 与群详情页的 Avisos 开关共用同一个后端设置。
+  Future<void> _toggleMuted() async {
+    if (_togglingMute) return;
+    final next = !_muted;
+    setState(() {
+      _muted = next;
+      _togglingMute = true;
+    });
+    try {
+      await _repo.updateNotificationSettings(widget.groupId, muted: next);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _muted = !next);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
+    } finally {
+      if (mounted) setState(() => _togglingMute = false);
+    }
+  }
 
   Future<void> _openGroupDetails() async {
     // Any action mutates state (upload/reload) the sheet cannot rebuild
@@ -441,6 +466,17 @@ class _GroupChatPageState extends State<GroupChatPage> {
                   ),
                 ],
               ),
+            ),
+          ),
+          IconButton(
+            tooltip: _muted
+                ? context.l10n.communityChatUnmute
+                : context.l10n.communityChatMute,
+            onPressed: _togglingMute ? null : _toggleMuted,
+            icon: Icon(
+              _muted ? Icons.notifications_off_outlined : Icons.notifications_none,
+              size: 21,
+              color: _muted ? CommunityStyle.text50 : CommunityStyle.textBright,
             ),
           ),
         ],

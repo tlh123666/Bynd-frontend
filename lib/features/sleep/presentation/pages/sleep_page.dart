@@ -368,7 +368,7 @@ class _SleepPageState extends State<SleepPage> {
                   if (i == 0) {
                     Navigator.popUntil(context, (r) => r.isFirst);
                   } else if (i == 1) {
-                    AtlasOverlayScope.show(context);
+                    AtlasOverlayScope.show(context, pageKey: 'sleep');
                   }
                 },
                 onMorePressed: () {
