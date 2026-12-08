@@ -84,6 +84,10 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
     final l = context.l10n;
     final device = DeviceScope.maybeOf(context)?.device;
     final auth = AuthScope.maybeOf(context);
+    // Only a live connection has a meaningful battery reading.
+    final bandBattery = device != null && device.connected
+        ? device.batteryPercent
+        : null;
     final locale = AppLocaleScope.maybeOf(context);
     final paired = device != null;
     return AppReferencePage(
@@ -135,8 +139,8 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
                     ],
                   ),
                 ),
-                if (device?.batteryPercent case final battery?)
-                  Text('$battery%', style: AppHealthStyle.body),
+                if (bandBattery != null)
+                  Text('$bandBattery%', style: AppHealthStyle.body),
                 const SizedBox(width: 8),
                 const Icon(
                   Icons.chevron_right,
