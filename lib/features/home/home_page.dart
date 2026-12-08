@@ -429,10 +429,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   void _otherMenuItem(String label) {
     setState(() => _menuOpen = false);
-    if (label == context.l10n.signOut) {
-      unawaited(_signOut());
-      return;
-    }
     if (label == context.l10n.diary || label == 'Diário') {
       Navigator.of(context).push<void>(
         MaterialPageRoute(
@@ -620,25 +616,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _ => null,
     };
     if (page != null) await _pushReference(routeContext, page);
-  }
-
-  Future<void> _signOut() async {
-    await Future<void>.delayed(
-      AppMotion.enabled(context) ? AppMotion.drawer : Duration.zero,
-    );
-    if (!mounted) return;
-    final auth = AuthScope.maybeOf(context);
-    if (auth == null) return;
-    final s = context.l10n;
-    final confirmed = await AppConfirmationSheet.show(
-      context,
-      title: s.authSignOutTitle,
-      message: s.authSignOutBody,
-      confirmLabel: s.authSignOutConfirm,
-      cancelLabel: s.authCancel,
-    );
-    if (!mounted || !confirmed) return;
-    await auth.logout();
   }
 
   void _featureDestination(int index) {

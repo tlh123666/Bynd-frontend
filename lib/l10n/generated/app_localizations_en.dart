@@ -8183,6 +8183,163 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsBandVersion => 'Band version';
 
   @override
+  String get settingsSearch => 'Search settings';
+
+  @override
+  String settingsAppVersion(String version) {
+    return 'BYND · version $version';
+  }
+
+  @override
+  String get settingsSearchEmpty => 'No matching settings.';
+
+  @override
+  String get settingsVibrationHint =>
+      'Vibration is used for alarms and band alerts.';
+
+  @override
+  String get settingsBandSerial => 'Serial number';
+
+  @override
+  String get settingsBandUpdate => 'Update band';
+
+  @override
+  String get settingsBandReplace => 'Pair another band';
+
+  @override
+  String get settingsBandUnpair => 'Unpair band';
+
+  @override
+  String get settingsBandRestart => 'Restart band';
+
+  @override
+  String get settingsBandSafety => 'Safety and standards';
+
+  @override
+  String get settingsSafetyCareTitle => 'Caring for your band';
+
+  @override
+  String get settingsSafetyCare =>
+      'Keep the sensors and your skin clean and dry. Remove the band if you notice irritation and follow the instructions for your model.';
+
+  @override
+  String get settingsSafetyChargingTitle => 'Charging';
+
+  @override
+  String get settingsSafetyCharging =>
+      'Use the charger recommended by the manufacturer. Do not charge the band while it is wet.';
+
+  @override
+  String get settingsSafetyData =>
+      'Unpairing the band keeps data already synced to your account. Erasing local records depends on firmware support.';
+
+  @override
+  String get settingsSafetyUpdatesTitle => 'Updates';
+
+  @override
+  String get settingsSafetyUpdates =>
+      'Use only updates published for your model. Keep the phone and the band charged and nearby during installation.';
+
+  @override
+  String get settingsSafetyRegulatoryTitle => 'Regulatory information';
+
+  @override
+  String get settingsSafetyRegulatory =>
+      'Check the packaging and manufacturer\'s manual for the certifications and usage limits for your model.';
+
+  @override
+  String get settingsUnpairTitle => 'Unpair your band?';
+
+  @override
+  String get settingsUnpairBody =>
+      'The band will be removed from your account. Data that already synced will remain in your account.';
+
+  @override
+  String get settingsUnpairConfirm => 'Unpair';
+
+  @override
+  String get settingsUnpairSuccess => 'Band unpaired.';
+
+  @override
+  String get settingsRestartTitle => 'Restart your band?';
+
+  @override
+  String get settingsRestartBody =>
+      'The connection will briefly drop. Your data will be kept.';
+
+  @override
+  String get settingsRestartConfirm => 'Restart';
+
+  @override
+  String get settingsRestartSuccess => 'The band confirmed the restart.';
+
+  @override
+  String get settingsSleepNotices => 'Sleep alerts';
+
+  @override
+  String get settingsRecoveryNotices => 'Recovery alerts';
+
+  @override
+  String get settingsEnergyNotices => 'Energy alerts';
+
+  @override
+  String get settingsLabNotices => 'BYND Labs alerts';
+
+  @override
+  String get settingsWindDown => 'Time to wind down';
+
+  @override
+  String settingsWindDownLead(int minutes) {
+    return '$minutes min before bedtime';
+  }
+
+  @override
+  String get settingsMorningSummary => 'Morning summary';
+
+  @override
+  String get settingsEnergyPeak => 'Peak energy';
+
+  @override
+  String get settingsEnergyDip => 'Break at the energy dip';
+
+  @override
+  String get settingsNextLabTest => 'Next lab test';
+
+  @override
+  String get settingsLabMarker => 'Out-of-range marker';
+
+  @override
+  String get settingsAddReminder => 'Add reminder';
+
+  @override
+  String get settingsNotificationPermission =>
+      'Allow BYND notifications in your phone settings to enable the reminder.';
+
+  @override
+  String get settingsReminderError =>
+      'Could not update the reminder. Try again.';
+
+  @override
+  String get settingsReminderScheduleError =>
+      'The reminder was saved, but this phone could not update its notification schedule.';
+
+  @override
+  String get settingsYourData => 'Your data';
+
+  @override
+  String get settingsSleepReport => 'Sleep report for your doctor';
+
+  @override
+  String get settingsSleepReportHint =>
+      'Exports recorded nights and sleep stages as a PDF.';
+
+  @override
+  String get settingsReportEmpty => 'No recorded nights to export.';
+
+  @override
+  String get settingsReportError => 'Could not export the report.';
+
+  @override
   String get settingsFaceId => 'Sign in with Face ID';
 
   @override

@@ -11,6 +11,7 @@ class AppGradientCard extends StatelessWidget {
     this.onTap,
     this.padding = const EdgeInsets.all(16),
     this.color,
+    this.gradient,
     this.borderRadius = AppRadii.detailCardBorder,
     super.key,
   });
@@ -18,6 +19,7 @@ class AppGradientCard extends StatelessWidget {
   final VoidCallback? onTap;
   final EdgeInsetsGeometry padding;
   final Color? color;
+  final Gradient? gradient;
   final BorderRadius borderRadius;
   @override
   Widget build(BuildContext context) => Material(
@@ -29,11 +31,12 @@ class AppGradientCard extends StatelessWidget {
         borderRadius: borderRadius,
         color: color,
         gradient: color == null
-            ? const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [AppColors.glass, AppColors.glassLow],
-              )
+            ? gradient ??
+                  const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [AppColors.glass, AppColors.glassLow],
+                  )
             : null,
       ),
       child: InkWell(
