@@ -363,15 +363,16 @@ class _DailySummaryState extends State<_DailySummary> {
   final _history = ActivityWorkoutHistoryService();
   late Future<_OverviewData> _data;
   String? _ownerId;
+  String? _locale;
   bool _initialized = false;
 
-  Future<_OverviewData> _load(String? ownerId) async {
+  Future<_OverviewData> _load(String? ownerId, String locale) async {
     final selected = DateTime.now().subtract(Duration(days: widget.initialDay));
     final dayStart = DateTime(selected.year, selected.month, selected.day);
     final results = await Future.wait<Object?>(
       [
         _history.fetchPage(startDate: dayStart, endDate: dayStart),
-        _history.fetchRecentActivities(),
+        _history.fetchRecentActivities(locale: locale),
         LocalActivitySessionStore(ownerId).load(),
       ].map((future) async {
         try {
@@ -422,17 +423,21 @@ class _DailySummaryState extends State<_DailySummary> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final owner = AuthScope.maybeOf(context)?.userId;
-    if (!_initialized || owner != _ownerId) {
+    final locale = context.l10n.localeName;
+    if (!_initialized || owner != _ownerId || locale != _locale) {
       _ownerId = owner;
+      _locale = locale;
       _initialized = true;
-      _data = _load(owner);
+      _data = _load(owner, locale);
     }
   }
 
   @override
   void didUpdateWidget(covariant _DailySummary oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialDay != widget.initialDay) _data = _load(_ownerId);
+    if (oldWidget.initialDay != widget.initialDay) {
+      _data = _load(_ownerId, _locale ?? context.l10n.localeName);
+    }
   }
 
   @override
@@ -506,7 +511,12 @@ class _DailySummaryState extends State<_DailySummary> {
                     ),
                   ),
                   TextButton(
-                    onPressed: () => setState(() => _data = _load(_ownerId)),
+                    onPressed: () => setState(
+                      () => _data = _load(
+                        _ownerId,
+                        _locale ?? context.l10n.localeName,
+                      ),
+                    ),
                     child: Text(strings.workoutHistoryRetry),
                   ),
                 ],

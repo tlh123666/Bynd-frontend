@@ -6,9 +6,14 @@ import 'package:new_jcvital/features/activity/data/local_activity_session_store.
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_saved_session_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
+import '../activity_type_directory_test_support.dart';
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    installActivityTypeDirectoryTestLoader();
+  });
+  tearDown(removeActivityTypeDirectoryTestLoader);
   testWidgets('persists a manual activity and opens its saved detail', (
     tester,
   ) async {
@@ -55,6 +60,7 @@ void main() {
     expect(find.text('Funcional'), findsOneWidget);
     final record = (await LocalActivitySessionStore(null).load()).single;
     expect(record['activityId'], 'funcional');
+    expect(record['source'], 'manual');
     expect(record['durationMilliseconds'], 45 * 60000);
     expect(record['effort'], 1);
     await tester.binding.handlePopRoute();
@@ -109,6 +115,10 @@ void main() {
     expect(
       (await LocalActivitySessionStore(null).load()).single['activityId'],
       'corrida',
+    );
+    expect(
+      (await LocalActivitySessionStore(null).load()).single['source'],
+      'manual',
     );
     expect(find.byType(ActivitySavedSessionSheet), findsOneWidget);
     expect(tester.takeException(), isNull);

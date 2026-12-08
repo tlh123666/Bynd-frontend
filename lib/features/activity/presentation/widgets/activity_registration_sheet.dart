@@ -67,6 +67,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     final session = <String, Object?>{
       'activityId': type.id,
       'activityName': activityTypeLocalizedName(type, context.l10n),
+      'source': 'manual',
       'startedAt': startedAt.toUtc().toIso8601String(),
       'endedAt': startedAt.add(elapsed).toUtc().toIso8601String(),
       'durationMilliseconds': elapsed.inMilliseconds,

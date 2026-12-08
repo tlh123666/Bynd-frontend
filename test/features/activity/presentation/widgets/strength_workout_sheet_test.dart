@@ -15,11 +15,14 @@ import 'package:new_jcvital/features/activity/presentation/widgets/workout_delet
 import 'package:new_jcvital/features/activity/presentation/widgets/exercise_selection_sheet.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/exercise_anatomy.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
+import '../../activity_type_directory_test_support.dart';
 
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    installActivityTypeDirectoryTestLoader();
   });
+  tearDown(removeActivityTypeDirectoryTestLoader);
 
   Future<void> tapStrengthActivity(
     WidgetTester tester, {
@@ -34,6 +37,7 @@ void main() {
     final option = find.text(label).last;
     await tester.tap(option);
   }
+
   testWidgets('运动列表退出后才打开训练磨砂叶片，无计划开始进入准备页', (tester) async {
     await tester.runAsync(ExerciseCatalogItem.load);
     tester.view.physicalSize = const Size(400, 804);

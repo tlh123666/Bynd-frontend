@@ -16,6 +16,7 @@ import '../../domain/models/activity_type.dart';
 import '../../domain/models/activity_workout_heart_rate_sample.dart';
 import '../localization/activity_gps_localizations.dart';
 import 'activity_heart_rate_chart.dart';
+import 'activity_preparation_heart_rate.dart';
 import 'activity_route_map.dart';
 import '../format_activity_time.dart';
 

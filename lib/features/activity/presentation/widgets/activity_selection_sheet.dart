@@ -1,15 +1,16 @@
+import 'dart:async';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter/material.dart';
 
 import '../../../../design_system/design_system.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../data/activity_workout_history_service.dart';
+import '../../data/activity_type_directory_service.dart';
 import '../../domain/models/activity_type.dart';
-import '../../domain/models/activity_type_catalog.dart';
 import '../localization/activity_type_localizations.dart';
-import '../localization/activity_type_names_pt_br.dart';
-import '../localization/activity_type_search_aliases.dart';
 import 'activity_type_icon.dart';
 
 /// 活动选择面板，对应网页原型的 Modalidades 底部面板。
@@ -59,6 +60,10 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
   final _searchController = TextEditingController();
   List<String> _recentActivityIds = const [];
   List<ActivityRecentWorkoutType> _recentActivityTypes = const [];
+  ActivityTypeDirectoryData? _directory;
+  bool _isLoadingDirectory = true;
+  bool _directorySessionExpired = false;
+  String? _requestedLocale;
   String _query = '';
   double _dragOffset = 0;
   bool _isDragging = false;
@@ -68,16 +73,55 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
     super.initState();
     if (widget.recentIds != null) {
       _recentActivityIds = widget.recentIds!;
-    } else {
-      _loadRecentActivities();
     }
   }
 
-  Future<void> _loadRecentActivities() async {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final locale = context.l10n.localeName;
+    if (_requestedLocale != locale) {
+      _requestedLocale = locale;
+      unawaited(_loadActivityDirectory(locale));
+      if (widget.recentIds == null) unawaited(_loadRecentActivities(locale));
+    }
+  }
+
+  Future<void> _loadActivityDirectory(String locale) async {
+    setState(() {
+      _directory = null;
+      _isLoadingDirectory = true;
+      _directorySessionExpired = false;
+    });
+    try {
+      final directory = await ActivityTypeDirectoryService().load(
+        locale: locale,
+      );
+      if (!mounted || _requestedLocale != locale) return;
+      setState(() {
+        _directory = directory;
+        _isLoadingDirectory = false;
+      });
+    } catch (error) {
+      if (!mounted || _requestedLocale != locale) return;
+      if (kDebugMode) {
+        debugPrint('[Activity directory] load failed: $error');
+      }
+      setState(() {
+        _isLoadingDirectory = false;
+        _directorySessionExpired =
+            error is ApiException && error.code == 'authentication_required';
+      });
+    }
+  }
+
+  Future<void> _loadRecentActivities(String locale) async {
     try {
       final recent = await ActivityWorkoutHistoryService()
-          .fetchRecentActivities();
-      if (!mounted || widget.recentIds != null) return;
+          .fetchRecentActivities(locale: locale);
+      if (!mounted || widget.recentIds != null || _requestedLocale != locale) {
+        return;
+      }
       setState(() {
         _recentActivityTypes = recent;
         _recentActivityIds = recent.map((item) => item.activityId).toList();
@@ -94,7 +138,10 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
     if (oldWidget.recentIds != widget.recentIds) {
       _recentActivityIds = widget.recentIds ?? const [];
       _recentActivityTypes = const [];
-      if (widget.recentIds == null) _loadRecentActivities();
+      final locale = _requestedLocale;
+      if (widget.recentIds == null && locale != null) {
+        unawaited(_loadRecentActivities(locale));
+      }
     }
   }
 
@@ -114,15 +161,13 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
     final dragProgress = height == 0 ? 0.0 : _dragOffset / height;
     final normalizedQuery = _normalize(_query.trim());
     final strings = context.l10n;
-    final filtered = ActivityTypeCatalog.all
+    final filtered = (_directory?.types ?? const <ActivityType>[])
         .where((type) {
           return [
             type.id,
             activityTypeLocalizedName(type, strings),
-            activityTypeEnglishSearchName(type),
-            activityTypeNamesPtBr[type.id] ?? '',
-            activityTypeSearchAliasesZh[type.id] ?? '',
-            activityTypeLocalizedHint(type, strings),
+            ...type.searchAliases,
+            type.description ?? '',
           ].any((value) => _normalize(value).contains(normalizedQuery));
         })
         .toList(growable: false);
@@ -195,14 +240,11 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                       child: _ActivitySearchField(
                         controller: _searchController,
+                        activityCount: _directory?.types.length ?? 0,
                         onChanged: (value) => setState(() => _query = value),
                       ),
                     ),
-                    Expanded(
-                      child: normalizedQuery.isEmpty
-                          ? _buildGroupedList()
-                          : _buildSearchResults(filtered, _query.trim()),
-                    ),
+                    Expanded(child: _buildDirectoryContent(filtered)),
                   ],
                 ),
               ),
@@ -211,6 +253,44 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
         ),
       ),
     );
+  }
+
+  Widget _buildDirectoryContent(List<ActivityType> filtered) {
+    if (_directory == null) {
+      if (_isLoadingDirectory) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _directorySessionExpired
+                    ? context.l10n.authSessionExpired
+                    : context.l10n.authNetworkError,
+                textAlign: TextAlign.center,
+                style: AppTypography.body.copyWith(color: AppColors.textMuted),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextButton(
+                onPressed: () {
+                  final locale = _requestedLocale;
+                  if (locale != null) {
+                    unawaited(_loadActivityDirectory(locale));
+                  }
+                },
+                child: Text(context.l10n.workoutHistoryRetry),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return _query.trim().isEmpty
+        ? _buildGroupedList()
+        : _buildSearchResults(filtered, _query.trim());
   }
 
   Widget _buildGroupedList() {
@@ -224,12 +304,12 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
           const SizedBox(height: 4),
         ],
         for (var index = 0; index < recentIds.length; index++)
-          if (ActivityTypeCatalog.findById(recentIds[index]) case final type?)
+          if (_typeById(recentIds[index]) case final type?)
             _ActivityOption(
               type: type,
               title: _recentTitle(type.id),
               iconKey: _recentIconKey(type.id),
-              subtitle: activityTypeLocalizedHint(type, context.l10n),
+              subtitle: type.description ?? '',
               selected: type.id == widget.selectedId,
               showTopDivider: index > 0,
               onTap: () => Navigator.of(context).pop(type),
@@ -238,6 +318,8 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
       ],
     );
   }
+
+  ActivityType? _typeById(String id) => _directory?.findById(id);
 
   String? _recentTitle(String id) => _recentActivityTypes
       .where((item) => item.activityId == id)
@@ -250,14 +332,12 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
       ?.iconKey;
 
   Iterable<Widget> _buildCategorySections() sync* {
-    for (final category in ActivityCategory.values) {
-      final activities = ActivityTypeCatalog.all
-          .where((type) => type.category == category)
-          .toList(growable: false);
+    for (final section in _directory!.categories) {
+      final activities = section.items;
       if (activities.isEmpty) continue;
 
       yield _SectionHeading(
-        label: activityCategoryLocalizedName(category, context.l10n),
+        label: activityCategoryLocalizedName(section.category, context.l10n),
         count: activities.length,
       );
       yield const SizedBox(height: 2);
@@ -265,7 +345,7 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
         final type = activities[index];
         yield _ActivityOption(
           type: type,
-          subtitle: activityTypeLocalizedHint(type, context.l10n),
+          subtitle: type.description ?? '',
           selected: type.id == widget.selectedId,
           showTopDivider: index > 0,
           onTap: () => Navigator.of(context).pop(type),
@@ -294,7 +374,7 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
       itemCount: results.length,
       itemBuilder: (context, index) => _ActivityOption(
         type: results[index],
-        subtitle: activityTypeLocalizedHint(results[index], context.l10n),
+        subtitle: results[index].description ?? '',
         selected: results[index].id == widget.selectedId,
         onTap: () => Navigator.of(context).pop(results[index]),
       ),
@@ -511,10 +591,12 @@ class _HandlePill extends StatelessWidget {
 class _ActivitySearchField extends StatelessWidget {
   const _ActivitySearchField({
     required this.controller,
+    required this.activityCount,
     required this.onChanged,
   });
 
   final TextEditingController controller;
+  final int activityCount;
   final ValueChanged<String> onChanged;
 
   @override
@@ -529,7 +611,7 @@ class _ActivitySearchField extends StatelessWidget {
       ),
       decoration: InputDecoration(
         constraints: const BoxConstraints(minHeight: 44, maxHeight: 44),
-        hintText: context.l10n.searchActivities(ActivityTypeCatalog.all.length),
+        hintText: context.l10n.searchActivities(activityCount),
         hintStyle: AppTypography.body.copyWith(
           fontSize: 15,
           color: AppColors.textPlaceholder,
@@ -617,6 +699,7 @@ class _ActivityOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final displayTitle = title ?? activityTypeLocalizedName(type, context.l10n);
+    final resolvedIconKey = iconKey ?? type.iconKey;
     return Semantics(
       button: true,
       label: displayTitle,
@@ -643,14 +726,14 @@ class _ActivityOption extends StatelessWidget {
               children: [
                 SizedBox(
                   width: 24,
-                  child: iconKey == null
+                  child: resolvedIconKey == null
                       ? ActivityTypeIcon(
                           type: type,
                           fallback: _iconForType(type),
                           size: 20,
                         )
                       : Icon(
-                          _iconForKey(iconKey!),
+                          _iconForKey(resolvedIconKey),
                           size: 20,
                           color: AppColors.textSecondary,
                         ),

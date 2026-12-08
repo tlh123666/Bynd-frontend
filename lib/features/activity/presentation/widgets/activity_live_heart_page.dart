@@ -52,25 +52,34 @@ class _HeartPage extends StatelessWidget {
                   ],
                 ),
                 const Spacer(flex: 2),
-                Text(
-                  latest == null ? '— bpm' : '${latest.bpm} bpm',
-                  style: AppTypography.page.copyWith(fontSize: 42),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: math.min(260, constraints.maxWidth * .7),
-                  child: ActivityHeartRateChart(
-                    samples: [
-                      for (final sample in ordered)
-                        ActivityHeartRateSample(
-                          sample.measuredAt,
-                          sample.bpm.toDouble(),
-                        ),
-                    ],
-                    now: DateTime.now(),
-                    maxGap: const Duration(minutes: 6),
+                if (latest == null)
+                  SizedBox(
+                    height: math.min(320, constraints.maxWidth * .86),
+                    child: const ActivityPreparationHeartRate(
+                      compactUnavailable: true,
+                    ),
+                  )
+                else ...[
+                  Text(
+                    '${latest.bpm} bpm',
+                    style: AppTypography.page.copyWith(fontSize: 42),
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: math.min(260, constraints.maxWidth * .7),
+                    child: ActivityHeartRateChart(
+                      samples: [
+                        for (final sample in ordered)
+                          ActivityHeartRateSample(
+                            sample.measuredAt,
+                            sample.bpm.toDouble(),
+                          ),
+                      ],
+                      now: DateTime.now(),
+                      maxGap: const Duration(minutes: 6),
+                    ),
+                  ),
+                ],
                 const Spacer(flex: 2),
                 Container(
                   height: 8,

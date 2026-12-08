@@ -4,12 +4,17 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_jcvital/design_system/tokens/app_colors.dart';
 import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
+import 'package:new_jcvital/features/activity/data/activity_type_directory_service.dart';
 import 'package:new_jcvital/features/activity/presentation/localization/activity_type_hints_pt_br.dart';
 import 'package:new_jcvital/features/activity/presentation/localization/activity_type_names_pt_br.dart';
 import 'package:new_jcvital/features/activity/presentation/localization/activity_type_search_aliases.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_selection_sheet.dart';
+import '../../activity_type_directory_test_support.dart';
 
 void main() {
+  setUp(installActivityTypeDirectoryTestLoader);
+  tearDown(removeActivityTypeDirectoryTestLoader);
+
   test('pt-BR 标签覆盖目录中的每个活动 ID', () {
     expect(activityTypeNamesPtBr, hasLength(ActivityTypeCatalog.all.length));
     expect(
@@ -109,6 +114,24 @@ void main() {
       lessThan(1),
     );
     expect(activityTypeNamesPtBr['barrys'], "Barry's (corrida + força)");
+  });
+
+  testWidgets('目录接口失败时不展示内置目录，重试成功后展示服务端目录', (tester) async {
+    var attempts = 0;
+    ActivityTypeDirectoryService.testLoader = ({required locale}) async {
+      attempts++;
+      if (attempts == 1) throw StateError('offline');
+      return testActivityTypeDirectory(locale: locale);
+    };
+    await _pumpSelectionSheet(tester);
+
+    expect(find.text('Corrida'), findsNothing);
+    expect(find.byType(TextButton), findsNWidgets(2));
+    await tester.tap(find.byType(TextButton).last);
+    await tester.pumpAndSettle();
+
+    expect(attempts, 2);
+    expect(find.text('Corrida'), findsWidgets);
   });
 
   testWidgets('运动条目悬停不铺底色，按下时只显示轻微反馈', (tester) async {
