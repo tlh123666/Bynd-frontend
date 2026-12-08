@@ -256,8 +256,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Seu resumo'), findsOneWidget);
-      expect(find.text('Seus recordes'), findsOneWidget);
+      expect(find.text('SEU RESUMO'), findsOneWidget);
+      expect(find.text('SEUS RECORDES'), findsOneWidget);
       expect(find.byType(ProfilePage), findsNothing);
       expect(find.textContaining('428'), findsOneWidget);
       await capture(tester, 'profile-new-drawer');

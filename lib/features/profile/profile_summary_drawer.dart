@@ -177,9 +177,11 @@ class _ProfileSummaryDrawerState extends State<ProfileSummaryDrawer> {
                     borderRadius: const BorderRadius.horizontal(
                       left: Radius.circular(28),
                     ),
-                    blurSigma: 14,
+                    blurSigma: 18,
                     saturation: 1.5,
-                    tintColor: AppColors.sheetGlassTint,
+                    // The reference drawer reads as solid dark glass: the home
+                    // page behind must not bleed through as readable text.
+                    tintColor: AppColors.drawerGlass,
                     child: DecoratedBox(
                       decoration: const BoxDecoration(
                         border: Border(
@@ -200,10 +202,22 @@ class _ProfileSummaryDrawerState extends State<ProfileSummaryDrawer> {
                             child: InkWell(
                               key: const Key('profile-summary-open-profile'),
                               onTap: widget.onProfile,
-                              borderRadius: BorderRadius.circular(14),
-                              child: Padding(
+                              borderRadius: BorderRadius.circular(18),
+                              child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 14,
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(18),
+                                  gradient: const LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Color(0x14FFFFFF),
+                                      Color(0x08FFFFFF),
+                                    ],
+                                  ),
                                 ),
                                 child: Row(
                                   children: [
@@ -250,7 +264,7 @@ class _ProfileSummaryDrawerState extends State<ProfileSummaryDrawer> {
                               ),
                             ),
                           ),
-                          _heading(t('Seu resumo', 'Your summary')),
+                          _heading(t('SEU RESUMO', 'YOUR SUMMARY')),
                           _group([
                             _item(
                               Icons.calendar_today_outlined,
@@ -290,7 +304,7 @@ class _ProfileSummaryDrawerState extends State<ProfileSummaryDrawer> {
                               'kcal',
                             ),
                           ]),
-                          _heading(t('Seus recordes', 'Your personal records')),
+                          _heading(t('SEUS RECORDES', 'YOUR PERSONAL RECORDS')),
                           _group([
                             for (final key in ['sleep', 'hrv', 'rhr'])
                               _item(

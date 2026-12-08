@@ -84,7 +84,9 @@ class _ProfilePageState extends State<ProfilePage> {
     final cached = await _cache.read();
     if (!mounted) return;
     if (cached != null) setState(() => _applyCache(cached));
-    if (!_restored) await _load();
+    final complete =
+        cached?['measurements'] is Map && cached?['cycleSettings'] is Map;
+    if (!_restored || !complete) await _load();
     if (mounted && widget.openCycleSettings && _restored) {
       await _openCycleSettings();
     }
@@ -102,14 +104,30 @@ class _ProfilePageState extends State<ProfilePage> {
       _loadError = null;
     });
     try {
+      Object? partialError;
+      Future<Map<String, dynamic>> read(
+        String path,
+        Map<String, dynamic> fallback, {
+        Map<String, String>? query,
+      }) async {
+        try {
+          return await _api.request('GET', path, queryParameters: query);
+        } catch (error) {
+          partialError ??= error;
+          return fallback;
+        }
+      }
+
       final results = await Future.wait([
-        _api.request('GET', ApiEndpoints.userProfile),
-        _api.request(
-          'GET',
+        read(ApiEndpoints.userProfile, _profile),
+        read(
           ApiEndpoints.bodyMeasurements,
-          queryParameters: const {'pageSize': '30'},
+          {
+            'items': [_measurements],
+          },
+          query: const {'pageSize': '30'},
         ),
-        _api.request('GET', ApiEndpoints.femaleHealthSettings),
+        read(ApiEndpoints.femaleHealthSettings, _cycleSettings),
       ]);
       final items = (results[1]['items'] as List? ?? const [])
           .whereType<Map>()
@@ -136,9 +154,11 @@ class _ProfilePageState extends State<ProfilePage> {
         };
         _cycleTracking = results[2]['trackingEnabled'] == true;
         _loading = false;
-        _restored = true;
+        _restored = _profile.isNotEmpty;
+        _loadError = partialError?.toString();
       });
       await _remember();
+      if (partialError != null && throwOnError) throw partialError!;
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -166,7 +186,7 @@ class _ProfilePageState extends State<ProfilePage> {
       );
       if (!mounted) return;
       setState(() {
-        _profile = {..._profile, ...result};
+        _profile = {..._profile, ...values, ...result};
         _saving = false;
       });
       await _remember();
