@@ -102,7 +102,11 @@ class PushService {
     }
 
     _foregroundSub = FirebaseMessaging.onMessage.listen(_showForeground);
-    _tokenRefreshSub = FirebaseMessaging.instance.onRegistered.listen(
+    // 用 onTokenRefresh（传统 FCM registration token，150+ 字符），不要用
+    // onRegistered：后者返回的是 22 字符的 FID，只能用于 direct-send，
+    // 后端 FCM HTTP v1 messages:send 不接受，推送会静默送不到。
+    // ignore: deprecated_member_use
+    _tokenRefreshSub = FirebaseMessaging.instance.onTokenRefresh.listen(
       (token) => unawaited(_registerToken(token)),
     );
     // 登录/登出时上报或注销 token。
@@ -129,11 +133,9 @@ class PushService {
       return;
     }
     try {
-      // register() 触发注册，onRegistered 监听后续轮换；token 已缓存且
-      // 未变化时 onRegistered 不会再发，所以完成后再显式读一次当前值。
-      await FirebaseMessaging.instance.register();
-      // The backend currently accepts legacy FCM tokens. Retain the remote
-      // compatibility read until direct-send FID delivery is migrated together.
+      // 后端走 FCM HTTP v1 messages:send，只认传统 registration token。
+      // 不要调用 register()：它走 FID 路径，且 manifest 里的 FID 开关会
+      // 禁用 getToken()。这里直接读 getToken()，轮换由 onTokenRefresh 接管。
       // ignore: deprecated_member_use
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null) await _registerToken(token);
