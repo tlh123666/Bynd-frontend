@@ -5,10 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/auth/auth_scope.dart';
+import '../../../../core/auth/auth_session.dart';
+import '../../../../core/network/api_client.dart';
+import '../../../../core/network/api_endpoints.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../../../shared/widgets/day_calendar.dart';
 import '../../data/local_activity_session_store.dart';
+import '../../data/activity_workout_history_service.dart';
 import '../../data/activity_workout_upload_service.dart';
 import '../../data/local_workout_store.dart';
 import '../../domain/models/activity_type.dart';
@@ -26,13 +30,21 @@ import 'exercise_selection_sheet.dart';
 import 'workout_exercise_row.dart';
 
 class ActivityRegistrationSheet extends StatefulWidget {
-  const ActivityRegistrationSheet({required this.initialDay, super.key});
+  const ActivityRegistrationSheet({
+    required this.initialDay,
+    this.historyService,
+    super.key,
+  });
   final int initialDay;
+
+  /// 「最近使用」的数据来源。默认走配置好的网络客户端；测试注入假实现。
+  final ActivityWorkoutHistoryService? historyService;
 
   static Future<void> show(
     BuildContext context, {
     int initialDay = 0,
     VoidCallback? onSaved,
+    ActivityWorkoutHistoryService? historyService,
   }) async {
     final ownerId = AuthScope.maybeOf(context)?.userId;
     final session = await AppFrostedModalSheet.show<Map<String, Object?>>(
@@ -44,7 +56,10 @@ class ActivityRegistrationSheet extends StatefulWidget {
       barrierDismissible: true,
       waitForExit: true,
       barrierColor: AppColors.contentSheetVeil,
-      builder: (_) => ActivityRegistrationSheet(initialDay: initialDay),
+      builder: (_) => ActivityRegistrationSheet(
+        initialDay: initialDay,
+        historyService: historyService,
+      ),
     );
     if (context.mounted &&
         session != null &&
@@ -79,6 +94,16 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   String? _ownerId;
   bool _initialized = false;
 
+  // 服务端返回的权威估算；为空表示当前显示的是本地兜底值。
+  //
+  // 每次用户改用力程度或时长都会先把这两个置空、立即用本地公式重画，再防抖
+  // 请求服务端覆盖。做成「先本地后远端」而不是「等远端再画」，是因为拖动
+  // 力度条时必须 0 延迟反馈——等一次网络往返会让滑动看起来卡住。
+  int? _remoteLoad;
+  String? _remoteBand;
+  Timer? _loadEstimateDebounce;
+  int _loadEstimateSeq = 0;
+
   bool get _canSave =>
       !invalid && !_saving && _durationConfirmed && _effortConfirmed;
   bool get _hasDistance => type.hasRouteToggle;
@@ -93,27 +118,81 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     _templates = [];
     _templatesRequested = false;
     unawaited(_loadRecent(ownerId));
+    // 面板打开时先本地算一次，再补一次服务端权威值。
+    _scheduleLoadEstimate();
   }
 
+  /// 「最近使用」最多列出的条数。
+  ///
+  /// 传 4 是因为选择页把它排成一行快捷入口，再多会挤成两行、把目录推下去。
+  static const _recentLimit = 4;
+
+  late final _history =
+      widget.historyService ?? ActivityWorkoutHistoryService();
+
+  /// 加载「最近使用」的运动类型 id。
+  ///
+  /// 两条来源都要，缺一条就会有明显的空档：
+  /// - **服务端**（`GET /me/workouts/recent-activities`）按该类型最近一次训练的
+  ///   开始时间倒序，覆盖换设备、重装后本地空库的情况；
+  /// - **本地**覆盖刚保存但还没同步成功的那几条，它们此刻在服务端还不存在。
+  ///
+  /// 所以顺序是「先本地立刻出结果 → 服务端回来再合并覆盖」，而不是等网络：
+  /// 断网时这个区块不该整块消失。
   Future<void> _loadRecent(String? ownerId) async {
+    final locale = context.l10n.localeName;
+    final localIds = await _localRecentIds(ownerId);
+    if (!mounted || ownerId != _ownerId) return;
+    if (localIds.isNotEmpty) {
+      setState(() => _recentIds = localIds.take(_recentLimit).toList());
+    }
+
+    var ids = localIds;
+    try {
+      final remote = await _history.fetchRecentActivities(
+        limit: _recentLimit,
+        locale: locale,
+      );
+      final remoteIds = remote.map((item) => item.activityId).toList();
+      ids = <String>[
+        ...remoteIds,
+        ...localIds.where((id) => !remoteIds.contains(id)),
+      ].take(_recentLimit).toList(growable: false);
+    } catch (_) {
+      // 接口不可用时保留本地结果，不清空最近区块、也不弹错。
+    }
+    if (!mounted || ownerId != _ownerId) return;
+    setState(() {
+      _recentIds = ids.take(_recentLimit).toList(growable: false);
+      // 用户已经自己选过类型就不再改，避免网络回来时把选择顶掉。
+      if (!_typeChosen && _recentIds.isNotEmpty) {
+        type = resolveActivityType(_recentIds.first) ?? type;
+      }
+    });
+    if (type.usesStrengthSets) unawaited(_loadTemplates());
+  }
+
+  /// 本地记录里的类型，按最近一次训练时间倒序去重。
+  ///
+  /// 不能直接用存储顺序：补录一条昨天的手动活动会 insert 到列表头部（存储按
+  /// 写入时间），但它的开始时间更早，不该顶掉今天真正练过的类型。
+  Future<List<String>> _localRecentIds(String? ownerId) async {
     try {
       final rows = await LocalActivitySessionStore(ownerId).load();
-      if (!mounted || ownerId != _ownerId) return;
-      final ids = rows
+      final sorted = [...rows]
+        ..sort((a, b) {
+          final left = DateTime.tryParse('${a['startedAt'] ?? ''}');
+          final right = DateTime.tryParse('${b['startedAt'] ?? ''}');
+          if (left == null || right == null) return 0;
+          return right.compareTo(left);
+        });
+      return sorted
           .map((row) => row['activityId'])
           .whereType<String>()
-          .toSet();
-      setState(() {
-        _recentIds = ids.take(4).toList();
-        if (!_typeChosen && ids.isNotEmpty) {
-          type = resolveActivityType(ids.first) ?? type;
-        }
-      });
+          .toSet()
+          .toList(growable: false);
     } catch (_) {
-      // History is optional when starting a new record.
-    }
-    if (mounted && ownerId == _ownerId && type.usesStrengthSets) {
-      unawaited(_loadTemplates());
+      return const [];
     }
   }
 
@@ -132,6 +211,96 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     } catch (_) {
       // Individual exercises can still be entered without a saved template.
     }
+  }
+
+  /// 面板顶部显示的负荷值：优先服务端，接口不可用时回退本地兜底公式。
+  int get _displayedLoad => _remoteLoad ?? load;
+
+  /// 负荷带：同样优先服务端下发的枚举，保证与其它端同一档位。
+  ///
+  /// 档位只下枚举不下载文案——文案要跟客户端语言走，服务端不该维护一份翻译表。
+  String get _displayedBand => _remoteBand ?? _localBand(effort);
+
+  static String _localBand(int effort) {
+    if (effort <= 2) return 'very_light';
+    if (effort <= 4) return 'light';
+    if (effort <= 6) return 'moderate';
+    if (effort <= 8) return 'strong';
+    return 'maximum';
+  }
+
+  String _bandLabel(String band) {
+    final s = context.l10n;
+    switch (band) {
+      case 'very_light':
+        return s.registrationVeryLight;
+      case 'light':
+        return s.registrationLight;
+      case 'strong':
+        return s.registrationStrong;
+      case 'maximum':
+        return s.registrationMaximum;
+      default:
+        return s.registrationModerate;
+    }
+  }
+
+  /// 入参变化后重排一次估算请求：先立刻回到本地兜底值，再在停顿 320ms 后
+  /// 才请求服务端。拖动过程中每一帧都发请求既浪费也会让数字在响应回来时乱跳。
+  void _scheduleLoadEstimate() {
+    _loadEstimateDebounce?.cancel();
+    if (_remoteLoad != null || _remoteBand != null) {
+      setState(() {
+        _remoteLoad = null;
+        _remoteBand = null;
+      });
+    }
+    _loadEstimateDebounce = Timer(
+      const Duration(milliseconds: 320),
+      _refreshLoadEstimate,
+    );
+  }
+
+  Future<void> _refreshLoadEstimate() async {
+    final token = AuthSession.instance.accessToken;
+    if (token == null || token.isEmpty) return;
+    final sequence = ++_loadEstimateSeq;
+    final effortValue = effort;
+    final durationValue = duration;
+    try {
+      final data = await ApiClient.configured().request(
+        'GET',
+        ApiEndpoints.workoutLoadEstimate,
+        queryParameters: {
+          'effort': '$effortValue',
+          'durationMinutes': '$durationValue',
+        },
+        expectedAccessToken: token,
+      );
+      if (!mounted || sequence != _loadEstimateSeq) return;
+      // 服务端会回显参与计算的入参；对不上说明这是更早选择的结果，
+      // 即使它是后到达的也不能画上去。
+      if (data['effort'] != effortValue ||
+          data['durationMinutes'] != durationValue) {
+        return;
+      }
+      final remoteLoad = data['load'];
+      final remoteBand = data['band'];
+      if (remoteLoad is! int && remoteBand is! String) return;
+      setState(() {
+        if (remoteLoad is int) _remoteLoad = remoteLoad;
+        if (remoteBand is String) _remoteBand = remoteBand;
+      });
+    } catch (_) {
+      // 估算只是辅助信息：接口不可用时安静地保持本地值，
+      // 不弹错误、不阻断保存。
+    }
+  }
+
+  @override
+  void dispose() {
+    _loadEstimateDebounce?.cancel();
+    super.dispose();
   }
 
   Future<void> _save() async {
@@ -195,8 +364,8 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     }
   }
 
-  // 原型公式仅用于演示，不表示已接入设备数据或经过验证的健康算法。
-  int get load => (100 * (1 - math.exp(-effort * duration / 360))).round();
+  // 离线兜底与服务端都按 session-RPE 计算：RPE × 有效训练分钟。
+  int get load => effort * duration;
   int get start {
     if (startOverride case final value?) return value;
     if (day != 0) return 7 * 60 + 15;
@@ -267,6 +436,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
       duration = math.max(5, result[0] * 60 + result[1]);
       _durationConfirmed = true;
     });
+    _scheduleLoadEstimate();
   }
 
   Future<void> chooseDistance() async {
@@ -405,7 +575,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      '$load',
+                      '$_displayedLoad',
                       style: AppTypography.title.copyWith(
                         fontSize: 48,
                         height: 1,
@@ -425,6 +595,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
                 const SizedBox(height: 44),
                 _label(s.registrationModality),
                 InkWell(
+                  key: const Key('registration-modality'),
                   onTap: chooseType,
                   child: Container(
                     height: 72,
@@ -546,16 +717,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
                       ),
                     ),
                     Text(
-                      (effort <= 2
-                              ? s.registrationVeryLight
-                              : effort <= 4
-                              ? s.registrationLight
-                              : effort <= 6
-                              ? s.registrationModerate
-                              : effort <= 8
-                              ? s.registrationStrong
-                              : s.registrationMaximum)
-                          .toUpperCase(),
+                      _bandLabel(_displayedBand).toUpperCase(),
                       style: AppTypography.caption.copyWith(
                         color: ActivityEffortScale.colors[effort - 1],
                         letterSpacing: 1.2,
@@ -694,9 +856,12 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     value: effort,
     uniformColor: true,
     scaleHeight: 72,
-    onChanged: (value) => setState(() {
-      effort = value;
-      _effortConfirmed = true;
-    }),
+    onChanged: (value) {
+      setState(() {
+        effort = value;
+        _effortConfirmed = true;
+      });
+      _scheduleLoadEstimate();
+    },
   );
 }

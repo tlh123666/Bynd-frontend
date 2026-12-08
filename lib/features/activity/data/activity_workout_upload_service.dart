@@ -252,6 +252,102 @@ class ActivityWorkoutUploadService {
     return completer.future;
   }
 
+  /// Updates a server-only history record using the complete detail snapshot.
+  /// The local outbox path remains responsible for records created on this
+  /// device; this path supports records opened on a second device.
+  Future<void> updateRemoteSession(
+    String? ownerUserId,
+    Map<String, dynamic> original,
+    Map<String, Object?> next,
+  ) => _exclusive(() async {
+    if (ownerUserId == null || ownerUserId.isEmpty) {
+      throw StateError('Activity owner is unavailable');
+    }
+    final remoteId = original['remoteWorkoutId'];
+    final requestId = original['clientRequestId'];
+    if (remoteId is! String ||
+        remoteId.isEmpty ||
+        requestId is! String ||
+        requestId.isEmpty) {
+      throw StateError('Remote activity identifiers are unavailable');
+    }
+    final token = AuthSession.instance.accessToken;
+    if (token == null || token.isEmpty) {
+      throw StateError('Authentication is required');
+    }
+    final data = await _client.request(
+      'PUT',
+      ApiEndpoints.workout(remoteId),
+      expectedAccessToken: token,
+      body: _editableBody(Map<String, dynamic>.from(next), requestId),
+    );
+    for (final key in [
+      'startAt',
+      'endAt',
+      'activityId',
+      'timezone',
+      'durationMilliseconds',
+      'avgHeartRate',
+      'maxHeartRate',
+      'minHeartRate',
+      'hrSampleCount',
+      'hrCoveredSeconds',
+      'hrQuality',
+      'gpsQuality',
+      'calories',
+      'distanceMeters',
+      'avgPaceSecondsPerKm',
+      'avgSpeedMps',
+      'elevationGainMeters',
+      'zones',
+      'zoneModel',
+      'hrMaxUsed',
+      'hrRestingUsed',
+      'zoneBoundsUsed',
+      'algorithmVersion',
+      'computedAt',
+      'hasRoute',
+      'segments',
+      'effort',
+      'completedSets',
+      'workout',
+    ]) {
+      if (data.containsKey(key)) next[key] = data[key];
+    }
+    if (data['startAt'] is String) next['startedAt'] = data['startAt'];
+    if (data['endAt'] is String) next['endedAt'] = data['endAt'];
+    next['syncStatus'] = 'uploaded';
+    next['remoteWorkoutId'] = remoteId;
+    next['remoteOnly'] = true;
+    next['syncUpdatedAt'] = DateTime.now().toUtc().toIso8601String();
+    if (data['updatedAt'] is String) {
+      next['remoteUpdatedAt'] = data['updatedAt'];
+    }
+  });
+
+  /// Deletes a server-only history record without requiring a local outbox row.
+  Future<void> deleteRemoteSession(
+    String? ownerUserId,
+    Map<String, dynamic> session,
+  ) => _exclusive(() async {
+    if (ownerUserId == null || ownerUserId.isEmpty) {
+      throw StateError('Activity owner is unavailable');
+    }
+    final remoteId = session['remoteWorkoutId'];
+    if (remoteId is! String || remoteId.isEmpty) {
+      throw StateError('Remote activity ID is unavailable');
+    }
+    final token = AuthSession.instance.accessToken;
+    if (token == null || token.isEmpty) {
+      throw StateError('Authentication is required');
+    }
+    await _client.request(
+      'DELETE',
+      ApiEndpoints.workout(remoteId),
+      expectedAccessToken: token,
+    );
+  });
+
   Future<void> _uploadOne(
     LocalActivitySessionStore store,
     Map<String, dynamic> original,

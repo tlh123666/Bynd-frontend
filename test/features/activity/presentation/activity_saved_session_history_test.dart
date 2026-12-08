@@ -104,11 +104,45 @@ void main() {
       await tester.tap(find.text('Corrida'));
       await tester.pumpAndSettle();
       final sheet = find.byType(ActivitySavedSessionSheet);
-      expect(tester.widget<ActivitySavedSessionSheet>(sheet).readOnly, isTrue);
+      // 服务端记录不再用 readOnly 传参，而是带 remoteOnly 标记的快照：
+      // 面板据此隐藏「仅保存在本设备」、不读本地草稿、保存时走远端 PUT。
+      expect(
+        tester.widget<ActivitySavedSessionSheet>(sheet).session['remoteOnly'],
+        isTrue,
+      );
       expect(find.text('5,00 km'), findsOneWidget);
       expect(find.text('6 / 10'), findsOneWidget);
       expect(await LocalActivitySessionStore(null).load(), isEmpty);
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('本地记录在列表里按同一公式显示负荷', (tester) async {
+    // 还没同步的记录没有服务端 load，但列表仍要显示 carga：用与后端一致的
+    // effort × 有效分钟 补算，否则同一页上两种来源的数字口径会打架。
+    SharedPreferences.setMockInitialValues({});
+    await LocalActivitySessionStore(null).save({
+      'activityId': 'corrida',
+      'activityName': 'Treino com carga',
+      'durationMilliseconds': 600000,
+      'effort': 8,
+      'endedAt': '2026-12-01T12:00:00Z',
+    });
+    tester.view.physicalSize = const Size(400, 804);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(home: ActivityHistoryPage()));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Treino com carga'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    // 8 × 10 min = 80
+    expect(find.text('80'), findsOneWidget);
+    expect(find.text('carga'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
 }

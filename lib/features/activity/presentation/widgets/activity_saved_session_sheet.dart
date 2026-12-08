@@ -90,7 +90,17 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
     );
     final completed = session['completedSets'];
     final count = completed is int && completed >= 0 ? completed : null;
-    final hasRoute = session['routeSegments'] is List;
+    final hasRoute =
+        session['hasRoute'] == true ||
+        (session['remoteOnly'] != true && session['routeSegments'] is List);
+    // "Séries" 只属于力量类训练：跑步记录里偶尔也带 completedSets，但它不是
+    // 组数，拿它判断会把跑步的详情渲染成一块"0/0 组"。
+    final usesStrengthSets =
+        resolveActivityType('${session['activityId']}')?.usesStrengthSets ==
+            true ||
+        session['workout'] is Map;
+    final hasStrengthBlock =
+        usesStrengthSets && (count != null || exercises.isNotEmpty);
     final splitData = hasRoute
         ? calculateActivityRouteSplits(session['routeSegments'] as List)
         : const <ActivityRouteSplit>[];
@@ -173,7 +183,9 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                               const SizedBox(width: 8),
                               Flexible(
                                 child: Text(
-                                  widget.readOnly || !isTraining
+                                  widget.readOnly ||
+                                          !isTraining ||
+                                          session['remoteOnly'] == true
                                       ? s.homeEntrySaved
                                       : s.activitySavedLocal,
                                   textAlign: TextAlign.center,
@@ -211,6 +223,26 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                                 : s.activityDetailCalories,
                             rightValue: distanceText,
                           ),
+                          // 设计稿把这次训练的负荷放在核心指标里：它就是这一天
+                          // 趋势图上那根柱子的一部分，所以和时长、距离同一层。
+                          // 力量记录在上面那块已经有 "Séries | Carga"，这里不再
+                          // 重复一行 Esforço；两个值都没有时不占位，整行"—"只会
+                          // 让人以为数据坏了。
+                          if (!hasStrengthBlock &&
+                              (session['load'] != null ||
+                                  session['effort'] != null)) ...[
+                            const SizedBox(height: 24),
+                            _SavedMetricRow(
+                              leftLabel: s.activityDetailLoad,
+                              leftValue: session['load'] is num
+                                  ? '${(session['load'] as num).round()}'
+                                  : '—',
+                              rightLabel: s.activityDetailEffortShort,
+                              rightValue: session['effort'] is int
+                                  ? '${session['effort']} / 10'
+                                  : '—',
+                            ),
+                          ],
                           const SizedBox(height: 24),
                           _SavedMetricRow(
                             leftLabel: hasDistance
@@ -308,7 +340,10 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                               ],
                             ),
                             const SizedBox(height: 28),
-                            if (isTraining) ...[
+                            // 这一块是"力量训练做完了多少组"，顺带把这次训练的
+                            // 负荷放在旁边：设计稿的力量详情就是"Séries + Carga"，
+                            // 强度属于登记时的输入，不再在详情里重复一遍。
+                            if (isTraining && hasStrengthBlock) ...[
                               Text(
                                 s.activitySavedTraining,
                                 style: AppTypography.section,
@@ -319,9 +354,9 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                                 leftValue: count == null
                                     ? '—'
                                     : (total > 0 ? '$count/$total' : '$count'),
-                                rightLabel: s.registrationEffort,
-                                rightValue: session['effort'] is int
-                                    ? '${session['effort']} / 10'
+                                rightLabel: s.activityDetailLoad,
+                                rightValue: session['load'] is num
+                                    ? '${(session['load'] as num).round()}'
                                     : '—',
                               ),
                               if (exercises.isNotEmpty &&

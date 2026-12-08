@@ -57,11 +57,12 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
           if (!mounted || !_sameOwner) {
             throw StateError('Activity owner changed');
           }
-          await ActivityWorkoutUploadService().updateSession(
-            userId,
-            session,
-            next,
-          );
+          final uploads = ActivityWorkoutUploadService();
+          if (session['remoteOnly'] == true) {
+            await uploads.updateRemoteSession(userId, session, next);
+          } else {
+            await uploads.updateSession(userId, session, next);
+          }
         },
       );
       if (!mounted || edited == null) return;
@@ -106,7 +107,12 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
       }
       setState(() => _busy = true);
       try {
-        await ActivityWorkoutUploadService().deleteSession(userId, session);
+        final uploads = ActivityWorkoutUploadService();
+        if (session['remoteOnly'] == true) {
+          await uploads.deleteRemoteSession(userId, session);
+        } else {
+          await uploads.deleteSession(userId, session);
+        }
         // 异步删除期间可能已打开其他叶片，不能误关闭新路由。
         if (mounted && ModalRoute.of(context)?.isCurrent == true) {
           Navigator.of(context).pop();
@@ -120,10 +126,12 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
     }
     if (action == ActivityDetailAction.editExercises) {
       try {
-        final refreshed = await ActivityWorkoutUploadService()
-            .refreshSessionDetails(userId, session);
-        if (refreshed != null && mounted && _sameOwner) {
-          setState(() => session = refreshed);
+        if (session['remoteOnly'] != true) {
+          final refreshed = await ActivityWorkoutUploadService()
+              .refreshSessionDetails(userId, session);
+          if (refreshed != null && mounted && _sameOwner) {
+            setState(() => session = refreshed);
+          }
         }
       } catch (_) {
         if (mounted) _notice(s.activitySaveError);
@@ -332,7 +340,12 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
     }
     setState(() => _busy = true);
     try {
-      await ActivityWorkoutUploadService().updateSession(userId, session, next);
+      final uploads = ActivityWorkoutUploadService();
+      if (session['remoteOnly'] == true) {
+        await uploads.updateRemoteSession(userId, session, next);
+      } else {
+        await uploads.updateSession(userId, session, next);
+      }
       if (mounted) setState(() => session = Map<String, dynamic>.from(next));
     } catch (_) {
       if (mounted) _notice(context.l10n.activitySaveError);

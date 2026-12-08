@@ -284,6 +284,7 @@ void main() {
                 'durationMilliseconds': 120000,
                 'completedSets': 1,
                 'effort': 7,
+                'load': 245,
                 'workout': {
                   'exercises': [
                     {
@@ -321,7 +322,10 @@ void main() {
     expect(find.text('1/2'), findsOneWidget);
     expect(find.text('12 × 35 kg'), findsOneWidget);
     expect(find.text('9 × 22 kg'), findsNothing);
-    expect(find.text('7 / 10'), findsOneWidget);
+    // 力量记录的负荷并进 Séries 那一行，强度不在详情里重复。
+    expect(find.text('Carga do treino'), findsOneWidget);
+    expect(find.text('245'), findsOneWidget);
+    expect(find.text('7 / 10'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

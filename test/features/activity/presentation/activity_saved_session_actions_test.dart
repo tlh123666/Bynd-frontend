@@ -261,4 +261,63 @@ void main() {
     expect(find.text('Salvar como treino'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('详情显示这次训练的负荷与强度', (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ActivitySavedSessionSheet(
+            session: const {
+              'activityId': 'corrida',
+              'activityName': 'Corrida',
+              'startedAt': '2026-12-01T10:00:00Z',
+              'endedAt': '2026-12-01T10:45:00Z',
+              'durationMilliseconds': 2700000,
+              'remoteOnly': true,
+              'load': 245,
+              'effort': 7,
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Carga do treino'), findsOneWidget);
+    expect(find.text('245'), findsOneWidget);
+    expect(find.text('Esforço'), findsOneWidget);
+    expect(find.text('7 / 10'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('没有强度也没有负荷时不留一行空的指标', (tester) async {
+    // 旧记录两个值都缺。留一行 "Carga do treino — / Esforço —" 只会让用户
+    // 以为数据坏了，设计稿里这种情况整行不出现。
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ActivitySavedSessionSheet(
+            session: const {
+              'activityId': 'corrida',
+              'activityName': 'Corrida',
+              'startedAt': '2026-12-01T10:00:00Z',
+              'endedAt': '2026-12-01T10:45:00Z',
+              'durationMilliseconds': 2700000,
+              'remoteOnly': true,
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Carga do treino'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

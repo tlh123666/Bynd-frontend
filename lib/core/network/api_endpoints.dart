@@ -166,6 +166,15 @@ class ApiEndpoints {
   static const String workouts = '/api/v1/me/workouts';
   static const String workoutPreview = '/api/v1/me/workouts/preview';
 
+  /// 登记面板顶部「负荷/负荷带」的权威估算（纯计算，不写库）。
+  ///
+  /// 入参只有 effort（RPE 1-10）与 durationMinutes。与下面 [workout] 是同层级的
+  /// 静态段，服务端靠 Gin 的静态段优先规则区分，不会当成 workoutId。
+  static const String workoutLoadEstimate = '/api/v1/me/workouts/load-estimate';
+
+  /// Daily session-RPE history with the previous 28 local days as a baseline.
+  static const String workoutLoadTrend = '/api/v1/me/workouts/load-trend';
+
   /// 单次训练的正式详情。
   ///
   /// 注意与 [recentWorkoutActivities] 是同层级的静态段，别让按路径前缀分支的

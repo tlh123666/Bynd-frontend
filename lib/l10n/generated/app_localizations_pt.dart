@@ -760,6 +760,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get activityDetailEffortPeaks => 'Picos de esforço';
 
   @override
+  String get activityDetailLoad => 'Carga do treino';
+
+  @override
+  String get activityDetailEffortShort => 'Esforço';
+
+  @override
   String get registrationTitle => 'Registrar atividade';
 
   @override
@@ -1234,6 +1240,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get activityDemoLoadLabel => 'carga';
+
+  @override
+  String get activityLoadUnit => 'carga';
 
   @override
   String get activityDemoLabel =>
@@ -7602,6 +7611,30 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get activitySavedElevationGain => 'Ganho de elevação';
+
+  @override
+  String get workoutLoadTrendTitle => 'Carga dos treinos';
+
+  @override
+  String get workoutLoadTrendMethod => 'Esforço × minutos ativos';
+
+  @override
+  String get workoutLoadTrendNormal => 'Sua faixa habitual';
+
+  @override
+  String get workoutLoadTrendBaselineBuilding =>
+      'Sua faixa pessoal aparece após 14 dias confiáveis.';
+
+  @override
+  String get workoutLoadTrendMoreRatedDays =>
+      'Avalie pelo menos 7 dias de treino no período-base para formar sua faixa pessoal.';
+
+  @override
+  String get workoutLoadTrendUnavailable => 'Tendência de carga indisponível.';
+
+  @override
+  String get workoutLoadTrendUnscored =>
+      'Treinos sem avaliação de esforço não entram no cálculo.';
 
   @override
   String get activitySavedCadence => 'Cadência';
@@ -9363,6 +9396,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get activityDetailEffortPeaks => 'Picos de esforço';
 
   @override
+  String get activityDetailLoad => 'Carga do treino';
+
+  @override
+  String get activityDetailEffortShort => 'Esforço';
+
+  @override
   String get registrationTitle => 'Registrar atividade';
 
   @override
@@ -9837,6 +9876,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get activityDemoLoadLabel => 'carga';
+
+  @override
+  String get activityLoadUnit => 'carga';
 
   @override
   String get activityDemoLabel =>
@@ -16205,6 +16247,30 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get activitySavedElevationGain => 'Ganho de elevação';
+
+  @override
+  String get workoutLoadTrendTitle => 'Carga dos treinos';
+
+  @override
+  String get workoutLoadTrendMethod => 'Esforço × minutos ativos';
+
+  @override
+  String get workoutLoadTrendNormal => 'Sua faixa habitual';
+
+  @override
+  String get workoutLoadTrendBaselineBuilding =>
+      'Sua faixa pessoal aparece após 14 dias confiáveis.';
+
+  @override
+  String get workoutLoadTrendMoreRatedDays =>
+      'Avalie pelo menos 7 dias de treino no período-base para formar sua faixa pessoal.';
+
+  @override
+  String get workoutLoadTrendUnavailable => 'Tendência de carga indisponível.';
+
+  @override
+  String get workoutLoadTrendUnscored =>
+      'Treinos sem avaliação de esforço não entram no cálculo.';
 
   @override
   String get activitySavedCadence => 'Cadência';

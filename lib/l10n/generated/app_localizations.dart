@@ -1383,6 +1383,18 @@ abstract class AppLocalizations {
   /// **'Picos de esforço'**
   String get activityDetailEffortPeaks;
 
+  /// No description provided for @activityDetailLoad.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carga do treino'**
+  String get activityDetailLoad;
+
+  /// No description provided for @activityDetailEffortShort.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Esforço'**
+  String get activityDetailEffortShort;
+
   /// No description provided for @registrationTitle.
   ///
   /// In pt_BR, this message translates to:
@@ -2238,6 +2250,12 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'carga'**
   String get activityDemoLoadLabel;
+
+  /// No description provided for @activityLoadUnit.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'carga'**
+  String get activityLoadUnit;
 
   /// No description provided for @activityDemoLabel.
   ///
@@ -14333,6 +14351,48 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Ganho de elevação'**
   String get activitySavedElevationGain;
+
+  /// No description provided for @workoutLoadTrendTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carga dos treinos'**
+  String get workoutLoadTrendTitle;
+
+  /// No description provided for @workoutLoadTrendMethod.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Esforço × minutos ativos'**
+  String get workoutLoadTrendMethod;
+
+  /// No description provided for @workoutLoadTrendNormal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sua faixa habitual'**
+  String get workoutLoadTrendNormal;
+
+  /// No description provided for @workoutLoadTrendBaselineBuilding.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sua faixa pessoal aparece após 14 dias confiáveis.'**
+  String get workoutLoadTrendBaselineBuilding;
+
+  /// No description provided for @workoutLoadTrendMoreRatedDays.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Avalie pelo menos 7 dias de treino no período-base para formar sua faixa pessoal.'**
+  String get workoutLoadTrendMoreRatedDays;
+
+  /// No description provided for @workoutLoadTrendUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tendência de carga indisponível.'**
+  String get workoutLoadTrendUnavailable;
+
+  /// No description provided for @workoutLoadTrendUnscored.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Treinos sem avaliação de esforço não entram no cálculo.'**
+  String get workoutLoadTrendUnscored;
 
   /// No description provided for @activitySavedCadence.
   ///
