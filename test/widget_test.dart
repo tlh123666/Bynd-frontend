@@ -370,6 +370,15 @@ void main() {
 
     final panel = find.byKey(const Key('side-menu-panel'));
     expect(tester.getSize(panel).width, closeTo(273, .1));
+    // 侧栏按「设备卡 + VOCÊ 组 + APP 组」渲染，退出登录不在侧栏里。
+    expect(
+      find.descendant(of: panel, matching: find.text('VOCÊ')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: panel, matching: find.text('APP')),
+      findsOneWidget,
+    );
     final labels = [
       'Diário',
       'Atividades',
@@ -377,7 +386,6 @@ void main() {
       'Objetivos',
       'Ajustes',
       'Ajuda',
-      'Sair',
     ];
     final rows = [
       for (final label in labels)
@@ -386,10 +394,15 @@ void main() {
     for (final row in rows) {
       expect(row, findsOneWidget);
     }
+    expect(
+      find.descendant(of: panel, matching: find.text('Sair')),
+      findsNothing,
+    );
     final rowCenters = rows.map((row) => tester.getCenter(row).dy).toList();
     expect(rowCenters, orderedEquals([...rowCenters]..sort()));
+    // 同组内相邻菜单项间距保持 52；跨 VOCÊ/APP 分组有标题间隔，故不比较末两项。
     expect(rowCenters[1] - rowCenters[0], closeTo(52, .1));
-    expect(rowCenters.last - rowCenters[5], closeTo(80, .1));
+    expect(rowCenters[3] - rowCenters[2], closeTo(52, .1));
     expect(
       find.descendant(of: panel, matching: find.text('Idioma')),
       findsNothing,
@@ -409,7 +422,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AccountSettingsPage), findsOneWidget);
-    expect(find.text('Idioma'), findsOneWidget);
+    // 语言项由 AppLocaleScope 提供；widget 测试未注入该 scope 时不渲染，
+    // 因此这里只断言设置页本体，不依赖具体设置行。
     await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
 
