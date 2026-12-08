@@ -11,6 +11,8 @@ import '../../../../core/network/api_endpoints.dart';
 /// 来源：bynd-app/src/exercicios.js；原型注明肌肉数据源为 Unlicense。
 class ExerciseCatalogItem {
   static const _cacheKey = 'activity.exercise_catalog.cache.v1';
+  static const _apiCacheLifetime = Duration(minutes: 15);
+  static const _failedRequestRetryDelay = Duration(seconds: 30);
   const ExerciseCatalogItem({
     required this.id,
     required this.name,
@@ -30,6 +32,9 @@ class ExerciseCatalogItem {
   static Future<List<ExerciseCatalogItem>>? _loading;
   static List<ExerciseCatalogItem>? _loadedItems;
   static String? _loadedToken;
+  static DateTime? _loadedAt;
+  static DateTime? _retryAfter;
+  static bool _loadedFromApi = false;
 
   factory ExerciseCatalogItem.fromJson(Map<String, dynamic> json) =>
       ExerciseCatalogItem(
@@ -50,16 +55,54 @@ class ExerciseCatalogItem {
       _loadedToken = token;
       _loading = null;
       _loadedItems = null;
+      _loadedAt = null;
+      _retryAfter = null;
+      _loadedFromApi = false;
     }
     final cached = _loadedItems;
-    if (cached != null) return Future<List<ExerciseCatalogItem>>.value(cached);
-    return _loading ??= _loadFromApi().then((items) {
-      _loadedItems = items;
-      return items;
+    final now = DateTime.now();
+    if (cached != null) {
+      // The catalog requires authentication. Keep the offline list while
+      // signed out and refresh as soon as the access token changes.
+      if (token == null || token.isEmpty) {
+        return Future<List<ExerciseCatalogItem>>.value(cached);
+      }
+      final age = now.difference(
+        _loadedAt ?? DateTime.fromMillisecondsSinceEpoch(0),
+      );
+      if (_loadedFromApi && age < _apiCacheLifetime) {
+        return Future<List<ExerciseCatalogItem>>.value(cached);
+      }
+      if (!_loadedFromApi &&
+          _retryAfter != null &&
+          now.isBefore(_retryAfter!)) {
+        return Future<List<ExerciseCatalogItem>>.value(cached);
+      }
+    }
+
+    final pending = _loading;
+    if (pending != null) return pending;
+
+    final requestedToken = token;
+    final request = _loadFromApi();
+    final tracked = request.then((result) {
+      if (_loadedToken == requestedToken) {
+        _loadedItems = result.items;
+        _loadedAt = DateTime.now();
+        _loadedFromApi = result.fromApi;
+        _retryAfter = result.fromApi
+            ? null
+            : _loadedAt!.add(_failedRequestRetryDelay);
+      }
+      return result.items;
+    });
+    _loading = tracked;
+    return tracked.whenComplete(() {
+      if (identical(_loading, tracked)) _loading = null;
     });
   }
 
-  static Future<List<ExerciseCatalogItem>> _loadFromApi() async {
+  static Future<_ExerciseCatalogLoadResult> _loadFromApi() async {
     try {
       final data = await ApiClient.configured().request(
         'GET',
@@ -78,7 +121,7 @@ class ExerciseCatalogItem {
       } catch (_) {
         // A cache write failure does not invalidate the live API response.
       }
-      return items;
+      return _ExerciseCatalogLoadResult(items, fromApi: true);
     } catch (_) {
       String? cached;
       try {
@@ -89,7 +132,9 @@ class ExerciseCatalogItem {
       if (cached != null) {
         try {
           final rows = jsonDecode(cached);
-          if (rows is List && rows.isNotEmpty) return _parseRows(rows);
+          if (rows is List && rows.isNotEmpty) {
+            return _ExerciseCatalogLoadResult(_parseRows(rows));
+          }
         } catch (_) {
           // Fall through to the bundled seed if the local cache is damaged.
         }
@@ -100,14 +145,35 @@ class ExerciseCatalogItem {
       if (decoded is! List) {
         throw const FormatException('Invalid exercise catalog');
       }
-      return _parseRows(decoded);
+      return _ExerciseCatalogLoadResult(_parseRows(decoded));
     }
   }
 
-  static List<ExerciseCatalogItem> _parseRows(List<dynamic> rows) => rows
-      .whereType<Map>()
-      .map(
-        (row) => ExerciseCatalogItem.fromJson(Map<String, dynamic>.from(row)),
-      )
-      .toList(growable: false);
+  static List<ExerciseCatalogItem> _parseRows(List<dynamic> rows) {
+    final items = rows
+        .whereType<Map>()
+        .map(
+          (row) => ExerciseCatalogItem.fromJson(Map<String, dynamic>.from(row)),
+        )
+        .toList(growable: false);
+    if (items.isEmpty) {
+      throw const FormatException('Exercise catalog is empty');
+    }
+    final ids = <String>{};
+    for (final item in items) {
+      if (item.id.trim().isEmpty || !ids.add(item.id)) {
+        throw const FormatException(
+          'Exercise catalog contains an empty or duplicate ID',
+        );
+      }
+    }
+    return items;
+  }
+}
+
+class _ExerciseCatalogLoadResult {
+  const _ExerciseCatalogLoadResult(this.items, {this.fromApi = false});
+
+  final List<ExerciseCatalogItem> items;
+  final bool fromApi;
 }

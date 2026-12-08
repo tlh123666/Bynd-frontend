@@ -16,6 +16,7 @@ import 'package:new_jcvital/features/device/domain/device_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../device/device_test_support.dart';
 import 'heart_test_support.dart';
+import '../activity/activity_type_directory_test_support.dart';
 
 Future<void> mountHeart(
   WidgetTester t,
@@ -56,7 +57,11 @@ Future<void> mountHeart(
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    installActivityTypeDirectoryTestLoader();
+  });
+  tearDown(removeActivityTypeDirectoryTestLoader);
   for (final (locale, startLabel, instruction, weakLabel) in const [
     (
       Locale('en'),

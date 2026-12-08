@@ -13,9 +13,14 @@ import '../../application/activity_location_controller_test.dart'
 import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_preparation_page.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_session_overlay.dart';
+import '../../activity_type_directory_test_support.dart';
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    installActivityTypeDirectoryTestLoader();
+  });
+  tearDown(removeActivityTypeDirectoryTestLoader);
 
   for (final bottomInset in [0.0, 24.0, 34.0]) {
     testWidgets('准备面板铺满底部并避让 $bottomInset 安全区', (tester) async {

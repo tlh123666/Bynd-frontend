@@ -5,8 +5,13 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/auth/auth_scope.dart';
 import '../../../../l10n/app_localizations_context.dart';
+import '../../../device/application/device_scope.dart';
+import '../../../device/data/device_gateways.dart';
+import '../../../device/domain/device_models.dart';
+import '../../../heart/data/heart_band_gateway.dart';
 import '../../data/local_activity_session_store.dart';
 import '../../data/activity_workout_upload_service.dart';
+import '../../application/activity_heart_rate_monitor.dart';
 import '../../application/activity_location_controller.dart';
 import '../../data/local_workout_store.dart';
 import '../../domain/services/activity_elapsed_clock.dart';
@@ -16,6 +21,7 @@ import '../widgets/activity_end_session_sheet.dart';
 import '../widgets/activity_saved_session_sheet.dart';
 import '../widgets/activity_countdown_view.dart';
 import '../../domain/models/activity_type.dart';
+import '../../domain/models/activity_workout_heart_rate_sample.dart';
 
 /// 倒计时完成后开始本地会话；目前没有服务端保存接口。
 class ActivityLiveSessionPage extends StatefulWidget {
@@ -67,6 +73,11 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
   bool _recoveredFromInterruption = false;
   Map<String, dynamic>? _savedSnapshot;
   bool _finished = false;
+  final List<ActivityWorkoutHeartRateSample> _heartRateSamples = [];
+  ActivityHeartRateMonitor? _heartRateMonitor;
+  DeviceSnapshot? _heartRateDevice;
+  String? _heartRateDeviceSerial;
+  Future<void>? _heartRateSync;
   late final LocalActivitySessionStore _sessionStore =
       LocalActivitySessionStore(widget.ownerUserId);
   late String _sessionId;
@@ -80,6 +91,18 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       _sessionId = _newSessionId();
       unawaited(_persistActiveSession());
     } else {
+      final savedDeviceSerial = restored['heartRateDeviceSerial'];
+      if (savedDeviceSerial is String && savedDeviceSerial.trim().isNotEmpty) {
+        _heartRateDeviceSerial = savedDeviceSerial.trim();
+      }
+      final savedHeartRateSamples = restored['heartRateSamples'];
+      if (savedHeartRateSamples is List) {
+        _heartRateSamples.addAll(
+          savedHeartRateSamples
+              .map(ActivityWorkoutHeartRateSample.fromJson)
+              .whereType<ActivityWorkoutHeartRateSample>(),
+        );
+      }
       _sessionId = restored['sessionId'] is String
           ? restored['sessionId'] as String
           : _newSessionId();
@@ -155,6 +178,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
           _showGo = true;
           _running = true;
         });
+        unawaited(_syncHeartRateMonitor());
         unawaited(_persistActiveSession());
         widget.onSessionChanged?.call(_clock.elapsed, true);
         // 会话在提示开始时计时；提示只覆盖界面，不延迟轨迹记录。
@@ -174,11 +198,98 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_running) unawaited(_syncHeartRateMonitor());
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
     // Lifecycle changes do not mean the user paused. Keep the elapsed clock
     // and location stream running while the app is backgrounded.
-    if (!_foreground) unawaited(_persistActiveSession());
+    if (!_foreground) {
+      unawaited(_persistActiveSession());
+    } else if (_running) {
+      unawaited(_syncHeartRateMonitor());
+    }
+  }
+
+  Future<void> _syncHeartRateMonitor() {
+    final pending = _heartRateSync;
+    if (pending != null) return pending;
+    final operation = _syncHeartRateMonitorInternal();
+    _heartRateSync = operation;
+    return operation.whenComplete(() {
+      if (identical(_heartRateSync, operation)) _heartRateSync = null;
+    });
+  }
+
+  Future<void> _syncHeartRateMonitorInternal() async {
+    final devices = DeviceScope.maybeOf(context);
+    final device = devices?.device;
+    if (!_running ||
+        !supportsNativeBand ||
+        devices?.isDemo == true ||
+        device == null ||
+        !device.connected ||
+        device.transportId == null ||
+        device.serialNumber.trim().isEmpty ||
+        (_heartRateDeviceSerial != null &&
+            _heartRateDeviceSerial != device.serialNumber.trim())) {
+      await _disposeHeartRateMonitor();
+      return;
+    }
+    if (_heartRateDeviceSerial == null) {
+      _heartRateDeviceSerial = device.serialNumber.trim();
+      unawaited(_persistActiveSession());
+    }
+    final current = _heartRateDevice;
+    if (_heartRateMonitor != null &&
+        current?.id == device.id &&
+        current?.serialNumber == device.serialNumber) {
+      if (current != null && _heartRateMonitor!.isRunning) return;
+      _heartRateDevice = device;
+      await _heartRateMonitor!.start();
+      return;
+    }
+    await _disposeHeartRateMonitor();
+    if (!mounted || !_running) return;
+    final monitor = ActivityHeartRateMonitor(
+      gateway: NativeHeartBandGateway(),
+      device: device,
+      onSample: _recordHeartRateSample,
+    );
+    _heartRateDevice = device;
+    _heartRateMonitor = monitor;
+    await monitor.start();
+  }
+
+  Future<void> _recordHeartRateSample(
+    ActivityWorkoutHeartRateSample sample,
+  ) async {
+    if (_finished || !_running || !mounted) return;
+    if (_heartRateSamples.any(
+      (existing) => existing.measuredAt == sample.measuredAt,
+    )) {
+      return;
+    }
+    final serial = _heartRateDevice?.serialNumber.trim();
+    if (serial == null || serial.isEmpty) return;
+    _heartRateDeviceSerial ??= serial;
+    setState(() => _heartRateSamples.add(sample));
+    await _persistActiveSession();
+  }
+
+  Future<void> _stopHeartRateMonitor() async {
+    await _heartRateMonitor?.stop();
+  }
+
+  Future<void> _disposeHeartRateMonitor() async {
+    final monitor = _heartRateMonitor;
+    _heartRateMonitor = null;
+    _heartRateDevice = null;
+    await monitor?.dispose();
   }
 
   @override
@@ -187,6 +298,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
     _timer?.cancel();
     _goTimer?.cancel();
     _checkpointTimer?.cancel();
+    unawaited(_disposeHeartRateMonitor());
     widget.location.pauseRecording();
     super.dispose();
   }
@@ -226,6 +338,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
                 widget.location.pauseRecording();
                 setState(() => _running = false);
               }
+              await _stopHeartRateMonitor();
               final snapshot = <String, Object?>{
                 'sessionId': _sessionId,
                 'activityId': widget.activity?.id,
@@ -240,6 +353,11 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
                 'effort': effort,
                 'completedSets': _sessionCompletedSets,
                 'workout': (_sessionWorkout ?? widget.workout)?.toJson(),
+                'heartRateSamples': [
+                  for (final sample in _heartRateSamples) sample.toJson(),
+                ],
+                if (_heartRateDeviceSerial != null)
+                  'heartRateDeviceSerial': _heartRateDeviceSerial,
                 'distanceMeters': widget.recordRoute
                     ? widget.location.distanceMeters
                     : null,
@@ -281,6 +399,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
                     _clock.resume();
                     if (widget.recordRoute) widget.location.resumeRecording();
                     setState(() => _running = true);
+                    unawaited(_syncHeartRateMonitor());
                   } else {
                     setState(() => _pausedInBackground = true);
                   }
@@ -304,6 +423,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
 
   Future<void> _leaveSession() async {
     _finished = true;
+    await _disposeHeartRateMonitor();
     try {
       await _sessionStore.clearActive();
     } catch (_) {
@@ -345,6 +465,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         running: _running,
         pausedInBackground: _pausedInBackground,
         onFinish: _finish,
+        heartRateSamples: _heartRateSamples,
         onClose: widget.onMinimize,
         onTrainingChanged: (workout, completed) {
           _sessionWorkout = workout;
@@ -369,6 +490,11 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
             }
             _running = !_running;
           });
+          if (_running) {
+            unawaited(_syncHeartRateMonitor());
+          } else {
+            unawaited(_stopHeartRateMonitor());
+          }
           unawaited(_persistActiveSession());
           widget.onSessionChanged?.call(_clock.elapsed, _running);
         },
@@ -421,6 +547,11 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       'activeSegmentStartReason': _activeSegmentStartReason,
       'completedSets': _sessionCompletedSets,
       'workout': (_sessionWorkout ?? widget.workout)?.toJson(),
+      'heartRateSamples': [
+        for (final sample in _heartRateSamples) sample.toJson(),
+      ],
+      if (_heartRateDeviceSerial != null)
+        'heartRateDeviceSerial': _heartRateDeviceSerial,
       'distanceMeters': widget.recordRoute
           ? widget.location.distanceMeters
           : null,

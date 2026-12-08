@@ -5,8 +5,12 @@ import 'package:new_jcvital/features/activity/presentation/widgets/activity_edit
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_edit_sheet.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_effort_scale.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_selection_sheet.dart';
+import '../activity_type_directory_test_support.dart';
 
 void main() {
+  setUp(installActivityTypeDirectoryTestLoader);
+  tearDown(removeActivityTypeDirectoryTestLoader);
+
   testWidgets('类型、距离和强度在本地草稿中编辑，失败保留内容后可重试', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;

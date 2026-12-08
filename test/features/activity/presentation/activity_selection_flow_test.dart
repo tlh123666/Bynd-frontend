@@ -14,9 +14,14 @@ import 'package:new_jcvital/features/atlas/data/atlas_repository.dart';
 import 'package:new_jcvital/features/home/home_page.dart';
 import 'package:new_jcvital/features/home/home_sky_background.dart';
 import 'package:new_jcvital/features/profile/account_settings_page.dart';
+import '../activity_type_directory_test_support.dart';
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    installActivityTypeDirectoryTestLoader();
+  });
+  tearDown(removeActivityTypeDirectoryTestLoader);
   // IndexedStack 现在包含 ATLAS 会话页（didChangeDependencies 里取 AtlasScope），
   // 与真实树一致：auth_gate 用 AtlasScope 包住整个 app。
   Future<void> pumpHome(WidgetTester tester) async {

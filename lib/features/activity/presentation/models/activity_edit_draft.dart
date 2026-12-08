@@ -123,9 +123,7 @@ class ActivityEditDraft {
   }) {
     final oldStart = DateTime.tryParse('${original['startedAt'] ?? ''}');
     final recordedEnd = DateTime.tryParse('${original['endedAt'] ?? ''}');
-    final activeDuration = _validMilliseconds(
-      original['durationMilliseconds'],
-    );
+    final activeDuration = _validMilliseconds(original['durationMilliseconds']);
     final oldEnd =
         recordedEnd ??
         (oldStart != null && activeDuration != null && activeDuration > 0
@@ -243,11 +241,9 @@ class ActivityEditDraft {
     next['segments'] = segments;
 
     final routes = original['routeSegments'];
-    if (routes is! List) return;
     var removedRoutePoints = false;
-    final hadRoutePoints = routes.any(
-      (part) => part is List && part.isNotEmpty,
-    );
+    final hadRoutePoints =
+        routes is List && routes.any((part) => part is List && part.isNotEmpty);
     final activeWindows = [
       for (final segment in segments)
         (
@@ -255,6 +251,30 @@ class ActivityEditDraft {
           endAt: DateTime.parse('${segment['endAt']}'),
         ),
     ];
+    final rawHeartRateSamples = original['heartRateSamples'];
+    if (rawHeartRateSamples is List) {
+      final adjustedSamples = <Map<String, Object?>>[];
+      for (final value in rawHeartRateSamples) {
+        if (value is! Map) continue;
+        final point = Map<String, Object?>.from(value);
+        final measuredAt = DateTime.tryParse('${point['measuredAt'] ?? ''}');
+        final bpm = point['bpm'];
+        if (measuredAt == null ||
+            bpm is! num ||
+            !bpm.isFinite ||
+            bpm < 20 ||
+            bpm > 250) {
+          continue;
+        }
+        final adjustedAt = measuredAt.toUtc().add(shift);
+        if (!_containsTimestamp(adjustedAt, activeWindows)) continue;
+        point['measuredAt'] = adjustedAt.toIso8601String();
+        adjustedSamples.add(point);
+      }
+      next['heartRateSamples'] = adjustedSamples;
+    }
+    if (routes is! List) return;
+
     final adjustedRoutes = <List<Map<String, Object?>>>[];
     for (final part in routes) {
       if (part is! List) throw const FormatException('Invalid route segment');

@@ -10,9 +10,12 @@ import 'package:new_jcvital/features/activity/domain/models/activity_type.dart';
 import 'package:new_jcvital/features/activity/presentation/localization/activity_type_localizations.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_selection_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../features/activity/activity_type_directory_test_support.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(installActivityTypeDirectoryTestLoader);
+  tearDown(removeActivityTypeDirectoryTestLoader);
 
   test('语言偏好可恢复并持久化', () async {
     SharedPreferences.setMockInitialValues({

@@ -301,6 +301,14 @@ class ActivityWorkoutUploadService {
       final distance = rawDistance is num ? rawDistance.round() : null;
       final effort = original['effort'];
       final completedSets = original['completedSets'];
+      final deviceSerialValue = original['heartRateDeviceSerial'];
+      final deviceSerial =
+          deviceSerialValue is String && deviceSerialValue.trim().isNotEmpty
+          ? deviceSerialValue.trim()
+          : null;
+      final heartRateSamples = deviceSerial == null
+          ? const <Map<String, Object?>>[]
+          : _heartRateSamples(original['heartRateSamples']);
       final data = await _client.request(
         'POST',
         ApiEndpoints.workouts,
@@ -319,6 +327,8 @@ class ActivityWorkoutUploadService {
           if (effort is int) 'effort': effort,
           if (completedSets is int) 'completedSets': completedSets,
           if (original['workout'] is Map) 'workout': original['workout'],
+          if (heartRateSamples.isNotEmpty) 'samples': heartRateSamples,
+          if (heartRateSamples.isNotEmpty) 'deviceSerial': deviceSerial,
           'segments': segments,
           'routePoints': routePoints,
         },
@@ -358,6 +368,14 @@ class ActivityWorkoutUploadService {
         .toList();
     final distance = session['distanceMeters'];
     final rawDistance = distance is num ? distance.round() : null;
+    final deviceSerialValue = session['heartRateDeviceSerial'];
+    final deviceSerial =
+        deviceSerialValue is String && deviceSerialValue.trim().isNotEmpty
+        ? deviceSerialValue.trim()
+        : null;
+    final heartRateSamples = deviceSerial == null
+        ? const <Map<String, Object?>>[]
+        : _heartRateSamples(session['heartRateSamples']);
     return {
       'schemaVersion': 2,
       'clientRequestId': requestId,
@@ -372,9 +390,30 @@ class ActivityWorkoutUploadService {
       if (session['completedSets'] is int)
         'completedSets': session['completedSets'],
       if (session['workout'] is Map) 'workout': session['workout'],
+      if (session['heartRateSamples'] is List) 'samples': heartRateSamples,
+      if (heartRateSamples.isNotEmpty) 'deviceSerial': deviceSerial,
       'segments': segments,
       'routePoints': _routePoints(session['routeSegments'], segments),
     };
+  }
+
+  List<Map<String, Object?>> _heartRateSamples(Object? value) {
+    if (value is! List) return const [];
+    final samples = <Map<String, Object?>>[];
+    for (final item in value.whereType<Map>()) {
+      final measuredAt = item['measuredAt'];
+      final bpm = item['bpm'];
+      if (measuredAt is! String ||
+          DateTime.tryParse(measuredAt) == null ||
+          bpm is! num ||
+          !bpm.isFinite ||
+          bpm < 20 ||
+          bpm > 250) {
+        continue;
+      }
+      samples.add({'measuredAt': measuredAt, 'bpm': bpm.round()});
+    }
+    return samples;
   }
 
   String _distanceSource(Map<String, dynamic> session) =>

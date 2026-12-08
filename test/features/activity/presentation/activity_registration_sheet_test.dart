@@ -17,15 +17,18 @@ import 'package:new_jcvital/features/activity/presentation/widgets/activity_effo
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_saved_session_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
+import '../activity_type_directory_test_support.dart';
 
 void main() {
-  setUp(
-    () => SharedPreferences.setMockInitialValues({
+  setUp(() {
+    SharedPreferences.setMockInitialValues({
       'activity.exercise_catalog.cache.v1': File(
         'assets/data/exercise_catalog.json',
       ).readAsStringSync(),
-    }),
-  );
+    });
+    installActivityTypeDirectoryTestLoader();
+  });
+  tearDown(removeActivityTypeDirectoryTestLoader);
   testWidgets('persists a manual activity and opens its saved detail', (
     tester,
   ) async {

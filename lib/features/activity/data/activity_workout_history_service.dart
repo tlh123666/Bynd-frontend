@@ -122,11 +122,15 @@ class ActivityWorkoutHistoryService {
 
   Future<List<ActivityRecentWorkoutType>> fetchRecentActivities({
     int limit = 5,
+    String? locale,
   }) async {
     final data = await _client.request(
       'GET',
       ApiEndpoints.recentWorkoutActivities,
-      queryParameters: {'limit': '$limit'},
+      queryParameters: {
+        'limit': '$limit',
+        if (locale != null && locale.trim().isNotEmpty) 'locale': locale.trim(),
+      },
     );
     final items = data['items'];
     if (items is! List) {
