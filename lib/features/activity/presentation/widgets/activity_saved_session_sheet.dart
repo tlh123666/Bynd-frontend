@@ -127,8 +127,16 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
     final distanceText = distance == null
         ? '—'
         : '${formatter.format(distance / 1000)} km';
+    final rawElevation = session['elevationGainMeters'];
+    final elevationText =
+        rawElevation is num && rawElevation.isFinite && rawElevation >= 0
+        ? '${formatter.format(rawElevation)} m'
+        : null;
     final hasDistance = distance != null || hasRoute;
-    final paceSeconds = distance != null && distance > 50 && seconds != null
+    final rawPace = session['avgPaceSecondsPerKm'];
+    final paceSeconds = rawPace is num && rawPace.isFinite && rawPace > 0
+        ? rawPace.round()
+        : distance != null && distance > 50 && seconds != null
         ? (seconds / (distance / 1000)).round()
         : 0;
     final pace = paceSeconds > 0
@@ -141,6 +149,24 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
         : seconds >= 60
         ? s.activityDurationMinutes('${seconds ~/ 60}')
         : s.activityDurationSeconds('$seconds');
+    final calories = session['calories'] is num
+        ? '${session['calories']} kcal'
+        : '—';
+    final averageHeartRate = session['avgHeartRate'] is num
+        ? '${session['avgHeartRate']} bpm'
+        : '—';
+    final maximumHeartRate = session['maxHeartRate'] is num
+        ? '${session['maxHeartRate']} bpm'
+        : '—';
+    final rawZones = session['zones'];
+    final zones = rawZones is List
+        ? rawZones.whereType<Map>().toList(growable: false)
+        : const <Map>[];
+    final coveredZoneSeconds = zones.fold<int>(
+      0,
+      (sum, zone) =>
+          sum + (zone['seconds'] is num ? (zone['seconds'] as num).toInt() : 0),
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final availableHeight = constraints.hasBoundedHeight
@@ -232,7 +258,7 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                             rightLabel: hasDistance
                                 ? s.activityDistance
                                 : s.activityDetailCalories,
-                            rightValue: distanceText,
+                            rightValue: hasDistance ? distanceText : calories,
                           ),
                           // 设计稿把这次训练的负荷放在核心指标里：它就是这一天
                           // 趋势图上那根柱子的一部分，所以和时长、距离同一层。
@@ -259,22 +285,24 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                             leftLabel: hasDistance
                                 ? s.activitySavedAveragePace
                                 : s.activityDetailAverageHeartRate,
-                            leftValue: hasDistance ? pace : '—',
+                            leftValue: hasDistance ? pace : averageHeartRate,
                             rightLabel: hasDistance
-                                ? s.activityDetailCalories
+                                ? s.activityDetailAverageHeartRate
                                 : s.activityDetailMaximumHeartRate,
-                            rightValue: '—',
+                            rightValue: hasDistance
+                                ? averageHeartRate
+                                : maximumHeartRate,
                           ),
                           const SizedBox(height: 24),
                           _SavedMetricRow(
                             leftLabel: hasRoute
-                                ? s.activitySavedElevationGain
+                                ? s.activityDetailCalories
                                 : s.activityDetailHighIntensity,
-                            leftValue: '—',
+                            leftValue: hasRoute ? calories : '—',
                             rightLabel: hasRoute
-                                ? s.activitySavedCadence
+                                ? s.activityDetailMaximumHeartRate
                                 : s.activityDetailEffortPeaks,
-                            rightValue: '—',
+                            rightValue: hasRoute ? maximumHeartRate : '—',
                           ),
                           const SizedBox(height: 30),
                           SizedBox(
@@ -307,24 +335,35 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                             ],
                           ),
                           const SizedBox(height: 8),
-                          Text(
-                            s.activitySavedZonesUnavailable,
-                            style: AppTypography.caption.copyWith(
-                              color: AppColors.textMuted,
+                          if (zones.isEmpty)
+                            Text(
+                              s.activitySavedZonesUnavailable,
+                              style: AppTypography.caption.copyWith(
+                                color: AppColors.textMuted,
+                              ),
                             ),
-                          ),
                           const SizedBox(height: 8),
-                          for (final entry in [
-                            s.activityDetailZoneRest,
-                            s.activityDetailZoneVeryLight,
-                            s.activityDetailZoneLight,
-                            s.activityDetailZoneModerate,
-                            s.activityDetailZoneHard,
-                            s.activityDetailZoneMaximum,
-                          ].asMap().entries)
+                          for (final zone in zones)
                             _SavedZoneRow(
-                              index: entry.key,
-                              description: entry.value,
+                              index: zone['index'] is num
+                                  ? (zone['index'] as num).toInt()
+                                  : 0,
+                              minBpm: zone['minBpm'] is num
+                                  ? (zone['minBpm'] as num).toInt()
+                                  : null,
+                              maxBpm: zone['maxBpm'] is num
+                                  ? (zone['maxBpm'] as num).toInt()
+                                  : null,
+                              seconds: zone['seconds'] is num
+                                  ? (zone['seconds'] as num).toInt()
+                                  : 0,
+                              fraction:
+                                  coveredZoneSeconds > 0 &&
+                                      zone['seconds'] is num
+                                  ? ((zone['seconds'] as num).toDouble() /
+                                            coveredZoneSeconds)
+                                        .clamp(0.0, 1.0)
+                                  : 0,
                             ),
                           const SizedBox(height: 32),
                           if (hasRoute) ...[
@@ -338,7 +377,14 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                             _SavedUnavailableSection(
                               icon: Icons.landscape_outlined,
                               title: s.activitySavedElevation,
-                              rows: [(s.activitySavedElevationUnavailable, '')],
+                              rows: [
+                                (
+                                  elevationText == null
+                                      ? s.activitySavedElevationUnavailable
+                                      : s.activitySavedElevationGain,
+                                  elevationText ?? '',
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 32),
                           ] else ...[
@@ -562,6 +608,8 @@ class _SavedRouteSection extends StatelessWidget {
       final segment = <LatLng>[];
       for (final item in raw) {
         if (item is! Map) continue;
+        final quality = item['qualityFlag'];
+        if (quality is String && quality != 'accepted') continue;
         final lat = item['latitude'];
         final lon = item['longitude'];
         if (lat is num &&
@@ -753,9 +801,18 @@ class _SavedMetric extends StatelessWidget {
 }
 
 class _SavedZoneRow extends StatelessWidget {
-  const _SavedZoneRow({required this.index, required this.description});
+  const _SavedZoneRow({
+    required this.index,
+    required this.minBpm,
+    required this.maxBpm,
+    required this.seconds,
+    required this.fraction,
+  });
   final int index;
-  final String description;
+  final int? minBpm;
+  final int? maxBpm;
+  final int seconds;
+  final double fraction;
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(vertical: 13),
@@ -773,7 +830,9 @@ class _SavedZoneRow extends StatelessWidget {
                 style: AppTypography.body,
               ),
               Text(
-                description,
+                minBpm == null
+                    ? context.l10n.activityDetailZone
+                    : '$minBpm–${maxBpm ?? '+'} bpm',
                 style: AppTypography.caption.copyWith(
                   color: AppColors.textMuted,
                 ),
@@ -783,16 +842,21 @@ class _SavedZoneRow extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: Container(
-            height: 4,
-            decoration: BoxDecoration(
-              color: Colors.white12,
-              borderRadius: BorderRadius.circular(4),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: fraction,
+              minHeight: 4,
+              backgroundColor: Colors.white12,
+              color: const Color(0xffff8d49),
             ),
           ),
         ),
         const SizedBox(width: 20),
-        Text('—', style: AppTypography.body),
+        Text(
+          '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
+          style: AppTypography.caption,
+        ),
       ],
     ),
   );

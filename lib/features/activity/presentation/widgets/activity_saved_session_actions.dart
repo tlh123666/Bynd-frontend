@@ -179,9 +179,9 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
       final old = workout is Map && workout['exercises'] is List
           ? (workout['exercises'] as List).whereType<Map>().toList()
           : <Map>[];
-      final catalog = (await ExerciseCatalogItem.load())
-          .map((e) => e.id)
-          .toSet();
+      final catalogItems = await ExerciseCatalogItem.load();
+      final catalogById = {for (final item in catalogItems) item.id: item};
+      final catalog = catalogById.keys.toSet();
       if (!mounted) return;
       if (workout is Map &&
               (workout['exercises'] as List).length != old.length ||
@@ -198,6 +198,10 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
       final selected = await ExerciseSelectionSheet.show(
         context,
         initialIds: old.map((e) => e['id']).whereType<String>().toSet(),
+        initialItems: old
+            .map((row) => catalogById[row['id']])
+            .whereType<ExerciseCatalogItem>()
+            .toList(),
       );
       if (!mounted || selected == null) return;
       final ids = selected.map((e) => e.id).toSet();

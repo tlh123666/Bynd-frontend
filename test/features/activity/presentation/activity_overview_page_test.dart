@@ -62,10 +62,12 @@ void main() {
 
     await tester.pumpWidget(const MaterialApp(home: ActivityOverviewPage()));
     await tester.pump(const Duration(milliseconds: 100));
-    final historyButton = find.descendant(
-      of: find.byType(AppPageHeader).first,
-      matching: find.byType(IconButton),
-    ).last;
+    final historyButton = find
+        .descendant(
+          of: find.byType(AppPageHeader).first,
+          matching: find.byType(IconButton),
+        )
+        .last;
     expect(tester.widget<IconButton>(historyButton).onPressed, isNotNull);
     await tester.tapAt(tester.getCenter(historyButton));
     await tester.pump();
@@ -74,7 +76,6 @@ void main() {
     expect(find.byType(ActivityHistoryPage), findsOneWidget);
     expect(find.byKey(const ValueKey('activity-history-chart')), findsNothing);
     expect(tester.takeException(), isNull);
-
   });
 
   testWidgets('活动行动区匹配原型的按钮尺寸、字级与玻璃高光', (tester) async {

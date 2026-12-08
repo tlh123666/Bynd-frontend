@@ -25,15 +25,21 @@ void main() {
       expect(ActivityTrainingScope.isTrainingId('legacy-run'), isTrue);
     });
 
-    test('excludes missing and empty activity types, like the backend scope', () {
-      expect(ActivityTrainingScope.isTrainingId(null), isFalse);
-      expect(ActivityTrainingScope.isTrainingId(''), isFalse);
-      expect(ActivityTrainingScope.isTrainingSession({'isTraining': true}), isFalse);
-      expect(
-        ActivityTrainingScope.isTrainingSession({'activityId': ''}),
-        isFalse,
-      );
-    });
+    test(
+      'excludes missing and empty activity types, like the backend scope',
+      () {
+        expect(ActivityTrainingScope.isTrainingId(null), isFalse);
+        expect(ActivityTrainingScope.isTrainingId(''), isFalse);
+        expect(
+          ActivityTrainingScope.isTrainingSession({'isTraining': true}),
+          isFalse,
+        );
+        expect(
+          ActivityTrainingScope.isTrainingSession({'activityId': ''}),
+          isFalse,
+        );
+      },
+    );
 
     test('saved session uses persisted flag then falls back to catalog', () {
       expect(
@@ -88,10 +94,16 @@ void main() {
 
     test('newly added server activities are classified by their flag', () {
       ActivityTrainingScope.applyDirectory([
-        serverType('new-recovery',
-            category: ActivityCategory.recovery, isTraining: false),
-        serverType('new-workout',
-            category: ActivityCategory.strength, isTraining: true),
+        serverType(
+          'new-recovery',
+          category: ActivityCategory.recovery,
+          isTraining: false,
+        ),
+        serverType(
+          'new-workout',
+          category: ActivityCategory.strength,
+          isTraining: true,
+        ),
       ]);
 
       // Neither id is in the bundled catalog, but the server snapshot decides.
@@ -101,14 +113,17 @@ void main() {
 
     test('a full replace removes disabled activities from the server view', () {
       ActivityTrainingScope.applyDirectory([
-        serverType('sauna', isTraining: true)
+        serverType('sauna', isTraining: true),
       ]);
       expect(ActivityTrainingScope.isTrainingId('sauna'), isTrue);
 
       // Second snapshot no longer contains sauna (disabled server-side).
       ActivityTrainingScope.applyDirectory([
-        serverType('corrida',
-            category: ActivityCategory.cardio, isTraining: true),
+        serverType(
+          'corrida',
+          category: ActivityCategory.cardio,
+          isTraining: true,
+        ),
       ]);
       // Falls back to the bundled catalog, where sauna is non-training.
       expect(ActivityTrainingScope.isTrainingId('sauna'), isFalse);
@@ -116,7 +131,7 @@ void main() {
 
     test('old sessions without a saved flag follow the server directory', () {
       ActivityTrainingScope.applyDirectory([
-        serverType('sauna', isTraining: true)
+        serverType('sauna', isTraining: true),
       ]);
 
       expect(

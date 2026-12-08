@@ -16,6 +16,8 @@ class ExerciseCatalogItem {
   const ExerciseCatalogItem({
     required this.id,
     required this.name,
+    this.iconKey = '',
+    this.iconUrl = '',
     required this.muscles,
     required this.equipment,
     required this.group,
@@ -24,7 +26,7 @@ class ExerciseCatalogItem {
     required this.unit,
     required this.bodyweight,
   });
-  final String id, name, equipment, group, tip, level, unit;
+  final String id, name, iconKey, iconUrl, equipment, group, tip, level, unit;
   final bool bodyweight;
   final List<String> muscles;
 
@@ -36,10 +38,146 @@ class ExerciseCatalogItem {
   static DateTime? _retryAfter;
   static bool _loadedFromApi = false;
 
+  static Future<ExerciseCatalogPage> loadPage({
+    String? cursor,
+    String? group,
+    String query = '',
+    int pageSize = 24,
+  }) async {
+    final boundedPageSize = pageSize.clamp(1, 50);
+    final token = AuthSession.instance.accessToken;
+    if (token == null || token.isEmpty) {
+      final cached = _loadedItems ?? await _loadBundledCatalog();
+      return _loadLocalPage(
+        sourceItems: cached,
+        cursor: cursor,
+        group: group,
+        query: query,
+        pageSize: boundedPageSize,
+      );
+    }
+    try {
+      final data = await ApiClient.configured().request(
+        'GET',
+        ApiEndpoints.exerciseCatalog,
+        queryParameters: {
+          'pageSize': '$boundedPageSize',
+          if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
+          if (group != null && group.isNotEmpty) 'group': group,
+          if (query.trim().isNotEmpty) 'q': query.trim(),
+        },
+        responseTimeout: const Duration(seconds: 3),
+      );
+      final rows = data['items'];
+      if (rows is! List) throw const FormatException('Invalid exercise page');
+      return ExerciseCatalogPage(
+        items: rows.isEmpty ? const [] : _parseRows(rows),
+        groups: (data['groups'] as List? ?? const []).cast<String>(),
+        total: data['total'] is num
+            ? (data['total'] as num).toInt()
+            : rows.length,
+        nextCursor: data['nextCursor'] as String?,
+      );
+    } catch (_) {
+      return _loadLocalPage(
+        cursor: cursor,
+        group: group,
+        query: query,
+        pageSize: boundedPageSize,
+      );
+    }
+  }
+
+  static Future<ExerciseCatalogPage> _loadLocalPage({
+    List<ExerciseCatalogItem>? sourceItems,
+    String? cursor,
+    String? group,
+    required String query,
+    required int pageSize,
+  }) async {
+    final items = sourceItems ?? _loadedItems ?? await _loadBundledCatalog();
+    final needle = _normalize(query);
+    final filtered = items
+        .where((item) {
+          final groupMatches =
+              group == null || group.isEmpty || item.group == group;
+          final queryMatches =
+              needle.isEmpty ||
+              _normalize(
+                '${item.name} ${item.equipment} ${item.muscles.join(' ')}',
+              ).contains(needle);
+          return groupMatches && queryMatches;
+        })
+        .toList(growable: false);
+    final offset = cursor != null && cursor.startsWith('local:')
+        ? int.tryParse(cursor.substring(6)) ?? 0
+        : 0;
+    final start = offset.clamp(0, filtered.length);
+    final end = (start + pageSize).clamp(0, filtered.length);
+    return ExerciseCatalogPage(
+      items: filtered.sublist(start, end),
+      groups: items.map((item) => item.group).toSet().toList(),
+      total: filtered.length,
+      nextCursor: end < filtered.length ? 'local:$end' : null,
+    );
+  }
+
+  static String _normalize(String input) => input
+      .toLowerCase()
+      .replaceAll(RegExp('[áàâãä]'), 'a')
+      .replaceAll(RegExp('[éêë]'), 'e')
+      .replaceAll(RegExp('[íï]'), 'i')
+      .replaceAll(RegExp('[óôõö]'), 'o')
+      .replaceAll(RegExp('[úü]'), 'u')
+      .replaceAll('ç', 'c')
+      .trim();
+
+  static Future<Map<String, dynamic>> _requestApiPage({
+    String? cursor,
+    required int pageSize,
+  }) => ApiClient.configured().request(
+    'GET',
+    ApiEndpoints.exerciseCatalog,
+    queryParameters: {
+      'pageSize': '$pageSize',
+      if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
+    },
+    responseTimeout: const Duration(seconds: 3),
+  );
+
+  static Future<List<ExerciseCatalogItem>> _loadLocalCatalog() async {
+    final memoryCache = _loadedItems;
+    if (memoryCache != null) return memoryCache;
+    try {
+      final cached = (await SharedPreferences.getInstance()).getString(
+        _cacheKey,
+      );
+      if (cached != null) {
+        final rows = jsonDecode(cached);
+        if (rows is List && rows.isNotEmpty) return _parseRows(rows);
+      }
+    } catch (_) {
+      // Fall back to the bundled catalog.
+    }
+    return _loadBundledCatalog();
+  }
+
+  static Future<List<ExerciseCatalogItem>> _loadBundledCatalog() async {
+    final decoded = jsonDecode(
+      await rootBundle.loadString('assets/data/exercise_catalog.json'),
+    );
+    if (decoded is! List) {
+      throw const FormatException('Invalid exercise catalog');
+    }
+    return _parseRows(decoded);
+  }
+
   factory ExerciseCatalogItem.fromJson(Map<String, dynamic> json) =>
       ExerciseCatalogItem(
         id: json['id'] as String,
         name: json['name'] as String,
+        iconKey: (json['iconKey'] as String?) ?? (json['id'] as String),
+        iconUrl: (json['iconUrl'] as String?) ?? '',
         muscles: (json['muscles'] as List).cast<String>(),
         equipment: json['equipment'] as String,
         group: json['group'] as String,
@@ -104,16 +242,19 @@ class ExerciseCatalogItem {
 
   static Future<_ExerciseCatalogLoadResult> _loadFromApi() async {
     try {
-      final data = await ApiClient.configured().request(
-        'GET',
-        ApiEndpoints.exerciseCatalog,
-        // Activity sheets must fall back to the local catalog promptly when
-        // the catalog service is unreachable; a global 15s connect timeout
-        // leaves the exercise picker and strength entry appearing stuck.
-        responseTimeout: const Duration(seconds: 3),
-      );
-      final rows = data['items'];
-      if (rows is! List || rows.isEmpty) throw const FormatException();
+      final rows = <dynamic>[];
+      String? cursor;
+      do {
+        final data = await _requestApiPage(cursor: cursor, pageSize: 50);
+        final pageRows = data['items'];
+        if (pageRows is! List) throw const FormatException();
+        rows.addAll(pageRows);
+        cursor = data['nextCursor'] as String?;
+        if (rows.length > 5000) {
+          throw const FormatException('Catalog too large');
+        }
+      } while (cursor != null && cursor.isNotEmpty);
+      if (rows.isEmpty) throw const FormatException();
       final items = _parseRows(rows);
       try {
         final prefs = await SharedPreferences.getInstance();
@@ -123,29 +264,7 @@ class ExerciseCatalogItem {
       }
       return _ExerciseCatalogLoadResult(items, fromApi: true);
     } catch (_) {
-      String? cached;
-      try {
-        cached = (await SharedPreferences.getInstance()).getString(_cacheKey);
-      } catch (_) {
-        // Use the bundled seed when local preferences are unavailable.
-      }
-      if (cached != null) {
-        try {
-          final rows = jsonDecode(cached);
-          if (rows is List && rows.isNotEmpty) {
-            return _ExerciseCatalogLoadResult(_parseRows(rows));
-          }
-        } catch (_) {
-          // Fall through to the bundled seed if the local cache is damaged.
-        }
-      }
-      final decoded = jsonDecode(
-        await rootBundle.loadString('assets/data/exercise_catalog.json'),
-      );
-      if (decoded is! List) {
-        throw const FormatException('Invalid exercise catalog');
-      }
-      return _ExerciseCatalogLoadResult(_parseRows(decoded));
+      return _ExerciseCatalogLoadResult(await _loadLocalCatalog());
     }
   }
 
@@ -176,4 +295,18 @@ class _ExerciseCatalogLoadResult {
 
   final List<ExerciseCatalogItem> items;
   final bool fromApi;
+}
+
+class ExerciseCatalogPage {
+  const ExerciseCatalogPage({
+    required this.items,
+    required this.groups,
+    required this.total,
+    required this.nextCursor,
+  });
+
+  final List<ExerciseCatalogItem> items;
+  final List<String> groups;
+  final int total;
+  final String? nextCursor;
 }
