@@ -47,7 +47,9 @@ class ExerciseDetailSheet extends StatelessWidget {
           media.viewPadding.bottom -
           media.viewInsets.bottom,
     );
-    final legend = exerciseAnatomyLegends[exercise.id];
+    final legend = exercise.iconUrl.trim().isEmpty
+        ? null
+        : exerciseAnatomyLegends[exercise.id];
     final measure = switch (exercise.unit) {
       'seg' => s.exerciseDetailSeconds,
       'min' => s.exerciseDetailMinutes,

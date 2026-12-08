@@ -1,14 +1,22 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_endpoints.dart';
 import '../domain/models/activity_type.dart';
+import '../domain/models/activity_type_catalog.dart';
+import '../domain/services/activity_training_scope.dart';
 
 const _activityDirectoryResponseTimeout = Duration(seconds: 10);
 
-/// Loads the server-owned activity directory without local data or a bundled
-/// fallback, so the picker cannot silently show stale hardcoded options.
+/// Loads the server-owned activity directory and keeps the last good snapshot.
+///
+/// The network payload is the only source of names, icons, grouping and
+/// `isTraining`. The bundled [ActivityTypeCatalog] is used only as an offline
+/// fallback for stable IDs the server snapshot does not know about.
 class ActivityTypeDirectoryService {
   ActivityTypeDirectoryService({ApiClient? client})
     : _client = client ?? ApiClient.configured();
@@ -20,11 +28,18 @@ class ActivityTypeDirectoryService {
   static Future<ActivityTypeDirectoryData> Function({required String locale})?
   testLoader;
 
+  @visibleForTesting
+  static Future<int?> Function({required String locale})? testVersionLoader;
+
   final ApiClient _client;
 
   Future<ActivityTypeDirectoryData> load({required String locale}) async {
     final override = testLoader;
-    if (override != null) return override(locale: locale);
+    if (override != null) {
+      final data = await override(locale: locale);
+      ActivityDirectoryStore.instance.applySnapshot(data);
+      return data;
+    }
     final keyLocale = _localeKey(locale);
     final pending = _inFlight[keyLocale];
     if (pending != null) return pending;
@@ -40,19 +55,72 @@ class ActivityTypeDirectoryService {
     }
   }
 
+  /// 读取服务端目录版本；拿不到时返回 null（调用方按「未知」处理，不重拉）。
+  ///
+  /// 这个请求刻意不重试：它只是缓存校验，失败时继续用本地快照即可，
+  /// 为一次比对重试三次会拖慢首屏。
+  Future<int?> loadVersion({required String locale}) async {
+    final override = testVersionLoader;
+    if (override != null) return override(locale: locale);
+    // 目录本身被测试桩替换时，服务端版本没有意义。
+    if (testLoader != null) return null;
+    try {
+      final data = await _client.request(
+        'GET',
+        ApiEndpoints.workoutActivitiesVersion,
+        queryParameters: {'locale': locale},
+        responseTimeout: _activityDirectoryResponseTimeout,
+      );
+      final version = data['version'];
+      return version is num ? version.toInt() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<ActivityTypeDirectoryData> _load(String locale) async {
     await _clearLegacyCaches();
-    final data = await _client.request(
-      'GET',
-      ApiEndpoints.workoutActivities,
-      queryParameters: {'locale': locale},
-      responseTimeout: _activityDirectoryResponseTimeout,
-    );
+    final data = await _requestWithRetry(locale);
     final directory = ActivityTypeDirectoryData.fromJson(data);
     if (directory.types.isEmpty) {
       throw const FormatException('Activity directory is empty');
     }
+    // The server catalog is operator-editable. Publish its isTraining flags
+    // so every statistics surface follows the same source of truth.
+    ActivityDirectoryStore.instance.applySnapshot(directory);
+    unawaited(
+      ActivityDirectoryStore.instance.rememberRaw(_localeKey(locale), data),
+    );
     return directory;
+  }
+
+  /// Retries transient transport failures so a single dropped request does not
+  /// leave the app on a stale or empty directory. Authentication and client
+  /// errors are final: retrying them would only delay the error message.
+  Future<Map<String, dynamic>> _requestWithRetry(String locale) async {
+    const attempts = 3;
+    Object? lastError;
+    for (var attempt = 0; attempt < attempts; attempt++) {
+      try {
+        return await _client.request(
+          'GET',
+          ApiEndpoints.workoutActivities,
+          queryParameters: {'locale': locale},
+          responseTimeout: _activityDirectoryResponseTimeout,
+        );
+      } catch (error) {
+        lastError = error;
+        final status = error is ApiException ? error.statusCode : null;
+        final retryable =
+            error is! ApiException ||
+            status == null ||
+            status >= 500 ||
+            status == 429;
+        if (!retryable || attempt == attempts - 1) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 300 * (attempt + 1)));
+      }
+    }
+    throw lastError!;
   }
 
   Future<void> _clearLegacyCaches() async {
@@ -170,6 +238,7 @@ ActivityType _activityType(
     livePageFamily: livePageFamily,
     hasRouteToggle: json['gpsMode'] == 'optional',
     usesStrengthSets: json['usesStrengthSets'] == true,
+    launchMode: _launchMode(json['launchMode']),
     displayName: name,
     description: _optionalString(json['description']),
     iconKey: _optionalString(json['iconKey']),
@@ -199,6 +268,16 @@ ActivityCategory _activityCategory(
   return fallback;
 }
 
+ActivityLaunchMode _launchMode(Object? value) {
+  if (value is String) {
+    for (final mode in ActivityLaunchMode.values) {
+      if (mode.name == value) return mode;
+    }
+  }
+  // 未知/缺省值收敛到通用准备页：呼吸页需要独立的计时资源，猜错代价更高。
+  return ActivityLaunchMode.preparation;
+}
+
 ActivityLivePageFamily _livePageFamily(Object? value) {
   if (value is String) {
     for (final family in ActivityLivePageFamily.values) {
@@ -211,4 +290,208 @@ ActivityLivePageFamily _livePageFamily(Object? value) {
 String? _optionalString(Object? value) {
   if (value is! String || value.trim().isEmpty) return null;
   return value;
+}
+
+/// App-wide snapshot of the server activity directory.
+///
+/// Every surface that renders or classifies an activity resolves it here first,
+/// so operator renames, new activities and `isTraining` changes reach the home
+/// counters, history rows and report labels without opening the picker. The
+/// last successful payload is persisted (with its timestamp) so a cold start
+/// still has a directory and a failed refresh can keep serving the previous one.
+class ActivityDirectoryStore {
+  ActivityDirectoryStore._();
+
+  static final ActivityDirectoryStore instance = ActivityDirectoryStore._();
+
+  static const _snapshotKeyPrefix = 'activity.directory.snapshot.v2';
+
+  /// A snapshot older than this is refreshed on next use.
+  @visibleForTesting
+  static Duration refreshAfter = const Duration(hours: 12);
+
+  /// Snapshot older than this is still usable offline, but never treated as
+  /// fresh.
+  static const _hardExpiry = Duration(days: 30);
+
+  /// 版本比对的最小间隔。目录变更不频繁，进首页就查一次版本已足够，
+  /// 再密只是在消耗请求配额。
+  @visibleForTesting
+  static Duration versionCheckInterval = const Duration(minutes: 2);
+
+  ActivityTypeDirectoryData? _snapshot;
+  String? _locale;
+  DateTime? _savedAt;
+  DateTime? _versionCheckedAt;
+  Future<ActivityTypeDirectoryData?>? _inFlight;
+  Object? _lastError;
+  bool _hydrated = false;
+
+  ActivityTypeDirectoryData? get snapshot => _snapshot;
+  List<ActivityType> get types => _snapshot?.types ?? const <ActivityType>[];
+  bool get isReady => _snapshot != null;
+  int get version => _snapshot?.version ?? 0;
+  Object? get lastError => _lastError;
+
+  ActivityType? findById(String? id) {
+    if (id == null || id.isEmpty) return null;
+    return _flatIndex?[id];
+  }
+
+  Map<String, ActivityType>? _flatIndex;
+
+  /// Publishes a freshly loaded snapshot and mirrors its `isTraining` flags to
+  /// the statistics scope.
+  void applySnapshot(ActivityTypeDirectoryData data, {DateTime? savedAt}) {
+    _snapshot = data;
+    _locale = _language(data.locale);
+    _savedAt = savedAt ?? DateTime.now();
+    _flatIndex = {for (final type in data.types) type.id: type};
+    _lastError = null;
+    ActivityTrainingScope.applyDirectory(data.types);
+  }
+
+  /// Persists the raw payload so the next cold start can render immediately.
+  Future<void> rememberRaw(String locale, Map<String, dynamic> raw) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setString(
+        _snapshotKey(locale),
+        jsonEncode({
+          'savedAt': DateTime.now().toIso8601String(),
+          'payload': raw,
+        }),
+      );
+    } catch (_) {
+      // Caching is an optimisation; a failed write must not fail the request.
+    }
+  }
+
+  /// Reads the persisted snapshot for [locale] without hitting the network.
+  Future<ActivityTypeDirectoryData?> cachedFor(String locale) async {
+    final language = _language(locale);
+    if (_snapshot != null && _locale == language) return _snapshot;
+    await _hydrate(language);
+    return _locale == language ? _snapshot : null;
+  }
+
+  /// Returns a usable directory, loading it when needed.
+  ///
+  /// Never throws: callers render whatever snapshot is available and check
+  /// [isReady]. [force] bypasses the freshness check (used by the picker).
+  Future<ActivityTypeDirectoryData?> ensureLoaded({
+    required String locale,
+    bool force = false,
+  }) async {
+    final language = _language(locale);
+    if (!_hydrated) {
+      _hydrated = true;
+      await _hydrate(language);
+    }
+    final current = _snapshot != null && _locale == language ? _snapshot : null;
+    if (!force && current != null && !_isStale) {
+      // TTL 只说明本地快照"还没过期"，不代表服务端没改过：运营改个名字、
+      // 停用一个类型都会让本地目录失真。先花一次轻量请求比对版本，
+      // 一致就直接复用，不一致才重拉全量。
+      if (!_versionCheckDue) return current;
+      final serverVersion = await ActivityTypeDirectoryService().loadVersion(
+        locale: language,
+      );
+      _versionCheckedAt = DateTime.now();
+      if (serverVersion == null || serverVersion == current.version) {
+        return current;
+      }
+    }
+
+    final pending = _inFlight;
+    if (pending != null) return pending;
+    final request = _refresh(language);
+    _inFlight = request;
+    try {
+      return await request;
+    } finally {
+      if (identical(_inFlight, request)) _inFlight = null;
+    }
+  }
+
+  Future<ActivityTypeDirectoryData?> _refresh(String language) async {
+    try {
+      return await ActivityTypeDirectoryService().load(locale: language);
+    } catch (error) {
+      _lastError = error;
+      // Offline: keep showing the previous snapshot instead of an empty list.
+      return _snapshot != null && _locale == language ? _snapshot : null;
+    }
+  }
+
+  bool get _versionCheckDue {
+    final checkedAt = _versionCheckedAt;
+    if (checkedAt == null) return true;
+    return DateTime.now().difference(checkedAt) >= versionCheckInterval;
+  }
+
+  bool get _isStale {
+    final savedAt = _savedAt;
+    if (savedAt == null) return true;
+    return DateTime.now().difference(savedAt) >= refreshAfter;
+  }
+
+  Future<void> _hydrate(String language) async {
+    if (_snapshot != null) return;
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final raw = preferences.getString(_snapshotKey(language));
+      if (raw == null) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      final payload = decoded['payload'];
+      final savedAt = DateTime.tryParse('${decoded['savedAt'] ?? ''}');
+      if (payload is! Map || savedAt == null) return;
+      if (DateTime.now().difference(savedAt) > _hardExpiry) return;
+      final data = ActivityTypeDirectoryData.fromJson(
+        Map<String, dynamic>.from(payload),
+      );
+      if (data.types.isEmpty) return;
+      applySnapshot(data, savedAt: savedAt);
+    } catch (_) {
+      // A corrupt cache must not block the network load.
+    }
+  }
+
+  @visibleForTesting
+  void resetForTesting() {
+    _snapshot = null;
+    _flatIndex = null;
+    _locale = null;
+    _savedAt = null;
+    _versionCheckedAt = null;
+    _inFlight = null;
+    _lastError = null;
+    _hydrated = false;
+    refreshAfter = const Duration(hours: 12);
+    versionCheckInterval = const Duration(minutes: 2);
+  }
+
+  static String _snapshotKey(String locale) =>
+      '$_snapshotKeyPrefix.${_language(locale)}';
+
+  static String _language(String locale) {
+    final language = locale.trim().split(RegExp('[-_]')).first.toLowerCase();
+    return language.isEmpty ? 'en' : language;
+  }
+}
+
+/// Resolves an activity for display, preferring the server snapshot and
+/// falling back to the bundled catalog for IDs the server did not return
+/// (offline start, or an activity disabled after it was recorded).
+ActivityType? resolveActivityType(String? id) {
+  if (id == null || id.isEmpty) return null;
+  return ActivityDirectoryStore.instance.findById(id) ??
+      ActivityTypeCatalog.findById(id);
+}
+
+/// Activities offered by pickers: the server directory when it is available.
+List<ActivityType> selectableActivityTypes() {
+  final types = ActivityDirectoryStore.instance.types;
+  return types.isEmpty ? ActivityTypeCatalog.all : types;
 }

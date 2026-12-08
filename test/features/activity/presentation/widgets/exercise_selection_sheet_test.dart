@@ -1,4 +1,3 @@
-import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -6,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:new_jcvital/core/auth/auth_token_store.dart';
 import 'package:new_jcvital/design_system/theme/app_theme.dart';
 import 'package:new_jcvital/features/activity/presentation/models/exercise_catalog_item.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/exercise_selection_sheet.dart';
@@ -15,7 +15,25 @@ import 'package:new_jcvital/features/activity/presentation/models/exercise_anato
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    AuthTokenStore.instance.clear();
+    TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger
+        .setMockMessageHandler('flutter/assets', (message) async {
+          final key = const StringCodec().decodeMessage(message!);
+          if (key == null) return null;
+          final asset = File(key);
+          if (!asset.existsSync()) return null;
+          final bytes = await asset.readAsBytes();
+          return ByteData.sublistView(Uint8List.fromList(bytes));
+        });
+  });
+
+  tearDown(() {
+    AuthTokenStore.instance.clear();
+    TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger
+        .setMockMessageHandler('flutter/assets', null);
+  });
 
   testWidgets('资源请求失败时目录仍可加载且与原型数据一致', (tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -57,6 +75,40 @@ void main() {
       expect(items[index].unit, row['unit']);
       expect(items[index].bodyweight, row['bodyweight']);
     }
+    final firstPage = await tester.runAsync(
+      () => ExerciseCatalogItem.loadPage(pageSize: 10),
+    );
+    expect(firstPage, isNotNull);
+    expect(firstPage!.items, hasLength(10));
+    expect(firstPage.total, 218);
+    expect(firstPage.groups.first, 'Peito');
+    expect(firstPage.nextCursor, isNotNull);
+    final secondPage = await tester.runAsync(
+      () => ExerciseCatalogItem.loadPage(
+        pageSize: 10,
+        cursor: firstPage.nextCursor,
+      ),
+    );
+    expect(secondPage, isNotNull);
+    expect(secondPage!.items, hasLength(10));
+    expect(secondPage.items.first.id, isNot(firstPage.items.first.id));
+  });
+  test('动作目录解析接口返回的图示地址', () {
+    final item = ExerciseCatalogItem.fromJson({
+      'id': 'supino',
+      'name': 'Supino reto com barra',
+      'iconKey': 'supino',
+      'iconUrl': '/exercise-catalog/supino/image',
+      'muscles': ['Peito'],
+      'equipment': 'Barra',
+      'group': 'Peito',
+      'tip': 'Teste',
+      'level': 'Iniciante',
+      'unit': 'reps',
+      'bodyweight': false,
+    });
+    expect(item.iconKey, 'supino');
+    expect(item.iconUrl, '/exercise-catalog/supino/image');
   });
   testWidgets('目录按肌肉、器械和不带重音的搜索过滤并支持多选', (tester) async {
     tester.view.physicalSize = const Size(400, 804);
@@ -84,14 +136,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('218 exercícios'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'supino inclinado');
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.text('Supino inclinado com barra'), findsOneWidget);
     await tester.tap(find.text('Supino inclinado com barra'));
     await tester.enterText(find.byType(TextField), 'triceps');
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.text('Adicionar (1)'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'nenhum-exercicio-xyz');
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.text('Nenhum exercício encontrado.'), findsOneWidget);
     await tester.tap(find.text('Adicionar (1)'));
     await tester.pumpAndSettle();
@@ -151,6 +209,41 @@ void main() {
     await tester.tap(find.text('Adicionar (2)'));
     await tester.pumpAndSettle();
     expect(result?.map((e) => e.id).toList(), ['supino-incl-barra', 'supino']);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('确认时保留尚未分页加载的已有动作', (tester) async {
+    tester.view.physicalSize = const Size(400, 804);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final catalog = await ExerciseCatalogItem.load();
+    final initial = catalog[100];
+    List<ExerciseCatalogItem>? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => result = await ExerciseSelectionSheet.show(
+                context,
+                initialIds: {initial.id},
+                initialItems: [initial],
+              ),
+              child: const Text('Abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    expect(find.text(initial.name), findsNothing);
+    await tester.tap(find.text('Adicionar (1)'));
+    await tester.pumpAndSettle();
+    expect(result?.map((item) => item.id), contains(initial.id));
     expect(tester.takeException(), isNull);
   });
   testWidgets('再次选择时可以取消最后一项并确认清空', (tester) async {
@@ -214,13 +307,6 @@ void main() {
     );
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(
-        const ValueKey<String>('anatomy-supino-still'),
-        skipOffstage: false,
-      ),
-      findsOneWidget,
-    );
     await tester.tap(
       find.bySemanticsLabel('Como fazer: Supino reto com barra'),
     );
@@ -232,14 +318,9 @@ void main() {
       find.text('Escápulas juntas, barra desce até o meio do peito.'),
       findsOneWidget,
     );
-    final motionFinder = find.byKey(
-      const ValueKey<String>('anatomy-supino-motion'),
-      skipOffstage: false,
-    );
-    expect(motionFinder, findsOneWidget);
     expect(
-      (tester.widget<Image>(motionFinder).image as AssetImage).assetName,
-      endsWith('supino-motion-hd.webp'),
+      find.bySemanticsLabel('Animação não disponível para este exercício.'),
+      findsOneWidget,
     );
     await tester.binding.handlePopRoute();
     await tester.pump();
@@ -271,46 +352,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('原型动作素材均已生成且与目录中的动作匹配', () async {
+  test('动作说明与目录中的动作 ID 匹配', () async {
     final catalog = await ExerciseCatalogItem.load();
     final ids = catalog.map((item) => item.id).toSet();
     expect(exerciseAnatomyLegends, hasLength(181));
-    final referencedAssets = <String>{};
     for (final id in exerciseAnatomyLegends.keys) {
       expect(ids, contains(id));
-      final assetId = exerciseAnatomyAssetId(id);
-      expect(exerciseAnatomyLegends, contains(assetId));
-      referencedAssets.add(assetId);
-      expect(
-        File('assets/images/exercise_anatomy/$assetId-still.webp').existsSync(),
-        isTrue,
-      );
-      expect(
-        File(
-          'assets/images/exercise_anatomy/$assetId-motion-hd.webp',
-        ).existsSync(),
-        isTrue,
-      );
-      expect(
-        File(
-          'assets/images/exercise_anatomy/$assetId-still-hd.webp',
-        ).existsSync(),
-        isTrue,
-      );
     }
-    expect(referencedAssets, hasLength(139));
-    final files = Directory(
-      'assets/images/exercise_anatomy',
-    ).listSync().whereType<File>().where((file) => file.path.endsWith('.webp'));
-    expect(files, hasLength(referencedAssets.length * 3));
   });
   testWidgets('减少动态效果时使用静态动作，已选择的详情不显示添加按钮', (tester) async {
     tester.view.physicalSize = const Size(400, 804);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final exercise = (await ExerciseCatalogItem.load()).firstWhere(
-      (item) => item.id == 'supino',
+    AuthTokenStore.instance.setAccessToken('test-token');
+    const exercise = ExerciseCatalogItem(
+      id: 'supino',
+      name: 'Supino reto com barra',
+      iconKey: 'supino',
+      iconUrl: '/exercise-catalog/supino/image',
+      muscles: ['Peito'],
+      equipment: 'barra',
+      group: 'Peito',
+      tip: 'Teste',
+      level: 'Iniciante',
+      unit: 'reps',
+      bodyweight: false,
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -327,44 +394,19 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(
-        const ValueKey<String>('anatomy-supino-still'),
-        skipOffstage: false,
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(
-        const ValueKey<String>('anatomy-supino-motion'),
-        skipOffstage: false,
-      ),
-      findsNothing,
-    );
     final still = tester.widget<Image>(
       find.byKey(
         const ValueKey<String>('anatomy-supino-still'),
         skipOffstage: false,
       ),
     );
+    expect(still.image, isA<NetworkImage>());
     expect(
-      (still.image as AssetImage).assetName,
-      endsWith('supino-still-hd.webp'),
+      Uri.parse((still.image as NetworkImage).url).queryParameters['variant'],
+      'still-hd',
     );
     expect(find.text('Marcar para adicionar'), findsNothing);
     expect(tester.takeException(), isNull);
-  });
-  test('动画素材可通过 Flutter 资源包加载并解码为多帧', () async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    final data = await rootBundle.load(
-      'assets/images/exercise_anatomy/supino-motion-hd.webp',
-    );
-    final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
-    expect(codec.frameCount, greaterThan(1));
-    final frame = await codec.getNextFrame();
-    expect(frame.image.width, 600);
-    frame.image.dispose();
-    codec.dispose();
   });
   testWidgets('原型未提供人体模型时显示回退并保留添加入口', (tester) async {
     tester.view.physicalSize = const Size(400, 804);
@@ -392,22 +434,53 @@ void main() {
     expect(find.text('Marcar para adicionar'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('重复动作通过别名加载同一图片并保留原动作 ID', (tester) async {
+  testWidgets('远端动作图片按视图选择变体并携带鉴权信息', (tester) async {
     final items = await ExerciseCatalogItem.load();
     final alias = items.firstWhere((item) => item.id == 'flexao-diamante');
-    expect(exerciseAnatomyAssetId(alias.id), 'flexao');
+    AuthTokenStore.instance.setAccessToken('test-token');
+    final remote = ExerciseCatalogItem(
+      id: alias.id,
+      name: alias.name,
+      iconKey: alias.iconKey,
+      iconUrl: '/exercise-catalog/${alias.id}/image',
+      muscles: alias.muscles,
+      equipment: alias.equipment,
+      group: alias.group,
+      tip: alias.tip,
+      level: alias.level,
+      unit: alias.unit,
+      bodyweight: alias.bodyweight,
+    );
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: ExerciseAnatomy(exercise: alias, size: 40)),
+        home: Scaffold(body: ExerciseAnatomy(exercise: remote, size: 40)),
       ),
     );
     await tester.pump();
     final image = tester.widget<Image>(
       find.byKey(const ValueKey<String>('anatomy-flexao-diamante-still')),
     );
+    final provider = image.image as NetworkImage;
     expect(
-      (image.image as AssetImage).assetName,
-      'assets/images/exercise_anatomy/flexao-still.webp',
+      Uri.parse(provider.url).path,
+      endsWith('/exercise-catalog/flexao-diamante/image'),
+    );
+    expect(Uri.parse(provider.url).queryParameters['variant'], 'thumbnail');
+    expect(provider.headers?['Authorization'], 'Bearer test-token');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ExerciseAnatomy(exercise: remote, animate: true, size: 40),
+        ),
+      ),
+    );
+    await tester.pump();
+    final motion = tester.widget<Image>(
+      find.byKey(const ValueKey<String>('anatomy-flexao-diamante-motion')),
+    );
+    expect(
+      Uri.parse((motion.image as NetworkImage).url).queryParameters['variant'],
+      'motion-hd',
     );
     expect(tester.takeException(), isNull);
   });
@@ -456,6 +529,7 @@ void main() {
       final widthBefore = tester.getSize(chip('Peito')).width;
       await tester.tap(find.text('Peito'));
       await tester.pumpAndSettle();
+      await tester.pump();
       expectCentered('Peito');
       expect(tester.getSize(chip('Peito')).width, closeTo(widthBefore, 0.1));
       expect(tester.widget<ChoiceChip>(chip('Peito')).selected, isTrue);
@@ -464,6 +538,7 @@ void main() {
       expect(find.text('Adicionar (1)'), findsOneWidget);
       await tester.tap(find.text('Todos'));
       await tester.pumpAndSettle();
+      await tester.pump();
       expectCentered('Todos');
       expect(find.text('218 exercícios'), findsOneWidget);
       expect(find.text('Adicionar (1)'), findsOneWidget);

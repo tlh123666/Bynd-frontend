@@ -71,6 +71,7 @@ class WorkoutBuilderSheet extends StatefulWidget {
       final selected = await ExerciseSelectionSheet.show(
         context,
         initialIds: draft.exercises.map((e) => e.exercise.id).toSet(),
+        initialItems: draft.exercises.map((e) => e.exercise).toList(),
       );
       if (selected != null) {
         // 重新选择时保留已有动作的组数和用户调整的数值。

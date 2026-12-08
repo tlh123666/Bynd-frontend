@@ -1,4 +1,5 @@
 import 'package:new_jcvital/features/activity/data/activity_type_directory_service.dart';
+import 'package:new_jcvital/features/activity/domain/services/activity_training_scope.dart';
 import 'package:new_jcvital/features/activity/domain/models/activity_type.dart';
 import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
 import 'package:new_jcvital/features/activity/presentation/localization/activity_type_hints_pt_br.dart';
@@ -7,6 +8,9 @@ import 'package:new_jcvital/features/activity/presentation/localization/activity
 import 'package:new_jcvital/features/activity/presentation/localization/activity_type_search_aliases.dart';
 
 void installActivityTypeDirectoryTestLoader() {
+  // The store is a process-wide singleton: reset it so one test's snapshot or
+  // cached fallback cannot leak into the next one.
+  ActivityDirectoryStore.instance.resetForTesting();
   ActivityTypeDirectoryService.testLoader = testActivityTypeDirectory;
 }
 
@@ -53,4 +57,6 @@ Future<ActivityTypeDirectoryData> testActivityTypeDirectory({
 
 void removeActivityTypeDirectoryTestLoader() {
   ActivityTypeDirectoryService.testLoader = null;
+  ActivityDirectoryStore.instance.resetForTesting();
+  ActivityTrainingScope.resetForTesting();
 }

@@ -6,7 +6,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../models/demo_history_activity.dart';
-import '../../domain/models/activity_type_catalog.dart';
+import '../../data/activity_type_directory_service.dart';
 import '../localization/activity_type_localizations.dart';
 import 'activity_share_sheet.dart';
 import 'activity_detail_options.dart';
@@ -50,7 +50,7 @@ class _ActivityDetailSheetState extends State<ActivityDetailSheet> {
   String _title(BuildContext context) {
     final type = activity.typeId == null
         ? null
-        : ActivityTypeCatalog.findById(activity.typeId!);
+        : resolveActivityType(activity.typeId!);
     if (type != null) return activityTypeLocalizedName(type, context.l10n);
     return activity.kind == DemoActivityKind.sauna
         ? 'Sauna'

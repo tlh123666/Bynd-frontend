@@ -754,6 +754,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityDetailEffortPeaks => 'Effort peaks';
 
   @override
+  String get activityDetailLoad => 'Training load';
+
+  @override
+  String get activityDetailEffortShort => 'Effort';
+
+  @override
   String get registrationTitle => 'Log activity';
 
   @override
@@ -1228,6 +1234,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityDemoLoadLabel => 'load';
 
   @override
+  String get activityLoadUnit => 'load';
+
+  @override
   String get activityDemoLabel =>
       'Illustrative demo data · not synced from a device';
 
@@ -1239,6 +1248,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dayInNumbers => 'Your day in numbers';
+
+  @override
+  String get trainingDayNumbers => 'Your training in numbers';
 
   @override
   String get dailyMetricsUnavailable => 'Daily metrics are not integrated yet.';
@@ -7706,6 +7718,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activitySavedElevationGain => 'Elevation gain';
 
   @override
+  String get workoutLoadTrendTitle => 'Training load';
+
+  @override
+  String get workoutLoadTrendMethod => 'Effort × active minutes';
+
+  @override
+  String get workoutLoadTrendNormal => 'Your usual range';
+
+  @override
+  String get workoutLoadTrendBaselineBuilding =>
+      'Your personal range appears after 14 reliable days.';
+
+  @override
+  String get workoutLoadTrendMoreRatedDays =>
+      'Rate at least 7 training days in the baseline period to establish your personal range.';
+
+  @override
+  String get workoutLoadTrendUnavailable => 'Load trend unavailable.';
+
+  @override
+  String get workoutLoadTrendUnscored =>
+      'Sessions without an effort rating are not included.';
+
+  @override
   String get activitySavedCadence => 'Cadence';
 
   @override
@@ -8115,6 +8151,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get workoutHistoryEmpty =>
       'No workouts have been recorded for this period.';
+
+  @override
+  String get workoutHistoryNoTraining =>
+      'No training recorded today. Recovery and daily activities still appear below.';
 
   @override
   String get workoutHistoryLoadError =>

@@ -26,6 +26,11 @@ List<ActivityRouteSplit> calculateActivityRouteSplits(
         previous = null;
         continue;
       }
+      final quality = raw['qualityFlag'];
+      if (quality is String && quality != 'accepted') {
+        previous = null;
+        continue;
+      }
       final lat = raw['latitude'];
       final lon = raw['longitude'];
       final timestamp = raw['timestamp'];

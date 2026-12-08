@@ -151,6 +151,9 @@ class ApiEndpoints {
   // ── Workout ──
   // 目录对所有人一样；最近使用是个人数据，分两个接口。
   static const String workoutActivities = '/api/v1/workout-activities';
+  // 只回版本号，客户端拿它判断缓存目录是否过期，避免每次重拉全量目录。
+  static const String workoutActivitiesVersion =
+      '/api/v1/workout-activities/version';
   static const String exerciseCatalog = '/api/v1/exercise-catalog';
   static const String workoutTemplates = '/api/v1/me/workout-templates';
   static String workoutTemplate(String id) =>
@@ -162,6 +165,15 @@ class ApiEndpoints {
   /// 幂等键是请求体里的 `clientRequestId`，重试必须复用同一个。
   static const String workouts = '/api/v1/me/workouts';
   static const String workoutPreview = '/api/v1/me/workouts/preview';
+
+  /// 登记面板顶部「负荷/负荷带」的权威估算（纯计算，不写库）。
+  ///
+  /// 入参只有 effort（RPE 1-10）与 durationMinutes。与下面 [workout] 是同层级的
+  /// 静态段，服务端靠 Gin 的静态段优先规则区分，不会当成 workoutId。
+  static const String workoutLoadEstimate = '/api/v1/me/workouts/load-estimate';
+
+  /// Daily session-RPE history with the previous 28 local days as a baseline.
+  static const String workoutLoadTrend = '/api/v1/me/workouts/load-trend';
 
   /// 单次训练的正式详情。
   ///

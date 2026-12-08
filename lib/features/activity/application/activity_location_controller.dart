@@ -102,6 +102,7 @@ class ActivityLocationController extends ChangeNotifier {
   int _generation = 0;
   bool _disposed = false;
   bool _recording = false;
+  DateTime? _recordingStartedAt;
   Position? position;
   // 仅用于保留地图视野；过期坐标不能用于就绪判断、定位标记或轨迹累计。
   Position? _lastKnownPosition;
@@ -217,7 +218,8 @@ class ActivityLocationController extends ChangeNotifier {
     position = value;
     _lastKnownPosition = value;
     status = ActivityGpsStatus.ready;
-    if (_recording) {
+    if (_recording &&
+        !value.timestamp.isBefore(_recordingStartedAt ?? value.timestamp)) {
       if (_newSegment) {
         _segments.add([value]);
         _newSegment = false;
@@ -249,16 +251,16 @@ class ActivityLocationController extends ChangeNotifier {
     _newSegment = true;
     distanceMeters = 0;
     _recording = true;
-    // 只以仍然有效的实测位置作为起点。
-    if (hasFreshPosition) {
-      _segments.add([position!]);
-      _newSegment = false;
-    }
+    // Use this controller's own (injectable) clock so GPS timestamps and the
+    // recording start share one timeline in both tests and production. A
+    // pre-session fix cannot enter the route; wait for the first update.
+    _recordingStartedAt = _now();
     _update();
   }
 
   void clearRecording() {
     _recording = false;
+    _recordingStartedAt = null;
     _newSegment = true;
     _segments.clear();
     distanceMeters = 0;
@@ -326,11 +328,13 @@ class ActivityLocationController extends ChangeNotifier {
 
   void pauseRecording() {
     _recording = false;
+    _recordingStartedAt = null;
     _newSegment = true;
   }
 
-  void resumeRecording() {
+  void resumeRecording({DateTime? resumedAt}) {
     _recording = true;
+    _recordingStartedAt = resumedAt ?? _now();
     _newSegment = true;
   }
 
@@ -338,6 +342,7 @@ class ActivityLocationController extends ChangeNotifier {
     ++_generation;
     _expiryTimer?.cancel();
     _recording = false;
+    _recordingStartedAt = null;
     _newSegment = true;
     position = null;
     _lastKnownPosition = null;

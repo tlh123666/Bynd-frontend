@@ -4,6 +4,7 @@ part of 'activity_saved_session_sheet.dart';
 mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
   late Map<String, dynamic> session = Map.of(widget.session);
   bool _busy = false;
+  bool _loadingRoute = false;
   bool _ownerCaptured = false;
   String? _ownerId;
 
@@ -50,6 +51,37 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
       return;
     }
     if (action == ActivityDetailAction.edit) {
+      // 详情页首屏的轨迹是服务端抽稀过的副本。直接拿它进编辑器，保存时就会把
+      // 几千个原始点写成几百个——所以编辑前先把全量换回来。换不回来就不进
+      // 编辑器：让用户重试一次，好过静默降低数据质量。
+      if (session['routeSampled'] == true) {
+        final loader = widget.routeLoader;
+        if (loader == null) {
+          _notice(s.activitySaveError);
+          return;
+        }
+        setState(() => _loadingRoute = true);
+        try {
+          final parts = await loader();
+          if (!mounted || !_sameOwner) return;
+          if (parts == null) {
+            _notice(s.activitySaveError);
+            return;
+          }
+          setState(() {
+            session = {
+              ...session,
+              'routeSegments': parts,
+              'routeSampled': false,
+            };
+          });
+        } catch (_) {
+          if (mounted) _notice(s.activitySaveError);
+          return;
+        } finally {
+          if (mounted) setState(() => _loadingRoute = false);
+        }
+      }
       final edited = await ActivityEditSheet.show(
         context,
         session: session,
@@ -57,11 +89,12 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
           if (!mounted || !_sameOwner) {
             throw StateError('Activity owner changed');
           }
-          await ActivityWorkoutUploadService().updateSession(
-            userId,
-            session,
-            next,
-          );
+          final uploads = ActivityWorkoutUploadService();
+          if (session['remoteOnly'] == true) {
+            await uploads.updateRemoteSession(userId, session, next);
+          } else {
+            await uploads.updateSession(userId, session, next);
+          }
         },
       );
       if (!mounted || edited == null) return;
@@ -106,7 +139,12 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
       }
       setState(() => _busy = true);
       try {
-        await ActivityWorkoutUploadService().deleteSession(userId, session);
+        final uploads = ActivityWorkoutUploadService();
+        if (session['remoteOnly'] == true) {
+          await uploads.deleteRemoteSession(userId, session);
+        } else {
+          await uploads.deleteSession(userId, session);
+        }
         // 异步删除期间可能已打开其他叶片，不能误关闭新路由。
         if (mounted && ModalRoute.of(context)?.isCurrent == true) {
           Navigator.of(context).pop();
@@ -120,10 +158,12 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
     }
     if (action == ActivityDetailAction.editExercises) {
       try {
-        final refreshed = await ActivityWorkoutUploadService()
-            .refreshSessionDetails(userId, session);
-        if (refreshed != null && mounted && _sameOwner) {
-          setState(() => session = refreshed);
+        if (session['remoteOnly'] != true) {
+          final refreshed = await ActivityWorkoutUploadService()
+              .refreshSessionDetails(userId, session);
+          if (refreshed != null && mounted && _sameOwner) {
+            setState(() => session = refreshed);
+          }
         }
       } catch (_) {
         if (mounted) _notice(s.activitySaveError);
@@ -139,9 +179,9 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
       final old = workout is Map && workout['exercises'] is List
           ? (workout['exercises'] as List).whereType<Map>().toList()
           : <Map>[];
-      final catalog = (await ExerciseCatalogItem.load())
-          .map((e) => e.id)
-          .toSet();
+      final catalogItems = await ExerciseCatalogItem.load();
+      final catalogById = {for (final item in catalogItems) item.id: item};
+      final catalog = catalogById.keys.toSet();
       if (!mounted) return;
       if (workout is Map &&
               (workout['exercises'] as List).length != old.length ||
@@ -158,6 +198,10 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
       final selected = await ExerciseSelectionSheet.show(
         context,
         initialIds: old.map((e) => e['id']).whereType<String>().toSet(),
+        initialItems: old
+            .map((row) => catalogById[row['id']])
+            .whereType<ExerciseCatalogItem>()
+            .toList(),
       );
       if (!mounted || selected == null) return;
       final ids = selected.map((e) => e.id).toSet();
@@ -332,7 +376,12 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
     }
     setState(() => _busy = true);
     try {
-      await ActivityWorkoutUploadService().updateSession(userId, session, next);
+      final uploads = ActivityWorkoutUploadService();
+      if (session['remoteOnly'] == true) {
+        await uploads.updateRemoteSession(userId, session, next);
+      } else {
+        await uploads.updateSession(userId, session, next);
+      }
       if (mounted) setState(() => session = Map<String, dynamic>.from(next));
     } catch (_) {
       if (mounted) _notice(context.l10n.activitySaveError);

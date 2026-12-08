@@ -1,7 +1,6 @@
 import '../../domain/models/activity_type.dart';
 import '../../domain/models/activity_type_catalog.dart';
 import '../../../../l10n/generated/app_localizations.dart';
-import 'activity_type_hints_pt_br.dart';
 import 'activity_type_names_pt_br.dart';
 
 /// 通过稳定 ID 显示本地化名称；业务层 ID 保持不变。
@@ -177,53 +176,6 @@ String activityCategoryLocalizedName(
     ActivityCategory.recovery => strings.categoryRecovery,
     ActivityCategory.other => strings.categoryOther,
   };
-}
-
-String activityTypeLocalizedHint(ActivityType type, AppLocalizations strings) {
-  final serverDescription = type.description?.trim();
-  if (serverDescription != null && serverDescription.isNotEmpty) {
-    return serverDescription;
-  }
-  if (strings.localeName != 'en') {
-    return activityTypeHintPtBr(type);
-  }
-  if (type.id == 'hyrox') {
-    return strings.activityHintHyrox;
-  }
-  if (type.id == 'triatlo' || type.id == 'duatlo') {
-    return strings.activityHintRaceStages;
-  }
-  if (type.id == 'natacao') {
-    return strings.activityHintPoolPace;
-  }
-  if (type.hasRouteToggle) {
-    return strings.activityHintGps;
-  }
-  if (type.usesStrengthSets) {
-    return strings.activityHintSetsWeight;
-  }
-  if (type.category == ActivityCategory.combat) {
-    return strings.activityHintRounds;
-  }
-  if (type.category == ActivityCategory.sports) {
-    return strings.activityHintGameTime;
-  }
-  if (type.livePageFamily == ActivityLivePageFamily.stress) {
-    return strings.activityHintHeartRateNoMovement;
-  }
-  if (type.category == ActivityCategory.mindBody) {
-    return strings.activityHintBreathingCalm;
-  }
-  if (type.category == ActivityCategory.recovery) {
-    return strings.activityHintTimeHeartRate;
-  }
-  if (type.category == ActivityCategory.other) {
-    return strings.activityHintStepsMovement;
-  }
-  if (type.category == ActivityCategory.cardio) {
-    return strings.activityHintMachineDistance;
-  }
-  return strings.activityHintTimeHeartRate;
 }
 
 /// 校验活动目录中的每个稳定 ID 都存在英文名称。

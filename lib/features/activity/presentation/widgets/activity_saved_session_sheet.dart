@@ -10,8 +10,9 @@ import '../../../../core/auth/auth_scope.dart';
 import '../../data/local_activity_session_store.dart';
 import '../../data/local_workout_store.dart';
 import '../../data/activity_workout_upload_service.dart';
-import '../../domain/models/activity_type_catalog.dart';
+import '../../data/activity_type_directory_service.dart';
 import '../../domain/services/activity_route_splits.dart';
+import '../../domain/services/activity_training_scope.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../models/exercise_catalog_item.dart';
 import '../models/workout_draft_exercise.dart';
@@ -30,23 +31,34 @@ class ActivitySavedSessionSheet extends StatefulWidget {
   const ActivitySavedSessionSheet({
     required this.session,
     this.readOnly = false,
+    this.routeLoader,
     super.key,
   });
   final Map<String, dynamic> session;
   final bool readOnly;
 
+  /// 拉取原始（未抽稀）轨迹，按 route part 分好组。
+  ///
+  /// 详情页首屏为了少发几十个请求，用的是服务端抽稀过的副本；一旦用户要编辑，
+  /// 必须换成这份全量，否则保存时会把几千个原始点覆盖成几百个。
+  final Future<List<List<Map<String, dynamic>>>?> Function()? routeLoader;
+
   static Future<void> show(
     BuildContext context,
     Map<String, dynamic> session, {
     bool readOnly = false,
+    Future<List<List<Map<String, dynamic>>>?> Function()? routeLoader,
   }) => AppFrostedModalSheet.show<void>(
     context,
     topInset: math.max(MediaQuery.viewPaddingOf(context).top, 20) + 34,
     showHandle: false,
     constrainContentHeight: true,
     barrierColor: AppColors.contentSheetVeil,
-    builder: (_) =>
-        ActivitySavedSessionSheet(session: session, readOnly: readOnly),
+    builder: (_) => ActivitySavedSessionSheet(
+      session: session,
+      readOnly: readOnly,
+      routeLoader: routeLoader,
+    ),
   );
 
   @override
@@ -59,6 +71,7 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
   @override
   Widget build(BuildContext context) {
     final s = context.l10n;
+    final isTraining = ActivityTrainingScope.isTrainingSession(session);
     final milliseconds = session['durationMilliseconds'];
     final seconds =
         milliseconds is num && milliseconds.isFinite && milliseconds >= 0
@@ -88,7 +101,17 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
     );
     final completed = session['completedSets'];
     final count = completed is int && completed >= 0 ? completed : null;
-    final hasRoute = session['routeSegments'] is List;
+    final hasRoute =
+        session['hasRoute'] == true ||
+        (session['remoteOnly'] != true && session['routeSegments'] is List);
+    // "Séries" 只属于力量类训练：跑步记录里偶尔也带 completedSets，但它不是
+    // 组数，拿它判断会把跑步的详情渲染成一块"0/0 组"。
+    final usesStrengthSets =
+        resolveActivityType('${session['activityId']}')?.usesStrengthSets ==
+            true ||
+        session['workout'] is Map;
+    final hasStrengthBlock =
+        usesStrengthSets && (count != null || exercises.isNotEmpty);
     final splitData = hasRoute
         ? calculateActivityRouteSplits(session['routeSegments'] as List)
         : const <ActivityRouteSplit>[];
@@ -104,8 +127,16 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
     final distanceText = distance == null
         ? '—'
         : '${formatter.format(distance / 1000)} km';
+    final rawElevation = session['elevationGainMeters'];
+    final elevationText =
+        rawElevation is num && rawElevation.isFinite && rawElevation >= 0
+        ? '${formatter.format(rawElevation)} m'
+        : null;
     final hasDistance = distance != null || hasRoute;
-    final paceSeconds = distance != null && distance > 50 && seconds != null
+    final rawPace = session['avgPaceSecondsPerKm'];
+    final paceSeconds = rawPace is num && rawPace.isFinite && rawPace > 0
+        ? rawPace.round()
+        : distance != null && distance > 50 && seconds != null
         ? (seconds / (distance / 1000)).round()
         : 0;
     final pace = paceSeconds > 0
@@ -118,6 +149,24 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
         : seconds >= 60
         ? s.activityDurationMinutes('${seconds ~/ 60}')
         : s.activityDurationSeconds('$seconds');
+    final calories = session['calories'] is num
+        ? '${session['calories']} kcal'
+        : '—';
+    final averageHeartRate = session['avgHeartRate'] is num
+        ? '${session['avgHeartRate']} bpm'
+        : '—';
+    final maximumHeartRate = session['maxHeartRate'] is num
+        ? '${session['maxHeartRate']} bpm'
+        : '—';
+    final rawZones = session['zones'];
+    final zones = rawZones is List
+        ? rawZones.whereType<Map>().toList(growable: false)
+        : const <Map>[];
+    final coveredZoneSeconds = zones.fold<int>(
+      0,
+      (sum, zone) =>
+          sum + (zone['seconds'] is num ? (zone['seconds'] as num).toInt() : 0),
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final availableHeight = constraints.hasBoundedHeight
@@ -139,7 +188,7 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                             actions: {
                               ActivityDetailAction.share,
                               ActivityDetailAction.edit,
-                              if (ActivityTypeCatalog.findById(
+                              if (resolveActivityType(
                                         '${session['activityId']}',
                                       )?.usesStrengthSets ==
                                       true ||
@@ -171,7 +220,9 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                               const SizedBox(width: 8),
                               Flexible(
                                 child: Text(
-                                  widget.readOnly
+                                  widget.readOnly ||
+                                          !isTraining ||
+                                          session['remoteOnly'] == true
                                       ? s.homeEntrySaved
                                       : s.activitySavedLocal,
                                   textAlign: TextAlign.center,
@@ -193,12 +244,13 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Text(
-                            s.activitySavedAnalysisUnavailable,
-                            style: AppTypography.body.copyWith(
-                              color: AppColors.textMuted,
+                          if (isTraining)
+                            Text(
+                              s.activitySavedAnalysisUnavailable,
+                              style: AppTypography.body.copyWith(
+                                color: AppColors.textMuted,
+                              ),
                             ),
-                          ),
                           const SizedBox(height: 30),
                           _SavedMetricRow(
                             leftLabel: s.activityDetailDuration,
@@ -206,29 +258,51 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                             rightLabel: hasDistance
                                 ? s.activityDistance
                                 : s.activityDetailCalories,
-                            rightValue: distanceText,
+                            rightValue: hasDistance ? distanceText : calories,
                           ),
+                          // 设计稿把这次训练的负荷放在核心指标里：它就是这一天
+                          // 趋势图上那根柱子的一部分，所以和时长、距离同一层。
+                          // 力量记录在上面那块已经有 "Séries | Carga"，这里不再
+                          // 重复一行 Esforço；两个值都没有时不占位，整行"—"只会
+                          // 让人以为数据坏了。
+                          if (!hasStrengthBlock &&
+                              (session['load'] != null ||
+                                  session['effort'] != null)) ...[
+                            const SizedBox(height: 24),
+                            _SavedMetricRow(
+                              leftLabel: s.activityDetailLoad,
+                              leftValue: session['load'] is num
+                                  ? '${(session['load'] as num).round()}'
+                                  : '—',
+                              rightLabel: s.activityDetailEffortShort,
+                              rightValue: session['effort'] is int
+                                  ? '${session['effort']} / 10'
+                                  : '—',
+                            ),
+                          ],
                           const SizedBox(height: 24),
                           _SavedMetricRow(
                             leftLabel: hasDistance
                                 ? s.activitySavedAveragePace
                                 : s.activityDetailAverageHeartRate,
-                            leftValue: hasDistance ? pace : '—',
+                            leftValue: hasDistance ? pace : averageHeartRate,
                             rightLabel: hasDistance
-                                ? s.activityDetailCalories
+                                ? s.activityDetailAverageHeartRate
                                 : s.activityDetailMaximumHeartRate,
-                            rightValue: '—',
+                            rightValue: hasDistance
+                                ? averageHeartRate
+                                : maximumHeartRate,
                           ),
                           const SizedBox(height: 24),
                           _SavedMetricRow(
                             leftLabel: hasRoute
-                                ? s.activitySavedElevationGain
+                                ? s.activityDetailCalories
                                 : s.activityDetailHighIntensity,
-                            leftValue: '—',
+                            leftValue: hasRoute ? calories : '—',
                             rightLabel: hasRoute
-                                ? s.activitySavedCadence
+                                ? s.activityDetailMaximumHeartRate
                                 : s.activityDetailEffortPeaks,
-                            rightValue: '—',
+                            rightValue: hasRoute ? maximumHeartRate : '—',
                           ),
                           const SizedBox(height: 30),
                           SizedBox(
@@ -261,24 +335,35 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                             ],
                           ),
                           const SizedBox(height: 8),
-                          Text(
-                            s.activitySavedZonesUnavailable,
-                            style: AppTypography.caption.copyWith(
-                              color: AppColors.textMuted,
+                          if (zones.isEmpty)
+                            Text(
+                              s.activitySavedZonesUnavailable,
+                              style: AppTypography.caption.copyWith(
+                                color: AppColors.textMuted,
+                              ),
                             ),
-                          ),
                           const SizedBox(height: 8),
-                          for (final entry in [
-                            s.activityDetailZoneRest,
-                            s.activityDetailZoneVeryLight,
-                            s.activityDetailZoneLight,
-                            s.activityDetailZoneModerate,
-                            s.activityDetailZoneHard,
-                            s.activityDetailZoneMaximum,
-                          ].asMap().entries)
+                          for (final zone in zones)
                             _SavedZoneRow(
-                              index: entry.key,
-                              description: entry.value,
+                              index: zone['index'] is num
+                                  ? (zone['index'] as num).toInt()
+                                  : 0,
+                              minBpm: zone['minBpm'] is num
+                                  ? (zone['minBpm'] as num).toInt()
+                                  : null,
+                              maxBpm: zone['maxBpm'] is num
+                                  ? (zone['maxBpm'] as num).toInt()
+                                  : null,
+                              seconds: zone['seconds'] is num
+                                  ? (zone['seconds'] as num).toInt()
+                                  : 0,
+                              fraction:
+                                  coveredZoneSeconds > 0 &&
+                                      zone['seconds'] is num
+                                  ? ((zone['seconds'] as num).toDouble() /
+                                            coveredZoneSeconds)
+                                        .clamp(0.0, 1.0)
+                                  : 0,
                             ),
                           const SizedBox(height: 32),
                           if (hasRoute) ...[
@@ -292,7 +377,14 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                             _SavedUnavailableSection(
                               icon: Icons.landscape_outlined,
                               title: s.activitySavedElevation,
-                              rows: [(s.activitySavedElevationUnavailable, '')],
+                              rows: [
+                                (
+                                  elevationText == null
+                                      ? s.activitySavedElevationUnavailable
+                                      : s.activitySavedElevationGain,
+                                  elevationText ?? '',
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 32),
                           ] else ...[
@@ -305,31 +397,36 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                               ],
                             ),
                             const SizedBox(height: 28),
-                            Text(
-                              s.activitySavedTraining,
-                              style: AppTypography.section,
-                            ),
-                            const SizedBox(height: 18),
-                            _SavedMetricRow(
-                              leftLabel: s.liveStrengthSets,
-                              leftValue: count == null
-                                  ? '—'
-                                  : (total > 0 ? '$count/$total' : '$count'),
-                              rightLabel: s.registrationEffort,
-                              rightValue: session['effort'] is int
-                                  ? '${session['effort']} / 10'
-                                  : '—',
-                            ),
-                            if (exercises.isNotEmpty &&
-                                count != null &&
-                                count > 0) ...[
-                              const SizedBox(height: 20),
-                              _CompletedExerciseList(
-                                exercises: exercises,
-                                completed: count,
+                            // 这一块是"力量训练做完了多少组"，顺带把这次训练的
+                            // 负荷放在旁边：设计稿的力量详情就是"Séries + Carga"，
+                            // 强度属于登记时的输入，不再在详情里重复一遍。
+                            if (isTraining && hasStrengthBlock) ...[
+                              Text(
+                                s.activitySavedTraining,
+                                style: AppTypography.section,
                               ),
+                              const SizedBox(height: 18),
+                              _SavedMetricRow(
+                                leftLabel: s.liveStrengthSets,
+                                leftValue: count == null
+                                    ? '—'
+                                    : (total > 0 ? '$count/$total' : '$count'),
+                                rightLabel: s.activityDetailLoad,
+                                rightValue: session['load'] is num
+                                    ? '${(session['load'] as num).round()}'
+                                    : '—',
+                              ),
+                              if (exercises.isNotEmpty &&
+                                  count != null &&
+                                  count > 0) ...[
+                                const SizedBox(height: 20),
+                                _CompletedExerciseList(
+                                  exercises: exercises,
+                                  completed: count,
+                                ),
+                              ],
+                              const SizedBox(height: 32),
                             ],
-                            const SizedBox(height: 32),
                           ],
                           _SavedUnavailableSection(
                             icon: Icons.timer_outlined,
@@ -344,6 +441,14 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                   ),
                 ],
               ),
+              // 编辑前把抽稀轨迹换回全量要按页拉几十次，没有反馈会让人以为没点中。
+              if (_loadingRoute)
+                const Positioned.fill(
+                  child: ColoredBox(
+                    color: Color(0xe0100e0d),
+                    child: Center(child: AppLoadingIndicator()),
+                  ),
+                ),
             ],
           ),
         );
@@ -503,6 +608,8 @@ class _SavedRouteSection extends StatelessWidget {
       final segment = <LatLng>[];
       for (final item in raw) {
         if (item is! Map) continue;
+        final quality = item['qualityFlag'];
+        if (quality is String && quality != 'accepted') continue;
         final lat = item['latitude'];
         final lon = item['longitude'];
         if (lat is num &&
@@ -694,9 +801,18 @@ class _SavedMetric extends StatelessWidget {
 }
 
 class _SavedZoneRow extends StatelessWidget {
-  const _SavedZoneRow({required this.index, required this.description});
+  const _SavedZoneRow({
+    required this.index,
+    required this.minBpm,
+    required this.maxBpm,
+    required this.seconds,
+    required this.fraction,
+  });
   final int index;
-  final String description;
+  final int? minBpm;
+  final int? maxBpm;
+  final int seconds;
+  final double fraction;
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(vertical: 13),
@@ -714,7 +830,9 @@ class _SavedZoneRow extends StatelessWidget {
                 style: AppTypography.body,
               ),
               Text(
-                description,
+                minBpm == null
+                    ? context.l10n.activityDetailZone
+                    : '$minBpm–${maxBpm ?? '+'} bpm',
                 style: AppTypography.caption.copyWith(
                   color: AppColors.textMuted,
                 ),
@@ -724,16 +842,21 @@ class _SavedZoneRow extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: Container(
-            height: 4,
-            decoration: BoxDecoration(
-              color: Colors.white12,
-              borderRadius: BorderRadius.circular(4),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: fraction,
+              minHeight: 4,
+              backgroundColor: Colors.white12,
+              color: const Color(0xffff8d49),
             ),
           ),
         ),
         const SizedBox(width: 20),
-        Text('—', style: AppTypography.body),
+        Text(
+          '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
+          style: AppTypography.caption,
+        ),
       ],
     ),
   );

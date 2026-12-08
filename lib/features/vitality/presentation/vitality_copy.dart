@@ -72,8 +72,5 @@ String vitalityMetricUnit(String key) => switch (key) {
   _ => '',
 };
 
-String vitalityDelta(BuildContext c, double value) =>
-    '${value >= 0 ? '+' : '−'}${vitalityNumber(c, value.abs())}';
-
 String _label(BuildContext c, String pt, String en) =>
     Localizations.localeOf(c).languageCode == 'en' ? en : pt;

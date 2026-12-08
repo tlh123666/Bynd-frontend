@@ -1,5 +1,5 @@
 import '../../domain/models/activity_type.dart';
-import '../../domain/models/activity_type_catalog.dart';
+import '../../data/activity_type_directory_service.dart';
 import '../../../../core/utils/local_timezone.dart';
 
 /// 真实运动记录的编辑草稿。未修改字段原样保留，避免丢失传感器数据和秒级精度。
@@ -9,7 +9,7 @@ class ActivityEditDraft {
       originalStart = DateTime.tryParse(
         '${session['startedAt'] ?? ''}',
       )?.toLocal(),
-      type = ActivityTypeCatalog.findById('${session['activityId'] ?? ''}'),
+      type = resolveActivityType('${session['activityId'] ?? ''}'),
       durationMilliseconds = _validMilliseconds(
         session['durationMilliseconds'],
       ),

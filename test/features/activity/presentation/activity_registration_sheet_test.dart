@@ -56,7 +56,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AppFrostedModalSheet), findsOneWidget);
     expect(find.text('Registrar atividade'), findsOneWidget);
-    expect(find.text('53'), findsOneWidget);
+    // session-RPE：默认 RPE 6 × 45 分钟 = 270。接口未接入时（widget 测试没有
+    // 网络）显示的就是离线兜底值，它必须与服务端同式，否则这条断言会先红。
+    expect(find.text('270'), findsOneWidget);
     expect(find.text('CARGA ESTIMADA'), findsOneWidget);
     final save = find.widgetWithText(AppButton, 'Salvar');
     expect(tester.widget<AppButton>(save).onPressed, isNull);

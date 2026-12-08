@@ -1,7 +1,7 @@
 import '../../../core/auth/auth_session.dart';
 import '../../../core/network/api_client.dart';
 import '../../activity/data/local_activity_session_store.dart';
-import '../../activity/domain/models/activity_type_catalog.dart';
+import '../../activity/domain/services/activity_training_scope.dart';
 import '../../home/domain/home_models.dart';
 import '../../sleep/data/remote_sleep_repository.dart';
 import '../../vitality/data/remote_vitality_repository.dart';
@@ -148,7 +148,7 @@ abstract final class ReadingMetrics {
     for (final session in sessions) {
       final id = session['activityId'];
       if (id is! String ||
-          ActivityTypeCatalog.findById(id)?.isTraining != true) {
+          !ActivityTrainingScope.isTrainingSession(session)) {
         continue;
       }
       final start = DateTime.tryParse(

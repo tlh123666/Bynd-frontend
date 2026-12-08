@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/auth/auth_scope.dart';
@@ -9,9 +11,11 @@ import '../../../../shared/navigation/app_tab_navigation.dart';
 import '../../../diary/presentation/diary_page.dart';
 import '../../data/activity_workout_history_service.dart';
 import '../../data/local_activity_session_store.dart';
-import '../../domain/models/activity_type_catalog.dart';
+import '../../data/activity_type_directory_service.dart';
+import '../../domain/services/activity_training_scope.dart';
 import '../localization/activity_type_localizations.dart';
 import '../widgets/activity_saved_session_sheet.dart';
+import '../widgets/activity_workout_load_trend_card.dart';
 import '../widgets/activity_type_icon.dart';
 
 class ActivityHistoryPage extends StatefulWidget {
@@ -31,13 +35,16 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
   bool _menuOpen = false;
   bool _loading = true;
   bool _loadingMore = false;
+  bool _loadingLoadTrend = true;
   String? _remoteError;
   String? _localError;
   String? _nextCursor;
   String? _ownerId;
+  bool _loadTrendUnavailable = false;
   int _loadGeneration = 0;
   List<ActivityWorkoutSummary> _remote = [];
   List<Map<String, dynamic>> _local = [];
+  ActivityWorkoutLoadTrend? _loadTrend;
 
   bool _initialized = false;
 
@@ -62,13 +69,20 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
         _localError = null;
         _remote = [];
         _local = [];
+        _loadTrend = null;
+        _loadTrendUnavailable = false;
+        _loadingLoadTrend = true;
         _nextCursor = null;
       });
     }
     final results = await Future.wait<Object?>(
-      [_service.fetchPage(), LocalActivitySessionStore(ownerId).load()].map((
-        future,
-      ) async {
+      [
+        _service.fetchPage(),
+        LocalActivitySessionStore(ownerId).load(),
+        ActivityDirectoryStore.instance.ensureLoaded(
+          locale: context.l10n.localeName,
+        ),
+      ].map((future) async {
         try {
           return await future;
         } catch (error) {
@@ -96,6 +110,37 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
       }
       _loading = false;
     });
+    unawaited(_loadLoadTrend(generation, ownerId));
+  }
+
+  Future<void> _loadLoadTrend(int generation, String? ownerId) async {
+    if (mounted) {
+      setState(() {
+        _loadingLoadTrend = true;
+        _loadTrendUnavailable = false;
+      });
+    }
+    try {
+      final trend = await _service.fetchLoadTrend();
+      if (!mounted || generation != _loadGeneration || ownerId != _ownerId) {
+        return;
+      }
+      setState(() {
+        _loadTrend = trend;
+        _loadTrendUnavailable = false;
+      });
+    } catch (_) {
+      if (mounted && generation == _loadGeneration && ownerId == _ownerId) {
+        setState(() {
+          _loadTrend = null;
+          _loadTrendUnavailable = true;
+        });
+      }
+    } finally {
+      if (mounted && generation == _loadGeneration && ownerId == _ownerId) {
+        setState(() => _loadingLoadTrend = false);
+      }
+    }
   }
 
   String _errorText(Object? error) => error is ApiException
@@ -217,90 +262,85 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
     Map<String, dynamic> detail,
   ) async {
     final strings = context.l10n;
-    final rawWorkout = detail['workout'];
-    final exercises = rawWorkout is Map && rawWorkout['exercises'] is List
-        ? (rawWorkout['exercises'] as List).whereType<Map>().toList()
-        : const <Map>[];
-    final activity = ActivityTypeCatalog.findById(summary.activityId);
+    final activity = resolveActivityType(summary.activityId);
     final title = activity == null
         ? summary.activityId
         : activityTypeLocalizedName(activity, strings);
-    if (detail['source'] == 'manual') {
-      await ActivitySavedSessionSheet.show(context, {
-        ...detail,
-        'activityName': title,
-        'startedAt': detail['startAt'] ?? summary.startAt.toIso8601String(),
-        'endedAt': detail['endAt'] ?? summary.endAt.toIso8601String(),
-        'durationMilliseconds':
-            detail['durationMilliseconds'] ?? summary.activeSeconds * 1000,
-      }, readOnly: true);
-      return;
-    }
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xff191615),
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: AppTypography.section),
-              const SizedBox(height: 6),
-              Text(_dateTime(summary.startAt), style: AppTypography.caption),
-              const SizedBox(height: 18),
-              _detailLine(
-                strings.workoutHistoryActiveTime,
-                '${summary.activeSeconds ~/ 60} min',
-              ),
-              if (summary.averageHeartRate != null)
-                _detailLine(
-                  strings.workoutHistoryHeartRate,
-                  '${summary.averageHeartRate} bpm',
-                ),
-              if (summary.calories != null)
-                _detailLine(
-                  strings.activityMetricActiveCalories,
-                  '${summary.calories} kcal',
-                ),
-              if (exercises.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                for (final exercise in exercises)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    child: Text(
-                      '${exercise['name'] ?? exercise['exerciseId'] ?? ''} · ${exercise['sets'] is List ? (exercise['sets'] as List).length : 0}',
-                      style: AppTypography.body,
-                    ),
-                  ),
-              ],
-            ],
-          ),
-        ),
-      ),
+
+    // 首屏只需要一张画得出来的轨迹：一次请求拿服务端抽稀后的副本。全量原始点
+    // 留到用户真的要编辑时再按页拉（见 routeLoader），这样打开详情不再发几十个
+    // 串行请求，而编辑保存时也不会把几千个点覆盖成几百个。
+    final routePreview = detail['hasRoute'] == true
+        ? await _service.fetchRoutePreview(summary.id)
+        : null;
+    final routeParts = _groupRouteParts(
+      routePreview?.points ?? const <Map<String, dynamic>>[],
     );
+
+    final remoteSession = <String, dynamic>{
+      ...detail,
+      'remoteWorkoutId': summary.id,
+      'remoteOnly': true,
+      'isTraining': ActivityTrainingScope.isTrainingId(summary.activityId),
+      'activityId': summary.activityId,
+      'activityName': title,
+      'startedAt': detail['startAt'] ?? summary.startAt.toIso8601String(),
+      'endedAt': detail['endAt'] ?? summary.endAt.toIso8601String(),
+      'durationMilliseconds': detail['durationMilliseconds'] is num
+          ? (detail['durationMilliseconds'] as num).toInt()
+          : summary.activeSeconds * 1000,
+      'routeSegments': routeParts,
+      'routeSampled': routePreview?.sampled ?? false,
+    };
+    if (!mounted) return;
+    await ActivitySavedSessionSheet.show(
+      context,
+      remoteSession,
+      routeLoader: routePreview == null
+          ? null
+          : () async =>
+                _groupRouteParts(await _service.fetchRoutePoints(summary.id)),
+    );
+    if (mounted) await _loadFirstPage();
   }
 
-  Widget _detailLine(String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 5),
-    child: Row(
-      children: [
-        Expanded(child: Text(label, style: AppTypography.caption)),
-        Text(value, style: AppTypography.label),
-      ],
-    ),
-  );
-
-  String _dateTime(DateTime value) =>
-      '${value.toLocal().year}-${value.toLocal().month.toString().padLeft(2, '0')}-${value.toLocal().day.toString().padLeft(2, '0')}  ${value.toLocal().hour.toString().padLeft(2, '0')}:${value.toLocal().minute.toString().padLeft(2, '0')}';
+  /// 按 (segment, part) 把服务端轨迹点分组，并补上本地命名的时间与速度字段。
+  List<List<Map<String, dynamic>>> _groupRouteParts(
+    List<Map<String, dynamic>> points,
+  ) {
+    final parts = <String, List<Map<String, dynamic>>>{};
+    for (final point in points) {
+      final segmentIndex = point['segmentIndex'];
+      final routePartIndex = point['routePartIndex'];
+      if (segmentIndex is! num || routePartIndex is! num) continue;
+      final key = '${segmentIndex.toInt()}:${routePartIndex.toInt()}';
+      parts.putIfAbsent(key, () => <Map<String, dynamic>>[]).add({
+        ...point,
+        // Local route editors and split calculation use timestamp and
+        // speedMetersPerSecond; the history API names them recordedAt/speedMps.
+        'timestamp': point['recordedAt'],
+        'speedMetersPerSecond': point['speedMps'],
+      });
+    }
+    return parts.values.toList(growable: false);
+  }
 
   @override
   Widget build(BuildContext context) {
     final strings = context.l10n;
     final entries = _entries;
-    final totalMinutes = entries.fold<int>(
+    // The list keeps every recorded activity. Only the summary counters
+    // follow the training scope, matching goals, challenges and AI context.
+    final trainingEntries = entries.where((entry) {
+      final local = entry.localSession;
+      if (local != null) {
+        return ActivityTrainingScope.isTrainingSession(local);
+      }
+      final remote = entry.remote;
+      return remote == null ||
+          ActivityTrainingScope.isTrainingId(remote.activityId);
+    }).toList();
+    final totalMinutes = trainingEntries.fold<int>(
       0,
       (sum, entry) => sum + entry.activeSeconds ~/ 60,
     );
@@ -353,7 +393,7 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            '${entries.length}',
+                            '${trainingEntries.length}',
                             style: AppTypography.hero.copyWith(
                               fontSize: 48,
                               fontWeight: FontWeight.w300,
@@ -373,6 +413,14 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
                             style: AppTypography.caption.copyWith(
                               color: AppColors.textMuted,
                             ),
+                          ),
+                          const SizedBox(height: 24),
+                          ActivityWorkoutLoadTrendCard(
+                            trend: _loadTrend,
+                            loading: _loadingLoadTrend,
+                            unavailable: _loadTrendUnavailable,
+                            onRetry: () =>
+                                _loadLoadTrend(_loadGeneration, _ownerId),
                           ),
                           const SizedBox(height: 28),
                           if (_loading)
@@ -513,6 +561,17 @@ class _HistoryEntry {
   String get activityId =>
       remote?.activityId ?? '${local?['activityId'] ?? ''}';
   String get syncStatus => '${local?['syncStatus'] ?? 'uploaded'}';
+
+  /// 这次训练给当天贡献的负荷。服务端记录直接用它算好的值；还没同步的本地
+  /// 记录用同一公式补算，这样列表里两个来源的数字可以直接相加对上趋势图。
+  int? get load {
+    final remoteLoad = remote?.load;
+    if (remoteLoad != null) return remoteLoad;
+    final effort = local?['effort'];
+    if (effort is! num || effort < 1 || effort > 10) return null;
+    if (activeSeconds <= 0) return null;
+    return (effort * activeSeconds / 60).round();
+  }
 }
 
 class _HistoryRow extends StatelessWidget {
@@ -523,7 +582,7 @@ class _HistoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = context.l10n;
-    final type = ActivityTypeCatalog.findById(entry.activityId);
+    final type = resolveActivityType(entry.activityId);
     final title = entry.local?['activityName'] is String
         ? entry.local!['activityName'] as String
         : type == null
@@ -547,7 +606,23 @@ class _HistoryRow extends StatelessWidget {
             : ''}',
         style: AppTypography.caption.copyWith(color: AppColors.textMuted),
       ),
-      trailing: const Icon(Icons.chevron_right, color: AppColors.textMuted),
+      // 设计稿的历史列表把负荷放在行尾（数字 + "carga"），不放大数字也不加
+      // 单位后缀——一条训练对当天趋势图贡献的就是这个数。
+      trailing: entry.load == null
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text('${entry.load}', style: AppTypography.label),
+                Text(
+                  strings.activityLoadUnit,
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
       onTap: onTap,
     );
   }

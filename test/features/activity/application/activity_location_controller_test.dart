@@ -68,7 +68,7 @@ void main() {
     final source = FakeLocationSource();
     final controller = ActivityLocationController(
       source: source,
-      now: () => DateTime.utc(2026).add(const Duration(seconds: 15)),
+      now: () => DateTime.utc(2026),
       policy: const ActivityLocationPolicy(
         maxAge: Duration(minutes: 1),
         futureTolerance: Duration(minutes: 1),
@@ -79,7 +79,7 @@ void main() {
     expect(controller.status, ActivityGpsStatus.ready);
     expect(controller.route, isEmpty);
     controller.startRecording();
-    expect(controller.route.length, 1);
+    expect(controller.route, isEmpty);
     source.stream.add(point(0, 1));
     source.stream.add(point(.0001, 11));
     final distance = controller.distanceMeters;
@@ -95,6 +95,34 @@ void main() {
     expect(controller.segments.length, 2);
     await controller.disable();
     expect(source.stream.hasListener, false);
+    controller.dispose();
+    await source.stream.close();
+  });
+  test('开始前的定位不进入轨迹或里程', () async {
+    final source = FakeLocationSource();
+    final controller = ActivityLocationController(
+      source: source,
+      now: () => DateTime.utc(2026).add(const Duration(seconds: 15)),
+    );
+    await controller.enable();
+    source.stream.add(point(0, 14));
+    expect(controller.hasFreshPosition, isTrue);
+
+    controller.startRecording();
+    expect(controller.route, isEmpty);
+    source.stream.add(point(.0001, 16));
+    expect(controller.route.single.timestamp, point(0, 16).timestamp);
+    expect(controller.distanceMeters, 0);
+    source.stream.add(point(.0002, 17));
+    expect(controller.distanceMeters, greaterThan(10));
+
+    controller.pauseRecording();
+    controller.resumeRecording(resumedAt: point(0, 19).timestamp);
+    source.stream.add(point(.0003, 18));
+    expect(controller.distanceMeters, lessThan(15));
+    source.stream.add(point(.0004, 20));
+    expect(controller.segments.length, 2);
+
     controller.dispose();
     await source.stream.close();
   });
@@ -149,8 +177,11 @@ void main() {
     final source = FakeLocationSource();
     final controller = ActivityLocationController(
       source: source,
-      now: () => DateTime.utc(2026).add(const Duration(seconds: 3000)),
-      policy: const ActivityLocationPolicy(maxAge: Duration(hours: 2)),
+      now: () => DateTime.utc(2026),
+      policy: const ActivityLocationPolicy(
+        maxAge: Duration(hours: 2),
+        futureTolerance: Duration(hours: 2),
+      ),
     );
     await controller.enable();
     controller.startRecording();
