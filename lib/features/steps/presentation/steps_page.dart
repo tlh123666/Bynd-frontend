@@ -120,7 +120,7 @@ class _StepsPageState extends State<StepsPage> {
     if (widget.onDestinationSelected case final select?) {
       select(index);
     } else if (index == 1) {
-      AtlasOverlayScope.show(context);
+      AtlasOverlayScope.show(context, pageKey: 'steps');
     } else {
       Navigator.maybePop(context);
     }

@@ -319,7 +319,7 @@ class _HeartPageState extends State<HeartPage> {
       return;
     }
     if (i == 1) {
-      AtlasOverlayScope.show(context);
+      AtlasOverlayScope.show(context, pageKey: 'heart');
     } else {
       Navigator.of(context).popUntil((r) => r.isFirst);
     }

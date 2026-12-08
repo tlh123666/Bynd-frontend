@@ -13,8 +13,8 @@ import '../../l10n/app_localizations_context.dart';
 import 'profile_edit_widgets.dart';
 import 'cycle_settings_page.dart';
 import 'profile_reference_icon.dart';
-import 'biological_sex_page.dart';
-import 'women_health_page.dart';
+import 'profile_inline_editors.dart';
+import 'package:image_picker/image_picker.dart';
 
 /// Personal profile styled after the BYND web profile screen.
 class ProfilePage extends StatefulWidget {
@@ -44,7 +44,6 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _loading = true;
   bool _saving = false;
   bool _savingCycle = false;
-  int _cycleSettingsRevision = 0;
   String? _loadError;
 
   String t(String zh, String en, String pt) =>
@@ -93,7 +92,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   void dispose() {
-    _api.close();
+    if (widget.api == null) _api.close();
     super.dispose();
   }
 
@@ -240,7 +239,7 @@ class _ProfilePageState extends State<ProfilePage> {
       final saved = await _api.request(
         'PUT',
         ApiEndpoints.femaleHealthSettings,
-        body: {..._cycleSettings, 'trackingEnabled': value},
+        body: _cyclePayload({'trackingEnabled': value}),
       );
       if (mounted) {
         setState(() {
@@ -305,7 +304,6 @@ class _ProfilePageState extends State<ProfilePage> {
             setState(() {
               _cycleSettings = saved;
               _cycleTracking = saved['trackingEnabled'] == true;
-              _cycleSettingsRevision++;
             });
             await _remember();
             return saved;
@@ -315,34 +313,84 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Future<void> _editName() async {
-    await Navigator.push(
+  Future<void> _editName() => showProfileNameSheet(
+    context,
+    title: t('你的姓名', 'Your name', 'Seu nome'),
+    initial: _profile['fullName'] as String? ?? '',
+    caption: t(
+      '显示在个人主页和医生报告中。',
+      'Appears on your profile and your report for your doctor.',
+      'Aparece no seu perfil e no relatório para o médico.',
+    ),
+    onSave: (value) => _saveProfile({'fullName': value}, notify: false),
+  );
+
+  Future<void> _editPhoto() async {
+    final action = await AppFrostedModalSheet.show<String>(
       context,
-      MaterialPageRoute<void>(
-        builder: (_) => ProfileEditPage(
-          profile: _profile,
-          onName: (value) => _saveProfile({'fullName': value}, notify: false),
-          onCommunityName: (value) =>
-              _saveProfile({'communityName': value}, notify: false),
-          onPhoto: (file) async {
-            final result = await _api.uploadFile(
-              ApiEndpoints.userAvatar,
-              bytes: await file.readAsBytes(),
-              filename: file.name,
-            );
-            if (mounted) setState(() => _profile = {..._profile, ...result});
-            if (mounted) {
-              AppNotice.success(
-                context,
-                t('头像已更新', 'Photo updated', 'Foto atualizada'),
-              );
-            }
-            await _remember();
-            return result['avatarUrl'] as String?;
-          },
+      waitForExit: true,
+      builder: (sheet) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              t('个人头像', 'Profile photo', 'Foto do perfil'),
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500),
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: Text(t('拍照', 'Take photo', 'Tirar foto')),
+              onTap: () => Navigator.pop(sheet, 'camera'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(
+                t('从相册选择', 'Choose from gallery', 'Escolher da galeria'),
+              ),
+              onTap: () => Navigator.pop(sheet, 'gallery'),
+            ),
+            if ((_profile['avatarUrl'] as String?)?.isNotEmpty == true)
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: Text(t('移除头像', 'Remove photo', 'Remover foto')),
+                onTap: () => Navigator.pop(sheet, 'remove'),
+              ),
+          ],
         ),
       ),
     );
+    if (action == null || !mounted || _saving) return;
+    setState(() => _saving = true);
+    try {
+      if (action == 'remove') {
+        await _api.request('DELETE', ApiEndpoints.userAvatar);
+        if (!mounted) return;
+        setState(() => _profile = {..._profile, 'avatarUrl': null});
+      } else {
+        final photo = await ImagePicker().pickImage(
+          source: action == 'camera' ? ImageSource.camera : ImageSource.gallery,
+          maxWidth: 512,
+          maxHeight: 512,
+          imageQuality: 85,
+          requestFullMetadata: false,
+        );
+        if (photo == null || !mounted) return;
+        final data = await _api.uploadFile(
+          ApiEndpoints.userAvatar,
+          bytes: await photo.readAsBytes(),
+          filename: photo.name,
+        );
+        if (!mounted) return;
+        setState(() => _profile = {..._profile, ...data});
+      }
+      await _remember();
+    } catch (error) {
+      if (mounted) _notice(error.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _editBirthDate() async {
@@ -382,45 +430,163 @@ class _ProfilePageState extends State<ProfilePage> {
     if (value != null) await _saveMeasurement(weightKg: value);
   }
 
-  Future<void> _editSex() async {
-    final selected = await Navigator.push<String>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => BiologicalSexPage(
-          selected: _profile['biologicalSex'] as String?,
-          onChanged: (value) =>
-              _saveProfile({'biologicalSex': value}, notify: false),
-        ),
-      ),
-    );
-    if (selected != null && mounted) {
-      try {
-        await _saveProfile({'biologicalSex': selected});
-      } catch (error) {
-        if (mounted) _notice(error.toString());
-      }
+  Future<void> _editSex() => showProfileChoiceSheet(
+    context,
+    title: t('生理性别', 'Biological sex', 'Sexo biológico'),
+    selected: _profile['biologicalSex'] as String?,
+    choices: [
+      ProfileChoice('female', t('女性', 'Female', 'Feminino')),
+      ProfileChoice('male', t('男性', 'Male', 'Masculino')),
+    ],
+    onSave: (value) => _saveProfile({'biologicalSex': value}, notify: false),
+  );
+
+  Map<String, dynamic> _cyclePayload(Map<String, dynamic> changes) {
+    const keys = [
+      'trackingEnabled',
+      'reproductiveStage',
+      'typicalCycleDays',
+      'typicalPeriodDays',
+      'lastPeriodStartedOn',
+      'temperatureTracking',
+      'contraceptiveMethod',
+      'cycleGoal',
+      'fertilePredictionEnabled',
+      'periodReminderEnabled',
+      'periodReminderDays',
+    ];
+    return {
+      'trackingEnabled': _cycleTracking,
+      'reproductiveStage': 'menstruating',
+      'temperatureTracking': false,
+      for (final key in keys)
+        if (_cycleSettings[key] != null) key: _cycleSettings[key],
+      ...changes,
+    };
+  }
+
+  Future<void> _saveCycleValues(Map<String, dynamic> values) async {
+    if (values.entries.every(
+      (entry) => _cycleSettings[entry.key] == entry.value,
+    )) {
+      return;
+    }
+    if (_savingCycle) throw const ApiException('Aguarde o ajuste terminar.');
+    setState(() => _savingCycle = true);
+    try {
+      final data = await _api.request(
+        'PUT',
+        ApiEndpoints.femaleHealthSettings,
+        body: _cyclePayload(values),
+      );
+      if (!mounted) return;
+      setState(() => _cycleSettings = {..._cycleSettings, ...values, ...data});
+      await _remember();
+    } finally {
+      if (mounted) setState(() => _savingCycle = false);
     }
   }
 
-  Future<void> _openWomenHealth() async {
-    final destination = await Navigator.push(
+  Future<void> _editCycleLength() async {
+    final selected = await showProfileNumberWheel(
       context,
-      MaterialPageRoute<int>(
-        builder: (_) => WomenHealthPage(
-          openSettingsInitially: true,
-          onSettings: () async {
-            final before = _cycleSettingsRevision;
-            await _openCycleSettings();
-            return before != _cycleSettingsRevision;
-          },
-        ),
-      ),
+      title: t('周期长度', 'Cycle duration', 'Duração do ciclo'),
+      initial: (_cycleSettings['typicalCycleDays'] as num?)?.toInt() ?? 28,
+      min: 21,
+      max: 45,
+      unit: t('天', 'days', 'dias'),
+      format: (value) => '$value',
     );
-    if (!mounted) return;
-    if (destination is int) {
-      Navigator.pop(context, destination);
+    if (selected == null) return;
+    try {
+      await _saveCycleValues({'typicalCycleDays': selected});
+    } catch (error) {
+      if (mounted) _notice(error.toString());
     }
   }
+
+  static const _profileMethods = [
+    ('none', 'Nenhum', 'None', 'Sem hormônio', 'Non-hormonal'),
+    (
+      'copper_iud',
+      'DIU de cobre',
+      'Copper IUD',
+      'Sem hormônio',
+      'Non-hormonal',
+    ),
+    (
+      'barrier',
+      'Camisinha ou tabelinha',
+      'Condom or calendar',
+      'Sem hormônio',
+      'Non-hormonal',
+    ),
+    (
+      'combined_pill',
+      'Pílula combinada',
+      'Combined pill',
+      'Hormonal com pausa',
+      'Hormonal with breaks',
+    ),
+    (
+      'patch_ring',
+      'Adesivo ou anel vaginal',
+      'Patch or vaginal ring',
+      'Hormonal com pausa',
+      'Hormonal with breaks',
+    ),
+    (
+      'mini_pill',
+      'Minipílula',
+      'Progestin-only pill',
+      'Hormonal contínuo',
+      'Continuous hormonal',
+    ),
+    (
+      'injection',
+      'Injeção',
+      'Injection',
+      'Hormonal contínuo',
+      'Continuous hormonal',
+    ),
+    (
+      'hormonal_iud_implant',
+      'DIU hormonal ou implante',
+      'Hormonal IUD or implant',
+      'Hormonal contínuo',
+      'Continuous hormonal',
+    ),
+    (
+      'prefer_not_to_say',
+      'Prefiro não dizer',
+      'Prefer not to say',
+      'Outros',
+      'Other',
+    ),
+  ];
+  String _methodLabel() {
+    for (final row in _profileMethods) {
+      if (row.$1 == (_cycleSettings['contraceptiveMethod'] ?? 'none')) {
+        return t(row.$3, row.$3, row.$2);
+      }
+    }
+    return t('未设置', 'Not set', 'Não informado');
+  }
+
+  Future<void> _editMethod() => showProfileChoiceSheet(
+    context,
+    title: t('避孕方式', 'Method', 'Método'),
+    selected: _cycleSettings['contraceptiveMethod'] as String? ?? 'none',
+    choices: [
+      for (final row in _profileMethods)
+        ProfileChoice(
+          row.$1,
+          t(row.$3, row.$3, row.$2),
+          group: t(row.$5, row.$5, row.$4),
+        ),
+    ],
+    onSave: (value) => _saveCycleValues({'contraceptiveMethod': value}),
+  );
 
   String _dateLabel(Object? raw) {
     final date = DateTime.tryParse(raw?.toString() ?? '');
@@ -451,12 +617,10 @@ class _ProfilePageState extends State<ProfilePage> {
 
   String _memberSince() {
     final date = DateTime.tryParse(_profile['createdAt']?.toString() ?? '');
-    if (date == null) return t('BYND 成员', 'BYND member', 'membro BYND');
-    return t(
-      '自 ${date.year}年${date.month}月加入 BYND',
-      'BYND member since ${date.month}/${date.year}',
-      'membro desde ${const ['jan.', 'fev.', 'mar.', 'abr.', 'mai.', 'jun.', 'jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.'][date.month - 1]} ${date.year} · BYND ONE',
-    );
+    return [
+      if (_age != null) '$_age ${t('岁', 'years', 'anos')}',
+      if (date != null) profileSinceLabel(context, date),
+    ].join(' · ');
   }
 
   String? _weightUpdatedLabel() {
@@ -503,7 +667,7 @@ class _ProfilePageState extends State<ProfilePage> {
               child: ListView(
                 padding: EdgeInsets.fromLTRB(
                   AppSpacing.md,
-                  headerBottom + AppSpacing.lg,
+                  headerBottom + 14,
                   AppSpacing.md,
                   60 + insets.bottom,
                 ),
@@ -513,60 +677,103 @@ class _ProfilePageState extends State<ProfilePage> {
                   if (_loadError != null && !_restored)
                     _LoadError(message: _loadError!, onRetry: _load),
                   if (_restored) ...[
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Row(
-                        children: [
-                          ProfileReferenceAvatar(
-                            name: name ?? '',
-                            photo: avatar,
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                    Column(
+                      children: [
+                        Semantics(
+                          button: true,
+                          label: t('更换头像', 'Change photo', 'Trocar a foto'),
+                          child: InkWell(
+                            key: const Key('profile-edit-photo'),
+                            onTap: _saving ? null : _editPhoto,
+                            borderRadius: BorderRadius.circular(48),
+                            child: Stack(
+                              clipBehavior: Clip.none,
                               children: [
-                                Text(
-                                  name?.isNotEmpty == true ? name! : 'BYND',
-                                  style: const TextStyle(
-                                    fontFamily: AppFontFamilies.urbanist,
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w400,
-                                    color: AppColors.textPrimary,
+                                ProfileReferenceAvatar(
+                                  name: name ?? '',
+                                  photo: avatar,
+                                  size: 96,
+                                ),
+                                Positioned(
+                                  right: -2,
+                                  bottom: -2,
+                                  child: Container(
+                                    width: 32,
+                                    height: 32,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: const Color(0xE6182026),
+                                      border: Border.all(
+                                        color: const Color(0xFF182026),
+                                        width: 2,
+                                      ),
+                                    ),
+                                    child: const Center(
+                                      child: SizedBox.square(
+                                        dimension: 16,
+                                        child: ProfileReferenceIcon(
+                                          Icons.camera_alt_outlined,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(_memberSince(), style: _profileCaption),
                               ],
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    _ProfileGroup(
-                      child: _ProfileRow(
-                        label: t('姓名和头像', 'Name and photo', 'Nome e foto'),
-                        icon: Icons.person_outline,
-                        onTap: _editName,
-                      ),
+                        ),
+                        const SizedBox(height: 14),
+                        InkWell(
+                          key: const Key('profile-edit-name'),
+                          onTap: _saving ? null : _editName,
+                          borderRadius: BorderRadius.circular(8),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  name?.isNotEmpty == true ? name! : 'BYND',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontFamily: AppFontFamilies.urbanist,
+                                    fontSize: 26,
+                                    height: 34 / 26,
+                                    fontWeight: FontWeight.w300,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: ProfileReferenceIcon(
+                                  Icons.edit_outlined,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _memberSince(),
+                          style: _profileCaption.copyWith(
+                            color: const Color(0xB8F4F5F7),
+                          ),
+                        ),
+                      ],
                     ),
                     _SectionTitle(t('身体资料', 'Your body', 'Seu corpo')),
                     _ProfileGroup(
                       child: Column(
                         children: [
                           _ProfileRow(
-                            label: t(
-                              '出生日期',
-                              'Birth date',
-                              'Data de nascimento',
-                            ),
+                            label: t('出生日期', 'Birth date', 'Nascimento'),
                             value: _dateLabel(_profile['birthDate']),
-                            subtitle: _age == null
-                                ? null
-                                : '$_age ${t('岁', 'years', 'anos')}',
                             icon: Icons.cake_outlined,
-                            onTap: _editBirthDate,
+                            chevron: false,
+                            onTap: _saving ? null : _editBirthDate,
                           ),
                           _ProfileRow(
                             label: t('身高', 'Height', 'Altura'),
@@ -575,7 +782,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                 : '${_decimal((height / 100).toStringAsFixed(2))} m',
                             icon: Icons.straighten,
                             divider: true,
-                            onTap: () => _editMeasurement(height: true),
+                            onTap: _saving
+                                ? null
+                                : () => _editMeasurement(height: true),
                           ),
                           _ProfileRow(
                             label: t('体重', 'Weight', 'Peso'),
@@ -585,7 +794,9 @@ class _ProfilePageState extends State<ProfilePage> {
                             subtitle: _weightUpdatedLabel(),
                             icon: Icons.monitor_weight_outlined,
                             divider: true,
-                            onTap: () => _editMeasurement(height: false),
+                            onTap: _saving
+                                ? null
+                                : () => _editMeasurement(height: false),
                           ),
                           _ProfileRow(
                             label: t(
@@ -594,18 +805,12 @@ class _ProfilePageState extends State<ProfilePage> {
                               'Sexo biológico',
                             ),
                             value: _sexLabel(_profile['biologicalSex']),
-                            icon: Icons.person_outline,
+                            icon: Icons.biotech_outlined,
                             divider: true,
-                            onTap: _editSex,
+                            chevron: false,
+                            onTap: _saving ? null : _editSex,
                           ),
                         ],
-                      ),
-                    ),
-                    _ProfileFootnote(
-                      t(
-                        'BYND 使用这些数据计算热量、最大摄氧量和你的正常范围。',
-                        'BYND uses these numbers to calculate calories, VO₂ max and your normal ranges.',
-                        'A BYND usa esses números para calcular calorias, VO₂ máx. e as suas faixas do normal.',
                       ),
                     ),
                     if (_profile['biologicalSex'] == 'female') ...[
@@ -621,7 +826,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                 'Track your cycle',
                                 'Acompanhar o ciclo',
                               ),
-                              icon: Icons.schedule_outlined,
+                              icon: Icons.loop_outlined,
                               trailing: _ProfileCycleSwitch(
                                 label: t(
                                   '跟踪月经周期',
@@ -629,34 +834,35 @@ class _ProfilePageState extends State<ProfilePage> {
                                   'Acompanhar o ciclo',
                                 ),
                                 value: _cycleTracking,
-                                onChanged: _loading || _savingCycle
+                                onChanged: _savingCycle ? null : _toggleCycle,
+                              ),
+                            ),
+                            if (_cycleTracking) ...[
+                              _ProfileRow(
+                                label: t(
+                                  '周期长度',
+                                  'Cycle duration',
+                                  'Duração do ciclo',
+                                ),
+                                value:
+                                    '${_cycleSettings['typicalCycleDays'] ?? 28} ${t('天', 'days', 'dias')}',
+                                icon: Icons.water_drop_outlined,
+                                divider: true,
+                                onTap: _saving || _savingCycle
                                     ? null
-                                    : _toggleCycle,
+                                    : _editCycleLength,
                               ),
-                            ),
-                            _ProfileRow(
-                              label: t(
-                                '周期与避孕方式',
-                                'Cycle and method',
-                                'Ciclo e método',
+                              _ProfileRow(
+                                label: t('避孕方式', 'Method', 'Método'),
+                                value: _methodLabel(),
+                                icon: Icons.medication_outlined,
+                                divider: true,
+                                onTap: _saving || _savingCycle
+                                    ? null
+                                    : _editMethod,
                               ),
-                              subtitle: t(
-                                '在女性健康设置中管理',
-                                'In Women’s health settings',
-                                'nos Ajustes da Saúde da mulher',
-                              ),
-                              icon: Icons.calendar_today_outlined,
-                              divider: true,
-                              onTap: _savingCycle ? null : _openWomenHealth,
-                            ),
+                            ],
                           ],
-                        ),
-                      ),
-                      _ProfileFootnote(
-                        t(
-                          'BYND 会据此预测周期阶段。你可以在日记中记录月经开始的日期。',
-                          'BYND uses this to predict your cycle phases. Mark its start in your Diary.',
-                          'Com isso a BYND prevê as fases do ciclo. O dia em que ele começa você marca no Diário.',
                         ),
                       ),
                     ],
@@ -691,7 +897,7 @@ class _ProfilePageState extends State<ProfilePage> {
               left: 0,
               right: 0,
               child: ProfileReferenceHeader(
-                title: t('个人资料', 'Profile', 'Perfil'),
+                title: t('个人资料', 'Your profile', 'Seu perfil'),
                 onBack: () => Navigator.of(context).maybePop(),
                 saving: _saving,
               ),
@@ -769,23 +975,6 @@ class _ProfileGroup extends StatelessWidget {
   );
 }
 
-class _ProfileFootnote extends StatelessWidget {
-  const _ProfileFootnote(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      AppSpacing.md,
-      AppSpacing.xs,
-      AppSpacing.md,
-      0,
-    ),
-    child: Text(text, style: _profileCaption.copyWith(height: 1.45)),
-  );
-}
-
 class _ProfileRow extends StatelessWidget {
   const _ProfileRow({
     required this.label,
@@ -795,7 +984,9 @@ class _ProfileRow extends StatelessWidget {
     this.divider = false,
     this.onTap,
     this.trailing,
+    this.chevron = true,
   });
+  final bool chevron;
   final String label;
   final String? value;
   final String? subtitle;
@@ -866,7 +1057,7 @@ class _ProfileRow extends StatelessWidget {
             if (trailing != null) ...[
               const SizedBox(width: AppSpacing.sm),
               trailing!,
-            ] else ...[
+            ] else if (chevron) ...[
               const SizedBox(width: 6),
               const ProfileReferenceGlyph('next'),
             ],
