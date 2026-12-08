@@ -13,6 +13,7 @@ import '../../data/activity_workout_upload_service.dart';
 import '../../data/local_workout_store.dart';
 import '../../domain/models/activity_type.dart';
 import '../../domain/models/activity_type_catalog.dart';
+import '../../data/activity_type_directory_service.dart';
 import '../localization/activity_type_localizations.dart';
 import '../models/workout_draft_exercise.dart';
 import 'activity_edit_wheel_picker.dart';
@@ -59,7 +60,8 @@ class ActivityRegistrationSheet extends StatefulWidget {
 
 class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   late int day = widget.initialDay.clamp(0, 29);
-  ActivityType type = ActivityTypeCatalog.findById('corrida')!;
+  late ActivityType type =
+      resolveActivityType('corrida') ?? ActivityTypeCatalog.all.first;
   int duration = 45;
   int effort = 6;
   int? startOverride;
@@ -103,7 +105,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
       setState(() {
         _recentIds = ids.take(4).toList();
         if (!_typeChosen && ids.isNotEmpty) {
-          type = ActivityTypeCatalog.findById(ids.first) ?? type;
+          type = resolveActivityType(ids.first) ?? type;
         }
       });
     } catch (_) {

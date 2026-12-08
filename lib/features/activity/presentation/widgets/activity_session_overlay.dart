@@ -7,7 +7,7 @@ import '../../../../design_system/tokens/app_dimensions.dart';
 import '../../application/activity_location_controller.dart';
 import '../../data/local_workout_store.dart';
 import '../../domain/models/activity_type.dart';
-import '../../domain/models/activity_type_catalog.dart';
+import '../../data/activity_type_directory_service.dart';
 import '../pages/activity_live_session_page.dart';
 import '../format_activity_time.dart';
 import 'activity_type_icon.dart';
@@ -27,9 +27,7 @@ class ActivitySessionOverlay {
     Map<String, dynamic> session,
     String? ownerUserId,
   ) async {
-    final activity = ActivityTypeCatalog.findById(
-      '${session['activityId'] ?? ''}',
-    );
+    final activity = resolveActivityType('${session['activityId'] ?? ''}');
     if (activity == null) throw const FormatException('Unknown activity');
     final workout = await LocalWorkoutPlan.fromJson(session['workout']);
     if (!context.mounted) return;

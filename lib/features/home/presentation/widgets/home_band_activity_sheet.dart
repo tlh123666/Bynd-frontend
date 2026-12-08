@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../design_system/tokens/app_home_style.dart';
 import '../../../../l10n/app_localizations_context.dart';
-import '../../../activity/domain/models/activity_type_catalog.dart';
+import '../../../activity/data/activity_type_directory_service.dart';
+import '../../../activity/domain/models/activity_type.dart';
 import '../../../activity/presentation/localization/activity_type_localizations.dart';
 import '../../data/home_band_activity.dart';
 
@@ -17,7 +18,7 @@ typedef HomeBandActivityReview =
 
 String homeBandActivityName(BuildContext context, String id) =>
     activityTypeLocalizedName(
-      ActivityTypeCatalog.findById(id) ?? ActivityTypeCatalog.byId['outro']!,
+      resolveActivityType(id) ?? resolveActivityType('outro')!,
       context.l10n,
     );
 
@@ -41,6 +42,16 @@ class _HomeBandActivitySheetState extends State<HomeBandActivitySheet> {
   String? _reason;
   bool _rejecting = false;
   bool _busy = false;
+
+  /// Directory options plus the current value, which the server may have
+  /// stopped returning after it was disabled.
+  List<ActivityType> _selectableTypes() {
+    final types = selectableActivityTypes();
+    if (types.any((type) => type.id == _activityId)) return types;
+    final current = resolveActivityType(_activityId);
+    if (current == null) return types;
+    return [...types, current];
+  }
 
   Future<void> _submit() async {
     final l = context.l10n;
@@ -111,7 +122,10 @@ class _HomeBandActivitySheetState extends State<HomeBandActivitySheet> {
             decoration: InputDecoration(labelText: l.homeActivityType),
             isExpanded: true,
             items: [
-              for (final type in ActivityTypeCatalog.all)
+              // The server directory drives the options; an id the server no
+              // longer returns (disabled after the band recorded it) is kept so
+              // the dropdown still shows the current value.
+              for (final type in _selectableTypes())
                 DropdownMenuItem(
                   value: type.id,
                   child: Text(homeBandActivityName(context, type.id)),

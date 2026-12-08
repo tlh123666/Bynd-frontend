@@ -150,6 +150,9 @@ class ApiEndpoints {
   // ── Workout ──
   // 目录对所有人一样；最近使用是个人数据，分两个接口。
   static const String workoutActivities = '/api/v1/workout-activities';
+  // 只回版本号，客户端拿它判断缓存目录是否过期，避免每次重拉全量目录。
+  static const String workoutActivitiesVersion =
+      '/api/v1/workout-activities/version';
   static const String exerciseCatalog = '/api/v1/exercise-catalog';
   static const String workoutTemplates = '/api/v1/me/workout-templates';
   static String workoutTemplate(String id) =>

@@ -577,6 +577,7 @@ abstract final class ActivityTypeCatalog {
       id: 'respiracao',
       category: ActivityCategory.mindBody,
       livePageFamily: ActivityLivePageFamily.calm,
+      launchMode: ActivityLaunchMode.breathing,
     ),
     ActivityType(
       id: 'yoga',

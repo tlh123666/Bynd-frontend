@@ -13,7 +13,7 @@ import '../../../../l10n/app_localizations_context.dart';
 import '../activity_selection_flow.dart';
 import '../../data/activity_workout_history_service.dart';
 import '../../data/local_activity_session_store.dart';
-import '../../domain/models/activity_type_catalog.dart';
+import '../../data/activity_type_directory_service.dart';
 import '../../domain/services/activity_training_scope.dart';
 import '../localization/activity_type_localizations.dart';
 import '../widgets/activity_type_icon.dart';
@@ -378,6 +378,10 @@ class _DailySummaryState extends State<_DailySummary> {
         _history.fetchPage(startDate: dayStart, endDate: dayStart),
         _history.fetchRecentActivities(locale: locale),
         LocalActivitySessionStore(ownerId).load(),
+        // Warm the shared directory so operator renames and isTraining edits
+        // reach the counters below on the first frame, not after the picker
+        // has been opened once.
+        ActivityDirectoryStore.instance.ensureLoaded(locale: locale),
       ].map((future) async {
         try {
           return await future;
@@ -455,20 +459,24 @@ class _DailySummaryState extends State<_DailySummary> {
             : snapshot.data;
         // Training counters exclude recovery and daily activities; the
         // activity list below still shows every recorded session.
-        final trainingWorkouts = data?.workouts
-                .where((item) => ActivityTrainingScope.isTrainingId(item.activityId))
+        final trainingWorkouts =
+            data?.workouts
+                .where(
+                  (item) => ActivityTrainingScope.isTrainingId(item.activityId),
+                )
                 .toList() ??
             const <ActivityWorkoutSummary>[];
-        final trainingLocal = data?.localSessions
+        final trainingLocal =
+            data?.localSessions
                 .where(ActivityTrainingScope.isTrainingSession)
                 .toList() ??
             const <Map<String, dynamic>>[];
         final count = trainingWorkouts.length + trainingLocal.length;
         final minutes =
             ((trainingWorkouts.fold<int>(
-                      0,
-                      (sum, item) => sum + item.activeSeconds,
-                    )) +
+                  0,
+                  (sum, item) => sum + item.activeSeconds,
+                )) +
                 (trainingLocal.fold<int>(
                   0,
                   (sum, item) =>
@@ -815,7 +823,7 @@ class _OverviewActivityRow extends StatelessWidget {
   final _OverviewEntry entry;
   @override
   Widget build(BuildContext context) {
-    final type = ActivityTypeCatalog.findById(entry.activityId);
+    final type = resolveActivityType(entry.activityId);
     final title = entry.local?['activityName'] is String
         ? entry.local!['activityName'] as String
         : type == null

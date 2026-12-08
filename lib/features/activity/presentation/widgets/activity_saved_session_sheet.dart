@@ -10,7 +10,7 @@ import '../../../../core/auth/auth_scope.dart';
 import '../../data/local_activity_session_store.dart';
 import '../../data/local_workout_store.dart';
 import '../../data/activity_workout_upload_service.dart';
-import '../../domain/models/activity_type_catalog.dart';
+import '../../data/activity_type_directory_service.dart';
 import '../../domain/services/activity_route_splits.dart';
 import '../../domain/services/activity_training_scope.dart';
 import '../../../../l10n/app_localizations_context.dart';
@@ -141,7 +141,7 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                             actions: {
                               ActivityDetailAction.share,
                               ActivityDetailAction.edit,
-                              if (ActivityTypeCatalog.findById(
+                              if (resolveActivityType(
                                         '${session['activityId']}',
                                       )?.usesStrengthSets ==
                                       true ||

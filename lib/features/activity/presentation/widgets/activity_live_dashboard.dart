@@ -80,7 +80,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
   late LocalWorkoutPlan? _liveWorkout = widget.workout?.copy();
   // 自由训练追加动作后仍属于自由训练，不能以当前计划是否为空判断。
   late final bool _startedAsFreeStrength =
-      widget.activity?.id == 'musculacao' && widget.workout == null;
+      widget.activity?.usesStrengthSets == true && widget.workout == null;
   int _page = 0;
   final GlobalKey _runningFooterKey = GlobalKey();
   double _runningFooterHeight = 200;
@@ -189,7 +189,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
   }
 
   bool get _freeStrength =>
-      widget.activity?.id == 'musculacao' &&
+      widget.activity?.usesStrengthSets == true &&
       (!_hasStrengthPlan ||
           (_startedAsFreeStrength &&
               _strengthExercise >= _liveWorkout!.exercises.length));

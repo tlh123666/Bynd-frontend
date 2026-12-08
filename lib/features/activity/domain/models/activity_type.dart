@@ -10,6 +10,12 @@ enum ActivityCategory {
   other,
 }
 
+/// 选中活动后先进入的入口页。
+///
+/// 呼吸训练有独立的节奏与计时界面，和通用准备页不是同一套流程。把它做成
+/// 服务端下发的字段，运营新增同类活动就不需要改前端、也不用等发版。
+enum ActivityLaunchMode { preparation, breathing }
+
 /// 实时页第三屏的内容家族；前两屏由活动流程统一提供。
 enum ActivityLivePageFamily {
   map,
@@ -36,6 +42,7 @@ class ActivityType {
     required this.livePageFamily,
     this.hasRouteToggle = false,
     this.usesStrengthSets = false,
+    this.launchMode = ActivityLaunchMode.preparation,
     this.displayName,
     this.description,
     this.iconKey,
@@ -54,6 +61,7 @@ class ActivityType {
   final ActivityLivePageFamily livePageFamily;
   final bool hasRouteToggle;
   final bool usesStrengthSets;
+  final ActivityLaunchMode launchMode;
   final String? displayName;
   final String? description;
   final String? iconKey;

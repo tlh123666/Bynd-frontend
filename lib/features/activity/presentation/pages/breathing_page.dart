@@ -11,6 +11,7 @@ import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../../../shared/widgets/app_sheet_controls.dart';
 import '../../data/local_activity_session_store.dart';
+import '../../domain/models/activity_type.dart';
 import '../../data/activity_workout_upload_service.dart';
 import '../widgets/activity_saved_session_sheet.dart';
 
@@ -110,23 +111,37 @@ enum _BreathingMode {
 }
 
 class BreathingPage extends StatelessWidget {
-  const BreathingPage({super.key, this.clock = DateTime.now});
+  const BreathingPage({super.key, this.clock = DateTime.now, this.activity});
 
   final DateTime Function() clock;
 
-  static Future<void> show(BuildContext context, {DateTime Function()? clock}) =>
-      Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => BreathingPage(clock: clock ?? DateTime.now),
-        ),
-      );
+  /// 触发本次呼吸训练的活动目录项。
+  ///
+  /// 保存记录时必须落这个活动的稳定 ID：运营新增的呼吸类活动各自是独立类型，
+  /// 一律写死 `respiracao` 会让它们的记录永远归错类别。
+  final ActivityType? activity;
+
+  static Future<void> show(
+    BuildContext context, {
+    DateTime Function()? clock,
+    ActivityType? activity,
+  }) => Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) =>
+          BreathingPage(clock: clock ?? DateTime.now, activity: activity),
+    ),
+  );
 
   Future<void> _start(BuildContext context, _BreathingMode mode) async {
     final ownerUserId = AuthScope.maybeOf(context)?.userId;
     final session = await Navigator.of(context).push<Map<String, Object?>>(
       MaterialPageRoute(
-        builder: (_) =>
-            _BreathingSession(mode, ownerUserId: ownerUserId, clock: clock),
+        builder: (_) => _BreathingSession(
+          mode,
+          ownerUserId: ownerUserId,
+          clock: clock,
+          activityId: activity?.id ?? 'respiracao',
+        ),
       ),
     );
     if (!context.mounted || session == null) return;
@@ -267,10 +282,12 @@ class _BreathingSession extends StatefulWidget {
     this.mode, {
     required this.ownerUserId,
     required this.clock,
+    required this.activityId,
   });
   final _BreathingMode mode;
   final String? ownerUserId;
   final DateTime Function() clock;
+  final String activityId;
 
   @override
   State<_BreathingSession> createState() => _BreathingSessionState();
@@ -404,7 +421,7 @@ class _BreathingSessionState extends State<_BreathingSession>
           total + segment.end.difference(segment.start).inMilliseconds,
     );
     final session = <String, Object?>{
-      'activityId': 'respiracao',
+      'activityId': widget.activityId,
       'activityName': widget.mode.title(context),
       'startedAt': _startedAt.toIso8601String(),
       'endedAt': endedAt.toIso8601String(),

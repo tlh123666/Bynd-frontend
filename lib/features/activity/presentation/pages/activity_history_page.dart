@@ -9,7 +9,7 @@ import '../../../../shared/navigation/app_tab_navigation.dart';
 import '../../../diary/presentation/diary_page.dart';
 import '../../data/activity_workout_history_service.dart';
 import '../../data/local_activity_session_store.dart';
-import '../../domain/models/activity_type_catalog.dart';
+import '../../data/activity_type_directory_service.dart';
 import '../../domain/services/activity_training_scope.dart';
 import '../localization/activity_type_localizations.dart';
 import '../widgets/activity_saved_session_sheet.dart';
@@ -67,9 +67,13 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
       });
     }
     final results = await Future.wait<Object?>(
-      [_service.fetchPage(), LocalActivitySessionStore(ownerId).load()].map((
-        future,
-      ) async {
+      [
+        _service.fetchPage(),
+        LocalActivitySessionStore(ownerId).load(),
+        ActivityDirectoryStore.instance.ensureLoaded(
+          locale: context.l10n.localeName,
+        ),
+      ].map((future) async {
         try {
           return await future;
         } catch (error) {
@@ -222,7 +226,7 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
     final exercises = rawWorkout is Map && rawWorkout['exercises'] is List
         ? (rawWorkout['exercises'] as List).whereType<Map>().toList()
         : const <Map>[];
-    final activity = ActivityTypeCatalog.findById(summary.activityId);
+    final activity = resolveActivityType(summary.activityId);
     final title = activity == null
         ? summary.activityId
         : activityTypeLocalizedName(activity, strings);
@@ -531,7 +535,7 @@ class _HistoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = context.l10n;
-    final type = ActivityTypeCatalog.findById(entry.activityId);
+    final type = resolveActivityType(entry.activityId);
     final title = entry.local?['activityName'] is String
         ? entry.local!['activityName'] as String
         : type == null
