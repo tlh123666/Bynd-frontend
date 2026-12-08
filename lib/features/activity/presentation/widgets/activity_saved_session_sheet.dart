@@ -27,19 +27,26 @@ part 'activity_saved_session_actions.dart';
 
 /// 真实本地会话的总结；未采集的健康数据保持不可用状态。
 class ActivitySavedSessionSheet extends StatefulWidget {
-  const ActivitySavedSessionSheet({required this.session, super.key});
+  const ActivitySavedSessionSheet({
+    required this.session,
+    this.readOnly = false,
+    super.key,
+  });
   final Map<String, dynamic> session;
+  final bool readOnly;
 
   static Future<void> show(
     BuildContext context,
-    Map<String, dynamic> session,
-  ) => AppFrostedModalSheet.show<void>(
+    Map<String, dynamic> session, {
+    bool readOnly = false,
+  }) => AppFrostedModalSheet.show<void>(
     context,
     topInset: math.max(MediaQuery.viewPaddingOf(context).top, 20) + 34,
     showHandle: false,
     constrainContentHeight: true,
     barrierColor: AppColors.contentSheetVeil,
-    builder: (_) => ActivitySavedSessionSheet(session: session),
+    builder: (_) =>
+        ActivitySavedSessionSheet(session: session, readOnly: readOnly),
   );
 
   @override
@@ -97,6 +104,7 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
     final distanceText = distance == null
         ? '—'
         : '${formatter.format(distance / 1000)} km';
+    final hasDistance = distance != null || hasRoute;
     final paceSeconds = distance != null && distance > 50 && seconds != null
         ? (seconds / (distance / 1000)).round()
         : 0;
@@ -125,23 +133,25 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                   ActivityFrostedSheetHeader(
                     title: '',
                     height: math.min(62, availableHeight),
-                    trailing: ActivityDetailOptions(
-                      actions: {
-                        ActivityDetailAction.share,
-                        ActivityDetailAction.edit,
-                        if (ActivityTypeCatalog.findById(
-                                  '${session['activityId']}',
-                                )?.usesStrengthSets ==
-                                true ||
-                            session['workout'] is Map)
-                          ActivityDetailAction.editExercises,
-                        if (exercises.isNotEmpty)
-                          ActivityDetailAction.saveWorkout,
-                        ActivityDetailAction.delete,
-                      },
-                      hasExercises: exercises.isNotEmpty,
-                      onSelected: _perform,
-                    ),
+                    trailing: widget.readOnly
+                        ? null
+                        : ActivityDetailOptions(
+                            actions: {
+                              ActivityDetailAction.share,
+                              ActivityDetailAction.edit,
+                              if (ActivityTypeCatalog.findById(
+                                        '${session['activityId']}',
+                                      )?.usesStrengthSets ==
+                                      true ||
+                                  session['workout'] is Map)
+                                ActivityDetailAction.editExercises,
+                              if (exercises.isNotEmpty)
+                                ActivityDetailAction.saveWorkout,
+                              ActivityDetailAction.delete,
+                            },
+                            hasExercises: exercises.isNotEmpty,
+                            onSelected: _perform,
+                          ),
                   ),
                   Expanded(
                     child: SingleChildScrollView(
@@ -161,7 +171,9 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                               const SizedBox(width: 8),
                               Flexible(
                                 child: Text(
-                                  s.activitySavedLocal,
+                                  widget.readOnly
+                                      ? s.homeEntrySaved
+                                      : s.activitySavedLocal,
                                   textAlign: TextAlign.center,
                                   style: AppTypography.caption.copyWith(
                                     color: AppColors.textSecondary,
@@ -191,18 +203,18 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                           _SavedMetricRow(
                             leftLabel: s.activityDetailDuration,
                             leftValue: hasRoute ? summaryTime : time,
-                            rightLabel: hasRoute
+                            rightLabel: hasDistance
                                 ? s.activityDistance
                                 : s.activityDetailCalories,
-                            rightValue: hasRoute ? distanceText : '—',
+                            rightValue: distanceText,
                           ),
                           const SizedBox(height: 24),
                           _SavedMetricRow(
-                            leftLabel: hasRoute
+                            leftLabel: hasDistance
                                 ? s.activitySavedAveragePace
                                 : s.activityDetailAverageHeartRate,
-                            leftValue: hasRoute ? pace : '—',
-                            rightLabel: hasRoute
+                            leftValue: hasDistance ? pace : '—',
+                            rightLabel: hasDistance
                                 ? s.activityDetailCalories
                                 : s.activityDetailMaximumHeartRate,
                             rightValue: '—',

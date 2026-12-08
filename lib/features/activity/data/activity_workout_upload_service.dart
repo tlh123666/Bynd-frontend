@@ -58,36 +58,46 @@ class ActivityWorkoutUploadService {
     return Map<String, dynamic>.from(next);
   });
 
-  Future<void> syncPending(String? ownerUserId) => _exclusive(() async {
-    if (ownerUserId == null || ownerUserId.isEmpty) return;
+  Future<void> syncPending(String? ownerUserId) async {
     final token = AuthSession.instance.accessToken;
-    if (token == null || token.isEmpty) return;
-    final store = LocalActivitySessionStore(ownerUserId);
-    final sessions = await store.load();
-    for (final session in sessions) {
-      if (session['schemaVersion'] != 2 ||
-          session['syncStatus'] == 'uploaded') {
-        continue;
+    if (ownerUserId == null || ownerUserId.isEmpty || token == null) return;
+    await _exclusive(() async {
+      if (AuthSession.instance.accessToken != token) return;
+      final store = LocalActivitySessionStore(ownerUserId);
+      final sessions = await store.load();
+      for (final session in sessions) {
+        if (AuthSession.instance.accessToken != token) return;
+        if (session['schemaVersion'] == 2 &&
+            session['syncStatus'] != 'uploaded') {
+          await _uploadOne(store, session, token);
+        }
       }
-      await _uploadOne(store, session, token);
-    }
-  });
+    });
+  }
 
-  Future<void> syncOne(String? ownerUserId, Map<String, dynamic> session) =>
-      _exclusive(() async {
-        if (ownerUserId == null || ownerUserId.isEmpty) return;
-        final token = AuthSession.instance.accessToken;
-        if (token == null || token.isEmpty) return;
-        final store = LocalActivitySessionStore(ownerUserId);
-        final requestId = session['clientRequestId'] ?? session['sessionId'];
-        final rows = await store.load();
-        final saved = rows.where(
-          (row) =>
-              row['clientRequestId'] == requestId ||
-              row['sessionId'] == requestId,
-        );
-        if (saved.length == 1) await _uploadOne(store, saved.single, token);
-      });
+  Future<void> syncOne(
+    String? ownerUserId,
+    Map<String, dynamic> session,
+  ) async {
+    final token = AuthSession.instance.accessToken;
+    if (ownerUserId == null || ownerUserId.isEmpty || token == null) return;
+    await _exclusive(() async {
+      if (AuthSession.instance.accessToken != token) return;
+      final store = LocalActivitySessionStore(ownerUserId);
+      final requestId = session['clientRequestId'] ?? session['sessionId'];
+      final rows = await store.load();
+      final saved = rows.where(
+        (row) =>
+            row['clientRequestId'] == requestId ||
+            row['sessionId'] == requestId,
+      );
+      if (saved.length == 1 &&
+          saved.single['syncStatus'] != 'uploaded' &&
+          AuthSession.instance.accessToken == token) {
+        await _uploadOne(store, saved.single, token);
+      }
+    });
+  }
 
   /// Applies the saved-activity editor to the local outbox and, when the
   /// record already exists remotely, replaces its editable backend snapshot.
