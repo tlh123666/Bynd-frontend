@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../tokens/app_health_style.dart';
-import '../tokens/app_motion.dart';
-import 'app_frosted_surface.dart';
+import 'app_header_scrim.dart';
 
 /// [body] receives the inset for content to start below the pinned header.
 class AppGlassScrollHeader extends StatefulWidget {
@@ -21,11 +19,14 @@ class AppGlassScrollHeader extends StatefulWidget {
 }
 
 class _AppGlassScrollHeaderState extends State<AppGlassScrollHeader> {
-  final _glass = ValueNotifier(false);
+  final _reveal = ValueNotifier<double>(0);
+
+  /// 磨砂层在滚过这段距离后完全显现，和 Web 版 min(1, y / 70) 一致。
+  static const double _revealDistance = 70;
 
   @override
   void dispose() {
-    _glass.dispose();
+    _reveal.dispose();
     super.dispose();
   }
 
@@ -36,7 +37,10 @@ class _AppGlassScrollHeaderState extends State<AppGlassScrollHeader> {
         child: NotificationListener<ScrollNotification>(
           onNotification: (event) {
             if (event.depth == 0 && event.metrics.axis == Axis.vertical) {
-              _glass.value = event.metrics.pixels > 6;
+              _reveal.value = (event.metrics.pixels / _revealDistance).clamp(
+                0.0,
+                1.0,
+              );
             }
             return false;
           },
@@ -48,27 +52,20 @@ class _AppGlassScrollHeaderState extends State<AppGlassScrollHeader> {
         left: 0,
         right: 0,
         height: widget.height,
+        // 磨砂层要越过标题线向下延伸，不能被标题栏的高度裁掉。
         child: Stack(
+          clipBehavior: Clip.none,
           fit: StackFit.expand,
           children: [
             IgnorePointer(
-              child: ValueListenableBuilder<bool>(
-                valueListenable: _glass,
-                builder: (context, show, child) => AnimatedOpacity(
-                  opacity: show ? 1 : 0,
-                  duration: AppMotion.enabled(context)
-                      ? AppMotion.touchRelease
-                      : Duration.zero,
-                  child: child,
-                ),
-                child: const AppFrostedSurface(
-                  borderRadius: BorderRadius.zero,
-                  tintColor: AppHealthStyle.glass,
-                  borderColor: Colors.transparent,
-                  blurSigma: 16,
-                  saturation: 1.2,
-                  child: SizedBox.expand(),
-                ),
+              child: ValueListenableBuilder<double>(
+                valueListenable: _reveal,
+                builder: (context, reveal, _) => reveal <= 0
+                    ? const SizedBox.shrink()
+                    : Opacity(
+                        opacity: reveal,
+                        child: AppHeaderScrim(headerHeight: widget.height),
+                      ),
               ),
             ),
             widget.header,

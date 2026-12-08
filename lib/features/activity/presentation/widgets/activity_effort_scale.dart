@@ -17,16 +17,16 @@ class ActivityEffortScale extends StatelessWidget {
   final bool uniformColor;
   final double? scaleHeight;
   static const colors = [
-    Color(0xff91c7ee),
-    Color(0xff91c7ee),
-    Color(0xff86d4a3),
-    Color(0xff86d4a3),
-    Color(0xfff1d98c),
-    Color(0xfff1d98c),
-    Color(0xfff0ad7b),
-    Color(0xfff0ad7b),
-    Color(0xffe88983),
-    Color(0xffe88983),
+    Color(0xff8fc4f0),
+    Color(0xff8fc4f0),
+    Color(0xff8fd6ab),
+    Color(0xff8fd6ab),
+    Color(0xff9cc4ff),
+    Color(0xff9cc4ff),
+    Color(0xfff3b98b),
+    Color(0xfff3b98b),
+    Color(0xffef9a98),
+    Color(0xffef9a98),
   ];
   @override
   Widget build(BuildContext context) => LayoutBuilder(

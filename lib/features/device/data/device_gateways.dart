@@ -193,7 +193,7 @@ class MethodChannelDeviceGateway
       final item = (value as Map).cast<String, dynamic>();
       return DiscoveredBand(
         transportId: item['deviceId'] as String,
-        name: item['name'] as String? ?? 'BYND ONE',
+        name: (item['name'] as String?)?.trim() ?? '',
         rssi: (item['rssi'] as num).toInt(),
       );
     }).toList();

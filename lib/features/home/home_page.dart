@@ -26,6 +26,7 @@ import 'presentation/pages/home_diary_page.dart';
 import 'presentation/widgets/home_account_guard.dart';
 import 'presentation/widgets/home_notice_carousel.dart';
 import '../profile/profile_page.dart';
+import '../profile/profile_summary_drawer.dart';
 import '../atlas/application/atlas_greeting_store.dart';
 import '../atlas/application/atlas_scope.dart';
 import '../atlas/presentation/pages/atlas_chat_page.dart';
@@ -368,6 +369,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _quickActionsOpen = false;
   Rect? _quickActionOrigin;
   bool _menuOpen = false;
+  bool _profileMenuOpen = false;
 
   /// body 的 IndexedStack 索引（Atlas 是浮层，不占 body 槽位）。
   int get _bodyIndex => switch (_selectedIndex) {
@@ -401,7 +403,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _openProfile() async {
+  void _openProfile() => setState(() => _profileMenuOpen = true);
+
+  Future<void> _enterProfile() async {
+    setState(() => _profileMenuOpen = false);
+    if (AppMotion.enabled(context)) {
+      await Future<void>.delayed(AppMotion.drawer);
+    }
+    if (!mounted) return;
     final selected = await Navigator.of(
       context,
     ).push<int>(MaterialPageRoute(builder: (_) => const ProfilePage()));
@@ -695,15 +704,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return RootExitGuard(
       controller: RootExitScope.maybeOf(context) ?? _localExitController,
-      enabled: _selectedIndex == 0 && !_menuOpen && !_quickActionsOpen,
+      enabled:
+          _selectedIndex == 0 &&
+          !_menuOpen &&
+          !_profileMenuOpen &&
+          !_quickActionsOpen,
       child: RootExitLease(
-        active: _menuOpen || _quickActionsOpen,
+        active: _menuOpen || _profileMenuOpen || _quickActionsOpen,
         child: PopScope<Object?>(
-          canPop: !_menuOpen,
+          canPop: !_menuOpen && !_profileMenuOpen,
           onPopInvokedWithResult: (didPop, _) {
             if (didPop || ModalRoute.of(context)?.isCurrent != true) return;
             if (_quickActionsOpen) {
               return; // The overlay handles this back event.
+            }
+            if (_profileMenuOpen) {
+              setState(() => _profileMenuOpen = false);
+              return;
             }
             if (_menuOpen) {
               setState(() => _menuOpen = false);
@@ -769,12 +786,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     onActionSelected: _handleQuickAction,
                   ),
                 ),
+              ProfileSummaryDrawer(
+                visible: _profileMenuOpen,
+                onClose: () => setState(() => _profileMenuOpen = false),
+                onProfile: _enterProfile,
+                initialProfile: {
+                  'fullName': _home.snapshot?.firstName ?? 'BYND',
+                  'avatarUrl': _home.snapshot?.avatarUrl,
+                },
+              ),
               AppSideMenu(
                 visible: _menuOpen,
                 onClose: () => setState(() => _menuOpen = false),
                 onSettings: _openSettings,
                 onDevice: _openDevice,
-                onOtherSelected: _otherMenuItem
+                onOtherSelected: _otherMenuItem,
               ),
             ],
           ),

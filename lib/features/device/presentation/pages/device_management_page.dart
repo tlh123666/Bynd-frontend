@@ -493,9 +493,9 @@ class _DeviceStatus extends StatelessWidget {
                   Expanded(
                     child: _Metric(
                       'Bateria',
-                      device.batteryPercent == null
-                          ? '—'
-                          : '${device.batteryPercent}%',
+                      device.connected && device.batteryPercent != null
+                          ? '${device.batteryPercent}%'
+                          : '—',
                     ),
                   ),
                   const VerticalDivider(

@@ -461,8 +461,12 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
             selectedIndex: null,
             moreButtonKey: _moreKey,
             moreOpen: _menuOpen,
-            onDestinationSelected: (index) =>
-                AppTabNavigation.open(context, index, origin: 'activity'),
+            onDestinationSelected: (index) => AppTabNavigation.open(
+              context,
+              index,
+              origin: 'activity',
+              pageKey: 'activity-history',
+            ),
             onMorePressed: _openMenu,
           ),
         ),

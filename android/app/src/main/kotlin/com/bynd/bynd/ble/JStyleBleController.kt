@@ -155,15 +155,16 @@ class JStyleBleController(
         val callback =
             object : ScanCallback() {
                 override fun onScanResult(callbackType: Int, result: ScanResult) {
-                    addScanResult(result)
+                    addScanResult(result, this)
                 }
 
                 override fun onBatchScanResults(results: MutableList<ScanResult>) {
-                    results.forEach(::addScanResult)
+                    results.forEach { addScanResult(it, this) }
                 }
 
                 override fun onScanFailed(errorCode: Int) {
                     mainHandler.post {
+                        if (scanCallback !== this) return@post
                         finishScanWithError(
                             "scan_failed",
                             "Bluetooth scan failed with code $errorCode.",
@@ -832,8 +833,9 @@ class JStyleBleController(
         }
     }
 
-    private fun addScanResult(result: ScanResult) {
+    private fun addScanResult(result: ScanResult, source: ScanCallback) {
         mainHandler.post {
+            if (scanCallback !== source) return@post
             val record = result.device.toRecord(result.rssi, result.scanRecord?.deviceName)
             if (record.shouldKeep()) {
                 discoveredDevices[record.id] = record

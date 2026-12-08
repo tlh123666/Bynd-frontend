@@ -199,10 +199,13 @@ class AtlasRepository {
     return AtlasGreeting.fromJson(data);
   }
 
-  Future<AtlasConversationPage> fetchConversations({int limit = 20}) async {
+  Future<AtlasConversationPage> fetchConversations({
+    int limit = 20,
+    String? cursor,
+  }) async {
     final data = await _get(
       ApiEndpoints.assistantConversations,
-      query: {'locale': defaultLocale, 'limit': limit},
+      query: {'limit': limit, 'cursor': ?cursor},
     );
     if (data.isEmpty) {
       return const AtlasConversationPage(items: [], hasMore: false);

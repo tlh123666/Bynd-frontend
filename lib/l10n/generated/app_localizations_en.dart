@@ -2509,6 +2509,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get communityNotifMessages => 'Messages';
 
   @override
+  String get communityChatMute => 'Mute messages';
+
+  @override
+  String get communityChatUnmute => 'Unmute messages';
+
+  @override
+  String get communityChatMutedHint => 'Only @mentions will notify you';
+
+  @override
   String get communityLeaveDoubleTap => 'Tap again to leave';
 
   @override
@@ -8396,6 +8405,59 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceFirmwareDemoNote => 'Demo mode · reference firmware 2.4.1.';
+
+  @override
+  String get devicePairingHeadline => 'Keep your BYND close.';
+
+  @override
+  String get devicePairingInstructions =>
+      'Turn on Bluetooth and bring your charged band close to your phone. Select your band when it appears.';
+
+  @override
+  String get devicePairingDemoNotice =>
+      'Demo mode. The bands below are simulated.';
+
+  @override
+  String get devicePairingScanning => 'Searching for bands…';
+
+  @override
+  String get devicePairingConnecting => 'Connecting to your band…';
+
+  @override
+  String get devicePairingEmpty =>
+      'No Bluetooth devices found. Check Bluetooth, bring your band closer and try again.';
+
+  @override
+  String get devicePairingRescan => 'Scan again';
+
+  @override
+  String get devicePairingUnnamedDevice => 'Unnamed device';
+
+  @override
+  String get devicePairingConnect => 'Tap to connect';
+
+  @override
+  String get devicePairingStrongSignal => 'Strong signal';
+
+  @override
+  String get devicePairingModerateSignal => 'Moderate signal';
+
+  @override
+  String get devicePairingWeakSignal => 'Weak signal';
+
+  @override
+  String get devicePairingReplaceTitle => 'Replace your band?';
+
+  @override
+  String devicePairingReplaceMessage(String name) {
+    return '$name will be paired with this app. Data already synced from your current band will stay in your account.';
+  }
+
+  @override
+  String get devicePairingSuccess => 'Band paired.';
+
+  @override
+  String get devicePairingDemoSuccess => 'Demo mode: band paired.';
 
   @override
   String get goalPlanAnswers => 'Your answers';

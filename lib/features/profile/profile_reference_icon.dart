@@ -20,6 +20,18 @@ class ProfileReferenceIcon extends StatelessWidget {
         ? 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'
         : icon == Icons.schedule_outlined
         ? 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2'
+        : icon == Icons.camera_alt_outlined
+        ? 'M8 6l2-3h4l2 3h5v14H3V6zM16 13a4 4 0 1 0-8 0 4 4 0 0 0 8 0'
+        : icon == Icons.edit_outlined
+        ? 'M4 16 16 4l4 4L8 20H4zM13 7l4 4'
+        : icon == Icons.biotech_outlined
+        ? 'M6 3c0 10 12 8 12 18M18 3c0 10-12 8-12 18M7 6h10M9 9h6M9 15h6M7 18h10'
+        : icon == Icons.loop_outlined
+        ? 'M20 11a8 8 0 1 0-3 7M20 4v7h-7'
+        : icon == Icons.water_drop_outlined
+        ? 'M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z'
+        : icon == Icons.medication_outlined
+        ? 'M8 3h8a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM9 8h.01M15 8h.01M9 14h.01M15 14h.01'
         : 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0';
     return SvgPicture.string(
       '<svg viewBox="0 0 24 24" fill="none" stroke="#f4f5f7" stroke-opacity=".72" '
@@ -142,7 +154,7 @@ class ProfileReferenceAvatar extends StatelessWidget {
                 : name.trim().characters.first.toUpperCase(),
             style: TextStyle(
               fontFamily: AppFontFamilies.urbanist,
-              fontSize: size == 72 ? 30 : 48,
+              fontSize: size == 72 ? 30 : size * .5,
               fontWeight: FontWeight.w300,
               color: size == 72
                   ? const Color(0xFF1C2026)
@@ -150,4 +162,40 @@ class ProfileReferenceAvatar extends StatelessWidget {
             ),
           ),
   );
+}
+
+String profileSinceLabel(BuildContext context, DateTime date) {
+  final english = context.l10n.localeName.startsWith('en');
+  final month = date.year == DateTime.now().year
+      ? (english
+            ? const [
+                'Jan',
+                'Feb',
+                'Mar',
+                'Apr',
+                'May',
+                'Jun',
+                'Jul',
+                'Aug',
+                'Sep',
+                'Oct',
+                'Nov',
+                'Dec',
+              ]
+            : const [
+                'jan.',
+                'fev.',
+                'mar.',
+                'abr.',
+                'mai.',
+                'jun.',
+                'jul.',
+                'ago.',
+                'set.',
+                'out.',
+                'nov.',
+                'dez.',
+              ])[date.month - 1]
+      : '${date.month.toString().padLeft(2, '0')}/${date.year}';
+  return '${english ? 'since' : 'desde'} $month';
 }

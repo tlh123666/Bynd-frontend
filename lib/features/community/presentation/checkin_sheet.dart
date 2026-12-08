@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../design_system/design_system.dart';
 
 import '../data/checkin_card.dart';
 import '../data/checkin_metrics_source.dart';
@@ -76,16 +77,15 @@ class _CheckinSheetState extends State<CheckinSheet> {
         .where((m) => m.hasValue && _selected.contains(m.key))
         .toList();
     if (selected.isEmpty) {
-      ScaffoldMessenger.of(
+      AppNotice.show(
         context,
-      ).showSnackBar(SnackBar(content: Text(copy.t('needSelection'))));
+        kind: AppNoticeKind.info,
+        message: copy.t('needSelection'),
+      );
       return;
     }
     Navigator.of(context).pop(
-      CommunityCheckinCard(
-        metrics: selected,
-        note: _note.text.trim(),
-      ).encode(),
+      CommunityCheckinCard(metrics: selected, note: _note.text.trim()).encode(),
     );
   }
 
@@ -99,13 +99,17 @@ class _CheckinSheetState extends State<CheckinSheet> {
       child: Align(
         alignment: Alignment.bottomCenter,
         child: Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
           child: Container(
             height: height,
             width: double.infinity,
             decoration: BoxDecoration(
               color: CommunityStyle.sheet,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(28),
+              ),
               border: Border.all(color: CommunityStyle.stroke),
             ),
             child: Column(
@@ -122,7 +126,7 @@ class _CheckinSheetState extends State<CheckinSheet> {
                 _header(copy),
                 Expanded(
                   child: _loading
-                      ? const Center(child: CircularProgressIndicator())
+                      ? const Center(child: AppLoadingIndicator())
                       : _error != null
                       ? Center(
                           child: Padding(
@@ -130,7 +134,9 @@ class _CheckinSheetState extends State<CheckinSheet> {
                             child: Text(
                               _error!,
                               textAlign: TextAlign.center,
-                              style: const TextStyle(color: CommunityStyle.text50),
+                              style: const TextStyle(
+                                color: CommunityStyle.text50,
+                              ),
                             ),
                           ),
                         )

@@ -13,9 +13,16 @@ class AppTabNavigation extends InheritedNotifier<ValueNotifier<int>> {
   static ValueNotifier<int>? selectionOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppTabNavigation>()?.notifier;
 
-  static void open(BuildContext context, int index, {required String origin}) {
+  static void open(
+    BuildContext context,
+    int index, {
+    required String origin,
+    String? pageKey,
+  }) {
     if (index == 1) {
-      context.getInheritedWidgetOfExactType<AtlasOverlayScope>()?.open(origin);
+      if (context.getInheritedWidgetOfExactType<AtlasOverlayScope>() != null) {
+        AtlasOverlayScope.show(context, origin: origin, pageKey: pageKey);
+      }
       return;
     }
 

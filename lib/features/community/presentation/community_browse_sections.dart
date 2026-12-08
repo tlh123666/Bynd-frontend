@@ -9,7 +9,7 @@ extension _CommunityBrowseSections on _CommunityHomeSurfaceState {
           for (var i = 0; i < widget.groups.length; i++) ...[
             _conversationRow(widget.groups[i]),
             if (i + 1 < widget.groups.length)
-              const Divider(height: 1, color: Color(0xFF2B3136)),
+              const Divider(height: 1, color: Color(0x14FFFFFF)),
           ],
           if (widget.groups.isEmpty)
             Padding(
@@ -23,7 +23,7 @@ extension _CommunityBrowseSections on _CommunityHomeSurfaceState {
                 style: font(14, color: _CommunityHomeSurfaceState._muted),
               ),
             ),
-          const SizedBox(height: 38),
+          const SizedBox(height: 40),
           Row(
             children: [
               Expanded(
@@ -37,7 +37,8 @@ extension _CommunityBrowseSections on _CommunityHomeSurfaceState {
                     foregroundColor: const Color(0xFF111519),
                     minimumSize: const Size(0, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 8),
-                    textStyle: font(14),
+                    textStyle: font(13, weight: FontWeight.w500),
+                    shape: const StadiumBorder(),
                   ),
                 ),
               ),
@@ -90,7 +91,7 @@ extension _CommunityBrowseSections on _CommunityHomeSurfaceState {
         ? ''
         : '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
     final accent = group.unreadCount > 0
-        ? const Color(0xFFED742D)
+        ? const Color(0xFFFF6900)
         : _CommunityHomeSurfaceState._muted;
     return InkWell(
       key: ValueKey('community-conversation-${group.id}'),
@@ -118,7 +119,7 @@ extension _CommunityBrowseSections on _CommunityHomeSurfaceState {
                           group.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: font(16),
+                          style: font(15).copyWith(height: 20 / 15),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -148,7 +149,7 @@ extension _CommunityBrowseSections on _CommunityHomeSurfaceState {
                             minHeight: 20,
                           ),
                           decoration: const BoxDecoration(
-                            color: Color(0xFFED742D),
+                            color: Color(0xFFFF6900),
                             shape: BoxShape.circle,
                           ),
                           child: Text(
@@ -206,7 +207,7 @@ extension _CommunityBrowseSections on _CommunityHomeSurfaceState {
       ...participating.map(
         (c) => _challengeCoverCard(c, _ChallengeSection.participating),
       ),
-      const SizedBox(height: 28),
+      const SizedBox(height: 46),
       _challengeHeading(
         Icons.calendar_today_outlined,
         t('Abertos', 'Open', '开放挑战'),
@@ -225,7 +226,7 @@ extension _CommunityBrowseSections on _CommunityHomeSurfaceState {
       ...widget.recommendations.map(
         (c) => _challengeCoverCard(c, _ChallengeSection.open),
       ),
-      const SizedBox(height: 28),
+      const SizedBox(height: 46),
       _challengeHeading(
         Icons.emoji_events_outlined,
         t('Concluídos', 'Completed', '已完成'),
@@ -247,16 +248,22 @@ extension _CommunityBrowseSections on _CommunityHomeSurfaceState {
 
   Widget _challengeHeading(IconData icon, String title, String detail) =>
       Padding(
-        padding: const EdgeInsets.fromLTRB(24, 2, 24, 16),
+        padding: const EdgeInsets.fromLTRB(22, 6, 20, 14),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: const Color(0xFFB5B8BB)),
+            _CommunitySiteIcon(icon, size: 18, color: const Color(0xB8F4F5F7)),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(title, style: font(20, weight: FontWeight.w300)),
+              child: Text(
+                title,
+                style: font(
+                  20,
+                  weight: FontWeight.w300,
+                ).copyWith(height: 25 / 20),
+              ),
             ),
             const SizedBox(width: 8),
-            Text(detail, style: font(13, color: const Color(0xFFB5B8BB))),
+            Text(detail, style: font(13, color: const Color(0xB8F4F5F7))),
           ],
         ),
       );
@@ -300,20 +307,23 @@ extension _CommunityBrowseSections on _CommunityHomeSurfaceState {
         cover != null &&
         (cover.scheme == 'https' || cover.scheme == 'http') &&
         cover.host.isNotEmpty;
-    final unit = challenge.domain == 'sleep'
+    final unit = challenge.isSleep
         ? t('noites', 'nights', '晚')
         : t('dias', 'days', '天');
     final date =
+        challenge.completedAt ??
         challenge.availableUntil ??
         (challenge.startedAt?.add(Duration(days: challenge.durationDays)));
     final kicker = done
         ? '${t('ENCERRADO', 'ENDED', '已结束')}${date == null ? '' : ' · ${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}'}'
         : '${challenge.expertName.isEmpty ? t('DESAFIO', 'CHALLENGE', '挑战') : challenge.expertName.toUpperCase()} · ${challenge.durationDays} ${unit.toUpperCase()}';
     final progress = open
-        ? '${challenge.durationDays} $unit'
+        ? (challenge.participantCount == null
+              ? '${challenge.durationDays} $unit'
+              : '${challenge.participantCount} ${t('pessoas', 'people', '人参与')}')
         : done
         ? '${challenge.completedDayCount} ${t('de', 'of', '/')} ${challenge.durationDays} $unit'
-        : '${challenge.domain == 'sleep' ? t('Noite', 'Night', '第') : t('Dia', 'Day', '第')} ${challenge.today?.dayNumber ?? 1} ${t('de', 'of', '/')} ${challenge.durationDays}';
+        : '${challenge.isSleep ? t('Noite', 'Night', '第') : t('Dia', 'Day', '第')} ${challenge.currentDayNumber} ${t('de', 'of', '/')} ${challenge.durationDays}';
     final label = open
         ? t('Participar', 'Join', '参与')
         : done
@@ -322,7 +332,7 @@ extension _CommunityBrowseSections on _CommunityHomeSurfaceState {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         child: Stack(
           children: [
             Positioned.fill(
@@ -342,20 +352,22 @@ extension _CommunityBrowseSections on _CommunityHomeSurfaceState {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Color(0x60101519),
-                      Color(0x8A101519),
-                      Color(0xE6101519),
+                      Color(0x9A111519),
+                      Color(0x73111519),
+                      Color(0xDB111519),
                     ],
                   ),
-                  border: Border.all(color: const Color(0xFF2D353C)),
-                  borderRadius: BorderRadius.circular(20),
+                  border: const Border(
+                    top: BorderSide(color: Color(0x1AFFFFFF)),
+                  ),
+                  borderRadius: BorderRadius.circular(18),
                 ),
               ),
             ),
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 188),
               child: Padding(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -363,26 +375,32 @@ extension _CommunityBrowseSections on _CommunityHomeSurfaceState {
                       kicker,
                       style: font(
                         11,
-                        color: const Color(0xFFB5B8BB),
-                      ).copyWith(letterSpacing: 1.1),
+                        color: const Color(0xB8F4F5F7),
+                      ).copyWith(letterSpacing: 1.54),
                     ),
                     const SizedBox(height: 8),
-                    Text(challenge.title, style: font(18)),
-                    const SizedBox(height: 8),
+                    Text(
+                      challenge.title,
+                      style: font(17).copyWith(height: 22 / 17),
+                    ),
+                    const SizedBox(height: 6),
                     if (challenge.summary.isNotEmpty)
                       Text(
                         challenge.summary,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: font(14, color: const Color(0xFFB5B8BB)),
+                        style: font(
+                          13,
+                          color: const Color(0xB8F4F5F7),
+                        ).copyWith(height: 18 / 13),
                       ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 22),
                     Row(
                       children: [
                         Expanded(
                           child: Text(
                             progress,
-                            style: font(13, color: const Color(0xFFB5B8BB)),
+                            style: font(13, color: const Color(0xB8F4F5F7)),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -399,7 +417,8 @@ extension _CommunityBrowseSections on _CommunityHomeSurfaceState {
                             backgroundColor: _CommunityHomeSurfaceState._text,
                             foregroundColor: const Color(0xFF111519),
                             minimumSize: const Size(124, 48),
-                            textStyle: font(14),
+                            textStyle: font(13, weight: FontWeight.w500),
+                            shape: const StadiumBorder(),
                             padding: const EdgeInsets.symmetric(horizontal: 24),
                           ),
                           child: Text(

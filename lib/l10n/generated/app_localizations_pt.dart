@@ -2520,6 +2520,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get communityNotifMessages => 'Mensagens';
 
   @override
+  String get communityChatMute => 'Silenciar mensagens';
+
+  @override
+  String get communityChatUnmute => 'Ativar mensagens';
+
+  @override
+  String get communityChatMutedHint => 'Só menções @ vão te notificar';
+
+  @override
   String get communityLeaveDoubleTap => 'Toque de novo para sair';
 
   @override
@@ -8296,6 +8305,59 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get deviceFirmwareDemoNote =>
       'Modo demonstração · firmware de referência 2.4.1.';
+
+  @override
+  String get devicePairingHeadline => 'A tua BYND, por perto.';
+
+  @override
+  String get devicePairingInstructions =>
+      'Ativa o Bluetooth e aproxima a pulseira carregada do telemóvel. Seleciona a tua pulseira quando aparecer.';
+
+  @override
+  String get devicePairingDemoNotice =>
+      'Modo de demonstração. As pulseiras abaixo são simuladas.';
+
+  @override
+  String get devicePairingScanning => 'A procurar pulseiras…';
+
+  @override
+  String get devicePairingConnecting => 'A ligar à pulseira…';
+
+  @override
+  String get devicePairingEmpty =>
+      'Não foram encontrados dispositivos Bluetooth. Verifica o Bluetooth, aproxima a pulseira e tenta novamente.';
+
+  @override
+  String get devicePairingRescan => 'Procurar novamente';
+
+  @override
+  String get devicePairingUnnamedDevice => 'Dispositivo sem nome';
+
+  @override
+  String get devicePairingConnect => 'Toca para ligar';
+
+  @override
+  String get devicePairingStrongSignal => 'Sinal forte';
+
+  @override
+  String get devicePairingModerateSignal => 'Sinal moderado';
+
+  @override
+  String get devicePairingWeakSignal => 'Sinal fraco';
+
+  @override
+  String get devicePairingReplaceTitle => 'Substituir a pulseira?';
+
+  @override
+  String devicePairingReplaceMessage(String name) {
+    return '$name será a pulseira desta aplicação. Os dados já sincronizados da tua pulseira atual ficam guardados.';
+  }
+
+  @override
+  String get devicePairingSuccess => 'Pulseira emparelhada.';
+
+  @override
+  String get devicePairingDemoSuccess => 'Demonstração: pulseira emparelhada.';
 
   @override
   String get goalPlanAnswers => 'Suas escolhas';
@@ -11061,6 +11123,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get communityNotifMessages => 'Mensagens';
 
   @override
+  String get communityChatMute => 'Silenciar mensagens';
+
+  @override
+  String get communityChatUnmute => 'Ativar mensagens';
+
+  @override
+  String get communityChatMutedHint => 'Só menções @ vão te notificar';
+
+  @override
   String get communityLeaveDoubleTap => 'Toque de novo para sair';
 
   @override
@@ -16837,6 +16908,59 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get deviceFirmwareDemoNote =>
       'Modo demonstração · firmware de referência 2.4.1.';
+
+  @override
+  String get devicePairingHeadline => 'Sua BYND, por perto.';
+
+  @override
+  String get devicePairingInstructions =>
+      'Ative o Bluetooth e aproxime a pulseira carregada do celular. Selecione sua pulseira quando ela aparecer.';
+
+  @override
+  String get devicePairingDemoNotice =>
+      'Modo demonstração. As pulseiras abaixo são simuladas.';
+
+  @override
+  String get devicePairingScanning => 'Procurando pulseiras…';
+
+  @override
+  String get devicePairingConnecting => 'Conectando pulseira…';
+
+  @override
+  String get devicePairingEmpty =>
+      'Nenhum dispositivo Bluetooth encontrado. Confira o Bluetooth, aproxime sua pulseira e tente novamente.';
+
+  @override
+  String get devicePairingRescan => 'Procurar novamente';
+
+  @override
+  String get devicePairingUnnamedDevice => 'Dispositivo sem nome';
+
+  @override
+  String get devicePairingConnect => 'Toque para conectar';
+
+  @override
+  String get devicePairingStrongSignal => 'Sinal forte';
+
+  @override
+  String get devicePairingModerateSignal => 'Sinal moderado';
+
+  @override
+  String get devicePairingWeakSignal => 'Sinal fraco';
+
+  @override
+  String get devicePairingReplaceTitle => 'Substituir a pulseira?';
+
+  @override
+  String devicePairingReplaceMessage(String name) {
+    return '$name será a pulseira deste app. Os dados já sincronizados da sua pulseira atual ficam guardados.';
+  }
+
+  @override
+  String get devicePairingSuccess => 'Pulseira pareada.';
+
+  @override
+  String get devicePairingDemoSuccess => 'Demonstração: pulseira pareada.';
 
   @override
   String get goalPlanAnswers => 'Suas escolhas';

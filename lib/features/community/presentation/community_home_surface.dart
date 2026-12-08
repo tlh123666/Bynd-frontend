@@ -47,7 +47,8 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
   final _scroll = ScrollController();
   final _pages = PageController(viewportFraction: .90);
   int _tab = 0, _page = 0;
-  bool _scrolled = false;
+  bool _scrolled = false, _tabsHidden = false;
+  double _lastOffset = 0;
   final Set<String> _joining = {};
   String t(String pt, String en, String zh) =>
       switch (Localizations.localeOf(context).languageCode) {
@@ -55,7 +56,7 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
         'en' => en,
         _ => pt,
       };
-  static const _text = Color(0xFFF4F5F7), _muted = Color(0xFF93979A);
+  static const _text = Color(0xFFF4F5F7), _muted = Color(0x8CF4F5F7);
   TextStyle font(
     double size, {
     Color color = _text,
@@ -71,8 +72,23 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
   void initState() {
     super.initState();
     _scroll.addListener(() {
-      final next = _scroll.offset > 8;
-      if (next != _scrolled) setState(() => _scrolled = next);
+      final y = _scroll.offset.clamp(0.0, double.infinity);
+      final delta = y - _lastOffset;
+      final hidden = y < 120
+          ? false
+          : delta > 6
+          ? true
+          : delta < -6
+          ? false
+          : _tabsHidden;
+      final scrolled = y > 8;
+      if (hidden != _tabsHidden || scrolled != _scrolled) {
+        setState(() {
+          _tabsHidden = hidden;
+          _scrolled = scrolled;
+        });
+      }
+      if (delta.abs() > 6 || y < 120) _lastOffset = y;
     });
   }
 
@@ -84,13 +100,17 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
   }
 
   void select(int index) {
-    setState(() => _tab = index);
+    setState(() {
+      _tab = index;
+      _tabsHidden = false;
+    });
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
+    final headerHeight = top + 61;
     return Scaffold(
       backgroundColor: const Color(0xFF111519),
       body: DecoratedBox(
@@ -98,23 +118,23 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF1B2227), Color(0xFF161B1F), Color(0xFF101417)],
+            stops: [0, .45, 1],
+            colors: [Color(0xFF182026), Color(0xFF151B20), Color(0xFF111519)],
           ),
         ),
         child: Stack(
           children: [
-            RefreshIndicator(
+            AppPullToRefresh(
               onRefresh: widget.onRefresh,
               child: ListView(
                 key: const Key('community-home-scroll'),
                 controller: _scroll,
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.only(
-                  top: top + 64,
-                  bottom: 124 + MediaQuery.paddingOf(context).bottom,
+                  top: headerHeight + 52,
+                  bottom: 120 + MediaQuery.paddingOf(context).bottom,
                 ),
                 children: [
-                  if (_tab == 0) _tabs() else const SizedBox(height: 60),
                   if (widget.loading &&
                       widget.groups.isEmpty &&
                       widget.challenges.isEmpty)
@@ -157,87 +177,132 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
               top: 0,
               left: 0,
               right: 0,
-              child: ClipRect(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(
-                    sigmaX: _scrolled ? 18 : 0,
-                    sigmaY: _scrolled ? 18 : 0,
-                  ),
-                  child: Container(
-                    padding: EdgeInsets.only(top: top),
-                    height: top + (_tab == 0 ? 64 : 124),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: _scrolled
-                            ? [
-                                const Color(0xEB192025),
-                                const Color(0xB3181E23),
-                                const Color(0x00181E23),
-                              ]
-                            : [Colors.transparent, Colors.transparent],
+              child: Stack(
+                children: [
+                  if (_scrolled)
+                    IgnorePointer(
+                      // A ShaderMask/Opacity above this filter introduces an
+                      // offscreen layer and isolates it from the scrolling list.
+                      child: ClipRect(
+                        child: BackdropFilter(
+                          key: const Key('community-header-backdrop'),
+                          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                          child: Container(
+                            height: headerHeight + (_tabsHidden ? 20 : 52),
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                stops: [0, .6, 1],
+                                colors: [
+                                  Color(0xB8111519),
+                                  Color(0x80111519),
+                                  Color(0x00111519),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                    child: Column(
-                      children: [
-                        SizedBox(
-                          width: double.infinity,
-                          height: 64,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              Text(
+                  Column(
+                    children: [
+                      SizedBox(
+                        height: headerHeight,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Positioned(
+                              top: top + 26,
+                              left: 52,
+                              right: 52,
+                              child: Text(
                                 context.l10n.community,
-                                style: font(18, weight: FontWeight.w500),
+                                textAlign: TextAlign.center,
+                                style: font(
+                                  17,
+                                  weight: FontWeight.w500,
+                                ).copyWith(height: 20 / 17),
                               ),
-                              Positioned(
-                                right: 16,
+                            ),
+                            Positioned(
+                              right: 8,
+                              top: top + 20,
+                              child: SizedBox(
+                                width: 44,
+                                height: 34,
                                 child: Stack(
                                   clipBehavior: Clip.none,
                                   children: [
-                                    IconButton(
-                                      key: const Key('community-notifications'),
-                                      tooltip: context.l10n.communityInvites,
-                                      onPressed: widget.onInvitations,
-                                      icon: const Icon(
-                                        Icons.notifications_none_rounded,
-                                        size: 24,
-                                        color: Color(0xFFB5B8BB),
+                                    Positioned.fill(
+                                      child: IconButton(
+                                        key: const Key(
+                                          'community-notifications',
+                                        ),
+                                        tooltip: context.l10n.communityInvites,
+                                        padding: EdgeInsets.zero,
+                                        onPressed: widget.onInvitations,
+                                        icon: const _CommunitySiteIcon(
+                                          Icons.notifications_none_rounded,
+                                          size: 22,
+                                          color: Color(0xB8F4F5F7),
+                                        ),
                                       ),
                                     ),
                                     if (widget.invitationCount > 0)
                                       Positioned(
-                                        right: 2,
-                                        top: 2,
-                                        child: Container(
-                                          padding: const EdgeInsets.all(4),
-                                          constraints: const BoxConstraints(
-                                            minWidth: 18,
-                                            minHeight: 18,
-                                          ),
-                                          decoration: const BoxDecoration(
-                                            color: Color(0xFFEE742C),
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: Text(
-                                            '${widget.invitationCount}',
-                                            textAlign: TextAlign.center,
-                                            style: font(11),
+                                        right: 7,
+                                        top: 3,
+                                        child: IgnorePointer(
+                                          child: Container(
+                                            height: 16,
+                                            constraints: const BoxConstraints(
+                                              minWidth: 16,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFFF6900),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              '${widget.invitationCount}',
+                                              textAlign: TextAlign.center,
+                                              style: font(
+                                                11,
+                                                weight: FontWeight.w500,
+                                              ).copyWith(height: 16 / 11),
+                                            ),
                                           ),
                                         ),
                                       ),
                                   ],
                                 ),
                               ),
-                            ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      IgnorePointer(
+                        ignoring: _tabsHidden,
+                        child: AnimatedSlide(
+                          offset: _tabsHidden
+                              ? const Offset(0, -30 / 52)
+                              : Offset.zero,
+                          duration: const Duration(milliseconds: 320),
+                          curve: Curves.easeInOut,
+                          child: AnimatedOpacity(
+                            opacity: _tabsHidden ? 0 : 1,
+                            duration: const Duration(milliseconds: 320),
+                            child: _tabs(),
                           ),
                         ),
-                        if (_tab != 0) _tabs(),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ),
+                ],
               ),
             ),
           ],
@@ -259,14 +324,14 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
   Widget _tabs() => Center(
     child: Container(
       key: const Key('community-home-tabs'),
-      width: 280,
-      height: 44,
+      constraints: const BoxConstraints(maxWidth: 280),
+      height: 52,
       padding: const EdgeInsets.all(4),
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: const Color(0x99131920),
+        color: const Color(0x5714181E),
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: const Color(0xFF2D343B), width: 1.3),
+        border: Border.all(color: const Color(0x1AFFFFFF), width: 1),
       ),
       child: Row(
         children: List.generate(
@@ -282,7 +347,7 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: _tab == i
-                        ? const Color(0xFF31373D)
+                        ? const Color(0x1FFFFFFF)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(24),
                   ),
@@ -297,11 +362,14 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
                         if (i == 1 && widget.groups.isNotEmpty)
                           TextSpan(
                             text: '  ${widget.groups.length}',
-                            style: const TextStyle(color: Color(0xFFEE742C)),
+                            style: const TextStyle(color: Color(0xFFFF6900)),
                           ),
                       ],
                     ),
-                    style: font(14, color: _tab == i ? _text : _muted),
+                    style: font(
+                      13,
+                      color: _tab == i ? _text : const Color(0x99F4F5F7),
+                    ),
                   ),
                 ),
               ),
@@ -313,14 +381,14 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
   );
   List<Widget> _forYou() => [
     _people(),
-    const SizedBox(height: 40),
+    const SizedBox(height: 46),
     _section(
       Icons.outlined_flag,
       t('Seus desafios', 'Your challenges', '你的挑战'),
       t('Ver todos', 'View all', '查看全部'),
       () => select(2),
     ),
-    const SizedBox(height: 20),
+    const SizedBox(height: 14),
     if (widget.challenges.where((c) => !c.isCompleted).isEmpty)
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -335,25 +403,25 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
       )
     else
       SizedBox(
-        height: 120,
+        height: 141,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           itemCount: widget.challenges.where((c) => !c.isCompleted).length,
-          separatorBuilder: (_, _) => const SizedBox(width: 18),
+          separatorBuilder: (_, _) => const SizedBox(width: 6),
           itemBuilder: (_, i) => _challenge(
             widget.challenges.where((c) => !c.isCompleted).elementAt(i),
           ),
         ),
       ),
-    const SizedBox(height: 42),
+    const SizedBox(height: 46),
     _section(
       Icons.emoji_events_outlined,
       t('Nos seus grupos', 'In your groups', '你的群组'),
       t('Ver grupos', 'View groups', '查看群组'),
       () => select(1),
     ),
-    const SizedBox(height: 16),
+    const SizedBox(height: 14),
     if (widget.groups.isEmpty)
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -374,7 +442,7 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
       )
     else ...[
       SizedBox(
-        height: 346,
+        height: 344,
         child: PageView.builder(
           key: const Key('community-group-carousel'),
           controller: _pages,
@@ -387,7 +455,7 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
           ),
         ),
       ),
-      const SizedBox(height: 18),
+      const SizedBox(height: 14),
       Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: List.generate(
@@ -423,25 +491,36 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
     String action,
     VoidCallback onTap,
   ) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 24),
+    padding: const EdgeInsets.only(left: 22, right: 20),
     child: Row(
       children: [
-        Icon(icon, size: 18, color: const Color(0xFFB5B8BB)),
+        _CommunitySiteIcon(icon, size: 18, color: const Color(0xB8F4F5F7)),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(title, style: font(20, weight: FontWeight.w300)),
+          child: Text(
+            title,
+            style: font(
+              20,
+              weight: FontWeight.w300,
+            ).copyWith(height: 25 / 20, letterSpacing: -.2),
+          ),
         ),
         TextButton(
           onPressed: onTap,
           style: TextButton.styleFrom(
             padding: EdgeInsets.zero,
-            minimumSize: const Size(0, 36),
+            minimumSize: const Size(0, 25),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           child: Row(
             children: [
-              Text(action, style: font(13, color: const Color(0xFFB5B8BB))),
+              Text(action, style: font(13, color: const Color(0xB8F4F5F7))),
               const SizedBox(width: 4),
-              const Icon(Icons.chevron_right, size: 16, color: _muted),
+              const _CommunitySiteIcon(
+                Icons.chevron_right,
+                size: 14,
+                color: _muted,
+              ),
             ],
           ),
         ),
@@ -464,12 +543,12 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
             : 1,
       );
     return SizedBox(
-      height: 96,
+      height: 100,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 24),
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
         itemCount: people.length + widget.groups.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 18),
+        separatorBuilder: (_, _) => const SizedBox(width: 6),
         itemBuilder: (_, i) {
           final member = i < people.length ? people[i] : null;
           final group = member == null
@@ -481,7 +560,7 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
           return GestureDetector(
             onTap: () => widget.onGroup(group),
             child: SizedBox(
-              width: 64,
+              width: 74,
               child: Column(
                 children: [
                   Container(
@@ -490,7 +569,7 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: group.unreadCount > 0
-                            ? const Color(0xFFEF792D)
+                            ? const Color(0xFFFF6900)
                             : Colors.transparent,
                         width: 2,
                       ),
@@ -498,15 +577,15 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
                     child: CommunityAvatar(
                       name: member?.displayName ?? group.name,
                       avatarUrl: member?.avatarUrl ?? group.avatarUrl,
-                      size: 54,
+                      size: 58,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 7),
                   Text(
                     member?.displayName ?? group.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: font(13, color: const Color(0xFFB5B8BB)),
+                    style: font(13, color: const Color(0xB8F4F5F7)),
                   ),
                 ],
               ),
@@ -519,72 +598,127 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
 
   Widget _challenge(CuratedChallenge c) => GestureDetector(
     onTap: () => widget.onChallenge(c),
-    child: SizedBox(
-      width: (MediaQuery.sizeOf(context).width - 66) / 2,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: Container(
+          width: 168,
+          height: 141,
+          padding: const EdgeInsets.fromLTRB(16, 14, 14, 13),
+          color: const Color(0x5714181E),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                c.domain == 'sleep'
-                    ? Icons.bedtime_outlined
-                    : Icons.wine_bar_outlined,
-                size: 17,
-                color: _muted,
+              Row(
+                children: [
+                  _CommunitySiteIcon(
+                    _challengeIcon(c),
+                    size: 17,
+                    color: const Color(0xB8F4F5F7),
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      c.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: font(
+                        13,
+                        color: const Color(0xB8F4F5F7),
+                      ).copyWith(height: 17 / 13),
+                    ),
+                  ),
+                  const _CommunitySiteIcon(
+                    Icons.chevron_right,
+                    size: 14,
+                    color: Color(0xB8F4F5F7),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  c.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: font(14, color: const Color(0xFFB5B8BB)),
+              const SizedBox(height: 18),
+              Text.rich(
+                TextSpan(
+                  text: '${c.completedDayCount}',
+                  style: font(
+                    30,
+                    weight: FontWeight.w300,
+                  ).copyWith(height: 33 / 30, letterSpacing: -.45),
+                  children: [
+                    TextSpan(
+                      text: ' ${t('de', 'of', '/')} ${c.durationDays}',
+                      style: font(13, color: const Color(0x80F4F5F7)),
+                    ),
+                  ],
                 ),
               ),
-              const Icon(Icons.chevron_right, size: 16, color: _muted),
+              const SizedBox(height: 12),
+              Text(
+                _todayLabel(c),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: font(
+                  11,
+                  color: c.today?.completed == true
+                      ? const Color(0xFF8FD6AB)
+                      : const Color(0xFFF1D98C),
+                  weight: FontWeight.w500,
+                ).copyWith(height: 13.2 / 11, letterSpacing: 1.54),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                '${c.isSleep ? t('Noite', 'Night', '第') : t('Dia', 'Day', '第')} ${c.currentDayNumber}',
+                style: font(
+                  13,
+                  color: const Color(0x80F4F5F7),
+                ).copyWith(height: 16 / 13),
+              ),
             ],
           ),
-          const SizedBox(height: 18),
-          Text.rich(
-            TextSpan(
-              text: '${c.completedDayCount}',
-              style: font(30, weight: FontWeight.w300),
-              children: [
-                TextSpan(
-                  text: ' ${t('de', 'of', '/')} ${c.durationDays}',
-                  style: font(14, color: _muted),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            c.today?.completed == true
-                ? t('MARCADO HOJE', 'DONE TODAY', '今日已完成')
-                : t('FALTA HOJE', 'PENDING TODAY', '今日待完成'),
-            style: font(11, color: const Color(0xFFE5D17D)),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${t('Dia', 'Day', '第')} ${c.today?.dayNumber ?? 1}',
-            style: font(13, color: _muted),
-          ),
-        ],
+        ),
       ),
     ),
   );
+
+  IconData _challengeIcon(CuratedChallenge c) {
+    if (c.isSleep) return Icons.bedtime_outlined;
+    if (c.domain == 'body') {
+      return Icons.directions_walk_outlined;
+    }
+    if ('${c.slug} ${c.title}'.toLowerCase().contains('alco')) {
+      return Icons.wine_bar_outlined;
+    }
+    return Icons.outlined_flag;
+  }
+
+  String _todayLabel(CuratedChallenge c) {
+    if (c.today?.completed == true) {
+      return t('MARCADO HOJE', 'DONE TODAY', '今日已完成');
+    }
+    if (c.today?.checkedIn == true) {
+      return t('NÃO CONTOU', 'NOT COUNTED', '未达成');
+    }
+    if (c.isSleep) {
+      return t('ESTA NOITE', 'TONIGHT', '今晚');
+    }
+    return t('FALTA HOJE', 'PENDING TODAY', '今日待完成');
+  }
+
   Widget _group(CommunityGroup g) {
     final goal = widget.goals[g.id];
     final entries = widget.rankings[g.id] ?? const <CommunityRankingEntry>[];
     final mine = entries.where((r) => r.isMe).firstOrNull;
+    final visibleEntries = entries.take(4).toList();
+    if (mine != null && !visibleEntries.contains(mine)) {
+      visibleEntries[visibleEntries.length - 1] = mine;
+    }
     return Container(
       key: ValueKey('community-card-${g.id}'),
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF2D3338)),
-        color: const Color(0x15161C21),
+        borderRadius: BorderRadius.circular(18),
+        border: const Border(top: BorderSide(color: Color(0x1AFFFFFF))),
+        color: const Color(0x5714181E),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -607,7 +741,7 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
                   mine == null
                       ? context.l10n.communityMemberCount(g.memberCount)
                       : '${t('você', 'you', '你')} · ${mine.rank}º ${t('de', 'of', '/')} ${entries.length}',
-                  style: font(12, color: _muted),
+                  style: font(13, color: _muted),
                 ),
               ],
             ),
@@ -615,11 +749,11 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
           const SizedBox(height: 16),
           Text(
             _teamHeadline(g, goal, entries, mine),
-            maxLines: 2,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: font(18),
+            style: font(17).copyWith(height: 22 / 17),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Text(
             goal == null
                 ? t(
@@ -627,7 +761,7 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
                     'Keep up with your team',
                     '与群组保持联系',
                   )
-                : '${goal.teamProgressPercent.toStringAsFixed(0)}% · ${goal.participatingCount} ${t('participantes', 'participants', '人参与')}',
+                : goal.title,
             style: font(13, color: _muted),
           ),
           const SizedBox(height: 16),
@@ -648,7 +782,7 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
           else
             Expanded(
               child: Column(
-                children: entries.take(4).map((r) {
+                children: visibleEntries.map((r) {
                   final member = g.members
                       .where((m) => m.userId == r.userId)
                       .firstOrNull;
@@ -657,17 +791,17 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       decoration: BoxDecoration(
                         color: r.isMe
-                            ? const Color(0xFF252A2F)
+                            ? const Color(0x0FFFFFFF)
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
                         children: [
                           SizedBox(
-                            width: 24,
+                            width: 18,
                             child: Text(
                               '${r.rank}',
-                              style: font(16, color: _muted),
+                              style: font(17, color: _muted),
                             ),
                           ),
                           CommunityAvatar(
@@ -685,24 +819,26 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
                             ),
                           ),
                           SizedBox(
-                            width: 52,
+                            width: MediaQuery.sizeOf(context).width < 350
+                                ? 40
+                                : 70,
                             child: LinearProgressIndicator(
                               minHeight: 2,
                               value: (r.progressPercent / 100).clamp(0, 1),
                               backgroundColor: const Color(0xFF30363B),
                               color: r.isMe
-                                  ? const Color(0xFFEE742C)
+                                  ? const Color(0xFFFF6900)
                                   : const Color(0xFFB3B7BA),
                             ),
                           ),
                           const SizedBox(width: 12),
                           SizedBox(
-                            width: 54,
+                            width: 58,
                             child: Text(
                               _rankingValue(r.currentValue, goal),
                               textAlign: TextAlign.right,
                               maxLines: 1,
-                              style: font(13),
+                              style: font(17, weight: FontWeight.w300),
                             ),
                           ),
                         ],
@@ -720,10 +856,16 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
                 child: Text(_remaining(goal), style: font(13, color: _muted)),
               ),
               TextButton(
-                onPressed: () => widget.onGroup(g),
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(0, 17),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                key: ValueKey('community-standings-${g.id}'),
+                onPressed: () => _showStandings(g),
                 child: Text(
                   '${t('Ver todos', 'View all', '查看全部')}  ›',
-                  style: font(13, color: const Color(0xFFB5B8BB)),
+                  style: font(13, color: const Color(0xB8F4F5F7)),
                 ),
               ),
             ],
@@ -731,6 +873,212 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
         ],
       ),
     );
+  }
+
+  Future<void> _showStandings(CommunityGroup group) async {
+    final entries =
+        widget.rankings[group.id] ?? const <CommunityRankingEntry>[];
+    final goal = widget.goals[group.id];
+    final mine = entries.where((e) => e.isMe).firstOrNull;
+    final openConversation = await showAppContentSheet<bool>(
+      context,
+      (sheetContext) => Column(
+        children: [
+          SizedBox(
+            height: 56,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Text(
+                  group.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: font(17, weight: FontWeight.w500),
+                ),
+                Positioned(
+                  left: 8,
+                  child: IconButton(
+                    key: const Key('community-standings-close'),
+                    tooltip: MaterialLocalizations.of(
+                      sheetContext,
+                    ).closeButtonTooltip,
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    icon: const Icon(Icons.close, size: 20, color: _text),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              key: const Key('community-standings-list'),
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
+              children: [
+                Row(
+                  children: [
+                    CommunityAvatar(
+                      name: group.name,
+                      avatarUrl: group.avatarUrl,
+                      size: 56,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _teamHeadline(group, goal, entries, mine),
+                            style: font(17),
+                          ),
+                          if (goal != null)
+                            Text(goal.title, style: font(13, color: _muted)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                const Divider(height: 1, color: Color(0x14FFFFFF)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Row(
+                    children: [
+                      if (mine != null)
+                        Expanded(
+                          child: Text(
+                            '${mine.rank}º ${t('de', 'of', '/')} ${entries.length}',
+                            style: font(26, weight: FontWeight.w300),
+                          ),
+                        ),
+                      if (goal?.endsAt != null)
+                        Expanded(
+                          child: Text(
+                            _remaining(goal),
+                            style: font(15, color: _muted),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, color: Color(0x14FFFFFF)),
+                const SizedBox(height: 20),
+                Text(
+                  t('Placar do grupo', 'Group standings', '群组排行榜'),
+                  style: font(13, color: _muted),
+                ),
+                const SizedBox(height: 12),
+                if (entries.isEmpty)
+                  Text(
+                    t('Sem resultados ainda', 'No results yet', '暂无成绩'),
+                    style: font(14, color: _muted),
+                  ),
+                for (final entry in entries)
+                  Container(
+                    key: ValueKey('community-standings-row-${entry.userId}'),
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: entry.isMe
+                          ? const Color(0x0FFFFFFF)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 18,
+                          child: Text(
+                            '${entry.rank}',
+                            style: font(17, color: _muted),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        CommunityAvatar(
+                          name: entry.displayName,
+                          avatarUrl: entry.avatarUrl,
+                          size: 28,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            entry.isMe
+                                ? t('Você', 'You', '你')
+                                : entry.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: font(15),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 48,
+                          child: LinearProgressIndicator(
+                            minHeight: 2,
+                            value: (entry.progressPercent / 100).clamp(0, 1),
+                            color: entry.isMe
+                                ? const Color(0xFFFF6900)
+                                : const Color(0xB3F4F5F7),
+                            backgroundColor: const Color(0x1AFFFFFF),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 58,
+                          child: Text(
+                            _rankingValue(entry.currentValue, goal),
+                            textAlign: TextAlign.right,
+                            maxLines: 1,
+                            style: font(17, weight: FontWeight.w300),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  OutlinedButton(
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(100, 48),
+                      foregroundColor: _text,
+                      side: const BorderSide(color: Color(0x1AFFFFFF)),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text(t('Fechar', 'Close', '关闭'), style: font(13)),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: FilledButton(
+                      onPressed: () => Navigator.of(sheetContext).pop(true),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        backgroundColor: _text,
+                        foregroundColor: const Color(0xFF111519),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Text(
+                        t('Abrir conversa', 'Open conversation', '打开群聊'),
+                        style: font(13, color: const Color(0xFF111519)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (mounted && openConversation == true) widget.onGroup(group);
   }
 
   String _teamHeadline(
@@ -771,7 +1119,7 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
   }
 
   String _rankingValue(double value, CommunityGoal? goal) {
-    if (goal?.category == 'sleep' &&
+    if (['sleep', 'sleep_recovery'].contains(goal?.category) &&
         ['min', 'minutes', 'minutos'].contains(goal?.unit)) {
       final minutes = value.round();
       return '${minutes ~/ 60}h${(minutes % 60).toString().padLeft(2, '0')}';
@@ -779,72 +1127,40 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
     return '${value.toStringAsFixed(value == value.roundToDouble() ? 0 : 1)} ${goal?.unit ?? ''}';
   }
 
-  Widget _recommendation(CuratedChallenge c) => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
-    child: Container(
-      padding: const EdgeInsets.all(18),
-      constraints: const BoxConstraints(minHeight: 186),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        image: const DecorationImage(
-          image: AssetImage('assets/images/mapa-noite-azul.webp'),
-          fit: BoxFit.cover,
-          colorFilter: ColorFilter.mode(Color(0x750A141F), BlendMode.darken),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            t('DESAFIO · BYND', 'CHALLENGE · BYND', 'BYND 挑战'),
-            style: font(11, color: const Color(0xFFB5B8BB)),
-          ),
-          const SizedBox(height: 8),
-          Text(c.title, style: font(18)),
-          const SizedBox(height: 8),
-          Text(
-            c.summary,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: font(14, color: const Color(0xFFB5B8BB)),
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${c.durationDays} ${t('dias', 'days', '天')}',
-                  style: font(13, color: const Color(0xFFB5B8BB)),
-                ),
-              ),
-              FilledButton(
-                onPressed: _joining.contains(c.id)
-                    ? null
-                    : () async {
-                        setState(() => _joining.add(c.id));
-                        try {
-                          await widget.onJoin(c);
-                        } finally {
-                          if (mounted) setState(() => _joining.remove(c.id));
-                        }
-                      },
-                style: FilledButton.styleFrom(
-                  backgroundColor: _text,
-                  foregroundColor: const Color(0xFF111519),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 28,
-                    vertical: 14,
-                  ),
-                ),
-                child: Text(
-                  t('Participar', 'Join', '参与'),
-                  style: font(14, color: const Color(0xFF111519)),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
+  Widget _recommendation(CuratedChallenge c) =>
+      _challengeCoverCard(c, _ChallengeSection.open);
+}
+
+/// Paths copied from the SVG symbols in the live community HTML page.
+class _CommunitySiteIcon extends StatelessWidget {
+  const _CommunitySiteIcon(
+    this.icon, {
+    this.size = 18,
+    this.color = const Color(0xB8F4F5F7),
+  });
+  final IconData icon;
+  final double size;
+  final Color color;
+  @override
+  Widget build(BuildContext context) {
+    final name = switch (icon) {
+      Icons.notifications_none_rounded => 'sino',
+      Icons.outlined_flag || Icons.flag_outlined => 'bandeira',
+      Icons.emoji_events_outlined => 'trofeu',
+      Icons.bedtime_outlined => 'lua',
+      Icons.wine_bar_outlined => 'taca',
+      Icons.directions_walk_outlined => 'anda',
+      Icons.calendar_today_outlined => 'cal',
+      Icons.check_circle_outline => 'certo',
+      Icons.chevron_right || Icons.chevron_right_rounded => 'chev',
+      _ => null,
+    };
+    return name == null
+        ? Icon(icon, size: size, color: color)
+        : AppSvgIcon(
+            'assets/icons/site/community-$name.svg',
+            size: size,
+            color: color,
+          );
+  }
 }

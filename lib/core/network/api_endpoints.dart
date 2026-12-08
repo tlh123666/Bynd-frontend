@@ -36,6 +36,7 @@ class ApiEndpoints {
 
   // ── User ──
   static const String userProfile = '/api/v1/me/profile';
+  static const String profileSummary = '/api/v1/me/profile/summary';
   static const String userUpdate = '/api/v1/me/profile';
   static const String userAvatar = '/api/v1/me/avatar';
   static const String profileCompleteness = '/api/v1/me/profile/completeness';

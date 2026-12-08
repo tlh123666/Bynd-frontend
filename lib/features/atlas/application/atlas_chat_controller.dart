@@ -32,6 +32,8 @@ class AtlasChatController extends ChangeNotifier {
   final String origin;
 
   Completer<void>? _abort;
+  Completer<void>? _streamDone;
+  StreamSubscription<String>? _subscription;
   int _revision = 0;
   bool _disposed = false;
   bool _sending = false;
@@ -64,8 +66,68 @@ class AtlasChatController extends ChangeNotifier {
 
   bool get isStreaming => _sending;
 
-  Future<List<AtlasConversation>> loadHistory() async =>
-      (await _repository.fetchConversations()).items;
+  Timer? _revealTimer;
+  Completer<void>? _revealDone;
+  List<int> _targetRunes = const [];
+  int _shownRunes = 0;
+
+  // Network deltas can arrive in one frame. Reveal them over subsequent frames,
+  // and finish the turn only after its confirmed content is visible.
+  void _queueText(String text) {
+    _targetRunes = text.runes.toList();
+    _revealTimer ??= Timer.periodic(const Duration(milliseconds: 24), (_) {
+      if (_disposed) {
+        _stopReveal();
+        return;
+      }
+      final remaining = _targetRunes.length - _shownRunes;
+      if (remaining > 0) {
+        _shownRunes += (remaining / 8).ceil().clamp(3, 24).clamp(0, remaining);
+        _streamingText = String.fromCharCodes(_targetRunes.take(_shownRunes));
+        notifyListeners();
+      }
+      if (_shownRunes >= _targetRunes.length) {
+        _revealTimer?.cancel();
+        _revealTimer = null;
+        final done = _revealDone;
+        _revealDone = null;
+        if (done != null && !done.isCompleted) done.complete();
+      }
+    });
+  }
+
+  Future<void> _waitForReveal() async {
+    if (_shownRunes >= _targetRunes.length) return;
+    _revealDone ??= Completer<void>();
+    await _revealDone!.future;
+  }
+
+  void _stopReveal() {
+    _revealTimer?.cancel();
+    _revealTimer = null;
+    final done = _revealDone;
+    _revealDone = null;
+    if (done != null && !done.isCompleted) done.complete();
+    _targetRunes = const [];
+    _shownRunes = 0;
+  }
+
+  Future<List<AtlasConversation>> loadHistory() async {
+    final items = <String, AtlasConversation>{};
+    final cursors = <String>{};
+    String? cursor;
+    do {
+      final page = await _repository.fetchConversations(
+        limit: 50,
+        cursor: cursor,
+      );
+      for (final conversation in page.items) {
+        items[conversation.id] = conversation;
+      }
+      cursor = page.hasMore ? page.nextCursor : null;
+    } while (cursor != null && cursor.isNotEmpty && cursors.add(cursor));
+    return items.values.toList();
+  }
 
   /// 打开一段已有对话并拉取历史消息。
   Future<void> openConversation(String conversationId) async {
@@ -123,6 +185,7 @@ class AtlasChatController extends ChangeNotifier {
     _phase = 'preparing';
     _error = null;
     _streamingText = '';
+    _stopReveal();
     _generationId = null;
     notifyListeners();
     // 开场白并入对话历史：与源码一致，问候就是第一条助手消息。开场白
@@ -143,7 +206,6 @@ class AtlasChatController extends ChangeNotifier {
     }
     final buffer = StringBuffer();
     var completed = false;
-    String? event;
     try {
       final token = await _repository.accessToken();
       if (!_current(revision)) return false;
@@ -189,6 +251,10 @@ class AtlasChatController extends ChangeNotifier {
         createdAt: DateTime.now().toUtc().toIso8601String(),
         attachment: attachment?.info,
       );
+      _messages.removeWhere(
+        (message) =>
+            message.id == pending.id || message.id == 'partial-$requestId',
+      );
       _pendingMessage = pending;
       _messages.add(pending);
       notifyListeners();
@@ -202,47 +268,81 @@ class AtlasChatController extends ChangeNotifier {
         expectedAccessToken: token,
         abortTrigger: abort.future,
       );
-      await for (final line in lines) {
-        if (!_current(revision)) return false;
-        if (line.startsWith('event:')) {
-          event = line.substring(6).trim();
-          continue;
+      final completion = Completer<void>();
+      _streamDone = completion;
+      var terminal = false;
+      void complete() {
+        if (!completion.isCompleted) completion.complete();
+      }
+
+      Future<void> finish(AtlasTurnResult turn) async {
+        _queueText(turn.assistantMessage.content);
+        await _waitForReveal();
+        if (!_current(revision)) {
+          complete();
+          return;
         }
-        if (!line.startsWith('data:')) continue;
-        final payload = _safeDecode(line.substring(5).trim());
+        _messages.add(turn.assistantMessage);
+        completed = true;
+        _retry = null;
+        _streamingText = '';
+        if (!abort.isCompleted) abort.complete();
+        complete();
+      }
+
+      final events = _AtlasSseEvents((event, payload) {
+        if (!_current(revision) || terminal) return;
         switch (event) {
           case 'start':
-            final generation = payload?['generationId'] as String?;
+            final generation = payload['generationId'] as String?;
             if (generation != null && generation.isNotEmpty) {
               _generationId = generation;
             }
           case 'status':
-            _phase = (payload?['phase'] as String?) ?? _phase;
+            _phase = payload['phase'] as String? ?? _phase;
           case 'delta':
-            buffer.write(payload?['content'] as String? ?? '');
-            _streamingText = buffer.toString();
-          case 'content_done':
-            break;
+            buffer.write(payload['content'] as String? ?? '');
+            _queueText(buffer.toString());
           case 'error':
+            terminal = true;
             _error = _errorText(payload);
-            if (payload?['code'] != 'REQUEST_PENDING') _retry = null;
-            return false;
+            if (payload['code'] != 'REQUEST_PENDING') _retry = null;
+            complete();
           case 'done':
-            final turn = payload == null
-                ? null
-                : AtlasTurnResult.fromJson(payload);
-            if (turn != null && turn.assistantMessage.content.isNotEmpty) {
-              _messages.add(turn.assistantMessage);
-              completed = true;
-              _retry = null;
-              _streamingText = '';
-              return true;
+            final turn = AtlasTurnResult.fromJson(payload);
+            if (turn.assistantMessage.content.isEmpty) {
+              _error = _errorText(null);
+              terminal = true;
+              complete();
+            } else {
+              terminal = true;
+              unawaited(finish(turn));
             }
         }
         notifyListeners();
-      }
-      if (_current(revision)) _error = _errorText(null);
-      return false;
+      });
+      _subscription = lines.listen(
+        events.add,
+        onError: (Object error) {
+          if (_current(revision) && !terminal) {
+            _error = error is ApiException ? error.message : _errorText(null);
+          }
+          if (!terminal) {
+            terminal = true;
+            complete();
+          }
+        },
+        onDone: () {
+          events.flush();
+          if (!terminal) {
+            terminal = true;
+            if (_current(revision)) _error = _errorText(null);
+            complete();
+          }
+        },
+      );
+      await completion.future;
+      return completed;
     } on ApiException catch (error) {
       if (_current(revision)) _error = error.message;
       return false;
@@ -251,7 +351,27 @@ class AtlasChatController extends ChangeNotifier {
       return false;
     } finally {
       if (_current(revision)) {
-        if (!completed) _messages.remove(_pendingMessage);
+        if (!abort.isCompleted) abort.complete();
+        final subscription = _subscription;
+        _subscription = null;
+        if (subscription != null) unawaited(subscription.cancel());
+        _streamDone = null;
+        _stopReveal();
+        if (!completed) {
+          if (_streamingText.isEmpty) {
+            _messages.remove(_pendingMessage);
+          } else {
+            _messages.add(
+              AtlasMessage(
+                id: 'partial-$_generationId',
+                role: 'assistant',
+                content: _streamingText,
+                status: 'failed',
+                createdAt: DateTime.now().toUtc().toIso8601String(),
+              ),
+            );
+          }
+        }
         _pendingMessage = null;
         _abort = null;
         _sending = false;
@@ -270,6 +390,13 @@ class AtlasChatController extends ChangeNotifier {
     final generation = _generationId;
     final conversation = _conversationId;
     final displayed = _streamingText;
+    final done = _streamDone;
+    _streamDone = null;
+    if (done != null && !done.isCompleted) done.complete();
+    final subscription = _subscription;
+    _subscription = null;
+    if (subscription != null) unawaited(subscription.cancel());
+    _stopReveal();
     final abort = _abort;
     final token = _sendToken;
     _retry = null;
@@ -323,18 +450,14 @@ class AtlasChatController extends ChangeNotifier {
     return 'A geração falhou. Tente novamente.';
   }
 
-  Map<String, dynamic>? _safeDecode(String raw) {
-    if (raw.isEmpty) return null;
-    try {
-      return jsonDecodeObject(raw);
-    } catch (_) {
-      return null;
-    }
-  }
-
   @override
   void dispose() {
     _disposed = true;
+    final done = _streamDone;
+    if (done != null && !done.isCompleted) done.complete();
+    final subscription = _subscription;
+    if (subscription != null) unawaited(subscription.cancel());
+    _stopReveal();
     final abort = _abort;
     if (abort != null && !abort.isCompleted) abort.complete();
     super.dispose();
@@ -345,4 +468,41 @@ Map<String, dynamic>? jsonDecodeObject(String raw) {
   // 独立小函数便于阅读：data: 行必须是 JSON 对象才算事件负载。
   final decoded = const JsonDecoder().convert(raw);
   return decoded is Map<String, dynamic> ? decoded : null;
+}
+
+/// SSE events may span multiple data lines; HTTP chunk boundaries are unrelated.
+class _AtlasSseEvents {
+  _AtlasSseEvents(this.onEvent);
+  final void Function(String, Map<String, dynamic>) onEvent;
+  String event = 'message';
+  final List<String> data = [];
+  void add(String line) {
+    if (line.isEmpty) {
+      flush();
+      return;
+    }
+    if (line.startsWith(':')) return;
+    if (line.startsWith('event:')) {
+      if (data.isNotEmpty) flush();
+      event = line.substring(6).trim();
+    } else if (line.startsWith('data:')) {
+      final text = line.substring(5);
+      data.add(text.startsWith(' ') ? text.substring(1) : text);
+    }
+  }
+
+  void flush() {
+    if (data.isEmpty) return;
+    final raw = data.join('\n');
+    data.clear();
+    try {
+      final payload = jsonDecodeObject(raw);
+      if (payload != null) onEvent(event, payload);
+    } catch (_) {
+      onEvent('error', {
+        'message': 'A resposta recebida não pôde ser lida. Tente novamente.',
+      });
+    }
+    event = 'message';
+  }
 }

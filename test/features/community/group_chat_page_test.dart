@@ -34,18 +34,8 @@ const _group = {
     'messageMuted': false,
   },
   'members': [
-    {
-      'userId': 'u-me',
-      'displayName': 'Camila',
-      'role': 'owner',
-      'isMe': true,
-    },
-    {
-      'userId': 'u-2',
-      'displayName': 'Bruno',
-      'role': 'member',
-      'isMe': false,
-    },
+    {'userId': 'u-me', 'displayName': 'Camila', 'role': 'owner', 'isMe': true},
+    {'userId': 'u-2', 'displayName': 'Bruno', 'role': 'member', 'isMe': false},
   ],
 };
 
@@ -80,10 +70,15 @@ Recuperação · 57
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         data = _message('m-new', body['content'] as String? ?? '');
       } else if (path.endsWith('/messages')) {
-        data = {'items': [_message('m1', _existingCard)]};
+        data = {
+          'items': [_message('m1', _existingCard)],
+        };
       } else if (path.endsWith('/goals')) {
         data = {'items': <dynamic>[]};
       } else if (path.endsWith('/messages/read')) {
+        data = <String, dynamic>{};
+      } else if (path.endsWith('/notification-settings') &&
+          request.method == 'PATCH') {
         data = <String, dynamic>{};
       } else {
         data = _group;
@@ -110,8 +105,49 @@ void main() {
     // 固定视口，让 ListView 与底部浮层的相对位置可验证。
   });
 
-  testWidgets('chat has no more-overflow menu and reserves space above composer',
-      (tester) async {
+  testWidgets(
+    'chat has no more-overflow menu and reserves space above composer',
+    (tester) async {
+      tester.view.physicalSize = const Size(471, 990);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final m = _mock();
+      addTearDown(m.api.close);
+      await tester.pumpWidget(
+        _app(
+          GroupChatPage(
+            groupId: 'g1',
+            groupName: 'Família',
+            repository: RemoteCommunityRepository(m.api),
+            metricsSource: FakeMetricsSource(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.more_vert_rounded), findsNothing);
+      expect(find.byKey(const ValueKey('checkin-card-title')), findsOneWidget);
+      expect(find.text('7h42'), findsOneWidget);
+
+      final list = tester.widget<ListView>(find.byType(ListView).first);
+      expect((list.padding! as EdgeInsets).bottom, greaterThanOrEqualTo(176));
+      expect(
+        m.seen.any(
+          (r) =>
+              r.url.path.endsWith('/messages/read') &&
+              (jsonDecode(r.body) as Map)['lastMessageId'] == 'm1',
+        ),
+        isTrue,
+        reason: 'read receipt must carry the last message id',
+      );
+    },
+  );
+
+  testWidgets('mute button toggles message notifications via API', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(471, 990);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -131,25 +167,25 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.more_vert_rounded), findsNothing);
-    expect(find.byKey(const ValueKey('checkin-card-title')), findsOneWidget);
-    expect(find.text('7h42'), findsOneWidget);
+    // 初始未静音：显示「静音」图标。
+    expect(find.byIcon(Icons.notifications_none), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.notifications_none));
+    await tester.pumpAndSettle();
 
-    final list = tester.widget<ListView>(find.byType(ListView).first);
-    expect((list.padding! as EdgeInsets).bottom, greaterThanOrEqualTo(176));
-    expect(
-      m.seen.any(
-        (r) =>
-            r.url.path.endsWith('/messages/read') &&
-            (jsonDecode(r.body) as Map)['lastMessageId'] == 'm1',
-      ),
-      isTrue,
-      reason: 'read receipt must carry the last message id',
+    // 切换后显示「已静音」图标，且向后端提交了 muted=true。
+    expect(find.byIcon(Icons.notifications_off_outlined), findsOneWidget);
+    final patch = m.seen.firstWhere(
+      (r) =>
+          r.url.path.endsWith('/notification-settings') &&
+          r.method == 'PATCH',
     );
+    expect((jsonDecode(patch.body) as Map)['muted'], isTrue);
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('plus button sends a selected-metrics check-in card',
-      (tester) async {
+  testWidgets('plus button sends a selected-metrics check-in card', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(471, 990);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -185,7 +221,60 @@ void main() {
     final card = CommunityCheckinCard.tryParse(content);
     expect(card, isNotNull);
     expect(card!.note, 'Tudo bem!');
-    expect(card.metrics.length, 2, reason: 'default selection is the first two readings');
+    expect(
+      card.metrics.length,
+      2,
+      reason: 'default selection is the first two readings',
+    );
     expect(find.byKey(const ValueKey('checkin-card-title')), findsNWidgets(2));
+  });
+  testWidgets('group card can send selected sleep and saved workout totals', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(471, 990);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final m = _mock();
+    addTearDown(m.api.close);
+    await tester.pumpWidget(
+      _app(
+        GroupChatPage(
+          groupId: 'g1',
+          groupName: 'Familia',
+          repository: RemoteCommunityRepository(m.api),
+          metricsSource: FakeMetricsSource(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Passos'));
+    await tester.tap(find.text('Passos'));
+    await tester.ensureVisible(find.text('Treino'));
+    await tester.tap(find.text('Treino'));
+    await tester.tap(find.byKey(const ValueKey('checkin-send')));
+    await tester.pumpAndSettle();
+    final post = m.seen.singleWhere(
+      (r) => r.method == 'POST' && r.url.path.endsWith('/messages'),
+    );
+    final card = CommunityCheckinCard.tryParse(
+      (jsonDecode(post.body) as Map)['content'] as String,
+    )!;
+    expect(
+      card.metrics.map((m) => m.key).toSet(),
+      CheckinMetricKey.values.toSet(),
+    );
+    expect(
+      card.metrics.singleWhere((m) => m.key == CheckinMetricKey.sleep).value,
+      '7h42',
+    );
+    expect(
+      card.metrics.singleWhere((m) => m.key == CheckinMetricKey.workout).value,
+      '35 min',
+    );
+    expect(post.url.path, endsWith('/groups/g1/messages'));
+    expect(tester.takeException(), isNull);
   });
 }

@@ -68,7 +68,7 @@ void main() {
     },
   );
   testWidgets(
-    'viewing name and photo then returning issues no refresh request or toast',
+    'cancelling inline name editing issues no refresh request or toast',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(375, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -91,67 +91,64 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Nome e foto'));
+      await tester.tap(find.byKey(const Key('profile-edit-name')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Voltar'));
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(requests, 0);
       expect(find.byType(AppNotice), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );
-  testWidgets(
-    'sex selection stays open and returning uses saved cache without a GET',
-    (tester) async {
-      await tester.binding.setSurfaceSize(const Size(375, 844));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      final cache = AccountCache(
-        'test.profile.sex.reference',
-        accountId: 'alice',
-      );
-      final profile = <String, dynamic>{
-        'fullName': 'Alice',
-        'biologicalSex': 'male',
-      };
-      await cache.merge({'profile': profile});
-      final methods = <String>[];
-      final api = ApiClient(
-        baseUrl: Uri.parse('https://example.org/api/v1'),
-        tokenProvider: () async => 'token',
-        client: MockClient((r) async {
-          methods.add(r.method);
-          return http.Response(
-            jsonEncode({
-              'code': 0,
-              'data': {...profile, ...jsonDecode(r.body)},
-            }),
-            200,
-          );
-        }),
-      );
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ProfilePage(api: api, cache: cache),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Sexo biol\u00f3gico'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Feminino'));
-      await tester.pumpAndSettle();
-      expect(find.text('Qual \u00e9 o seu'), findsOneWidget);
-      await tester.tap(find.byTooltip('Voltar'));
-      await tester.pumpAndSettle();
-      expect(find.text('Sa\u00fade da mulher'), findsOneWidget);
-      expect(methods, ['PATCH']);
-      expect(find.byType(AppNotice), findsNothing);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox());
-    },
-  );
+  testWidgets('inline sex selection updates the profile without an extra GET', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(375, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final cache = AccountCache(
+      'test.profile.sex.reference',
+      accountId: 'alice',
+    );
+    final profile = <String, dynamic>{
+      'fullName': 'Alice',
+      'biologicalSex': 'male',
+    };
+    await cache.merge({'profile': profile});
+    final methods = <String>[];
+    final api = ApiClient(
+      baseUrl: Uri.parse('https://example.org/api/v1'),
+      tokenProvider: () async => 'token',
+      client: MockClient((r) async {
+        methods.add(r.method);
+        return http.Response(
+          jsonEncode({
+            'code': 0,
+            'data': {...profile, ...jsonDecode(r.body)},
+          }),
+          200,
+        );
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProfilePage(api: api, cache: cache),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sexo biol\u00f3gico'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Feminino'));
+    await tester.pumpAndSettle();
+    expect(find.text('Qual \u00e9 o seu'), findsNothing);
+    expect(find.text('Sa\u00fade da mulher'), findsOneWidget);
+    expect(methods, ['PATCH']);
+    expect(find.byType(AppNotice), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
   for (final save in [false, true]) {
     testWidgets(
-      'cycle settings use nested pages and safely close wheel (save=$save)',
+      'cycle duration edits inline and safely closes wheel (save=$save)',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(375, 844));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -163,7 +160,12 @@ void main() {
         );
         await cache.merge({
           'profile': {'fullName': 'Alice', 'biologicalSex': 'female'},
-          'cycleSettings': {'typicalCycleDays': 28, 'typicalPeriodDays': 5},
+          'cycleSettings': {
+            'trackingEnabled': true,
+            'reproductiveStage': 'menstruating',
+            'typicalCycleDays': 28,
+            'typicalPeriodDays': 5,
+          },
         });
         var writes = 0;
         final api = ApiClient(
@@ -186,16 +188,11 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text('Ciclo e m\u00e9todo'));
+        await tester.ensureVisible(find.text('Duração do ciclo'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Ciclo e m\u00e9todo'));
+        await tester.tap(find.text('Duração do ciclo'));
         await tester.pumpAndSettle();
-        expect(find.text('Ajustes'), findsOneWidget);
         expect(find.byType(TextField), findsNothing);
-        await tester.tap(find.text('Seu ciclo'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Ciclo'));
-        await tester.pumpAndSettle();
         if (save) {
           await tester.drag(
             find.byType(ListWheelScrollView),
@@ -245,10 +242,10 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('Nome e foto'), findsNothing);
+      expect(find.byKey(const Key('profile-edit-name')), findsNothing);
       requests.complete();
       await tester.pumpAndSettle();
-      expect(find.text('Nome e foto'), findsOneWidget);
+      expect(find.byKey(const Key('profile-edit-name')), findsOneWidget);
       expect(find.text('Saúde da mulher'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

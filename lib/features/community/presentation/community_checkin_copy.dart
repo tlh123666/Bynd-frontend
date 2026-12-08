@@ -7,10 +7,9 @@ class CommunityCheckinCopy {
 
   final Locale locale;
 
-  static CommunityCheckinCopy of(BuildContext context) =>
-      CommunityCheckinCopy(
-        Localizations.maybeLocaleOf(context) ?? const Locale('pt', 'BR'),
-      );
+  static CommunityCheckinCopy of(BuildContext context) => CommunityCheckinCopy(
+    Localizations.maybeLocaleOf(context) ?? const Locale('pt', 'BR'),
+  );
 
   static const Map<String, Map<String, String>> _strings = {
     'title': {
@@ -20,13 +19,10 @@ class CommunityCheckinCopy {
     },
     'subtitle': {
       'pt':
-          'Os números vêm da pulseira e o desafio é confirmado sozinho. '
-          'Aqui você só escolhe o que mostrar.',
+          'Escolha os dados de hoje que quer compartilhar: sono, recuperação, passos e treinos registrados. Enviar a mensagem não marca desafios como concluídos.',
       'en':
-          'Numbers come from the band and the challenge is confirmed '
-          'automatically. Here you only choose what to show.',
-      'zh':
-          '数值来自手环，挑战会自动确认。这里你只需选择要展示的内容。',
+          'Choose today’s sleep, recovery, steps and saved workout data to share. Sending the message does not complete a challenge.',
+      'zh': '选择要分享的今日睡眠、恢复、步数和已保存训练数据。发送卡片不会自动完成挑战。',
     },
     'section': {
       'pt': 'Mostrar ao time',
@@ -40,12 +36,16 @@ class CommunityCheckinCopy {
       'zh': '今天过得怎么样？',
     },
     'privacy': {
-      'pt': 'Vai só para a conversa da Família, nunca para a tela principal.',
-      'en': 'It goes only to the Family conversation, never to the home screen.',
+      'pt': 'Os dados selecionados serão enviados a esta conversa do grupo.',
+      'en': 'The selected data will be sent to this group conversation.',
       'zh': '只发送到这里的小组对话，不会出现在主屏。',
     },
     'send': {'pt': 'Enviar', 'en': 'Send', 'zh': '发送'},
-    'noData': {'pt': 'Sem leitura hoje', 'en': 'No reading today', 'zh': '今日无读数'},
+    'noData': {
+      'pt': 'Sem leitura hoje',
+      'en': 'No reading today',
+      'zh': '今日无读数',
+    },
     'needSelection': {
       'pt': 'Escolha ao menos um dado.',
       'en': 'Select at least one metric.',
