@@ -105,6 +105,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 900));
     }
     await tester.pump(const Duration(milliseconds: 750));
+    // 会话开始前的定位不算路线；倒计时结束后到达的新点才是轨迹起点。
+    source.stream.add(point(.0001, 11));
+    await tester.pump();
     expect(location.route.length, 1);
     await tester.tap(find.byTooltip('Fechar preparação').last);
     await tester.pump();
