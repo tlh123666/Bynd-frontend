@@ -54,7 +54,4 @@ abstract final class ActivityTrainingScope {
     if (saved is bool) return saved;
     return isTrainingId(session['activityId']?.toString());
   }
-
-  static bool isTrainingWorkout({String? activityId, bool? remoteFlag}) =>
-      remoteFlag ?? isTrainingId(activityId);
 }
