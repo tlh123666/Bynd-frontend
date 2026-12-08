@@ -4,6 +4,7 @@ part of 'activity_saved_session_sheet.dart';
 mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
   late Map<String, dynamic> session = Map.of(widget.session);
   bool _busy = false;
+  bool _loadingRoute = false;
   bool _ownerCaptured = false;
   String? _ownerId;
 
@@ -50,6 +51,37 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
       return;
     }
     if (action == ActivityDetailAction.edit) {
+      // 详情页首屏的轨迹是服务端抽稀过的副本。直接拿它进编辑器，保存时就会把
+      // 几千个原始点写成几百个——所以编辑前先把全量换回来。换不回来就不进
+      // 编辑器：让用户重试一次，好过静默降低数据质量。
+      if (session['routeSampled'] == true) {
+        final loader = widget.routeLoader;
+        if (loader == null) {
+          _notice(s.activitySaveError);
+          return;
+        }
+        setState(() => _loadingRoute = true);
+        try {
+          final parts = await loader();
+          if (!mounted || !_sameOwner) return;
+          if (parts == null) {
+            _notice(s.activitySaveError);
+            return;
+          }
+          setState(() {
+            session = {
+              ...session,
+              'routeSegments': parts,
+              'routeSampled': false,
+            };
+          });
+        } catch (_) {
+          if (mounted) _notice(s.activitySaveError);
+          return;
+        } finally {
+          if (mounted) setState(() => _loadingRoute = false);
+        }
+      }
       final edited = await ActivityEditSheet.show(
         context,
         session: session,

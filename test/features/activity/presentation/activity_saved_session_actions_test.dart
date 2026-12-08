@@ -262,6 +262,91 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('编辑抽稀过的轨迹前先换回全量，避免回写时降级', (tester) async {
+    // 详情页首屏拿的是服务端抽稀副本（routeSampled=true）。编辑器一旦把这份
+    // 副本当成原始轨迹保存，几千个点就会被写成几百个，所以打开编辑器之前
+    // 必须先用 routeLoader 换回全量。
+    var loads = 0;
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => ActivitySavedSessionSheet.show(
+                context,
+                _sampledRouteSession(),
+                routeLoader: () async {
+                  loads++;
+                  return [
+                    [
+                      for (var index = 0; index < 3; index++)
+                        {
+                          'timestamp': '2026-12-01T10:0$index:00Z',
+                          'latitude': -23.55 + index / 1000,
+                          'longitude': -46.63,
+                          'speedMetersPerSecond': 2.4,
+                        },
+                    ],
+                  ];
+                },
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Opções'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Editar horário e duração'));
+    await tester.pumpAndSettle();
+    expect(loads, 1);
+    expect(find.byType(ActivityEditSheet), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('全量轨迹拉不回来时拒绝进入编辑器', (tester) async {
+    // 宁可让用户重试，也不能带着抽稀点进编辑器——那等于用一次保存换取
+    // 不可逆的数据降级。
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => ActivitySavedSessionSheet.show(
+                context,
+                _sampledRouteSession(),
+                routeLoader: () async => throw StateError('offline'),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Opções'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Editar horário e duração'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ActivityEditSheet), findsNothing);
+    expect(
+      find.text('Não foi possível salvar. Tente novamente.'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('详情显示这次训练的负荷与强度', (tester) async {
     tester.view.physicalSize = const Size(400, 840);
     tester.view.devicePixelRatio = 1;
@@ -321,3 +406,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 }
+
+Map<String, dynamic> _sampledRouteSession() => <String, dynamic>{
+  'activityId': 'corrida',
+  'activityName': 'Corrida',
+  'startedAt': '2026-12-01T10:00:00Z',
+  'endedAt': '2026-12-01T10:30:00Z',
+  'durationMilliseconds': 1800000,
+  'remoteOnly': true,
+  'hasRoute': true,
+  'routeSampled': true,
+  'routeSegments': [
+    [
+      {
+        'timestamp': '2026-12-01T10:00:00Z',
+        'latitude': -23.55,
+        'longitude': -46.63,
+        'speedMetersPerSecond': 2.4,
+      },
+    ],
+  ],
+};

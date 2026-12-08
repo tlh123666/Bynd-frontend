@@ -31,23 +31,34 @@ class ActivitySavedSessionSheet extends StatefulWidget {
   const ActivitySavedSessionSheet({
     required this.session,
     this.readOnly = false,
+    this.routeLoader,
     super.key,
   });
   final Map<String, dynamic> session;
   final bool readOnly;
 
+  /// 拉取原始（未抽稀）轨迹，按 route part 分好组。
+  ///
+  /// 详情页首屏为了少发几十个请求，用的是服务端抽稀过的副本；一旦用户要编辑，
+  /// 必须换成这份全量，否则保存时会把几千个原始点覆盖成几百个。
+  final Future<List<List<Map<String, dynamic>>>?> Function()? routeLoader;
+
   static Future<void> show(
     BuildContext context,
     Map<String, dynamic> session, {
     bool readOnly = false,
+    Future<List<List<Map<String, dynamic>>>?> Function()? routeLoader,
   }) => AppFrostedModalSheet.show<void>(
     context,
     topInset: math.max(MediaQuery.viewPaddingOf(context).top, 20) + 34,
     showHandle: false,
     constrainContentHeight: true,
     barrierColor: AppColors.contentSheetVeil,
-    builder: (_) =>
-        ActivitySavedSessionSheet(session: session, readOnly: readOnly),
+    builder: (_) => ActivitySavedSessionSheet(
+      session: session,
+      readOnly: readOnly,
+      routeLoader: routeLoader,
+    ),
   );
 
   @override
@@ -384,6 +395,14 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                   ),
                 ],
               ),
+              // 编辑前把抽稀轨迹换回全量要按页拉几十次，没有反馈会让人以为没点中。
+              if (_loadingRoute)
+                const Positioned.fill(
+                  child: ColoredBox(
+                    color: Color(0xe0100e0d),
+                    child: Center(child: AppLoadingIndicator()),
+                  ),
+                ),
             ],
           ),
         );

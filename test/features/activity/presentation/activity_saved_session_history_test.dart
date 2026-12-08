@@ -145,4 +145,99 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('打开带轨迹的远端记录只拉一次简化轨迹', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var routeRequests = 0;
+    String? routeMaxPoints;
+    final detail = {
+      'id': 'routed-record',
+      'activityId': 'corrida',
+      'startAt': '2026-12-01T10:00:00Z',
+      'endAt': '2026-12-01T10:45:00Z',
+      'activeSeconds': 2700,
+      'durationMilliseconds': 2700000,
+      'source': 'device',
+      'hasRoute': true,
+      'distanceMeters': 8000,
+    };
+    final client = ApiClient(
+      baseUrl: Uri.parse('https://unit.example/api/v1'),
+      tokenProvider: () async => 'fixture-token',
+      client: MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/route')) {
+          routeRequests++;
+          routeMaxPoints = request.url.queryParameters['maxPoints'];
+          return http.Response(
+            jsonEncode({
+              'code': 200,
+              'data': {
+                'items': [
+                  {
+                    'seq': 0,
+                    'segmentIndex': 0,
+                    'routePartIndex': 0,
+                    'recordedAt': '2026-12-01T10:00:00Z',
+                    'latitude': -23.55,
+                    'longitude': -46.63,
+                    'speedMps': 2.6,
+                    'qualityFlag': 'accepted',
+                  },
+                  {
+                    'seq': 2999,
+                    'segmentIndex': 0,
+                    'routePartIndex': 0,
+                    'recordedAt': '2026-12-01T10:45:00Z',
+                    'latitude': -23.56,
+                    'longitude': -46.62,
+                    'speedMps': 2.6,
+                    'qualityFlag': 'accepted',
+                  },
+                ],
+                'totalPoints': 3000,
+                'sampled': true,
+              },
+            }),
+            200,
+          );
+        }
+        final data = path.endsWith('/routed-record')
+            ? detail
+            : {
+                'items': [detail],
+              };
+        return http.Response(jsonEncode({'code': 200, 'data': data}), 200);
+      }),
+    );
+    addTearDown(client.close);
+    tester.view.physicalSize = const Size(400, 804);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ActivityHistoryPage(
+          historyService: ActivityWorkoutHistoryService(client: client),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Corrida'));
+    await tester.tap(find.text('Corrida'));
+    await tester.pumpAndSettle();
+
+    // 三千个点按 100 一页要三十多次串行请求；首屏必须只发一次简化请求。
+    expect(routeRequests, 1);
+    expect(routeMaxPoints, '800');
+    final sheet = tester.widget<ActivitySavedSessionSheet>(
+      find.byType(ActivitySavedSessionSheet),
+    );
+    expect(sheet.session['routeSampled'], isTrue);
+    // 编辑回写要用全量，所以 loader 必须跟着传下去。
+    expect(sheet.routeLoader, isNotNull);
+    expect(tester.takeException(), isNull);
+  });
 }

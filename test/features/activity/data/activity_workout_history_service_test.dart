@@ -251,6 +251,64 @@ void main() {
     expect(page.items.last.load, isNull);
   });
 
+  test('轨迹预览一次请求取回抽稀副本，并带出原始点数', () async {
+    final requestedUris = <Uri>[];
+    final client = ApiClient(
+      baseUrl: Uri.parse('http://localhost/api/v1'),
+      tokenProvider: () async => 'test-token',
+      client: MockClient((request) async {
+        requestedUris.add(request.url);
+        return http.Response(
+          jsonEncode({
+            'code': 200,
+            'msg': 'OK',
+            'data': {
+              'items': [
+                {
+                  'seq': 0,
+                  'segmentIndex': 0,
+                  'routePartIndex': 0,
+                  'recordedAt': '2026-12-01T10:00:00Z',
+                  'latitude': -23.55,
+                  'longitude': -46.63,
+                  'qualityFlag': 'accepted',
+                },
+                {
+                  'seq': 2999,
+                  'segmentIndex': 0,
+                  'routePartIndex': 0,
+                  'recordedAt': '2026-12-01T10:50:00Z',
+                  'latitude': -23.56,
+                  'longitude': -46.62,
+                  'qualityFlag': 'accepted',
+                },
+              ],
+              'totalPoints': 3000,
+              'sampled': true,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+
+    final route = await ActivityWorkoutHistoryService(
+      client: client,
+    ).fetchRoutePreview('workout-1', maxPoints: 400);
+
+    // 一小时的跑步有三千多个点，按 100 一页要串行三十多次；预览必须只发一次。
+    expect(requestedUris, hasLength(1));
+    expect(requestedUris.single.queryParameters['maxPoints'], '400');
+    expect(
+      requestedUris.single.queryParameters.containsKey('pageSize'),
+      isFalse,
+    );
+    expect(route.points, hasLength(2));
+    expect(route.sampled, isTrue);
+    expect(route.totalPoints, 3000);
+  });
+
   test('全量轨迹仍按页拉取，直到 nextCursor 为空', () async {
     final requestedUris = <Uri>[];
     final client = ApiClient(
