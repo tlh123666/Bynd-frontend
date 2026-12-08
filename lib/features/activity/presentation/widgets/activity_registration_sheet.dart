@@ -171,7 +171,13 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
       if (mounted &&
           ownerUserId != null &&
           AuthScope.maybeOf(context)?.userId == ownerUserId) {
-        unawaited(ActivityWorkoutUploadService().syncPending(ownerUserId));
+        unawaited(
+          ActivityWorkoutUploadService().syncOne(ownerUserId, saved).catchError(
+            (Object _) {
+              // The record stays in the outbox for a later retry.
+            },
+          ),
+        );
       }
       // 保存期间若用户已通过遮罩关闭面板，不能误关闭下层页面。
       if (mounted &&
@@ -286,14 +292,19 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     final selected = await ExerciseSelectionSheet.show(context);
     if (!mounted || selected == null || selected.isEmpty) return;
     setState(() {
-      _exercises.addAll(
-        selected.map(
-          (item) => WorkoutDraftExercise.withSets(item, [
-            WorkoutDraftSet(amount: item.unit == 'seg' ? 30 : 1, weight: 0),
-          ]),
-        ),
-      );
-      _expandedExercise = _exercises.last;
+      for (final item in selected) {
+        final draft = _exercises
+            .where((row) => row.exercise.id == item.id)
+            .firstOrNull;
+        if (draft != null) {
+          _expandedExercise = draft;
+          continue;
+        }
+        _expandedExercise = WorkoutDraftExercise.withSets(item, [
+          WorkoutDraftSet(amount: item.unit == 'seg' ? 30 : 1, weight: 0),
+        ]);
+        _exercises.add(_expandedExercise!);
+      }
     });
   }
 
@@ -347,10 +358,21 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
         _exercises.remove(exercise);
         if (_expandedExercise == exercise) _expandedExercise = null;
       }),
-      onDuplicate: () =>
-          setState(() => _exercises.insert(index + 1, exercise.copy())),
+      onDuplicate: () => setState(() {
+        exercise.sets.addAll(exercise.copy().sets);
+        _expandedExercise = exercise;
+      }),
       onReplace: (next) => setState(() {
         final replacement = exercise.replaceWith(next);
+        final existing = _exercises
+            .where((row) => row != exercise && row.exercise.id == next.id)
+            .firstOrNull;
+        if (existing != null) {
+          existing.sets.addAll(replacement.sets);
+          _exercises.removeAt(index);
+          _expandedExercise = existing;
+          return;
+        }
         _exercises[index] = replacement;
         _expandedExercise = replacement;
       }),

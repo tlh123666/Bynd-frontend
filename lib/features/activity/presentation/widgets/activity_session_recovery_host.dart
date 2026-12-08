@@ -20,10 +20,37 @@ class ActivitySessionRecoveryHost extends StatefulWidget {
 }
 
 class _ActivitySessionRecoveryHostState
-    extends State<ActivitySessionRecoveryHost> {
+    extends State<ActivitySessionRecoveryHost>
+    with WidgetsBindingObserver {
   String? _userId;
   bool _didStart = false;
   int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _syncPending(_userId);
+  }
+
+  void _syncPending(String? userId) {
+    if (userId == null) return;
+    unawaited(
+      ActivityWorkoutUploadService().syncPending(userId).catchError((Object _) {
+        // Pending records remain on the device and can retry on the next resume.
+      }),
+    );
+  }
 
   @override
   void didChangeDependencies() {
@@ -36,7 +63,7 @@ class _ActivitySessionRecoveryHostState
   }
 
   Future<void> _checkForSession(String? userId, int generation) async {
-    unawaited(ActivityWorkoutUploadService().syncPending(userId));
+    _syncPending(userId);
     Map<String, dynamic>? session;
     try {
       final store = LocalActivitySessionStore(userId);

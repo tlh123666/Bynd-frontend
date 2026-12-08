@@ -15,7 +15,9 @@ import '../widgets/activity_saved_session_sheet.dart';
 import '../widgets/activity_type_icon.dart';
 
 class ActivityHistoryPage extends StatefulWidget {
-  const ActivityHistoryPage({super.key});
+  const ActivityHistoryPage({this.historyService, super.key});
+
+  final ActivityWorkoutHistoryService? historyService;
 
   @override
   State<ActivityHistoryPage> createState() => _ActivityHistoryPageState();
@@ -23,7 +25,8 @@ class ActivityHistoryPage extends StatefulWidget {
 
 class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
   final _moreKey = GlobalKey();
-  final _service = ActivityWorkoutHistoryService();
+  late final _service =
+      widget.historyService ?? ActivityWorkoutHistoryService();
   Rect? _origin;
   bool _menuOpen = false;
   bool _loading = true;
@@ -222,6 +225,17 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
     final title = activity == null
         ? summary.activityId
         : activityTypeLocalizedName(activity, strings);
+    if (detail['source'] == 'manual') {
+      await ActivitySavedSessionSheet.show(context, {
+        ...detail,
+        'activityName': title,
+        'startedAt': detail['startAt'] ?? summary.startAt.toIso8601String(),
+        'endedAt': detail['endAt'] ?? summary.endAt.toIso8601String(),
+        'durationMilliseconds':
+            detail['durationMilliseconds'] ?? summary.activeSeconds * 1000,
+      }, readOnly: true);
+      return;
+    }
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,

@@ -1,8 +1,16 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:new_jcvital/core/network/api_client.dart';
+import 'package:new_jcvital/features/activity/data/activity_workout_history_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_jcvital/features/activity/data/local_activity_session_store.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_history_page.dart';
+import 'package:new_jcvital/features/activity/presentation/widgets/activity_saved_session_sheet.dart';
+import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 
 void main() {
   testWidgets('本地保存的会话可从历史列表重新打开', (tester) async {
@@ -46,4 +54,60 @@ void main() {
     expect(await LocalActivitySessionStore(null).load(), isEmpty);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'opens a synced manual workout with its recorded distance and effort',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final detail = {
+        'id': 'manual-record',
+        'activityId': 'corrida',
+        'startAt': '2026-12-01T10:00:00Z',
+        'endAt': '2026-12-01T10:45:00Z',
+        'activeSeconds': 2700,
+        'durationMilliseconds': 2700000,
+        'source': 'manual',
+        'distanceMeters': 5000,
+        'distanceSource': 'manual',
+        'effort': 6,
+      };
+      final client = ApiClient(
+        baseUrl: Uri.parse('https://unit.example/api/v1'),
+        tokenProvider: () async => 'fixture-token',
+        client: MockClient((request) async {
+          final data = request.url.path.endsWith('/manual-record')
+              ? detail
+              : {
+                  'items': [detail],
+                };
+          return http.Response(jsonEncode({'code': 200, 'data': data}), 200);
+        }),
+      );
+      addTearDown(client.close);
+      tester.view.physicalSize = const Size(400, 804);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('pt', 'BR'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ActivityHistoryPage(
+            historyService: ActivityWorkoutHistoryService(client: client),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Corrida'));
+      await tester.tap(find.text('Corrida'));
+      await tester.pumpAndSettle();
+      final sheet = find.byType(ActivitySavedSessionSheet);
+      expect(tester.widget<ActivitySavedSessionSheet>(sheet).readOnly, isTrue);
+      expect(find.text('5,00 km'), findsOneWidget);
+      expect(find.text('6 / 10'), findsOneWidget);
+      expect(await LocalActivitySessionStore(null).load(), isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
