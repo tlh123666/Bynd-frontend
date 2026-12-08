@@ -2517,6 +2517,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get communityNotifMessages => 'Mensagens';
 
   @override
+  String get communityChatMute => 'Silenciar mensagens';
+
+  @override
+  String get communityChatUnmute => 'Ativar mensagens';
+
+  @override
+  String get communityChatMutedHint => 'Só menções @ vão te notificar';
+
+  @override
   String get communityLeaveDoubleTap => 'Toque de novo para sair';
 
   @override
@@ -11102,6 +11111,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get communityNotifMessages => 'Mensagens';
+
+  @override
+  String get communityChatMute => 'Silenciar mensagens';
+
+  @override
+  String get communityChatUnmute => 'Ativar mensagens';
+
+  @override
+  String get communityChatMutedHint => 'Só menções @ vão te notificar';
 
   @override
   String get communityLeaveDoubleTap => 'Toque de novo para sair';

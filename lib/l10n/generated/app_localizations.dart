@@ -4567,6 +4567,24 @@ abstract class AppLocalizations {
   /// **'Mensagens'**
   String get communityNotifMessages;
 
+  /// No description provided for @communityChatMute.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Silenciar mensagens'**
+  String get communityChatMute;
+
+  /// No description provided for @communityChatUnmute.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ativar mensagens'**
+  String get communityChatUnmute;
+
+  /// No description provided for @communityChatMutedHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Só menções @ vão te notificar'**
+  String get communityChatMutedHint;
+
   /// No description provided for @communityLeaveDoubleTap.
   ///
   /// In pt_BR, this message translates to:

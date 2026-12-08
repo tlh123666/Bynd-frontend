@@ -77,6 +77,9 @@ Recuperação · 57
         data = {'items': <dynamic>[]};
       } else if (path.endsWith('/messages/read')) {
         data = <String, dynamic>{};
+      } else if (path.endsWith('/notification-settings') &&
+          request.method == 'PATCH') {
+        data = <String, dynamic>{};
       } else {
         data = _group;
       }
@@ -141,6 +144,44 @@ void main() {
       );
     },
   );
+
+  testWidgets('mute button toggles message notifications via API', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(471, 990);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final m = _mock();
+    addTearDown(m.api.close);
+    await tester.pumpWidget(
+      _app(
+        GroupChatPage(
+          groupId: 'g1',
+          groupName: 'Família',
+          repository: RemoteCommunityRepository(m.api),
+          metricsSource: FakeMetricsSource(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 初始未静音：显示「静音」图标。
+    expect(find.byIcon(Icons.notifications_none), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.notifications_none));
+    await tester.pumpAndSettle();
+
+    // 切换后显示「已静音」图标，且向后端提交了 muted=true。
+    expect(find.byIcon(Icons.notifications_off_outlined), findsOneWidget);
+    final patch = m.seen.firstWhere(
+      (r) =>
+          r.url.path.endsWith('/notification-settings') &&
+          r.method == 'PATCH',
+    );
+    expect((jsonDecode(patch.body) as Map)['muted'], isTrue);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('plus button sends a selected-metrics check-in card', (
     tester,
