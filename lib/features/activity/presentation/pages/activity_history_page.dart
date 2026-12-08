@@ -10,6 +10,7 @@ import '../../../diary/presentation/diary_page.dart';
 import '../../data/activity_workout_history_service.dart';
 import '../../data/local_activity_session_store.dart';
 import '../../domain/models/activity_type_catalog.dart';
+import '../../domain/services/activity_training_scope.dart';
 import '../localization/activity_type_localizations.dart';
 import '../widgets/activity_saved_session_sheet.dart';
 import '../widgets/activity_type_icon.dart';
@@ -300,7 +301,18 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
   Widget build(BuildContext context) {
     final strings = context.l10n;
     final entries = _entries;
-    final totalMinutes = entries.fold<int>(
+    // The list keeps every recorded activity. Only the summary counters
+    // follow the training scope, matching goals, challenges and AI context.
+    final trainingEntries = entries.where((entry) {
+      final local = entry.localSession;
+      if (local != null) {
+        return ActivityTrainingScope.isTrainingSession(local);
+      }
+      final remote = entry.remote;
+      return remote == null ||
+          ActivityTrainingScope.isTrainingId(remote.activityId);
+    }).toList();
+    final totalMinutes = trainingEntries.fold<int>(
       0,
       (sum, entry) => sum + entry.activeSeconds ~/ 60,
     );
@@ -353,7 +365,7 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            '${entries.length}',
+                            '${trainingEntries.length}',
                             style: AppTypography.hero.copyWith(
                               fontSize: 48,
                               fontWeight: FontWeight.w300,

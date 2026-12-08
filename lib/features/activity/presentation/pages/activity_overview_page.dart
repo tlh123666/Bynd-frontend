@@ -14,6 +14,7 @@ import '../activity_selection_flow.dart';
 import '../../data/activity_workout_history_service.dart';
 import '../../data/local_activity_session_store.dart';
 import '../../domain/models/activity_type_catalog.dart';
+import '../../domain/services/activity_training_scope.dart';
 import '../localization/activity_type_localizations.dart';
 import '../widgets/activity_type_icon.dart';
 import 'activity_history_page.dart';
@@ -452,23 +453,29 @@ class _DailySummaryState extends State<_DailySummary> {
         final data = snapshot.connectionState == ConnectionState.waiting
             ? null
             : snapshot.data;
-        final count =
-            (data?.workouts.length ?? 0) + (data?.localSessions.length ?? 0);
+        // Training counters exclude recovery and daily activities; the
+        // activity list below still shows every recorded session.
+        final trainingWorkouts = data?.workouts
+                .where((item) => ActivityTrainingScope.isTrainingId(item.activityId))
+                .toList() ??
+            const <ActivityWorkoutSummary>[];
+        final trainingLocal = data?.localSessions
+                .where(ActivityTrainingScope.isTrainingSession)
+                .toList() ??
+            const <Map<String, dynamic>>[];
+        final count = trainingWorkouts.length + trainingLocal.length;
         final minutes =
-            ((data?.workouts.fold<int>(
+            ((trainingWorkouts.fold<int>(
                       0,
                       (sum, item) => sum + item.activeSeconds,
-                    ) ??
-                    0) +
-                (data?.localSessions.fold<int>(
-                      0,
-                      (sum, item) =>
-                          sum +
-                          ((item['durationMilliseconds'] as num?)?.toInt() ??
-                                  0) ~/
-                              1000,
-                    ) ??
-                    0)) ~/
+                    )) +
+                (trainingLocal.fold<int>(
+                  0,
+                  (sum, item) =>
+                      sum +
+                      ((item['durationMilliseconds'] as num?)?.toInt() ?? 0) ~/
+                          1000,
+                ))) ~/
             60;
         final entries = <_OverviewEntry>[
           ...?data?.workouts.map((item) => _OverviewEntry.remote(item)),
@@ -544,8 +551,8 @@ class _DailySummaryState extends State<_DailySummary> {
               icon: Icons.bolt_outlined,
             ),
             _RealActivityMetrics(
-              workouts: data?.workouts ?? const [],
-              local: data?.localSessions ?? const [],
+              workouts: trainingWorkouts,
+              local: trainingLocal,
             ),
             const SizedBox(height: 36),
             _OverviewSectionTitle(

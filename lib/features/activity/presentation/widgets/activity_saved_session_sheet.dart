@@ -12,6 +12,7 @@ import '../../data/local_workout_store.dart';
 import '../../data/activity_workout_upload_service.dart';
 import '../../domain/models/activity_type_catalog.dart';
 import '../../domain/services/activity_route_splits.dart';
+import '../../domain/services/activity_training_scope.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../models/exercise_catalog_item.dart';
 import '../models/workout_draft_exercise.dart';
@@ -59,7 +60,7 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
   @override
   Widget build(BuildContext context) {
     final s = context.l10n;
-    final isTraining = session['isTraining'] != false;
+    final isTraining = ActivityTrainingScope.isTrainingSession(session);
     final milliseconds = session['durationMilliseconds'];
     final seconds =
         milliseconds is num && milliseconds.isFinite && milliseconds >= 0
