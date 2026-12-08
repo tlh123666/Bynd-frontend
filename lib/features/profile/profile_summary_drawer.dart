@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../../core/network/api_client.dart';
@@ -155,12 +156,17 @@ class _ProfileSummaryDrawerState extends State<ProfileSummaryDrawer> {
             AnimatedOpacity(
               opacity: widget.visible ? 1 : 0,
               duration: duration,
-              child: GestureDetector(
-                key: const Key('profile-summary-scrim'),
-                onTap: widget.onClose,
-                child: const ColoredBox(
-                  color: AppColors.drawerVeil,
-                  child: SizedBox.expand(),
+              child: BackdropFilter(
+                // 原型 .ml-veu: rgba(0,0,0,.35) + backdrop-filter blur(14px)。
+                // 先把底层首页糊成色块，抽屉里的文字才不会透出来。
+                filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                child: GestureDetector(
+                  key: const Key('profile-summary-scrim'),
+                  onTap: widget.onClose,
+                  child: const ColoredBox(
+                    color: AppColors.drawerVeil,
+                    child: SizedBox.expand(),
+                  ),
                 ),
               ),
             ),
@@ -177,11 +183,11 @@ class _ProfileSummaryDrawerState extends State<ProfileSummaryDrawer> {
                     borderRadius: const BorderRadius.horizontal(
                       left: Radius.circular(28),
                     ),
-                    blurSigma: 18,
+                    // 原型 --vidro-bg rgba(20,24,30,.34) + blur(14px) saturate(150%)。
+                    // 底层文字由上面的 scrim 模糊掉，抽屉本身保持 34% 玻璃感。
+                    blurSigma: 14,
                     saturation: 1.5,
-                    // The reference drawer reads as solid dark glass: the home
-                    // page behind must not bleed through as readable text.
-                    tintColor: AppColors.drawerGlass,
+                    tintColor: AppColors.sheetGlassTint,
                     child: DecoratedBox(
                       decoration: const BoxDecoration(
                         border: Border(
@@ -214,8 +220,8 @@ class _ProfileSummaryDrawerState extends State<ProfileSummaryDrawer> {
                                     begin: Alignment.topCenter,
                                     end: Alignment.bottomCenter,
                                     colors: [
-                                      Color(0x14FFFFFF),
-                                      Color(0x08FFFFFF),
+                                      Color(0x0DFFFFFF),
+                                      Color(0x05FFFFFF),
                                     ],
                                   ),
                                 ),
@@ -224,7 +230,7 @@ class _ProfileSummaryDrawerState extends State<ProfileSummaryDrawer> {
                                     ProfileReferenceAvatar(
                                       name: '${profile['fullName'] ?? 'BYND'}',
                                       photo: profile['avatarUrl'] as String?,
-                                      size: 46,
+                                      size: 40,
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(
@@ -242,6 +248,7 @@ class _ProfileSummaryDrawerState extends State<ProfileSummaryDrawer> {
                                               fontSize: 15.5,
                                               fontWeight: FontWeight.w500,
                                               color: AppColors.textPrimary,
+                                              decoration: TextDecoration.none,
                                             ),
                                           ),
                                           const SizedBox(height: 3),
@@ -252,6 +259,7 @@ class _ProfileSummaryDrawerState extends State<ProfileSummaryDrawer> {
                                                   AppFontFamilies.urbanist,
                                               fontSize: 12,
                                               color: AppColors.textHalf,
+                                              decoration: TextDecoration.none,
                                             ),
                                           ),
                                         ],
@@ -369,15 +377,17 @@ class _ProfileSummaryDrawerState extends State<ProfileSummaryDrawer> {
         fontFamily: AppFontFamilies.urbanist,
         fontSize: 11,
         fontWeight: FontWeight.w500,
-        color: AppColors.textHalf,
-        letterSpacing: 1.1,
+        // 原型 .ml-g p: #f4f5f7b8, letter-spacing .14em。
+        color: Color(0xB8F4F5F7),
+        letterSpacing: 1.54,
+        decoration: TextDecoration.none,
       ),
     ),
   );
   Widget _group(List<Widget> children) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14),
+    padding: const EdgeInsets.symmetric(horizontal: 16),
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(18),
       gradient: const LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
@@ -387,7 +397,7 @@ class _ProfileSummaryDrawerState extends State<ProfileSummaryDrawer> {
     child: Column(
       children: [
         for (var i = 0; i < children.length; i++) ...[
-          if (i > 0) const Divider(height: 1, color: Color(0x0FFFFFFF)),
+          if (i > 0) const Divider(height: 1, color: Color(0x14FFFFFF)),
           children[i],
         ],
       ],
@@ -395,11 +405,11 @@ class _ProfileSummaryDrawerState extends State<ProfileSummaryDrawer> {
   );
   Widget _item(IconData icon, String label, String value, [String unit = '']) =>
       ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 46),
+        constraints: const BoxConstraints(minHeight: 52),
         child: Row(
           children: [
             _ProfileSummaryIcon(icon),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
                 label,
@@ -407,6 +417,7 @@ class _ProfileSummaryDrawerState extends State<ProfileSummaryDrawer> {
                   fontFamily: AppFontFamilies.urbanist,
                   fontSize: 15,
                   color: AppColors.textPrimary,
+                  decoration: TextDecoration.none,
                 ),
               ),
             ),
@@ -421,8 +432,9 @@ class _ProfileSummaryDrawerState extends State<ProfileSummaryDrawer> {
                   style: const TextStyle(
                     fontFamily: AppFontFamilies.urbanist,
                     fontSize: 15,
-                    fontWeight: FontWeight.w300,
+                    fontWeight: FontWeight.w400,
                     color: AppColors.textPrimary,
+                    decoration: TextDecoration.none,
                   ),
                   children: [
                     if (unit.isNotEmpty)
@@ -468,7 +480,7 @@ class _ProfileSummaryIcon extends StatelessWidget {
         'M12 19.5s-7.5-4.6-7.5-10.1A4.1 4.1 0 0 1 12 7a4.1 4.1 0 0 1 7.5 2.4c0 5.5-7.5 10.1-7.5 10.1z',
     };
     return SvgPicture.string(
-      '<svg viewBox="0 0 24 24" fill="none" stroke="#f4f5f799" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="$path"/></svg>',
+      '<svg viewBox="0 0 24 24" fill="none" stroke="#f4f5f7b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="$path"/></svg>',
       width: 20,
       height: 20,
     );
