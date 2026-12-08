@@ -533,7 +533,12 @@ class _DailySummaryState extends State<_DailySummary> {
               )
             else if (count == 0)
               Text(
-                strings.workoutHistoryEmpty,
+                // A day with only recovery/daily activities is not "no records":
+                // the list below still shows them, so explain the zero training
+                // count instead of contradicting the visible rows.
+                entries.isEmpty
+                    ? strings.workoutHistoryEmpty
+                    : strings.workoutHistoryNoTraining,
                 style: AppTypography.homeBody.copyWith(
                   fontSize: 15,
                   color: AppColors.textSecondary,
@@ -547,7 +552,10 @@ class _DailySummaryState extends State<_DailySummary> {
             ),
             const SizedBox(height: 36),
             _OverviewSectionTitle(
-              strings.dayInNumbers,
+              // These cards follow the training scope: recovery/daily activities
+              // are excluded, so the title must say "training" rather than imply
+              // every activity of the day.
+              strings.trainingDayNumbers,
               icon: Icons.bolt_outlined,
             ),
             _RealActivityMetrics(

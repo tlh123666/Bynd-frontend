@@ -35,7 +35,10 @@ abstract final class ActivityTrainingScope {
   static void resetForTesting() => _serverTrainingFlags.clear();
 
   static bool isTrainingId(String? id) {
-    if (id == null || id.isEmpty) return true;
+    // A missing id is legacy data and still counts, but an empty activity type
+    // is not a training session: the backend scope excludes it the same way.
+    if (id == null) return true;
+    if (id.isEmpty) return false;
     final serverFlag = _serverTrainingFlags[id];
     if (serverFlag != null) return serverFlag;
     final type = ActivityTypeCatalog.findById(id);

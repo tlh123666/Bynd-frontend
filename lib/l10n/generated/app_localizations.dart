@@ -2263,6 +2263,12 @@ abstract class AppLocalizations {
   /// **'O dia em números'**
   String get dayInNumbers;
 
+  /// No description provided for @trainingDayNumbers.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seu treino em números'**
+  String get trainingDayNumbers;
+
   /// No description provided for @dailyMetricsUnavailable.
   ///
   /// In pt_BR, this message translates to:
@@ -15041,6 +15047,12 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Nenhum treino foi registrado neste período.'**
   String get workoutHistoryEmpty;
+
+  /// No description provided for @workoutHistoryNoTraining.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhum treino registrado hoje. Atividades de recuperação e cotidianas ainda aparecem abaixo.'**
+  String get workoutHistoryNoTraining;
 
   /// No description provided for @workoutHistoryLoadError.
   ///

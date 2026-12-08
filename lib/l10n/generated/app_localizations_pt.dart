@@ -1249,6 +1249,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get dayInNumbers => 'O dia em números';
 
   @override
+  String get trainingDayNumbers => 'Seu treino em números';
+
+  @override
   String get dailyMetricsUnavailable =>
       'Métricas diárias ainda não integradas.';
 
@@ -8003,6 +8006,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get workoutHistoryEmpty =>
       'Nenhum treino foi registrado neste período.';
+
+  @override
+  String get workoutHistoryNoTraining =>
+      'Nenhum treino registrado hoje. Atividades de recuperação e cotidianas ainda aparecem abaixo.';
 
   @override
   String get workoutHistoryLoadError =>
@@ -9783,6 +9790,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get dayInNumbers => 'O dia em números';
 
   @override
+  String get trainingDayNumbers => 'Seu treino em números';
+
+  @override
   String get dailyMetricsUnavailable =>
       'Métricas diárias ainda não integradas.';
 
@@ -16537,6 +16547,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get workoutHistoryEmpty =>
       'Nenhum treino foi registrado neste período.';
+
+  @override
+  String get workoutHistoryNoTraining =>
+      'Nenhum treino registrado hoje. Atividades de recuperação e cotidianas ainda aparecem abaixo.';
 
   @override
   String get workoutHistoryLoadError =>

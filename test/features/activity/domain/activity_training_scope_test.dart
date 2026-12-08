@@ -24,7 +24,14 @@ void main() {
     test('counts unmapped legacy IDs as training, like the backend scope', () {
       expect(ActivityTrainingScope.isTrainingId('legacy-run'), isTrue);
       expect(ActivityTrainingScope.isTrainingId(null), isTrue);
-      expect(ActivityTrainingScope.isTrainingId(''), isTrue);
+    });
+
+    test('excludes empty activity types, like the backend scope', () {
+      expect(ActivityTrainingScope.isTrainingId(''), isFalse);
+      expect(
+        ActivityTrainingScope.isTrainingSession({'activityId': ''}),
+        isFalse,
+      );
     });
 
     test('saved session uses persisted flag then falls back to catalog', () {
