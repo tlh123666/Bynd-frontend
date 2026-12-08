@@ -444,7 +444,7 @@ class _MapaPageState extends State<MapaPage> {
         (data.heroTime.isEmpty
             ? copy.t('whyGeneric')
             : copy.t('why', {'time': data.heroTime}));
-    if (AtlasOverlayScope.ask(context, question)) return;
+    if (AtlasOverlayScope.ask(context, question, pageKey: 'mapa')) return;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -1513,7 +1513,11 @@ class _ExplainSheetState extends State<_ExplainSheet> {
                 onPressed: () {
                   Navigator.of(context).pop();
                   try {
-                    AtlasOverlayScope.show(context, origin: 'home');
+                    AtlasOverlayScope.show(
+                      context,
+                      origin: 'home',
+                      pageKey: 'mapa',
+                    );
                   } catch (_) {
                     // Mapa 可从任意入口打开；没有 Atlas 浮层祖先时保持当前页。
                   }

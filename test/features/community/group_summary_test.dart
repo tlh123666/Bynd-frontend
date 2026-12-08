@@ -125,7 +125,8 @@ void main() {
       expect(m.seen.any((e) => e.endsWith('/groups/g1/goals')), isTrue);
       expect(find.text('Ver ranking'), findsNothing);
       expect(find.byKey(const ValueKey('community-card-g1')), findsOneWidget);
-      expect(find.textContaining('40%'), findsOneWidget);
+      expect(find.text('Caminhar juntos'), findsWidgets);
+      expect(tester.takeException(), isNull);
     },
   );
 

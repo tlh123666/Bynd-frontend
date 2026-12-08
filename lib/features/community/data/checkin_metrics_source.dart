@@ -1,6 +1,7 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/local_timezone.dart';
 import 'checkin_card.dart';
+import '../../activity/data/activity_workout_history_service.dart';
 
 /// Check-in 面板的数据源：只读真实的每日健康汇总，不编演示数字。
 abstract class CheckinMetricsSource {
@@ -33,17 +34,15 @@ class RemoteCheckinMetricsSource implements CheckinMetricsSource {
       summary = const {};
     }
 
+    final workoutFuture = _workoutDuration(now).catchError((_) => null);
+
     // 恢复分来自 vitality 体验接口；未开通/无数据时留空，不编分数。
     String? recovery;
     try {
       final vitality = await client.request(
         'GET',
         '/me/health-data/vitality/recovery/experience',
-        queryParameters: {
-          'date': date,
-          'timezone': _timezone(),
-          'days': '7',
-        },
+        queryParameters: {'date': date, 'timezone': _timezone(), 'days': '7'},
       );
       final score = vitality['score'];
       if (score is num && score.isFinite) {
@@ -55,7 +54,7 @@ class RemoteCheckinMetricsSource implements CheckinMetricsSource {
 
     final sleep = _int(summary['sleepMinutes']);
     final steps = _int(summary['steps']);
-    final active = _int(summary['activeMinutes']);
+    final workout = await workoutFuture;
     return [
       CheckinMetric(
         key: CheckinMetricKey.sleep,
@@ -66,11 +65,41 @@ class RemoteCheckinMetricsSource implements CheckinMetricsSource {
         key: CheckinMetricKey.steps,
         value: steps == null ? null : _count(steps, locale),
       ),
-      CheckinMetric(
-        key: CheckinMetricKey.workout,
-        value: active == null || active <= 0 ? null : '$active min',
-      ),
+      CheckinMetric(key: CheckinMetricKey.workout, value: workout),
     ];
+  }
+
+  Future<String?> _workoutDuration(DateTime date) async {
+    // Daily active minutes also include ordinary movement. A training card
+    // must use actual saved sessions, including pause-adjusted duration.
+    final history = ActivityWorkoutHistoryService(client: client);
+    final cursors = <String>{};
+    final ids = <String>{};
+    String? cursor;
+    var seconds = 0;
+    try {
+      do {
+        final page = await history.fetchPage(
+          cursor: cursor,
+          pageSize: 100,
+          startDate: date,
+          endDate: date,
+        );
+        for (final session in page.items) {
+          if (ids.add(session.id) && session.activeSeconds > 0) {
+            seconds += session.activeSeconds;
+          }
+        }
+        cursor = page.nextCursor;
+        if (cursor != null && !cursors.add(cursor)) return null;
+      } while (cursor != null);
+      if (seconds <= 0) return null;
+      return seconds < 60 ? '$seconds s' : '${seconds ~/ 60} min';
+    } on ApiException {
+      return null;
+    } on FormatException {
+      return null;
+    }
   }
 
   static int? _int(Object? value) =>

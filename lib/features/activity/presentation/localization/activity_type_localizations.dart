@@ -148,10 +148,13 @@ const Map<String, String> _englishActivityNames = {
   'outro': 'Other',
 };
 
-String activityTypeLocalizedName(ActivityType type, AppLocalizations strings) =>
-    strings.localeName == 'en'
-    ? (_englishActivityNames[type.id] ?? type.id)
-    : (activityTypeNamesPtBr[type.id] ?? type.id);
+String activityTypeLocalizedName(ActivityType type, AppLocalizations strings) {
+  final serverName = type.displayName?.trim();
+  if (serverName != null && serverName.isNotEmpty) return serverName;
+  return strings.localeName == 'en'
+      ? (_englishActivityNames[type.id] ?? type.id)
+      : (activityTypeNamesPtBr[type.id] ?? type.id);
+}
 
 /// 搜索索引可同时匹配英文名；显示名称仍由当前语言决定。
 String activityTypeEnglishSearchName(ActivityType type) =>
@@ -177,6 +180,10 @@ String activityCategoryLocalizedName(
 }
 
 String activityTypeLocalizedHint(ActivityType type, AppLocalizations strings) {
+  final serverDescription = type.description?.trim();
+  if (serverDescription != null && serverDescription.isNotEmpty) {
+    return serverDescription;
+  }
   if (strings.localeName != 'en') {
     return activityTypeHintPtBr(type);
   }

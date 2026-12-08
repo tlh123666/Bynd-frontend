@@ -20,7 +20,6 @@ import '../../data/models/attachment.dart';
 import '../../data/models/conversation.dart';
 import 'atlas_conversations_sheet.dart';
 import 'atlas_memory_page.dart';
-import 'insights_page.dart';
 import 'system_gesture_zone.dart';
 
 /// ATLAS 对话浮层 —— 按 BYND UI 源码复刻（src/screens/Assistente.jsx +
@@ -29,7 +28,7 @@ import 'system_gesture_zone.dart';
 /// * 底部 Tab 的 Atlas 不切页，而是从底部滑出一张浮层卡片
 ///   （`.page.chat.folha`）：顶部与安全区之间留 34px 间距、圆角 28、
 ///   底后景被 `.atlas-embaca` 毛玻璃遮罩盖住（含首页 tabbar）；
-/// * 头部：X 关闭（左）/ Atlas（中）/ Insights + Memória 记事本图标（右），可下滑关闭；
+/// * 头部：X 关闭（左）/ Atlas（中）/ Memória 记事本图标（右），可下滑关闭；
 /// * 背景 `.page.chat`：linear-gradient(#222C38 → #1A2029 → #121418)；
 /// * AI 回复无卡片（正文 #F4F5F7 92%、15.5 行高 1.6），流式末尾蓝点光标；
 /// * 用户气泡 `.bubble-me`：#2B2E33、圆角 16/16/5/16；
@@ -43,28 +42,59 @@ class AtlasOverlayScope extends InheritedWidget {
   const AtlasOverlayScope({
     required this.open,
     this.openQuestion,
+    this.openPage,
     required super.child,
     super.key,
   });
 
   final ValueChanged<String> open;
+  final void Function(
+    String origin,
+    String key, {
+    String? question,
+    String? statDate,
+  })?
+  openPage;
   final void Function(String origin, String question, {String? statDate})?
   openQuestion;
 
-  static bool ask(BuildContext context, String question, {String? statDate}) {
+  static bool ask(
+    BuildContext context,
+    String question, {
+    String? statDate,
+    String origin = 'home',
+    String? pageKey,
+  }) {
     final scope = context.getInheritedWidgetOfExactType<AtlasOverlayScope>();
+    if (scope?.openPage != null) {
+      scope!.openPage!(
+        origin,
+        pageKey ?? origin,
+        question: question,
+        statDate: statDate,
+      );
+      return true;
+    }
     if (scope?.openQuestion == null) return false;
-    scope!.openQuestion!('home', question, statDate: statDate);
+    scope!.openQuestion!(origin, question, statDate: statDate);
     return true;
   }
 
-  static void show(BuildContext context, {String origin = 'home'}) {
+  static void show(
+    BuildContext context, {
+    String origin = 'home',
+    String? pageKey,
+  }) {
     final scope = context
         .dependOnInheritedWidgetOfExactType<AtlasOverlayScope>();
     if (scope == null) {
       throw StateError('AtlasOverlayScope not found above this context.');
     }
-    scope.open(origin);
+    if (scope.openPage != null) {
+      scope.openPage!(origin, pageKey ?? origin);
+    } else {
+      scope.open(origin);
+    }
   }
 
   @override
@@ -134,6 +164,7 @@ class _AtlasGlassSurface extends StatelessWidget {
 class AtlasChatPage extends StatefulWidget {
   const AtlasChatPage({
     this.origin = 'home',
+    this.sessionKey,
     this.initialQuestion,
     this.initialStatDate,
     this.onClose,
@@ -144,6 +175,7 @@ class AtlasChatPage extends StatefulWidget {
 
   /// 打开来源：决定开场白按哪个页面的上下文生成。
   final String origin;
+  final String? sessionKey;
   final String? initialQuestion;
   final String? initialStatDate;
   final VoidCallback? onClose;
@@ -159,6 +191,7 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
   late final AtlasChatController _controller;
   late final AtlasRepository _repository;
   bool _controllerReady = false;
+  bool _ownsController = true;
   final _input = TextEditingController();
   final _scroll = ScrollController();
   final _speech = SpeechToText();
@@ -305,8 +338,17 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
     // AtlasScope.repository 由 auth_gate 创建、应用生命周期内不变，这里只取一次。
     if (!_controllerReady) {
       _repository = AtlasScope.of(context);
-      _controller = AtlasChatController(_repository, origin: widget.origin);
+      final sessions = AtlasScope.sessionsOf(context);
+      _ownsController = sessions == null;
+      _controller =
+          sessions?.forPage(
+            widget.sessionKey ?? widget.origin,
+            origin: widget.origin,
+          ) ??
+          AtlasChatController(_repository, origin: widget.origin);
       _controllerReady = true;
+      _controller.addListener(_onChatChanged);
+      if (_controller.messages.isNotEmpty) _jumpToBottom(smooth: false);
       final question = widget.initialQuestion;
       if (question != null && question.trim().isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -330,15 +372,26 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
   void dispose() {
     _closing = true;
     unawaited(_stopVoice(cancel: true));
-    if (_controllerReady) _controller.dispose();
+    if (_controllerReady) {
+      _controller.removeListener(_onChatChanged);
+      if (_ownsController) _controller.dispose();
+    }
     _input.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
+  void _onChatChanged() {
+    if (_atBottom) _jumpToBottom(smooth: !_controller.isStreaming);
+  }
+
   void _jumpToBottom({bool smooth = true}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
+      if (!smooth) {
+        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+        return;
+      }
       _scroll.animateTo(
         _scroll.position.maxScrollExtent,
         duration: Duration(milliseconds: smooth ? 180 : 60),
@@ -607,26 +660,6 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
                         letterSpacing: -0.01,
                       ),
                     ),
-                  ),
-                ),
-                // Insights：11-30 已书面告诉客户「Atlas tab > Insights」。
-                // 显式把仓储传进去——push 出来的 route 不是 AtlasScope 的后代，
-                // 页面里直接 AtlasScope.of(context) 会抛 FlutterError。
-                IconButton(
-                  key: const ValueKey('atlas-insights-button'),
-                  tooltip: strings.insightsTitle,
-                  onPressed: () {
-                    final repository = AtlasScope.of(context);
-                    Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) => InsightsPage(repository: repository),
-                      ),
-                    );
-                  },
-                  icon: const Icon(
-                    Icons.insights_outlined,
-                    size: 22,
-                    color: Color(0xD9F4F5F7),
                   ),
                 ),
                 // .at-mem：Memória 子层开关（与源码一致：setTela(['mem'])，

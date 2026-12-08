@@ -45,6 +45,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('atlas-insights-button')), findsNothing);
     final button = find.byKey(const ValueKey('atlas-memory-button'));
     final icon = tester.widget<AppSvgIcon>(
       find.descendant(of: button, matching: find.byType(AppSvgIcon)),

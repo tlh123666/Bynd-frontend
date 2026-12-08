@@ -39,6 +39,62 @@ void main() {
     expect(next['durationMilliseconds'], 90 * 60000);
   });
 
+  test('编辑时间会平移心率采样并裁掉暂停段与缩短后越界的采样', () {
+    final oldStart = DateTime(2026, 1, 1, 10).toUtc();
+    String at(int minutes, {int seconds = 0}) => oldStart
+        .add(Duration(minutes: minutes, seconds: seconds))
+        .toIso8601String();
+    final draft = ActivityEditDraft({
+      'startedAt': oldStart.toIso8601String(),
+      'endedAt': at(40),
+      'durationMilliseconds': 20 * 60000,
+      'segments': [
+        {
+          'index': 0,
+          'startAt': at(0),
+          'endAt': at(10),
+          'startReason': 'start',
+          'endReason': 'pause',
+        },
+        {
+          'index': 1,
+          'startAt': at(30),
+          'endAt': at(40),
+          'startReason': 'manual_resume',
+          'endReason': 'finish',
+        },
+      ],
+      'heartRateSamples': [
+        {'measuredAt': at(5), 'bpm': 120},
+        {'measuredAt': at(20), 'bpm': 130}, // 原暂停期间
+        {'measuredAt': at(30, seconds: 30), 'bpm': 140},
+        {'measuredAt': at(35), 'bpm': 150}, // 缩短后的结束时间之外
+      ],
+    });
+    draft.day = DateTime(2026, 1, 2);
+    draft.dayChanged = true;
+    draft.minuteOfDay = 10 * 60;
+    draft.durationMilliseconds = 11 * 60000;
+    draft.durationChanged = true;
+
+    final next = draft.buildSession(null, DateTime(2026, 1, 5));
+    final shift = DateTime(2026, 1, 2, 10).toUtc().difference(oldStart);
+    final samples = next['heartRateSamples'] as List;
+
+    expect(samples, hasLength(2));
+    expect(
+      (samples[0] as Map)['measuredAt'],
+      oldStart.add(shift).add(const Duration(minutes: 5)).toIso8601String(),
+    );
+    expect(
+      (samples[1] as Map)['measuredAt'],
+      oldStart
+          .add(shift)
+          .add(const Duration(minutes: 30, seconds: 30))
+          .toIso8601String(),
+    );
+  });
+
   test('缺失日期、零时长与未来结束时间明确拒绝', () {
     final empty = ActivityEditDraft({});
     empty.minuteOfDay = 600;

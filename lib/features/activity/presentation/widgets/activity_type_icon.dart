@@ -22,21 +22,36 @@ class ActivityTypeIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final svg = _svgFor(type);
-    if (svg == null) {
-      return Icon(fallback, size: size, color: color);
+    if (svg != null) {
+      return SvgPicture.string(
+        svg,
+        width: size,
+        height: size,
+        colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+        excludeFromSemantics: true,
+      );
     }
-
-    return SvgPicture.string(
-      svg,
-      width: size,
-      height: size,
-      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-      excludeFromSemantics: true,
+    return Icon(
+      _iconForKey(type.iconKey) ?? fallback,
+      size: size,
+      color: color,
     );
   }
 
   String? _svgFor(ActivityType activity) {
-    // 这些是目录首屏和最近项目中实际出现的原型图标；路径与 BYND SVG 组件一致。
+    // Prefer the backend-owned semantic key. ID-based mapping remains only for
+    // legacy/local ActivityType values that do not carry an iconKey.
+    final keySvg = switch (activity.iconKey) {
+      'runner' => _runner,
+      'walking' => _walk,
+      'bike' => _bike,
+      'dumbbell' || 'kettlebell' => _dumbbell,
+      'swimming' => _swim,
+      'flame' => _flame,
+      _ => null,
+    };
+    if (keySvg != null || activity.iconKey != null) return keySvg;
+
     return switch (activity.id) {
       'corrida' || 'esteira' || 'carrinho-corrida' => _runner,
       'caminhada' ||
@@ -51,6 +66,29 @@ class ActivityTypeIcon extends StatelessWidget {
       _ => null,
     };
   }
+
+  IconData? _iconForKey(String? key) => switch (key) {
+    'runner' => Icons.directions_run,
+    'walking' => Icons.directions_walk,
+    'bike' => Icons.directions_bike,
+    'mountain' => Icons.terrain,
+    'elliptical' || 'functional' => Icons.sports_gymnastics,
+    'ball' => Icons.sports_volleyball,
+    'glove' => Icons.sports_mma,
+    'racket' => Icons.sports_tennis,
+    'home' => Icons.home_outlined,
+    'rowing' => Icons.rowing,
+    'surfboard' => Icons.surfing,
+    'waves' => Icons.waves,
+    'snow' || 'ice' => Icons.ac_unit,
+    'pulse' => Icons.monitor_heart_outlined,
+    'kettlebell' || 'dumbbell' => Icons.fitness_center,
+    'flame' => Icons.local_fire_department_outlined,
+    'swimming' => Icons.pool,
+    'dance' => Icons.music_note,
+    'lotus' || 'stretch' => Icons.self_improvement,
+    _ => null,
+  };
 }
 
 const _runner =

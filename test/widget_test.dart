@@ -19,13 +19,14 @@ import 'package:new_jcvital/features/activity/presentation/pages/activity_prepar
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_selection_sheet.dart';
 import 'package:new_jcvital/shared/navigation/app_side_menu.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'features/activity/activity_type_directory_test_support.dart';
 
 void main() {
-  setUp(
-    () => SharedPreferences.setMockInitialValues({
-      'home.feed.tips.v1.demo': true,
-    }),
-  );
+  setUp(() {
+    SharedPreferences.setMockInitialValues({'home.feed.tips.v1.demo': true});
+    installActivityTypeDirectoryTestLoader();
+  });
+  tearDown(removeActivityTypeDirectoryTestLoader);
   testWidgets('首次首页引导可跳过，关闭后快捷菜单可操作', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(

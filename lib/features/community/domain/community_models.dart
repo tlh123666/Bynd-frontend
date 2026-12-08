@@ -24,9 +24,17 @@ class CommunityGroup {
     required this.unreadCount,
     required this.messageMuted,
     this.members = const [],
+    this.lastMessage,
+    this.messagePreviewAvailable = false,
   });
 
   factory CommunityGroup.fromJson(Map<String, dynamic> json) => CommunityGroup(
+    lastMessage: json['lastMessage'] is Map
+        ? CommunityMessage.fromJson(
+            (json['lastMessage'] as Map).cast<String, dynamic>(),
+          )
+        : null,
+    messagePreviewAvailable: json['messagePreviewAvailable'] == true,
     id: json['id'] as String,
     name: json['name'] as String? ?? '',
     description: json['description'] as String? ?? '',
@@ -55,6 +63,8 @@ class CommunityGroup {
 
   /// 列表接口直接携带的成员头像栈（前 5 个活跃成员）。
   final List<CommunityMember> members;
+  final CommunityMessage? lastMessage;
+  final bool messagePreviewAvailable;
 }
 
 /// 群成员，对应 `GroupMemberData`。
@@ -229,36 +239,47 @@ class CuratedChallenge {
     this.startedAt,
     this.accessState = '',
     this.completedDayCount = 0,
+    this.participantCount,
+    this.completedAt,
+    this.progressSummaryAvailable = false,
+    this.summaryToday,
+    this.serverDayNumber,
   });
 
-  factory CuratedChallenge.fromJson(Map<String, dynamic> json) =>
-      CuratedChallenge(
-        coverUrl: _optString(json['coverUrl']),
-        expertName: json['expert'] is Map
-            ? (json['expert'] as Map)['name'] as String? ?? ''
-            : '',
-        availableUntil: DateTime.tryParse(
-          json['availableUntil'] as String? ?? '',
-        ),
-        id: json['id'] as String,
-        title: json['title'] as String? ?? '',
-        summary: json['summary'] as String? ?? '',
-        description: json['description'] as String? ?? '',
-        domain: json['domain'] as String? ?? '',
-        durationDays: (json['durationDays'] as num?)?.toInt() ?? 0,
-        status: json['status'] as String? ?? '',
-        enrollmentStatus: json['enrollmentStatus'] as String? ?? '',
-        premiumRequired: json['premiumRequired'] as bool? ?? false,
-        slug: json['slug'] as String? ?? '',
-        startedAt: DateTime.tryParse(json['startedAt'] as String? ?? ''),
-        accessState: json['accessState'] as String? ?? '',
-        completedDayCount: (json['completedDayCount'] as num?)?.toInt() ?? 0,
-        days:
-            (json['days'] as List<Object?>?)
-                ?.map((e) => ChallengeDay.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            const [],
-      );
+  factory CuratedChallenge.fromJson(
+    Map<String, dynamic> json,
+  ) => CuratedChallenge(
+    participantCount: (json['participantCount'] as num?)?.toInt(),
+    completedAt: DateTime.tryParse(json['completedAt'] as String? ?? ''),
+    progressSummaryAvailable: json['progressSummaryAvailable'] == true,
+    summaryToday: json['today'] is Map
+        ? ChallengeDay.fromJson((json['today'] as Map).cast<String, dynamic>())
+        : null,
+    serverDayNumber: (json['currentDayNumber'] as num?)?.toInt(),
+    coverUrl: _optString(json['coverUrl']),
+    expertName: json['expert'] is Map
+        ? (json['expert'] as Map)['name'] as String? ?? ''
+        : '',
+    availableUntil: DateTime.tryParse(json['availableUntil'] as String? ?? ''),
+    id: json['id'] as String,
+    title: json['title'] as String? ?? '',
+    summary: json['summary'] as String? ?? '',
+    description: json['description'] as String? ?? '',
+    domain: json['domain'] as String? ?? '',
+    durationDays: (json['durationDays'] as num?)?.toInt() ?? 0,
+    status: json['status'] as String? ?? '',
+    enrollmentStatus: json['enrollmentStatus'] as String? ?? '',
+    premiumRequired: json['premiumRequired'] as bool? ?? false,
+    slug: json['slug'] as String? ?? '',
+    startedAt: DateTime.tryParse(json['startedAt'] as String? ?? ''),
+    accessState: json['accessState'] as String? ?? '',
+    completedDayCount: (json['completedDayCount'] as num?)?.toInt() ?? 0,
+    days:
+        (json['days'] as List<Object?>?)
+            ?.map((e) => ChallengeDay.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        const [],
+  );
 
   final String? coverUrl;
   final String expertName;
@@ -276,6 +297,23 @@ class CuratedChallenge {
   final String slug, accessState;
   final DateTime? startedAt;
   final int completedDayCount;
+  final int? participantCount, serverDayNumber;
+  final DateTime? completedAt;
+  final bool progressSummaryAvailable;
+  final ChallengeDay? summaryToday;
+
+  bool get isSleep => ['sleep', 'sleep_recovery'].contains(domain);
+
+  int get currentDayNumber {
+    if (serverDayNumber != null) return serverDayNumber!;
+    if (startedAt == null) return today?.dayNumber ?? 1;
+    final now = DateTime.now().toUtc();
+    final start = startedAt!.toUtc();
+    return (now.difference(start).inDays + 1).clamp(
+      1,
+      durationDays > 0 ? durationDays : 1,
+    );
+  }
 
   bool get enrolled =>
       enrollmentStatus.isNotEmpty &&
@@ -297,6 +335,13 @@ class CuratedChallenge {
 
   /// 今天要做的那一天：第一个未完成日；全部完成则取最后一天。
   ChallengeDay? get today {
+    if (progressSummaryAvailable) return summaryToday;
+    if (startedAt != null && days.isNotEmpty) {
+      final dayNumber =
+          (DateTime.now().toUtc().difference(startedAt!.toUtc()).inDays + 1);
+      if (dayNumber < 1 || dayNumber > durationDays) return null;
+      return days.where((d) => d.dayNumber == dayNumber).firstOrNull;
+    }
     for (final day in days) {
       if (!day.completed) return day;
     }

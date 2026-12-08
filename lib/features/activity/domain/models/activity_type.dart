@@ -36,6 +36,17 @@ class ActivityType {
     required this.livePageFamily,
     this.hasRouteToggle = false,
     this.usesStrengthSets = false,
+    this.displayName,
+    this.description,
+    this.iconKey,
+    this.searchAliases = const [],
+    this.gpsMode,
+    this.primaryMetric,
+    this.speedDisplay,
+    this.supportedMetrics = const [],
+    this.colorKey,
+    this.defaultMet,
+    this.isTrainingOverride,
   });
 
   final String id;
@@ -43,15 +54,27 @@ class ActivityType {
   final ActivityLivePageFamily livePageFamily;
   final bool hasRouteToggle;
   final bool usesStrengthSets;
+  final String? displayName;
+  final String? description;
+  final String? iconKey;
+  final List<String> searchAliases;
+  final String? gpsMode;
+  final String? primaryMetric;
+  final String? speedDisplay;
+  final List<String> supportedMetrics;
+  final String? colorKey;
+  final double? defaultMet;
+  final bool? isTrainingOverride;
 
   /// 本地化资源键由稳定 ID 派生；ARB 文件需在接入本地化时补齐。
   String get localizationKey => 'activity_type_${id.replaceAll('-', '_')}';
 
   /// 原型把恢复、日常及压力会话与训练区分，结束时不要求主观 RPE。
   bool get isTraining =>
-      category != ActivityCategory.recovery &&
-      category != ActivityCategory.other &&
-      livePageFamily != ActivityLivePageFamily.stress;
+      isTrainingOverride ??
+      (category != ActivityCategory.recovery &&
+          category != ActivityCategory.other &&
+          livePageFamily != ActivityLivePageFamily.stress);
 
   /// GPS 能力活动只有在路线记录打开时显示地图页；否则沿用原型概览页。
   /// 赛事页优先级高于 GPS 地图，保持 `hyrox`、两项/三项赛事的原型行为。
