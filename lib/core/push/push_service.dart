@@ -58,6 +58,38 @@ class PushService {
 
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
+    // 前台通知必须靠本地通知插件弹 UI：FCM 在前台只把消息交给 onMessage，
+    // 系统不会自动显示。插件不初始化时 show() 会抛异常并被下方 catch 吞掉，
+    // 表现为「App 开着但收不到任何通知」。Android 8+ 还要先建 channel，
+    // Android 13+ 要运行时权限。后台消息由系统托盘展示，不走这段。
+    try {
+      const androidSettings = AndroidInitializationSettings(
+        '@mipmap/ic_launcher',
+      );
+      const darwinSettings = DarwinInitializationSettings();
+      await _localNotifications.initialize(
+        settings: const InitializationSettings(
+          android: androidSettings,
+          iOS: darwinSettings,
+        ),
+      );
+      final androidPlugin = _localNotifications
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      await androidPlugin?.createNotificationChannel(
+        const AndroidNotificationChannel(
+          _androidChannelId,
+          _androidChannelName,
+          description: 'Notificações do BYND',
+          importance: Importance.defaultImportance,
+        ),
+      );
+      await androidPlugin?.requestNotificationsPermission();
+    } catch (e) {
+      debugPrint('BYND push: local notifications setup failed ($e).');
+    }
+
     try {
       await FirebaseMessaging.instance.requestPermission(
         alert: true,
