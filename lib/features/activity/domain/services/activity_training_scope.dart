@@ -35,10 +35,8 @@ abstract final class ActivityTrainingScope {
   static void resetForTesting() => _serverTrainingFlags.clear();
 
   static bool isTrainingId(String? id) {
-    // A missing id is legacy data and still counts, but an empty activity type
-    // is not a training session: the backend scope excludes it the same way.
-    if (id == null) return true;
-    if (id.isEmpty) return false;
+    // The backend excludes both NULL and empty sport_type values.
+    if (id == null || id.isEmpty) return false;
     final serverFlag = _serverTrainingFlags[id];
     if (serverFlag != null) return serverFlag;
     final type = ActivityTypeCatalog.findById(id);
@@ -47,11 +45,16 @@ abstract final class ActivityTrainingScope {
 
   /// Whether a persisted local session counts as training.
   ///
-  /// Sessions saved after the catalog flag was introduced carry `isTraining`.
-  /// Older sessions fall back to the catalog so the statistic stays stable.
+  /// The current server classification wins when it is available, matching
+  /// backend statistics after an operator changes an activity type. The saved
+  /// flag keeps offline and disabled-catalog sessions classifiable.
   static bool isTrainingSession(Map<String, dynamic> session) {
+    final id = session['activityId']?.toString();
+    if (id == null || id.isEmpty) return false;
+    final serverFlag = _serverTrainingFlags[id];
+    if (serverFlag != null) return serverFlag;
     final saved = session['isTraining'];
     if (saved is bool) return saved;
-    return isTrainingId(session['activityId']?.toString());
+    return isTrainingId(id);
   }
 }

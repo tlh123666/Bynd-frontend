@@ -21,13 +21,14 @@ void main() {
       expect(ActivityTrainingScope.isTrainingId('respiracao'), isTrue);
     });
 
-    test('counts unmapped legacy IDs as training, like the backend scope', () {
+    test('counts unmapped nonempty legacy IDs as training', () {
       expect(ActivityTrainingScope.isTrainingId('legacy-run'), isTrue);
-      expect(ActivityTrainingScope.isTrainingId(null), isTrue);
     });
 
-    test('excludes empty activity types, like the backend scope', () {
+    test('excludes missing and empty activity types, like the backend scope', () {
+      expect(ActivityTrainingScope.isTrainingId(null), isFalse);
       expect(ActivityTrainingScope.isTrainingId(''), isFalse);
+      expect(ActivityTrainingScope.isTrainingSession({'isTraining': true}), isFalse);
       expect(
         ActivityTrainingScope.isTrainingSession({'activityId': ''}),
         isFalse,
@@ -122,11 +123,29 @@ void main() {
         ActivityTrainingScope.isTrainingSession({'activityId': 'sauna'}),
         isTrue,
       );
-      // A persisted flag still wins over the directory, as before.
+      // A current server flag also reclassifies records saved before an
+      // operator changed the activity type.
       expect(
         ActivityTrainingScope.isTrainingSession({
           'activityId': 'sauna',
           'isTraining': false,
+        }),
+        isTrue,
+      );
+      ActivityTrainingScope.applyDirectory([
+        serverType('corrida', isTraining: false),
+      ]);
+      expect(
+        ActivityTrainingScope.isTrainingSession({
+          'activityId': 'corrida',
+          'isTraining': true,
+        }),
+        isFalse,
+      );
+      expect(
+        ActivityTrainingScope.isTrainingSession({
+          'activityId': '',
+          'isTraining': true,
         }),
         isFalse,
       );

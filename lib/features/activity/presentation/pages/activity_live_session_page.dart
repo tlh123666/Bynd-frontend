@@ -382,7 +382,11 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       await _sessionStore.clearActive();
       if (mounted && AuthScope.maybeOf(context)?.userId == widget.ownerUserId) {
         unawaited(
-          ActivityWorkoutUploadService().syncOne(widget.ownerUserId, saved),
+          ActivityWorkoutUploadService()
+              .syncOne(widget.ownerUserId, saved)
+              .catchError((Object _) {
+                // The saved session remains in the outbox for a later retry.
+              }),
         );
       }
     } catch (_) {

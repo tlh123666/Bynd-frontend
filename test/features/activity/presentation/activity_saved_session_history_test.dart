@@ -16,6 +16,7 @@ void main() {
   testWidgets('本地保存的会话可从历史列表重新打开', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await LocalActivitySessionStore(null).save({
+      'activityId': 'corrida',
       'activityName': 'Treino real',
       'durationMilliseconds': 120000,
       'effort': 7,
