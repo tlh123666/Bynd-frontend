@@ -7,8 +7,9 @@ import 'auth_tokens.dart';
 import 'token_store.dart';
 import 'google_identity.dart';
 import 'apple_identity.dart';
+import 'face_id.dart';
 
-enum AuthStatus { restoring, anonymous, authenticated }
+enum AuthStatus { restoring, locked, anonymous, authenticated }
 
 enum AuthExitReason { none, signedOut, expired, unauthorized }
 
@@ -22,6 +23,7 @@ class AuthController extends ChangeNotifier {
     DateTime Function()? clock,
     GoogleIdentity? google,
     AppleIdentity? apple,
+    FaceIdAccess faceId = const PlatformFaceId(),
   }) : this._(
          api,
          store,
@@ -29,6 +31,7 @@ class AuthController extends ChangeNotifier {
          clock ?? DateTime.now,
          google,
          apple,
+         faceId,
        );
 
   AuthController._(
@@ -38,6 +41,7 @@ class AuthController extends ChangeNotifier {
     this._clock,
     this.google,
     this.apple,
+    this.faceId,
   ) {
     _observedToken = _session.accessToken;
     _session.addListener(_sessionChanged);
@@ -48,7 +52,9 @@ class AuthController extends ChangeNotifier {
   final DateTime Function() _clock;
   final GoogleIdentity? google;
   final AppleIdentity? apple;
+  final FaceIdAccess faceId;
   AuthTokens? _tokens;
+  AuthTokens? _lockedTokens;
   AuthStatus _status = AuthStatus.restoring;
   AuthExitReason exitReason = AuthExitReason.none;
   bool _disposed = false, _expectedClear = false;
@@ -65,6 +71,7 @@ class AuthController extends ChangeNotifier {
   bool get isAuthenticated => _status == AuthStatus.authenticated;
   bool get supportsGoogle => google?.supported ?? false;
   bool get supportsApple => apple?.supported ?? false;
+  bool get faceIdEnabled => _tokens?.faceIdEnabled ?? false;
   bool get didSignOut => exitReason != AuthExitReason.none;
   String? get accessToken =>
       _tokens == null || _tokens!.isAccessTokenExpired(_clock())
@@ -102,6 +109,11 @@ class AuthController extends ChangeNotifier {
       }
       return;
     }
+    if (stored.faceIdEnabled) {
+      _lockedTokens = stored;
+      _setStatus(AuthStatus.locked);
+      return;
+    }
     try {
       await _commit(stored, epoch);
     } catch (_) {
@@ -110,6 +122,78 @@ class AuthController extends ChangeNotifier {
         _setStatus(AuthStatus.anonymous);
       }
     }
+  }
+
+  Future<bool> unlockWithFaceId(String reason) async {
+    final stored = _lockedTokens;
+    final epoch = _epoch;
+    if (stored == null ||
+        !await faceId.authenticate(reason) ||
+        !_current(epoch)) {
+      return false;
+    }
+    if (stored.isAccessTokenExpired(_clock())) {
+      await _endSession(AuthExitReason.expired);
+      return false;
+    }
+    await _commit(stored, epoch);
+    if (_current(epoch)) _lockedTokens = null;
+    return isAuthenticated;
+  }
+
+  Future<bool> setFaceId(bool enabled, String reason) async {
+    final current = _tokens;
+    if (current == null || !await faceId.authenticate(reason)) return false;
+    return _saveSettings(current.accessToken, faceIdEnabled: enabled);
+  }
+
+  Future<String> loadAccountEmail() => _api.accountEmail(_requireToken());
+
+  Future<void> requestAccountEmailCodes(String email) =>
+      _api.requestAccountEmailCodes(_requireToken(), email);
+
+  Future<void> changeAccountEmail(
+    String email,
+    String currentCode,
+    String newCode,
+  ) async {
+    final token = _requireToken();
+    final saved = await _api.changeAccountEmail(
+      token,
+      email,
+      currentCode,
+      newCode,
+    );
+    await _saveSettings(token, email: saved);
+  }
+
+  String _requireToken() {
+    final token = accessToken;
+    if (token == null) throw const ApiException('Authentication required');
+    return token;
+  }
+
+  Future<bool> _saveSettings(
+    String token, {
+    String? email,
+    bool? faceIdEnabled,
+  }) async {
+    var saved = false;
+    await _serialize(() async {
+      final current = _tokens;
+      final epoch = _epoch;
+      if (current == null || accessToken != token) return;
+      final updated = current.withSettings(
+        email: email,
+        faceIdEnabled: faceIdEnabled,
+      );
+      await _store.write(updated);
+      if (!_current(epoch)) return;
+      _tokens = updated;
+      saved = true;
+      notifyListeners();
+    });
+    return saved;
   }
 
   Future<EmailCodeResult> requestEmailCode(String email) =>
@@ -237,6 +321,7 @@ class AuthController extends ChangeNotifier {
       await _session.setAccessToken(tokens.accessToken);
       if (!_current(epoch)) return;
       _tokens = tokens;
+      _lockedTokens = null;
       exitReason = AuthExitReason.none;
       _scheduleExpiry(tokens);
       _setStatus(AuthStatus.authenticated, force: true);
@@ -286,6 +371,7 @@ class AuthController extends ChangeNotifier {
     final epoch = ++_epoch;
     _expiryTimer?.cancel();
     _tokens = null;
+    _lockedTokens = null;
     exitReason = reason;
     _setStatus(AuthStatus.anonymous, force: true);
     await _serialize(() async {
@@ -312,6 +398,7 @@ class AuthController extends ChangeNotifier {
         (previous != null && token == null)) {
       final epoch = ++_epoch;
       _tokens = null;
+      _lockedTokens = null;
       _expiryTimer?.cancel();
       exitReason = AuthExitReason.unauthorized;
       _setStatus(AuthStatus.anonymous, force: true);

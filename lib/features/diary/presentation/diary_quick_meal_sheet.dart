@@ -16,14 +16,20 @@ import 'diary_page.dart';
 import 'diary_widgets.dart';
 
 class DiaryQuickMealSheet extends StatefulWidget {
-  const DiaryQuickMealSheet({required this.repository, super.key});
+  const DiaryQuickMealSheet({
+    required this.repository,
+    this.initialDate,
+    super.key,
+  });
 
   final DiaryRepository repository;
+  final DateTime? initialDate;
 
   static Future<DiaryDay?> show(
     BuildContext context, {
     bool? demo,
     DiaryRepository? repository,
+    DateTime? initialDate,
   }) async {
     final token = AuthSession.instance.accessToken;
     final repo =
@@ -40,7 +46,10 @@ class DiaryQuickMealSheet extends StatefulWidget {
         glass: true,
         (_) => DiarySessionGuard(
           token: token,
-          child: DiaryQuickMealSheet(repository: repo),
+          child: DiaryQuickMealSheet(
+            repository: repo,
+            initialDate: initialDate,
+          ),
         ),
       );
     } finally {
@@ -56,7 +65,7 @@ class _DiaryQuickMealSheetState extends State<DiaryQuickMealSheet> {
   final _text = TextEditingController();
   final _token = AuthSession.instance.accessToken;
   final _today = DateUtils.dateOnly(DateTime.now());
-  late DateTime _date = _today;
+  late DateTime _date = DateUtils.dateOnly(widget.initialDate ?? _today);
   TimeOfDay _time = TimeOfDay.now();
   late final _catalog = widget.repository.catalog();
   final _selected = <String, DiaryMoment>{};
@@ -99,6 +108,7 @@ class _DiaryQuickMealSheetState extends State<DiaryQuickMealSheet> {
         tracker: tracker,
         repository: widget.repository,
         date: _date,
+        includeNutrition: _drinks,
       ),
     );
     if (mounted && result != null) {

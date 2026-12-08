@@ -41,6 +41,7 @@ typedef NS_ENUM(NSUInteger, BYNDBandOperation) {
     BYNDBandSteps,
     BYNDBandPPG,
     BYNDBandSpO2,
+    BYNDBandRestart,
 };
 
 static const NSUInteger BYNDHistoryPageSize = 50;
@@ -172,7 +173,7 @@ static NSString *BYNDWallTime(NSString *value) {
         result(@{@"scan": @YES, @"connect": @YES, @"readStatus": @YES, @"readSleepHistory": @YES,
                  @"readHeartHistory": @YES, @"readExerciseHistory": @YES, @"readStepsHistory": @YES,
                  @"heartRecording": @YES, @"onDemandSpo2": @YES,
-                 @"electricalECG": @NO, @"restart": @NO, @"eraseUnsyncedData": @NO, @"installFirmware": @NO});
+                 @"electricalECG": @NO, @"restart": @YES, @"eraseUnsyncedData": @NO, @"installFirmware": @NO});
         return;
     }
     if ([method isEqualToString:@"stopScan"]) {
@@ -190,8 +191,12 @@ static NSString *BYNDWallTime(NSString *value) {
         result(nil);
         return;
     }
-    if ([@[@"restart", @"eraseUnsyncedData", @"installFirmware"] containsObject:method]) {
-        result(BYNDError(@"unsupported_operation", @"This device operation has not been verified for the V8 SDK."));
+    if ([method isEqualToString:@"eraseUnsyncedData"]) {
+        result(BYNDError(@"unsupported_operation", @"The V8 history deletion mode erases the entire category."));
+        return;
+    }
+    if ([method isEqualToString:@"installFirmware"]) {
+        result(BYNDError(@"unsupported_operation", @"The bundled V8 SDK does not expose a firmware installation API."));
         return;
     }
     NSDictionary *args = [call.arguments isKindOfClass:NSDictionary.class] ? call.arguments : @{};
@@ -209,6 +214,7 @@ static NSString *BYNDWallTime(NSString *value) {
         @"readExerciseHistory": @(BYNDBandExercise),
         @"readStepsHistory": @(BYNDBandSteps),
         @"startHeartRecording": @(BYNDBandPPG), @"startOnDemandSpo2": @(BYNDBandSpO2),
+        @"restart": @(BYNDBandRestart),
     };
     NSNumber *operation = operations[method];
     if (!operation) {
@@ -543,7 +549,7 @@ static NSString *BYNDWallTime(NSString *value) {
                 return;
             }
             self.statusReply = DataError_V8;
-            [self alignBandClock];
+                if (self.operation != BYNDBandRestart) [self alignBandClock];
             switch (self.operation) {
                 case BYNDBandConnect:
                 case BYNDBandStatus: [self readBattery]; return;
@@ -553,6 +559,13 @@ static NSString *BYNDWallTime(NSString *value) {
                 case BYNDBandHistory: [self startHistory]; return;
                 case BYNDBandPPG: [self startPPG]; return;
                 case BYNDBandSpO2: [self startSpO2]; return;
+                case BYNDBandRestart:
+                    [self after:8 block:^{
+                        [self detachBand];
+                        [self fail:@"operation_timeout" message:@"The band did not acknowledge the restart."];
+                    }];
+                    [self send:[[BleSDK_V8 sharedManager] MCUReset]];
+                    return;
                 default: return;
             }
         }
@@ -753,7 +766,7 @@ static NSString *BYNDWallTime(NSString *value) {
             break;
         case TotalActivityData_V8:
             arrayKey = @"arrayTotalActivityData";
-            fields = @{@"step": @"step"};
+            fields = @{@"step": @"step", @"calories": @"calories"};
             break;
         case DetailActivityData_V8:
             arrayKey = @"arrayDetailActivityData";
@@ -873,6 +886,12 @@ static NSString *BYNDWallTime(NSString *value) {
         case BYNDBandHistory: [self receiveHistory:packet]; return;
         case BYNDBandPPG: [self receivePPG:packet]; return;
         case BYNDBandSpO2: [self receiveSpO2:packet]; return;
+        case BYNDBandRestart:
+            if (packet.dataType == MCUReset_V8) {
+                [self complete:nil];
+                [self detachBand];
+            }
+            return;
         default: return;
     }
 }

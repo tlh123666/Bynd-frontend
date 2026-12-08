@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -11,19 +10,30 @@ import '../../../../l10n/app_localizations_context.dart';
 import '../../../../shared/widgets/day_calendar.dart';
 import '../../data/local_activity_session_store.dart';
 import '../../data/activity_workout_upload_service.dart';
+import '../../data/local_workout_store.dart';
 import '../../domain/models/activity_type.dart';
 import '../../domain/models/activity_type_catalog.dart';
 import '../localization/activity_type_localizations.dart';
+import '../models/workout_draft_exercise.dart';
+import 'activity_edit_wheel_picker.dart';
+import 'activity_frosted_sheet_header.dart';
 import 'activity_selection_sheet.dart';
 import 'activity_saved_session_sheet.dart';
 import 'activity_type_icon.dart';
 import 'activity_effort_scale.dart';
+import 'exercise_selection_sheet.dart';
+import 'workout_exercise_row.dart';
 
 class ActivityRegistrationSheet extends StatefulWidget {
   const ActivityRegistrationSheet({required this.initialDay, super.key});
   final int initialDay;
 
-  static Future<void> show(BuildContext context, {int initialDay = 0}) async {
+  static Future<void> show(
+    BuildContext context, {
+    int initialDay = 0,
+    VoidCallback? onSaved,
+  }) async {
+    final ownerId = AuthScope.maybeOf(context)?.userId;
     final session = await AppFrostedModalSheet.show<Map<String, Object?>>(
       context,
       topInset: math.max(MediaQuery.viewPaddingOf(context).top, 20) + 34,
@@ -34,7 +44,10 @@ class ActivityRegistrationSheet extends StatefulWidget {
       barrierColor: AppColors.contentSheetVeil,
       builder: (_) => ActivityRegistrationSheet(initialDay: initialDay),
     );
-    if (context.mounted && session != null) {
+    if (context.mounted &&
+        session != null &&
+        AuthScope.maybeOf(context)?.userId == ownerId) {
+      onSaved?.call();
       await ActivitySavedSessionSheet.show(context, session);
     }
   }
@@ -46,14 +59,80 @@ class ActivityRegistrationSheet extends StatefulWidget {
 
 class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   late int day = widget.initialDay.clamp(0, 29);
-  ActivityType type = ActivityTypeCatalog.findById('funcional')!;
+  ActivityType type = ActivityTypeCatalog.findById('corrida')!;
   int duration = 45;
   int effort = 6;
   int? startOverride;
+  double? distanceMeters;
+  bool _durationConfirmed = false;
+  bool _effortConfirmed = false;
+  bool _typeChosen = false;
   bool _saving = false;
+  List<String> _recentIds = [];
+  List<LocalWorkoutPlan> _templates = [];
+  bool _templatesRequested = false;
+  List<WorkoutDraftExercise> _exercises = [];
+  WorkoutDraftExercise? _expandedExercise;
+  String? _ownerId;
+  bool _initialized = false;
+
+  bool get _canSave =>
+      !invalid && !_saving && _durationConfirmed && _effortConfirmed;
+  bool get _hasDistance => type.hasRouteToggle;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ownerId = AuthScope.maybeOf(context)?.userId;
+    if (_initialized && ownerId == _ownerId) return;
+    _initialized = true;
+    _ownerId = ownerId;
+    _templates = [];
+    _templatesRequested = false;
+    unawaited(_loadRecent(ownerId));
+  }
+
+  Future<void> _loadRecent(String? ownerId) async {
+    try {
+      final rows = await LocalActivitySessionStore(ownerId).load();
+      if (!mounted || ownerId != _ownerId) return;
+      final ids = rows
+          .map((row) => row['activityId'])
+          .whereType<String>()
+          .toSet();
+      setState(() {
+        _recentIds = ids.take(4).toList();
+        if (!_typeChosen && ids.isNotEmpty) {
+          type = ActivityTypeCatalog.findById(ids.first) ?? type;
+        }
+      });
+    } catch (_) {
+      // History is optional when starting a new record.
+    }
+    if (mounted && ownerId == _ownerId && type.usesStrengthSets) {
+      unawaited(_loadTemplates());
+    }
+  }
+
+  Future<void> _loadTemplates() async {
+    if (_templatesRequested) return;
+    _templatesRequested = true;
+    final ownerId = _ownerId;
+    try {
+      final templates = await LocalWorkoutStore(ownerId).load();
+      if (!mounted || ownerId != _ownerId) return;
+      setState(
+        () => _templates = templates
+            .where((plan) => !plan.id.startsWith('demo:'))
+            .toList(),
+      );
+    } catch (_) {
+      // Individual exercises can still be entered without a saved template.
+    }
+  }
 
   Future<void> _save() async {
-    if (invalid || _saving) return;
+    if (!_canSave) return;
     final now = DateTime.now();
     final startedAt = DateTime(
       now.year,
@@ -64,32 +143,46 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     );
     final elapsed = Duration(minutes: duration);
     final ownerUserId = AuthScope.maybeOf(context)?.userId;
+    final activityName = activityTypeLocalizedName(type, context.l10n);
+    final workout = type.usesStrengthSets && _exercises.isNotEmpty
+        ? LocalWorkoutPlan(name: activityName, exercises: _exercises)
+        : null;
     final session = <String, Object?>{
       'activityId': type.id,
-      'activityName': activityTypeLocalizedName(type, context.l10n),
+      'activityName': activityName,
       'source': 'manual',
       'startedAt': startedAt.toUtc().toIso8601String(),
       'endedAt': startedAt.add(elapsed).toUtc().toIso8601String(),
       'durationMilliseconds': elapsed.inMilliseconds,
       'effort': effort,
+      if (_hasDistance && distanceMeters != null) ...{
+        'distanceMeters': distanceMeters,
+        'distanceSource': 'manual',
+      },
+      if (workout != null) ...{
+        'workout': workout.toJson(),
+        'completedSets': workout.setCount,
+      },
     };
     setState(() => _saving = true);
     final registrationRoute = ModalRoute.of(context);
     try {
       final saved = await LocalActivitySessionStore(ownerUserId).save(session);
-      if (mounted && AuthScope.maybeOf(context)?.userId == ownerUserId) {
+      if (mounted &&
+          ownerUserId != null &&
+          AuthScope.maybeOf(context)?.userId == ownerUserId) {
         unawaited(ActivityWorkoutUploadService().syncPending(ownerUserId));
       }
       // 保存期间若用户已通过遮罩关闭面板，不能误关闭下层页面。
-      if (mounted && registrationRoute?.isCurrent == true) {
+      if (mounted &&
+          registrationRoute?.isCurrent == true &&
+          AuthScope.maybeOf(context)?.userId == ownerUserId) {
         Navigator.of(context).pop(saved);
       }
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.activitySaveError)));
+      AppNotice.error(context, context.l10n.activitySaveError);
     }
   }
 
@@ -115,8 +208,18 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     final selected = await ActivitySelectionSheet.show(
       context,
       title: context.l10n.registrationModality,
+      help: context.l10n.activityEditTypeHelp,
+      selectedId: type.id,
+      recentIds: _recentIds,
     );
-    if (mounted && selected != null) setState(() => type = selected);
+    if (mounted && selected != null) {
+      setState(() {
+        _typeChosen = true;
+        if (selected.id != type.id) distanceMeters = null;
+        type = selected;
+      });
+      if (selected.usesStrengthSets) unawaited(_loadTemplates());
+    }
   }
 
   Future<void> chooseDay() async {
@@ -131,21 +234,66 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     if (mounted && selected != null) setState(() => day = selected);
   }
 
-  Future<void> chooseNumber({required bool isTime}) async {
-    final result = await AppFrostedModalSheet.show<int>(
+  Future<void> chooseStart() async {
+    final result = await ActivityEditWheels.time(context, start);
+    if (mounted && result != null) setState(() => startOverride = result);
+  }
+
+  Future<void> chooseDuration() async {
+    final result = await ActivityEditWheelPicker.show(
       context,
-      builder: (_) => _NumberPickerSheet(
-        isTime: isTime,
-        initialValue: isTime ? start : duration,
-      ),
+      title: context.l10n.registrationDuration,
+      columns: [
+        ActivityWheelColumn(initial: duration ~/ 60, count: 6, unit: 'h'),
+        ActivityWheelColumn(
+          initial: duration % 60,
+          count: 12,
+          step: 5,
+          unit: 'min',
+        ),
+      ],
     );
     if (!mounted || result == null) return;
     setState(() {
-      if (isTime) {
-        startOverride = result;
-      } else {
-        duration = result;
-      }
+      duration = math.max(5, result[0] * 60 + result[1]);
+      _durationConfirmed = true;
+    });
+  }
+
+  Future<void> chooseDistance() async {
+    final formatter = NumberFormat.decimalPattern(
+      Localizations.localeOf(context).toString(),
+    );
+    final result = await ActivityEditWheelPicker.show(
+      context,
+      title: context.l10n.activityDistance,
+      columns: [
+        ActivityWheelColumn(
+          initial: (distanceMeters ?? 500) ~/ 500,
+          minValue: 1,
+          count: 120,
+          unit: 'km',
+          format: (value) => formatter.format(value / 2),
+        ),
+      ],
+    );
+    if (mounted && result != null) {
+      setState(() => distanceMeters = result.single * 500.0);
+    }
+  }
+
+  Future<void> _addExercises() async {
+    final selected = await ExerciseSelectionSheet.show(context);
+    if (!mounted || selected == null || selected.isEmpty) return;
+    setState(() {
+      _exercises.addAll(
+        selected.map(
+          (item) => WorkoutDraftExercise.withSets(item, [
+            WorkoutDraftSet(amount: item.unit == 'seg' ? 30 : 1, weight: 0),
+          ]),
+        ),
+      );
+      _expandedExercise = _exercises.last;
     });
   }
 
@@ -156,8 +304,64 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     final now = DateTime.now();
     final date = DateTime(now.year, now.month, now.day - offset);
     final locale = Localizations.localeOf(context).toString();
-    final value = DateFormat.yMMMd(locale).format(date);
-    return value;
+    return DateFormat.MMMEd(locale).format(date);
+  }
+
+  Widget _strengthExercises() {
+    final s = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_exercises.isEmpty && _templates.isNotEmpty) ...[
+          _label(s.registrationUseSavedWorkout),
+          for (final plan in _templates)
+            _field(
+              plan.name,
+              '${plan.setCount}',
+              () => setState(() {
+                _exercises = plan.copy().exercises;
+                _expandedExercise = null;
+              }),
+            ),
+          const SizedBox(height: AppSpacing.lg),
+        ],
+        _label(s.workoutExercisesLabel),
+        for (var i = 0; i < _exercises.length; i++)
+          _exerciseRow(i, _exercises[i]),
+        TextButton.icon(
+          onPressed: _addExercises,
+          icon: const Icon(Icons.add, size: AppSizes.iconSmall),
+          label: Text(s.workoutBuilderAdd),
+        ),
+      ],
+    );
+  }
+
+  Widget _exerciseRow(int index, WorkoutDraftExercise exercise) {
+    return WorkoutExerciseRow(
+      key: ObjectKey(exercise),
+      item: exercise,
+      summary: context.l10n.registrationSets(exercise.sets.length),
+      onChanged: () => setState(() {}),
+      onRemove: () => setState(() {
+        _exercises.remove(exercise);
+        if (_expandedExercise == exercise) _expandedExercise = null;
+      }),
+      onDuplicate: () =>
+          setState(() => _exercises.insert(index + 1, exercise.copy())),
+      onReplace: (next) => setState(() {
+        final replacement = exercise.replaceWith(next);
+        _exercises[index] = replacement;
+        _expandedExercise = replacement;
+      }),
+      expanded: _expandedExercise == exercise,
+      onToggleExpanded: () => setState(() {
+        _expandedExercise = _expandedExercise == exercise ? null : exercise;
+      }),
+      onPickerVisibilityChanged: (_) {},
+      reorderMode: false,
+      dragIndex: index,
+    );
   }
 
   @override
@@ -173,61 +377,17 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
       height: height,
       child: Column(
         children: [
-          SizedBox(
-            height: 62,
-            child: Stack(
-              children: [
-                Positioned(
-                  top: 8,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: Container(
-                      width: 38,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: const Color(0x47ffffff),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned.fill(
-                  top: 12,
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 56,
-                        child: IconButton(
-                          onPressed: () => Navigator.pop(context),
-                          icon: const Icon(Icons.close, color: Colors.white),
-                          tooltip: s.close,
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          s.registrationTitle,
-                          textAlign: TextAlign.center,
-                          style: AppTypography.title.copyWith(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 56),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+          ActivityFrostedSheetHeader(
+            title: s.registrationTitle,
+            height: math.min(62, height),
           ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
+                Wrap(
+                  spacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       '$load',
@@ -237,30 +397,17 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
                         fontWeight: FontWeight.w300,
                       ),
                     ),
-                    const SizedBox(width: 10),
                     Text(
-                      (load < 35
-                              ? s.registrationLight
-                              : load < 55
-                              ? s.registrationModerate
-                              : s.registrationHigh)
-                          .toUpperCase(),
+                      s.registrationEstimated.toUpperCase(),
                       style: AppTypography.caption.copyWith(
-                        color: const Color(0xff86d4a3),
+                        color: AppColors.textSecondary,
                         letterSpacing: 1.4,
                         fontSize: 11,
                       ),
                     ),
                   ],
                 ),
-                Text(
-                  '${s.registrationEstimated} · ${activityTypeLocalizedName(type, s).toLowerCase()} · $duration min',
-                  style: AppTypography.caption.copyWith(
-                    fontSize: 13,
-                    color: AppColors.textHalf,
-                  ),
-                ),
-                const SizedBox(height: 42),
+                const SizedBox(height: 44),
                 _label(s.registrationModality),
                 InkWell(
                   onTap: chooseType,
@@ -338,14 +485,27 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
                 _field(
                   s.registrationStart,
                   startText,
-                  () => chooseNumber(isTime: true),
+                  chooseStart,
                   topBorder: true,
                 ),
                 _field(
                   s.registrationDuration,
-                  '$duration min',
-                  () => chooseNumber(isTime: false),
+                  duration < 60
+                      ? s.activityDurationMinutes('$duration')
+                      : s.activityDurationHours(
+                          '${duration ~/ 60}',
+                          '${duration % 60}',
+                        ),
+                  chooseDuration,
                 ),
+                if (_hasDistance)
+                  _field(
+                    s.activityDistance,
+                    distanceMeters == null
+                        ? '—'
+                        : '${NumberFormat.decimalPattern(Localizations.localeOf(context).toString()).format(distanceMeters! / 1000)} km',
+                    chooseDistance,
+                  ),
                 if (invalid)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
@@ -360,82 +520,67 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
                 const SizedBox(height: 25),
                 _label(s.registrationEffort),
                 const SizedBox(height: 10),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Text(
                       '$effort',
                       style: AppTypography.title.copyWith(
-                        fontSize: 24,
+                        fontSize: 30,
                         fontWeight: FontWeight.w300,
                       ),
                     ),
-                    const SizedBox(width: 6),
                     Text(
-                      s.registrationOfTen,
-                      style: AppTypography.caption.copyWith(
-                        color: AppColors.textHalf,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      (effort <= 3
+                      (effort <= 2
+                              ? s.registrationVeryLight
+                              : effort <= 4
                               ? s.registrationLight
-                              : effort <= 5
+                              : effort <= 6
                               ? s.registrationModerate
                               : effort <= 8
                               ? s.registrationStrong
                               : s.registrationMaximum)
                           .toUpperCase(),
                       style: AppTypography.caption.copyWith(
-                        color: AppColors.textHalf,
+                        color: ActivityEffortScale.colors[effort - 1],
                         letterSpacing: 1.2,
                       ),
                     ),
                   ],
                 ),
-                Text(
-                  effort == 6 ? s.registrationShortPhrases : '',
-                  style: AppTypography.caption.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
                 _effortScale(),
                 const SizedBox(height: 8),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children:
-                      [
-                            s.registrationLight,
-                            s.registrationModerate,
-                            s.registrationStrong,
-                            s.registrationMaximum,
-                          ]
-                          .map(
-                            (e) => Text(
-                              e,
-                              style: AppTypography.caption.copyWith(
-                                fontSize: 11,
-                                color: AppColors.textHalf,
-                              ),
-                            ),
-                          )
-                          .toList(),
+                  children: [s.registrationVeryLight, s.registrationMaximum]
+                      .map(
+                        (e) => Text(
+                          e,
+                          style: AppTypography.caption.copyWith(
+                            fontSize: 11,
+                            color: AppColors.textHalf,
+                          ),
+                        ),
+                      )
+                      .toList(),
                 ),
+                if (type.usesStrengthSets) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  _strengthExercises(),
+                ],
               ],
             ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: SizedBox(
-              width: 272,
+              width: 200,
               height: 48,
               child: AppButton(
                 label: s.registrationSave,
                 loading: _saving,
-                onPressed: invalid || _saving ? null : _save,
+                onPressed: _canSave ? _save : null,
               ),
             ),
           ),
@@ -532,99 +677,11 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   Widget _effortScale() => ActivityEffortScale(
     key: const Key('registration-effort'),
     value: effort,
-    onChanged: (value) => setState(() => effort = value),
+    uniformColor: true,
+    scaleHeight: 72,
+    onChanged: (value) => setState(() {
+      effort = value;
+      _effortConfirmed = true;
+    }),
   );
-}
-
-/// 复用磨砂弹窗承载滚轮；取消时不修改登记表单。
-class _NumberPickerSheet extends StatefulWidget {
-  const _NumberPickerSheet({required this.isTime, required this.initialValue});
-  final bool isTime;
-  final int initialValue;
-  @override
-  State<_NumberPickerSheet> createState() => _NumberPickerSheetState();
-}
-
-class _NumberPickerSheetState extends State<_NumberPickerSheet> {
-  late int hours = widget.initialValue ~/ 60;
-  late int minutes = (widget.initialValue % 60) ~/ 5 * 5;
-  late final FixedExtentScrollController hourController =
-      FixedExtentScrollController(
-        initialItem: hours.clamp(0, widget.isTime ? 23 : 5),
-      );
-  late final FixedExtentScrollController minuteController =
-      FixedExtentScrollController(initialItem: minutes ~/ 5);
-
-  @override
-  void dispose() {
-    hourController.dispose();
-    minuteController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.l10n;
-    return SizedBox(
-      height: 300,
-      child: Column(
-        children: [
-          Text(
-            widget.isTime ? s.registrationStart : s.registrationDuration,
-            style: AppTypography.title,
-          ),
-          Expanded(
-            child: Row(
-              children: [
-                Expanded(
-                  child: CupertinoPicker(
-                    itemExtent: 40,
-                    scrollController: hourController,
-                    onSelectedItemChanged: (v) => setState(() => hours = v),
-                    children: [
-                      for (var i = 0; i <= (widget.isTime ? 23 : 5); i++)
-                        Center(
-                          child: Text(
-                            i.toString().padLeft(2, '0'),
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: CupertinoPicker(
-                    itemExtent: 40,
-                    scrollController: minuteController,
-                    onSelectedItemChanged: (v) =>
-                        setState(() => minutes = v * 5),
-                    children: [
-                      for (var i = 0; i < 60; i += 5)
-                        Center(
-                          child: Text(
-                            i.toString().padLeft(2, '0'),
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              final value = hours * 60 + minutes;
-              Navigator.pop(
-                context,
-                widget.isTime ? value : math.max(5, value),
-              );
-            },
-            child: Text(s.registrationDone),
-          ),
-          const SizedBox(height: 12),
-        ],
-      ),
-    );
-  }
 }

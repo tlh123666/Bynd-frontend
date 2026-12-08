@@ -160,6 +160,24 @@ void main() {
       }
     },
   );
+  test('a missing native driver reports firmware support as unavailable', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+    expect(
+      await gateway.supportsOperation(DeviceOperationType.firmwareUpdate),
+      false,
+    );
+  });
+  test('firmware update cannot dispatch the data erasure command', () async {
+    await expectLater(
+      gateway.execute(
+        const DeviceSnapshot(id: 'cloud-uuid', serialNumber: address),
+        DeviceOperationType.firmwareUpdate,
+      ),
+      throwsArgumentError,
+    );
+    expect(calls, isEmpty);
+  });
   test(
     'native scanning can be stopped and driver lifecycle can close cleanly',
     () async {

@@ -20,6 +20,7 @@ class DiaryMomentEditor extends StatefulWidget {
     required this.date,
     this.tracker,
     this.canDelete = false,
+    this.includeNutrition = false,
     super.key,
   });
   final DiaryMoment moment;
@@ -27,6 +28,7 @@ class DiaryMomentEditor extends StatefulWidget {
   final DiaryRepository repository;
   final DateTime date;
   final bool canDelete;
+  final bool includeNutrition;
   @override
   State<DiaryMomentEditor> createState() => _DiaryMomentEditorState();
 }
@@ -39,7 +41,7 @@ class _DiaryMomentEditorState extends State<DiaryMomentEditor> {
     text: widget.moment.details['foods'] as String? ?? widget.moment.note,
   );
   late final Map<String, TextEditingController> _nutrients = {
-    for (final k in ['calories', 'protein', 'carbs', 'fat'])
+    for (final k in ['calories', 'protein', 'fiber', 'carbs', 'fat'])
       k: TextEditingController(text: '${widget.moment.details[k] ?? ''}'),
   };
   late Map<String, dynamic> _details = {...widget.moment.details};
@@ -61,6 +63,10 @@ class _DiaryMomentEditorState extends State<DiaryMomentEditor> {
   bool _uploading = false;
   String? _validation;
   bool get _meal => widget.moment.kind == 'meal';
+  bool get _withNutrition =>
+      _meal ||
+      widget.includeNutrition ||
+      _nutrients.keys.any(widget.moment.details.containsKey);
   @override
   void dispose() {
     _label.dispose();
@@ -123,6 +129,7 @@ class _DiaryMomentEditorState extends State<DiaryMomentEditor> {
       for (final k in {'protein': 'p', 'carbs': 'c', 'fat': 'g'}.entries) {
         _nutrients[k.key]!.text = '${result[k.value]}';
       }
+      _nutrients['fiber']!.text = (result['fi'] as num?)?.toString() ?? '';
       _nutrients['calories']!.text =
           '${((result['p'] as num) * 4 + (result['c'] as num) * 4 + (result['g'] as num) * 9).round()}';
     });
@@ -134,8 +141,8 @@ class _DiaryMomentEditorState extends State<DiaryMomentEditor> {
       return;
     }
     final details = {..._details};
-    if (_meal) {
-      details['foods'] = _foods.text;
+    if (_meal) details['foods'] = _foods.text;
+    if (_withNutrition) {
       for (final entry in _nutrients.entries) {
         if (entry.value.text.trim().isEmpty) {
           details.remove(entry.key);
@@ -176,6 +183,42 @@ class _DiaryMomentEditorState extends State<DiaryMomentEditor> {
       }),
     );
   }
+
+  List<Widget> _nutritionFields(BuildContext context) => [
+    DiarySection(context.l10n.diaryUiNutrition),
+    Text(
+      context
+          .l10n
+          .diaryUiValuesEnteredByYouOrFromTheSelectedMealAdjustForYourPortion,
+      style: AppDiaryStyle.caption,
+    ),
+    const SizedBox(height: 16),
+    Wrap(
+      spacing: 12,
+      runSpacing: 16,
+      children: [
+        for (final entry in _nutrients.entries)
+          SizedBox(
+            width: (MediaQuery.sizeOf(context).width - 52) / 2,
+            child: TextField(
+              controller: entry.value,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: switch (entry.key) {
+                  'calories' => 'kcal',
+                  'protein' => context.l10n.diaryUiProteinG,
+                  'fiber' => context.l10n.metFiberGrams,
+                  'carbs' => context.l10n.diaryUiCarbsG,
+                  _ => context.l10n.diaryUiFatG,
+                },
+              ),
+            ),
+          ),
+      ],
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -378,38 +421,7 @@ class _DiaryMomentEditorState extends State<DiaryMomentEditor> {
                         ),
                     ],
                   ),
-                  DiarySection(context.l10n.diaryUiNutrition),
-                  Text(
-                    context
-                        .l10n
-                        .diaryUiValuesEnteredByYouOrFromTheSelectedMealAdjustForYourPortion,
-                    style: AppDiaryStyle.caption,
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 16,
-                    children: [
-                      for (final entry in _nutrients.entries)
-                        SizedBox(
-                          width: (MediaQuery.sizeOf(context).width - 52) / 2,
-                          child: TextField(
-                            controller: entry.value,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: InputDecoration(
-                              labelText: switch (entry.key) {
-                                'calories' => 'kcal',
-                                'protein' => context.l10n.diaryUiProteinG,
-                                'carbs' => context.l10n.diaryUiCarbsG,
-                                _ => context.l10n.diaryUiFatG,
-                              },
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
+                  ..._nutritionFields(context),
                   const SizedBox(height: 24),
                   if (photo.isNotEmpty) ...[
                     ClipRRect(
@@ -473,6 +485,7 @@ class _DiaryMomentEditorState extends State<DiaryMomentEditor> {
                     ),
                   ),
                 ],
+                if (_withNutrition && !_meal) ..._nutritionFields(context),
                 if (kind != 'scale') ...[
                   const SizedBox(height: 20),
                   DiaryRecordRow(

@@ -7,18 +7,21 @@ import '../../../l10n/app_localizations_context.dart';
 import '../../membership/presentation/pages/subscription_page.dart';
 import '../data/goal_plans_repository.dart';
 import 'goal_plan_copy.dart';
+import 'goal_plan_phases.dart';
 
 class GoalPlanEditor extends StatefulWidget {
   const GoalPlanEditor({
     required this.template,
     required this.repository,
     this.plan,
+    this.draft,
     super.key,
   });
 
   final GoalTemplate template;
   final GoalPlansRepository repository;
   final GoalPlan? plan;
+  final GoalDraft? draft;
 
   @override
   State<GoalPlanEditor> createState() => _GoalPlanEditorState();
@@ -28,17 +31,23 @@ class _GoalPlanEditorState extends State<GoalPlanEditor> {
   late final Map<String, GoalTarget> _targets = {
     if (widget.plan case final plan?)
       for (final row in plan.progress) row.target.key: row.target
+    else if (widget.draft case final draft?)
+      for (final target in draft.targets) target.key: target
     else if (widget.template.key != 'meu')
       for (final metric in widget.template.metrics)
-        metric.key: metric.defaultTarget,
+        if (!metric.usesNumericInput) metric.key: metric.defaultTarget,
   };
-  bool _preview = false;
+  late bool _preview = widget.draft != null;
   bool _saving = false;
   bool _premiumLocked = false;
 
   void _toggle(GoalMetric metric, bool enabled) {
     if (enabled && _targets.length == 4) {
       AppNotice.error(context, context.l10n.goalPickLimit);
+      return;
+    }
+    if (enabled && metric.usesNumericInput) {
+      _editTarget(metric, metric.defaultTarget);
       return;
     }
     setState(() {
@@ -60,6 +69,9 @@ class _GoalPlanEditorState extends State<GoalPlanEditor> {
       ];
       if (widget.plan case final plan?) {
         await widget.repository.edit(plan.id, targets);
+      } else if (widget.draft case final draft?) {
+        final repository = widget.repository as GuidedGoalPlans;
+        await repository.startGuided(widget.template, targets, draft.setup);
       } else {
         await widget.repository.start(widget.template, targets);
       }
@@ -87,7 +99,7 @@ class _GoalPlanEditorState extends State<GoalPlanEditor> {
     final copy = goalTemplateCopy(context, template.key);
     final metrics = template.metrics;
     return PopScope(
-      canPop: !_saving && !_preview,
+      canPop: !_saving && (!_preview || widget.draft != null),
       onPopInvokedWithResult: (popped, _) {
         if (!popped && !_saving && _preview) {
           setState(() {
@@ -110,9 +122,21 @@ class _GoalPlanEditorState extends State<GoalPlanEditor> {
             ),
             const SizedBox(height: 8),
             Text(
-              _preview ? l.goalPlanSummary : l.goalConfigureHint,
+              _preview
+                  ? (widget.draft != null
+                        ? l.goalSetupReview
+                        : l.goalPlanSummary)
+                  : l.goalConfigureHint,
               style: AppHealthStyle.body,
             ),
+            if (template.key == 'nut' && metrics.any((m) => m.usesNumericInput))
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  l.goalNutritionTargetsNote,
+                  style: AppHealthStyle.small,
+                ),
+              ),
             const SizedBox(height: 26),
             Text(l.goalMetrics, style: AppHealthStyle.section),
             const SizedBox(height: 10),
@@ -135,6 +159,21 @@ class _GoalPlanEditorState extends State<GoalPlanEditor> {
                 padding: const EdgeInsets.only(top: 16),
                 child: Text(l.goalPremiumRequired, style: AppHealthStyle.body),
               ),
+            if ((widget.draft?.setup ?? widget.plan?.setup) case final setup?
+                when _preview) ...[
+              const SizedBox(height: 24),
+              GoalPlanPhases(setup: setup, template: template.key),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AppGlassPill(
+                  label: l.goalEdit,
+                  onPressed: () {
+                    if (!_saving) setState(() => _preview = false);
+                  },
+                ),
+              ),
+            ],
           ],
         ),
         footer: Padding(
@@ -244,6 +283,37 @@ class _GoalTargetSheet extends StatefulWidget {
 class _GoalTargetSheetState extends State<_GoalTargetSheet> {
   late double _value = widget.initial.value;
   late int _days = widget.initial.days;
+  late final _input = TextEditingController(
+    text: widget.initial.value < widget.metric.minimum
+        ? ''
+        : widget.initial.value.toString(),
+  );
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final metric = widget.metric;
+    final value = metric.usesNumericInput
+        ? double.tryParse(_input.text.trim().replaceAll(',', '.'))
+        : _value;
+    if (value == null ||
+        !value.isFinite ||
+        value < metric.minimum ||
+        value > metric.maximum) {
+      AppNotice.error(context, context.l10n.metTargetInvalid);
+      return;
+    }
+    final steps = (value - metric.minimum) / metric.increment;
+    if ((steps - steps.round()).abs() > 1e-6) {
+      AppNotice.error(context, context.l10n.metTargetInvalid);
+      return;
+    }
+    Navigator.pop(context, GoalTarget(metric.key, value, _days));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -256,7 +326,16 @@ class _GoalTargetSheetState extends State<_GoalTargetSheet> {
           title: goalMetricLabel(context, metric.key),
           onClose: () => Navigator.pop(context),
         ),
-        if (metric.canChangeValue) ...[
+        if (metric.usesNumericInput)
+          TextField(
+            controller: _input,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: goalMetricLabel(context, metric.key),
+              suffixText: metric.unit,
+            ),
+          )
+        else if (metric.canChangeValue) ...[
           Text(
             goalMetricValue(context, metric, _value),
             textAlign: TextAlign.center,
@@ -291,11 +370,7 @@ class _GoalTargetSheetState extends State<_GoalTargetSheet> {
           ],
         ),
         const SizedBox(height: 20),
-        AppButton(
-          label: l.goalSaveChanges,
-          onPressed: () =>
-              Navigator.pop(context, GoalTarget(metric.key, _value, _days)),
-        ),
+        AppButton(label: l.goalSaveChanges, onPressed: _save),
       ],
     );
   }

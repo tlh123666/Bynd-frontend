@@ -55,7 +55,7 @@ class ProfileReferenceGlyph extends StatelessWidget {
   }
 }
 
-class ProfileReferenceHeader extends StatelessWidget {
+class ProfileReferenceHeader extends StatefulWidget {
   const ProfileReferenceHeader({
     super.key,
     required this.title,
@@ -66,6 +66,20 @@ class ProfileReferenceHeader extends StatelessWidget {
   final VoidCallback? onBack;
   final bool saving;
   @override
+  State<ProfileReferenceHeader> createState() => _ProfileReferenceHeaderState();
+}
+
+class _ProfileReferenceHeaderState extends State<ProfileReferenceHeader> {
+  bool _closing = false;
+  String get title => widget.title;
+  bool get saving => widget.saving;
+  void _back() {
+    if (_closing || ModalRoute.of(context)?.isCurrent != true) return;
+    _closing = true;
+    widget.onBack?.call();
+  }
+
+  @override
   Widget build(BuildContext context) => AppPageHeader(
     height: AppSizes.touchTarget,
     padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
@@ -73,7 +87,7 @@ class ProfileReferenceHeader extends StatelessWidget {
       tooltip: context.l10n.back,
       padding: EdgeInsets.zero,
       alignment: Alignment.centerLeft,
-      onPressed: onBack,
+      onPressed: widget.onBack == null || _closing ? null : _back,
       icon: const ProfileReferenceGlyph('back'),
     ),
     title: Text(

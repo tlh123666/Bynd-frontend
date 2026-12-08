@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/auth/auth_controller.dart';
 import 'core/auth/auth_scope.dart';
@@ -12,6 +11,7 @@ import 'l10n/app_locale_controller.dart' as legacy_l10n;
 import 'l10n/generated/app_localizations.dart';
 
 import 'design_system/theme/app_theme.dart';
+import 'design_system/navigation/root_exit_guard.dart';
 import 'features/atlas/data/atlas_repository.dart';
 import 'features/device/application/device_controller.dart';
 import 'features/home/application/home_controller.dart';
@@ -46,44 +46,9 @@ class _ByndAppState extends State<ByndApp> with WidgetsBindingObserver {
   late final AuthController _auth;
   late final legacy_l10n.AppLocaleController _legacyLocale;
 
-  // 根路由返回拦截：Android/MIUI 的边缘返回手势落在根路由上等于「退出
-  // 应用」——用户关闭 Atlas 卡片后的顺手一划常起手在左边缘手势区，MIUI
-  // 返回帘（用户描述的「左侧栏」）随后把应用退到桌面（logcat 三次实锤：
-  // TYPE_RETURN_TO_HOME）。根路由 canPop:false + 2 秒内双击返回才退出，
-  // 误触返回只弹提示。
   final GlobalKey<ScaffoldMessengerState> _messengerKey =
       GlobalKey<ScaffoldMessengerState>();
-  DateTime? _lastRootBackAt;
-  DateTime? _lastTipAt;
-
-  void _onRootBackInvoked(bool didPop, Object? result) {
-    if (didPop) return;
-    final now = DateTime.now();
-    if (_lastRootBackAt != null &&
-        now.difference(_lastRootBackAt!) < const Duration(seconds: 2)) {
-      SystemNavigator.pop();
-      return;
-    }
-    _lastRootBackAt = now;
-    // 提示限频：误触边缘返回手势很频繁（卡片下滑、滑动起手贴边都会触发
-    // MIUI 返回），30 秒内不重复弹提示；拦截本身始终生效。
-    if (_lastTipAt != null &&
-        now.difference(_lastTipAt!) < const Duration(seconds: 30)) {
-      return;
-    }
-    _lastTipAt = now;
-    // 根组件位于 MaterialApp 之上，直接使用当前语言控制器。
-    final isPt = _legacyLocale.locale.languageCode == 'pt';
-    _messengerKey.currentState?.showSnackBar(
-      SnackBar(
-        content: Text(
-          isPt ? 'Toque em voltar de novo para sair' : 'Tap back again to exit',
-        ),
-        duration: const Duration(milliseconds: 1500),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
+  final RootExitController _rootExit = RootExitController();
 
   @override
   void initState() {
@@ -131,6 +96,7 @@ class _ByndAppState extends State<ByndApp> with WidgetsBindingObserver {
           title: AppConfig.applicationName,
           debugShowCheckedModeBanner: false,
           scaffoldMessengerKey: _messengerKey,
+          navigatorObservers: [_rootExit],
           scrollBehavior: const MaterialScrollBehavior().copyWith(
             scrollbars: false,
           ),
@@ -144,9 +110,8 @@ class _ByndAppState extends State<ByndApp> with WidgetsBindingObserver {
           theme: AppTheme.dark,
           home: legacy_l10n.AppLocaleScope(
             controller: _legacyLocale,
-            child: PopScope<bool>(
-              canPop: false,
-              onPopInvokedWithResult: _onRootBackInvoked,
+            child: RootExitScope(
+              controller: _rootExit,
               child: AuthGate(
                 homeController: widget.homeController,
                 deviceController: widget.deviceController,

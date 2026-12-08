@@ -38,10 +38,14 @@ const _insight = {
 
 Map<String, dynamic> _response(String path) {
   if (path.endsWith('/goals')) {
-    return {'items': [_goal]};
+    return {
+      'items': [_goal],
+    };
   }
   if (path.endsWith('/atlas')) {
-    return {'items': [_insight]};
+    return {
+      'items': [_insight],
+    };
   }
   if (path.endsWith('/community/groups')) {
     return {
@@ -89,37 +93,41 @@ Widget _app(Widget home) => MaterialApp(
 
 /// The consent sheet shows a SnackBar, so it needs a Scaffold ancestor.
 Widget _scaffoldApp(Widget child, {Key? key}) => _app(
-  Scaffold(body: KeyedSubtree(key: key, child: child)),
+  Scaffold(
+    body: KeyedSubtree(key: key, child: child),
+  ),
 );
 
 void main() {
-  testWidgets('CommunityPage no longer requests any ranking endpoint', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(471, 990);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'CommunityPage loads standings for the supplied carousel design',
+    (tester) async {
+      tester.view.physicalSize = const Size(471, 990);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    final m = _mock();
-    addTearDown(m.api.close);
-    await tester.pumpWidget(
-      _app(CommunityPage(repository: RemoteCommunityRepository(m.api))),
-    );
-    for (var i = 0; i < 8; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await tester.pumpAndSettle();
+      final m = _mock();
+      addTearDown(m.api.close);
+      await tester.pumpWidget(
+        _app(CommunityPage(repository: RemoteCommunityRepository(m.api))),
+      );
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pumpAndSettle();
 
-    expect(
-      m.seen.where((entry) => entry.contains('ranking')),
-      isEmpty,
-      reason: 'client written commitment: no ranking / scoreboard',
-    );
-    expect(m.seen.any((e) => e.endsWith('/groups/g1/goals')), isTrue);
-    expect(find.text('Ver ranking'), findsNothing);
-    expect(find.textContaining('40% coletivo'), findsOneWidget);
-  });
+      expect(
+        m.seen.where((entry) => entry.contains('ranking')),
+        hasLength(1),
+        reason: 'December 7 home design uses standings on joined team cards',
+      );
+      expect(m.seen.any((e) => e.endsWith('/groups/g1/goals')), isTrue);
+      expect(find.text('Ver ranking'), findsNothing);
+      expect(find.byKey(const ValueKey('community-card-g1')), findsOneWidget);
+      expect(find.textContaining('40%'), findsOneWidget);
+    },
+  );
 
   testWidgets('group summary shows collective progress without any ranking', (
     tester,

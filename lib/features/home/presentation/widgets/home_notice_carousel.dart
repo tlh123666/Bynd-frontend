@@ -121,14 +121,12 @@ class _HomeNoticeCarouselState extends State<HomeNoticeCarousel> {
     }
   }
 
-  void _openAlert(HomeAlert alert) => showAppContentSheet<void>(
+  void _openAlert(HomeAlert alert) => showHomeBodyAlert(
     context,
-    (_) => _AlertDetails(
-      alert: alert,
-      date: widget.snapshot.date,
-      demo: widget.demo,
-      config: widget.config,
-    ),
+    alert: alert,
+    date: widget.snapshot.date,
+    demo: widget.demo,
+    config: widget.config,
   );
 
   Future<void> _openBedtime(HomeBedtimePlan plan) async {
@@ -452,6 +450,19 @@ class _NoticeCard extends StatelessWidget {
         ),
       ],
     ),
+  );
+}
+
+Future<void> showHomeBodyAlert(
+  BuildContext context, {
+  required HomeAlert alert,
+  required DateTime date,
+  required bool demo,
+  AppConfig? config,
+}) async {
+  await showAppContentSheet<void>(
+    context,
+    (_) => _AlertDetails(alert: alert, date: date, demo: demo, config: config),
   );
 }
 

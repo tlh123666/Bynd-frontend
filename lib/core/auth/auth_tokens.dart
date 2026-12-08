@@ -9,6 +9,7 @@ class AuthTokens {
   const AuthTokens({
     required this.userId,
     this.appleUserId = '',
+    this.faceIdEnabled = false,
     required this.email,
     required this.accessToken,
     required this.refreshToken,
@@ -19,6 +20,7 @@ class AuthTokens {
 
   final String userId;
   final String appleUserId;
+  final bool faceIdEnabled;
   final String email;
   final String accessToken;
 
@@ -65,6 +67,7 @@ class AuthTokens {
   Map<String, dynamic> toJson() => {
     'userId': userId,
     if (appleUserId.isNotEmpty) 'appleUserId': appleUserId,
+    if (faceIdEnabled) 'faceIdEnabled': true,
     'email': email,
     'accessToken': accessToken,
     'refreshToken': refreshToken,
@@ -76,12 +79,25 @@ class AuthTokens {
   factory AuthTokens.fromJson(Map<String, dynamic> json) => AuthTokens(
     userId: _requireString(json, 'userId'),
     appleUserId: _stringOrEmpty(json['appleUserId']),
+    faceIdEnabled: json['faceIdEnabled'] == true,
     email: _stringOrEmpty(json['email']),
     accessToken: _requireString(json, 'accessToken'),
     refreshToken: _stringOrEmpty(json['refreshToken']),
     tokenType: _stringOrEmpty(json['tokenType'], fallback: 'Bearer'),
     accessTokenExpiresAt: _requireInt(json, 'accessTokenExpiresAt'),
     refreshTokenExpiresAt: _intOrZero(json['refreshTokenExpiresAt']),
+  );
+
+  AuthTokens withSettings({String? email, bool? faceIdEnabled}) => AuthTokens(
+    userId: userId,
+    appleUserId: appleUserId,
+    email: email ?? this.email,
+    faceIdEnabled: faceIdEnabled ?? this.faceIdEnabled,
+    accessToken: accessToken,
+    refreshToken: refreshToken,
+    tokenType: tokenType,
+    accessTokenExpiresAt: accessTokenExpiresAt,
+    refreshTokenExpiresAt: refreshTokenExpiresAt,
   );
 
   /// Legacy JCVital stores only the JWT and profile hints. Decoding these claims

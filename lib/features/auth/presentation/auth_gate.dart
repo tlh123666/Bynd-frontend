@@ -7,6 +7,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/localization/app_locale_controller.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/app_localizations_context.dart';
+import '../../../shared/navigation/app_tab_navigation.dart';
 import '../../home/application/home_controller.dart';
 import '../../home/home_page.dart';
 import '../../device/application/device_controller.dart';
@@ -39,6 +40,7 @@ class AuthGate extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = AuthScope.of(context);
     final demo = config.demoData && !auth.didSignOut && !auth.isAuthenticated;
+    if (auth.status == AuthStatus.locked) return const _FaceIdGate();
     if (auth.status == AuthStatus.restoring && !demo) {
       return Scaffold(
         backgroundColor: AppColors.homeCanvas,
@@ -74,6 +76,69 @@ class AuthGate extends StatelessWidget {
   }
 }
 
+class _FaceIdGate extends StatefulWidget {
+  const _FaceIdGate();
+
+  @override
+  State<_FaceIdGate> createState() => _FaceIdGateState();
+}
+
+class _FaceIdGateState extends State<_FaceIdGate> {
+  bool _busy = false;
+
+  Future<void> _unlock() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final auth = AuthScope.of(context);
+    final l = context.l10n;
+    var unlocked = false;
+    try {
+      unlocked = await auth.unlockWithFaceId(l.settingsFaceIdReason);
+    } catch (_) {
+      // The email sign-in path remains available if local verification fails.
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!unlocked) AppNotice.error(context, l.settingsFaceIdError);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = AuthScope.of(context);
+    final l = context.l10n;
+    return Scaffold(
+      backgroundColor: AppColors.homeCanvas,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.face, size: 40),
+                const SizedBox(height: 16),
+                Text(l.settingsFaceId, style: AppHealthStyle.title),
+                const SizedBox(height: 8),
+                Text(l.settingsFaceIdReason, textAlign: TextAlign.center),
+                const SizedBox(height: 24),
+                AppButton(
+                  label: l.settingsFaceIdUnlock,
+                  onPressed: _unlock,
+                  loading: _busy,
+                ),
+                TextButton(
+                  onPressed: _busy ? null : auth.logout,
+                  child: Text(l.authEmailContinue),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AuthNavigator extends StatefulWidget {
   const _AuthNavigator({required this.page, super.key});
   final Widget page;
@@ -83,13 +148,24 @@ class _AuthNavigator extends StatefulWidget {
 
 class _AuthNavigatorState extends State<_AuthNavigator> {
   final _navigator = GlobalKey<NavigatorState>();
+  final _tabSelection = ValueNotifier(0);
+
   @override
-  Widget build(BuildContext context) => NavigatorPopHandler<Object?>(
-    onPopWithResult: (result) => _navigator.currentState?.maybePop(result),
-    child: Navigator(
-      key: _navigator,
-      onGenerateRoute: (_) =>
-          MaterialPageRoute<void>(builder: (_) => widget.page),
+  void dispose() {
+    _tabSelection.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AppTabNavigation(
+    selection: _tabSelection,
+    child: NavigatorPopHandler<Object?>(
+      onPopWithResult: (result) => _navigator.currentState?.maybePop(result),
+      child: Navigator(
+        key: _navigator,
+        onGenerateRoute: (_) =>
+            MaterialPageRoute<void>(builder: (_) => widget.page),
+      ),
     ),
   );
 }

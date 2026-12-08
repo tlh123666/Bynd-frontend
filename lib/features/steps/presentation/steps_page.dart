@@ -215,15 +215,11 @@ class _StepsPageState extends State<StepsPage> {
                 origin: origin,
                 onClose: () => setState(() => _moreOrigin = null),
                 onActionSelected: (action) {
-                  if (AppQuickActionNavigation.open(
+                  AppQuickActionNavigation.open(
                     context,
                     action,
                     demo: widget.demo,
-                    date: _date,
-                    onDestinationSelected: widget.onDestinationSelected,
-                  )) {
-                    setState(() => _moreOrigin = null);
-                  }
+                  );
                 },
               ),
             ),

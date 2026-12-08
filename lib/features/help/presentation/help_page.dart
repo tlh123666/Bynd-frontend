@@ -334,6 +334,14 @@ class _HelpAnswerState extends State<_HelpAnswer> {
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(paragraph, style: AppHealthStyle.body),
             ),
+          if (article.featureUnavailable)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: AppNotice(
+                kind: AppNoticeKind.info,
+                message: l.helpFeatureUnavailable,
+              ),
+            ),
           for (final action in article.actions)
             Padding(
               padding: const EdgeInsets.only(top: 12),
@@ -388,12 +396,20 @@ String _featureLabel(BuildContext context, String action) {
     'sleep' => l.goalMetricSleep,
     'heart' => l.healthGroupHeartBody,
     'ppg' => 'PPG',
+    'ppg-history' => l.helpPPGHistory,
+    'band-wrist' => l.helpOpenBandWrist,
+    'band-vibration' => l.helpOpenBandVibration,
+    'firmware' => l.settingsBandVersion,
+    'body-alert' => l.homeBodyAlert,
+    'account-email' => l.helpOpenEmail,
     'recovery' => l.goalMetricRecovery,
     'energy' => l.healthGroupEnergy,
     'steps' => l.stepsTitle,
     'breathe' => AppQuickAction.breathe.localizedLabel(l).replaceAll('\n', ' '),
     'activity' => l.activities,
     'diary' => l.diary,
+    'metabolism' => l.metTitle,
+    'rhythm' => l.rhythmTitle,
     'cycle' => l.goalCycleName,
     'goals' => l.goals,
     'map' => l.atlas,

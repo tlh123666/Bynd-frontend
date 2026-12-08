@@ -13,7 +13,6 @@ import 'auth_error_message.dart';
 import 'email_login_sheet.dart';
 import 'health_consent_sheet.dart';
 import 'legal_document_page.dart';
-import 'terms_acceptance_sheet.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({this.controller, super.key});
@@ -33,6 +32,7 @@ class _LoginPageState extends State<LoginPage> {
   int _photo = 0;
   bool _emailOpen = false;
   bool _consentOpen = false;
+  bool _legalAgreed = false;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -47,6 +47,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _email() async {
+    if (_flow!.busy || _emailOpen || _consentOpen || !_legalAgreed) return;
     setState(() => _emailOpen = true);
     await showAppContentSheet<void>(
       context,
@@ -62,14 +63,12 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _socialSignIn(
     Future<void> Function({bool termsAccepted}) signIn,
   ) async {
-    if (_flow!.busy || _consentOpen) return;
+    if (_flow!.busy || _emailOpen || _consentOpen || !_legalAgreed) return;
     _consentOpen = true;
     try {
-      final termsAccepted = await showTermsAcceptance(context);
-      if (!mounted || !termsAccepted) return;
       final accepted = await showHealthConsent(context);
       if (!mounted || !accepted) return;
-      await signIn(termsAccepted: termsAccepted);
+      await signIn(termsAccepted: true);
     } finally {
       _consentOpen = false;
     }
@@ -121,203 +120,267 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                   SafeArea(
-                    child: CustomScrollView(
-                      slivers: [
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    const AppSvgIcon(
-                                      AppSvgAssets.logo,
-                                      width: 110,
-                                      height: 30,
-                                      label: 'BYND',
-                                    ),
-                                    const Spacer(),
-                                    if (AppLocaleScope.maybeOf(context) != null)
-                                      IconButton(
-                                        tooltip: s.authChangeLanguage,
-                                        onPressed: flow.busy ? null : _language,
-                                        icon: const Icon(
-                                          Icons.language,
-                                          size: 22,
+                    child: LayoutBuilder(
+                      builder: (context, viewport) => SingleChildScrollView(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: viewport.maxHeight,
+                          ),
+                          child: IntrinsicHeight(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                24,
+                                20,
+                                24,
+                                20,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const AppSvgIcon(
+                                        AppSvgAssets.logo,
+                                        width: 110,
+                                        height: 30,
+                                        label: 'BYND',
+                                      ),
+                                      const Spacer(),
+                                      if (AppLocaleScope.maybeOf(context) !=
+                                          null)
+                                        IconButton(
+                                          tooltip: s.authChangeLanguage,
+                                          onPressed: flow.busy
+                                              ? null
+                                              : _language,
+                                          icon: const Icon(
+                                            Icons.language,
+                                            size: 22,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const Spacer(),
+                                  const SizedBox(height: 48),
+                                  if (flow.auth.exitReason ==
+                                          AuthExitReason.expired ||
+                                      flow.auth.exitReason ==
+                                          AuthExitReason.unauthorized)
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        bottom: 20,
+                                      ),
+                                      child: Text(
+                                        s.authSessionExpired,
+                                        style: AppTypography.body.copyWith(
+                                          fontSize: 14,
+                                          color: AppColors.textSecondary,
                                         ),
                                       ),
-                                  ],
-                                ),
-                                const Spacer(),
-                                const SizedBox(height: 48),
-                                if (flow.auth.exitReason ==
-                                        AuthExitReason.expired ||
-                                    flow.auth.exitReason ==
-                                        AuthExitReason.unauthorized)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 20),
-                                    child: Text(
-                                      s.authSessionExpired,
-                                      style: AppTypography.body.copyWith(
-                                        fontSize: 14,
-                                        color: AppColors.textSecondary,
-                                      ),
+                                    ),
+                                  Text(
+                                    s.authWelcome,
+                                    style: AppTypography.kicker.copyWith(
+                                      color: AppColors.textSecondary,
                                     ),
                                   ),
-                                Text(
-                                  s.authWelcome,
-                                  style: AppTypography.kicker.copyWith(
-                                    color: AppColors.textSecondary,
+                                  const SizedBox(height: 14),
+                                  Text(
+                                    s.authHeadline,
+                                    style: AppAuthStyle.headline,
                                   ),
-                                ),
-                                const SizedBox(height: 14),
-                                Text(
-                                  s.authHeadline,
-                                  style: AppAuthStyle.headline,
-                                ),
-                                const SizedBox(height: 14),
-                                Text(
-                                  s.authSubtitle,
-                                  style: AppTypography.body.copyWith(
-                                    fontSize: 15,
-                                    color: AppColors.textSecondary,
+                                  const SizedBox(height: 14),
+                                  Text(
+                                    s.authSubtitle,
+                                    style: AppTypography.body.copyWith(
+                                      fontSize: 15,
+                                      color: AppColors.textSecondary,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 20),
-                                Row(
-                                  children: [
-                                    for (int i = 0; i < _images.length; i++)
-                                      Semantics(
-                                        selected: i == _photo,
-                                        button: true,
-                                        child: Tooltip(
-                                          message: s.authBackground(
-                                            i + 1,
-                                            _images.length,
-                                          ),
-                                          child: InkWell(
-                                            borderRadius: AppRadii.pillBorder,
-                                            onTap: () {
-                                              if (AppMotion.enabled(context)) {
-                                                _pages.animateToPage(
-                                                  i,
-                                                  duration: AppMotion.page,
-                                                  curve: Curves.easeOutCubic,
-                                                );
-                                              } else {
-                                                _pages.jumpToPage(i);
-                                              }
-                                            },
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    vertical: 12,
-                                                    horizontal: 4,
+                                  const SizedBox(height: 20),
+                                  Row(
+                                    children: [
+                                      for (int i = 0; i < _images.length; i++)
+                                        Semantics(
+                                          selected: i == _photo,
+                                          button: true,
+                                          child: Tooltip(
+                                            message: s.authBackground(
+                                              i + 1,
+                                              _images.length,
+                                            ),
+                                            child: InkWell(
+                                              borderRadius: AppRadii.pillBorder,
+                                              onTap: () {
+                                                if (AppMotion.enabled(
+                                                  context,
+                                                )) {
+                                                  _pages.animateToPage(
+                                                    i,
+                                                    duration: AppMotion.page,
+                                                    curve: Curves.easeOutCubic,
+                                                  );
+                                                } else {
+                                                  _pages.jumpToPage(i);
+                                                }
+                                              },
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      vertical: 12,
+                                                      horizontal: 4,
+                                                    ),
+                                                child: AnimatedContainer(
+                                                  duration:
+                                                      AppMotion.enabled(context)
+                                                      ? AppMotion.page
+                                                      : Duration.zero,
+                                                  width: i == _photo ? 28 : 7,
+                                                  height: 4,
+                                                  decoration: BoxDecoration(
+                                                    color: i == _photo
+                                                        ? AppColors.textPrimary
+                                                        : AppColors.textDim,
+                                                    borderRadius:
+                                                        AppRadii.pillBorder,
                                                   ),
-                                              child: AnimatedContainer(
-                                                duration:
-                                                    AppMotion.enabled(context)
-                                                    ? AppMotion.page
-                                                    : Duration.zero,
-                                                width: i == _photo ? 28 : 7,
-                                                height: 4,
-                                                decoration: BoxDecoration(
-                                                  color: i == _photo
-                                                      ? AppColors.textPrimary
-                                                      : AppColors.textDim,
-                                                  borderRadius:
-                                                      AppRadii.pillBorder,
                                                 ),
                                               ),
                                             ),
                                           ),
                                         ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  if (flow.supportsApple) ...[
+                                    _SocialSignInButton(
+                                      key: const Key('auth-apple-continue'),
+                                      label: s.authAppleContinue,
+                                      loading: flow.busy,
+                                      icon: const Center(
+                                        child: CustomPaint(
+                                          size: Size(20 * 25 / 31, 20),
+                                          painter: AppleLogoPainter(
+                                            color: Colors.black,
+                                          ),
+                                        ),
                                       ),
+                                      onPressed: _legalAgreed
+                                          ? () =>
+                                                _socialSignIn(flow.appleSignIn)
+                                          : null,
+                                    ),
+                                    const SizedBox(height: 12),
                                   ],
-                                ),
-                                const SizedBox(height: 12),
-                                if (flow.supportsApple) ...[
-                                  _SocialSignInButton(
-                                    key: const Key('auth-apple-continue'),
-                                    label: s.authAppleContinue,
-                                    loading: flow.busy,
-                                    icon: const Center(
-                                      child: CustomPaint(
-                                        size: Size(20 * 25 / 31, 20),
-                                        painter: AppleLogoPainter(
-                                          color: Colors.black,
+                                  if (flow.supportsGoogle) ...[
+                                    _SocialSignInButton(
+                                      label: s.authGoogleContinue,
+                                      loading: flow.busy,
+                                      icon: SvgPicture.asset(
+                                        'assets/icons/site/google-sign-in.svg',
+                                        width: 20,
+                                        height: 20,
+                                      ),
+                                      onPressed: _legalAgreed
+                                          ? () =>
+                                                _socialSignIn(flow.googleSignIn)
+                                          : null,
+                                    ),
+                                    const SizedBox(height: 12),
+                                  ],
+                                  AppButton(
+                                    key: const Key('auth-email-continue'),
+                                    label: s.authEmailContinue,
+                                    expanded: true,
+                                    wrapLabel: true,
+                                    onPressed: flow.busy || !_legalAgreed
+                                        ? null
+                                        : _email,
+                                    variant:
+                                        flow.supportsGoogle ||
+                                            flow.supportsApple
+                                        ? AppButtonVariant.secondary
+                                        : AppButtonVariant.primary,
+                                  ),
+                                  if (flow.failure != null && !_emailOpen)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 14),
+                                      child: Semantics(
+                                        liveRegion: true,
+                                        child: Text(
+                                          loginErrorMessage(s, flow.failure!),
+                                          style: AppTypography.caption.copyWith(
+                                            color: AppColors.error,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                    onPressed: () =>
-                                        _socialSignIn(flow.appleSignIn),
-                                  ),
-                                  const SizedBox(height: 12),
-                                ],
-                                if (flow.supportsGoogle) ...[
-                                  _SocialSignInButton(
-                                    label: s.authGoogleContinue,
-                                    loading: flow.busy,
-                                    icon: SvgPicture.asset(
-                                      'assets/icons/site/google-sign-in.svg',
-                                      width: 20,
-                                      height: 20,
-                                    ),
-                                    onPressed: () =>
-                                        _socialSignIn(flow.googleSignIn),
-                                  ),
-                                  const SizedBox(height: 12),
-                                ],
-                                AppButton(
-                                  key: const Key('auth-email-continue'),
-                                  label: s.authEmailContinue,
-                                  expanded: true,
-                                  onPressed: flow.busy ? null : _email,
-                                  variant:
-                                      flow.supportsGoogle || flow.supportsApple
-                                      ? AppButtonVariant.secondary
-                                      : AppButtonVariant.primary,
-                                ),
-                                if (flow.failure != null && !_emailOpen)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 14),
-                                    child: Semantics(
-                                      liveRegion: true,
-                                      child: Text(
-                                        loginErrorMessage(s, flow.failure!),
-                                        style: AppTypography.caption.copyWith(
-                                          color: AppColors.error,
+                                  const SizedBox(height: 10),
+                                  InkWell(
+                                    onTap: flow.busy
+                                        ? null
+                                        : () => setState(
+                                            () => _legalAgreed = !_legalAgreed,
+                                          ),
+                                    borderRadius: AppRadii.pillBorder,
+                                    child: Row(
+                                      children: [
+                                        SizedBox(
+                                          width: 40,
+                                          height: 40,
+                                          child: Checkbox(
+                                            key: const Key(
+                                              'auth-legal-consent',
+                                            ),
+                                            value: _legalAgreed,
+                                            onChanged: flow.busy
+                                                ? null
+                                                : (value) => setState(
+                                                    () => _legalAgreed =
+                                                        value ?? false,
+                                                  ),
+                                            activeColor: AppColors.textPrimary,
+                                            checkColor: AppColors.onAction,
+                                            materialTapTargetSize:
+                                                MaterialTapTargetSize
+                                                    .shrinkWrap,
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                          ),
                                         ),
-                                      ),
+                                        const SizedBox(width: AppSpacing.xs),
+                                        Expanded(
+                                          child: Text(
+                                            s.authLegalAgreementLabel,
+                                            style: AppTypography.caption
+                                                .copyWith(
+                                                  color: AppColors.textMuted,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                const SizedBox(height: 18),
-                                Text(
-                                  s.authLegalFootnote,
-                                  style: AppTypography.caption.copyWith(
-                                    color: AppColors.textMuted,
+                                  Wrap(
+                                    alignment: WrapAlignment.center,
+                                    spacing: AppSpacing.xs,
+                                    children: [
+                                      for (final document
+                                          in LegalDocument.values)
+                                        TextButton(
+                                          onPressed: flow.busy
+                                              ? null
+                                              : () => document.open(context),
+                                          child: Text(document.title(s)),
+                                        ),
+                                    ],
                                   ),
-                                ),
-                                Wrap(
-                                  alignment: WrapAlignment.center,
-                                  spacing: AppSpacing.xs,
-                                  children: [
-                                    for (final document in LegalDocument.values)
-                                      TextButton(
-                                        onPressed: flow.busy
-                                            ? null
-                                            : () => document.open(context),
-                                        child: Text(document.title(s)),
-                                      ),
-                                  ],
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ],
@@ -342,18 +405,19 @@ class _SocialSignInButton extends StatelessWidget {
   final String label;
   final Widget icon;
   final bool loading;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => SizedBox(
     width: double.infinity,
-    height: AppSizes.buttonRegular,
     child: FilledButton(
       style: FilledButton.styleFrom(
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
+        minimumSize: const Size(0, AppSizes.buttonRegular),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       ),
-      onPressed: loading ? null : onPressed,
+      onPressed: loading || onPressed == null ? null : onPressed,
       child: loading
           ? const SizedBox(
               width: 20,

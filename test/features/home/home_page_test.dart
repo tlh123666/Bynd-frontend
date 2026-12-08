@@ -2,17 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:new_jcvital/core/auth/auth_scope.dart';
 import 'package:new_jcvital/core/network/api_client.dart';
 import 'package:new_jcvital/features/atlas/application/atlas_scope.dart';
 import 'package:new_jcvital/features/atlas/data/atlas_repository.dart';
 import 'package:new_jcvital/design_system/design_system.dart';
 import 'package:new_jcvital/features/home/application/home_controller.dart';
 import 'package:new_jcvital/features/home/data/demo_home_repository.dart';
+import 'package:new_jcvital/features/home/data/remote_home_repository.dart';
 import 'package:new_jcvital/features/home/domain/home_models.dart';
+import 'package:new_jcvital/features/home/home_page.dart';
+import 'package:new_jcvital/features/home/presentation/pages/health_panel_page.dart';
+import 'package:new_jcvital/features/home/presentation/widgets/health_panel_card.dart';
 import 'package:new_jcvital/features/home/presentation/widgets/home_content.dart';
 import 'package:new_jcvital/features/home/presentation/widgets/home_customize_sheet.dart';
 import 'package:new_jcvital/features/home/presentation/widgets/home_diary_section.dart';
 import 'package:new_jcvital/features/sleep/presentation/pages/sleep_page.dart';
+import 'package:new_jcvital/features/wellness/presentation/rhythm_page.dart';
 import 'package:new_jcvital/features/home/presentation/pages/home_diary_page.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 import 'package:new_jcvital/main.dart';
@@ -79,6 +85,166 @@ Future<HomeController> mount(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets(
+    'health panel updates its scores by date and opens rhythm details on a narrow display',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final remote = RemoteHomeRepository(
+        ApiClient(
+          baseUrl: Uri.parse('https://example.test/api/v1'),
+          tokenProvider: () async => 'test-token',
+          client: MockClient((request) async {
+            final path = request.url.path;
+            final date = request.url.queryParameters['date'];
+            if (path.endsWith('/sleep/experience')) {
+              return response({
+                'summary': {
+                  'hasData': true,
+                  'sleepScore': date == '2026-12-07' ? 82 : 72,
+                },
+              });
+            }
+            if (path.endsWith('/vitality/recovery/experience')) {
+              return response({
+                'date': date,
+                'score': date == '2026-12-07' ? 57 : 51,
+              });
+            }
+            if (path.endsWith('/rhythm/experience')) {
+              return response({
+                'date': date,
+                'shiftMinutes': date == '2026-12-07' ? 29 : -20,
+              });
+            }
+            if (path.endsWith('/vitality/energy/experience')) {
+              return response({'date': date, 'score': 68});
+            }
+            if (path.endsWith('/metabolism/experience')) {
+              return response({
+                'day': {'date': date},
+              });
+            }
+            return response({});
+          }),
+        ),
+      );
+      final controller = HomeController(
+        repository: remote,
+        preferences: MemoryHomePreferences(),
+        clock: () => DateTime(2026, 12, 7, 12),
+      );
+      addTearDown(controller.dispose);
+      await controller.initialize();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark,
+          locale: const Locale('pt', 'BR'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: HealthPanelPage(
+              controller: controller,
+              active: true,
+              onRefresh: controller.reload,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      HealthPanelCard card(String id) =>
+          tester.widget(find.byKey(ValueKey(id)));
+      expect(card('health-recovery').value, '57');
+      expect(card('health-sleep-score').value, '82');
+      expect(card('health-rhythm').value, '+29');
+      await tester.tap(find.text('Ontem'));
+      await tester.pumpAndSettle();
+      expect(card('health-recovery').value, '51');
+      expect(card('health-sleep-score').value, '72');
+      expect(card('health-rhythm').value, '−20');
+      await tester.tap(find.byKey(const ValueKey('health-rhythm')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<RhythmPage>(find.byType(RhythmPage)).date,
+        DateTime(2026, 12, 6),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('open Home updates its signal cards without any taps', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'home.feed.tips.v1.user-a': true});
+    final auth = AuthHarness()..store.value = loginTokens();
+    addTearDown(auth.dispose);
+    await auth.auth.restore();
+    final counts = <String, int>{};
+    int? steps;
+    final client = ApiClient(
+      baseUrl: Uri.parse('https://example.test/api/v1'),
+      tokenProvider: () async => auth.session.accessToken,
+      client: MockClient((request) async {
+        final path = request.url.path;
+        counts.update(path, (count) => count + 1, ifAbsent: () => 1);
+        if (path.endsWith('daily-summary')) {
+          return response({'steps': ?steps});
+        }
+        if (path.endsWith('/profile')) return response({'id': 'user-a'});
+        return response({});
+      }),
+    );
+    final controller = HomeController(
+      repository: RemoteHomeRepository(client, timezone: () => 'UTC'),
+      preferences: MemoryHomePreferences(),
+      session: auth.session,
+      clock: () => DateTime(2026, 12, 7, 12),
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      AuthScope(
+        controller: auth.auth,
+        child: AtlasScope(
+          repository: AtlasRepository(client),
+          child: MaterialApp(
+            theme: AppTheme.dark,
+            locale: const Locale('pt', 'BR'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: HomePage(controller: controller),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final carousel = find.byKey(const PageStorageKey('home-signals-carousel'));
+    await tester.ensureVisible(carousel);
+    await tester.pumpAndSettle();
+    final card = find.byKey(const ValueKey('home-signal-steps'));
+    expect(tester.widget<AppSignalCard>(card).value, '—');
+    final directions = counts['/api/v1/me/health-data/today-direction'];
+    final summaries = counts['/api/v1/me/health-data/daily-summary']!;
+    steps = 4281;
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(tester.widget<AppSignalCard>(card).value, '4.281');
+    expect(counts['/api/v1/me/health-data/daily-summary'], summaries + 1);
+    expect(counts['/api/v1/me/health-data/today-direction'], directions);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    steps = 4321;
+    await tester.pump(const Duration(minutes: 1));
+    expect(counts['/api/v1/me/health-data/daily-summary'], summaries + 1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(tester.widget<AppSignalCard>(card).value, '4.321');
+    await tester.pumpWidget(const SizedBox.shrink());
+    auth.dispose();
+  });
+
   testWidgets('the home summary expands in place and pushes the CTA down', (
     tester,
   ) async {

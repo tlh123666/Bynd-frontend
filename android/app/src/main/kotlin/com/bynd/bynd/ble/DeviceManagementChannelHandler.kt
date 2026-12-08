@@ -70,13 +70,13 @@ class DeviceManagementChannelHandler(private val activity: Activity) : MethodCha
                 "readSleepHistory" to true, "readHeartHistory" to true, "readExerciseHistory" to true, "heartRecording" to true,
                 "readStepsHistory" to true,
                 "onDemandSpo2" to true, "electricalECG" to false,
-                "restart" to false, "eraseUnsyncedData" to false, "installFirmware" to false,
+                "restart" to true, "eraseUnsyncedData" to false, "installFirmware" to false,
             ))
-            // A reset-to-factory command is NOT an erase-unsynced-data command.
-            // The old V8 jar has no verified OTA transport/signature pipeline.
-            "restart", "eraseUnsyncedData", "installFirmware" ->
-                result.error("unsupported_operation", "No verified vendor implementation for this operation.", null)
-            in historyMethods, "scanDevices", "connect", "readStatus", "startHeartRecording", "startOnDemandSpo2", "disconnect" -> withPermissions(call, result)
+            "eraseUnsyncedData" ->
+                result.error("unsupported_operation", "The V8 history deletion mode erases the entire category.", null)
+            "installFirmware" ->
+                result.error("unsupported_operation", "The bundled V8 SDK does not expose a firmware installation API.", null)
+            in historyMethods, "scanDevices", "connect", "readStatus", "startHeartRecording", "startOnDemandSpo2", "disconnect", "restart" -> withPermissions(call, result)
             else -> result.notImplemented()
         }
     }
@@ -176,6 +176,9 @@ class DeviceManagementChannelHandler(private val activity: Activity) : MethodCha
                         }
                     })
                 "disconnect" -> controller.disconnectAddress(call.argument<String>("deviceId"), result)
+                "restart" -> controller.restart(
+                    call.argument<String>("deviceId"), call.argument<String>("serialNumber"), result,
+                )
             }
         } catch (_: SecurityException) {
             result.error("permission_denied", "Bluetooth permission is required.", null)

@@ -103,12 +103,14 @@
           "id": "qualpulso",
           "pt": [
             "Em qual pulso usar?",
-            "Pode usar em qualquer um. Muita gente prefere o braço que usa menos: a pulseira fica mais parada e a leitura sai mais limpa.",
-            "Depois diga em Ajustes, em \"Pulso em que usa\", qual é o braço. A BYND usa isso para contar os seus passos do jeito certo."
+            "Use a pulseira no braço que for mais confortável. Em Ajustes, escolha o pulso em que usa. Essa preferência fica na conta. A contagem de passos é feita no firmware da pulseira."
           ],
           "en": [
-            "Which wrist should I wear it on?",
-            "Either wrist can work. Try the wrist where the band stays secure and makes consistent contact with your skin."
+            "Which wrist should I wear the band on?",
+            "Wear it on the wrist that is most comfortable. Choose your wearing wrist in Settings. Your preference is saved to your account. The band firmware counts your steps."
+          ],
+          "actions": [
+            "band-wrist"
           ]
         },
         {
@@ -134,25 +136,28 @@
           "id": "vib",
           "pt": [
             "Vibração e despertador",
-            "As opções de vibração e despertador dependem do modelo e do firmware. Confira os controles disponíveis na página da sua pulseira."
+            "Os controles dependem do modelo e do firmware. Este app ainda não ajusta a intensidade de vibração da pulseira. Para lembretes no celular, confira a permissão de notificações do sistema."
           ],
           "en": [
-            "Vibration and alarms",
-            "Vibration features depend on the band firmware and the controls available in the app. Check the band page for the options supported by your device."
+            "Vibration and alarm",
+            "Controls depend on the band model and firmware. This app currently cannot change band vibration strength. For reminders on your phone, check the system notification permission."
+          ],
+          "actions": [
+            "band-vibration"
           ]
         },
         {
           "id": "atualizar",
           "pt": [
             "Atualizar a pulseira",
-            "Na página da pulseira, confira a versão do firmware e os controles disponíveis para o seu dispositivo."
+            "Em Pulseira › Avançada, você pode consultar a versão e verificar se existe uma atualização. A instalação pelo app ainda depende de suporte do SDK para o seu modelo."
           ],
           "en": [
             "Update the band",
-            "Open the band page to check the firmware version and available options. Update availability depends on your device and its firmware."
+            "In Band › Advanced, you can view the version and check for an update. Installation in the app depends on SDK support for your model."
           ],
           "actions": [
-            "device"
+            "firmware"
           ]
         },
         {
@@ -191,6 +196,9 @@
           "en": [
             "Clean or change the band",
             "Follow the care instructions for your band. Keep the sensor and charging contacts free of residue, and let the band dry before charging."
+          ],
+          "actions": [
+            "device"
           ]
         }
       ]
@@ -228,6 +236,9 @@
           "en": [
             "How is the sleep score calculated?",
             "The sleep score summarizes the night on a 0–100 scale when the app has enough data. Open Sleep to see the recorded duration and stages."
+          ],
+          "actions": [
+            "sleep"
           ]
         },
         {
@@ -240,6 +251,9 @@
           "en": [
             "Do naps count?",
             "The sleep page can show recorded naps separately. Open Sleep settings to see which sleep sections are visible."
+          ],
+          "actions": [
+            "sleep"
           ]
         },
         {
@@ -252,6 +266,9 @@
           "en": [
             "Why is my sleep missing?",
             "Wear the charged band securely throughout the night, then sync it. The app leaves the day empty if the band did not record sufficient sleep data."
+          ],
+          "actions": [
+            "sleep"
           ]
         },
         {
@@ -266,6 +283,7 @@
             "Sleep settings let you choose a target sleep duration and a wake-up time. You can also edit your schedule and bedtime reminders there."
           ],
           "actions": [
+            "rhythm",
             "sleep"
           ]
         }
@@ -318,6 +336,9 @@
           "en": [
             "Why did recovery fall after a good night?",
             "Sleep is one input. Your overnight heart-rate variability and resting heart rate can also differ from your usual pattern. Compare several days to see the trend."
+          ],
+          "actions": [
+            "recovery"
           ]
         },
         {
@@ -352,7 +373,8 @@
             "In Heart, open PPG. Rest your arm, keep your finger on the band’s metal contact and hold still for about 30 seconds. If the app reports a weak signal, try again."
           ],
           "actions": [
-            "ppg"
+            "ppg",
+            "ppg-history"
           ]
         },
         {
@@ -367,19 +389,21 @@
             "The band records an optical pulse wave. The app can show a waveform and available pulse measurements. The reading is not an electrical ECG and does not classify heart rhythms."
           ],
           "actions": [
-            "heart"
+            "ppg-history"
           ]
         },
         {
           "id": "alerta",
           "pt": [
             "Alerta do corpo: o que é",
-            "É o aviso de que os seus sinais da noite saíram do normal ao mesmo tempo: temperatura, frequência do coração e respiração.",
-            "Pode ser cansaço ou o começo de uma gripe. Em \"Ver em detalhes\", marque como você está e a BYND diz qual causa ficou mais provável."
+            "Quando a BYND encontra mudanças nos seus sinais noturnos, o alerta aparece na tela Hoje. Abra o alerta para ler os sinais registrados e o contexto disponível."
           ],
           "en": [
             "What is a body alert?",
-            "A body alert draws attention to a change in available signals. Open the alert on Home to see which signals contributed."
+            "When BYND finds changes in your overnight signals, the alert appears on Today. Open it to see the recorded signals and available context."
+          ],
+          "actions": [
+            "body-alert"
           ]
         },
         {
@@ -416,7 +440,8 @@
           "en": [
             "Stress, focus and fatigue",
             "The app displays supported stress estimates and lets you record how you feel in the Diary. Use your own history to put individual readings in context."
-          ]
+          ],
+          "unavailable": true
         },
         {
           "id": "respirar",
@@ -508,12 +533,14 @@
           "id": "metab",
           "pt": [
             "Proteína, calorias e glicose",
-            "O gasto soma as calorias que o corpo usa parado e as dos seus movimentos e treinos, medidos pela pulseira. Do outro lado ficam as refeições que você registra.",
-            "A nota do prato, de 0 a 100, diz o quanto o dia está equilibrado: proteína, fibras e o total de calorias perto da sua meta."
+            "Em Metabolismo, veja as refeições registradas, as metas que você definiu e os dados de gasto disponíveis. O saldo usa a ingestão registrada e o gasto informado para o mesmo dia."
           ],
           "en": [
             "Protein, calories and glucose",
-            "Movement and meal entries describe different parts of your day. Food records only contain the information that has been logged or confirmed."
+            "In Metabolism, see logged meals, the goals you set and available expenditure data. The balance uses logged intake and reported expenditure for the same day."
+          ],
+          "actions": [
+            "metabolism"
           ]
         },
         {
@@ -527,6 +554,7 @@
             "Open the Diary or choose Log meal in the + menu. Review food information before saving so it appears under the correct day."
           ],
           "actions": [
+            "metabolism",
             "diary"
           ]
         },
@@ -534,12 +562,14 @@
           "id": "deficit",
           "pt": [
             "O que é o déficit calórico?",
-            "É quando você gasta mais calorias do que come. O corpo cobre a diferença com a reserva, e é assim que se perde gordura.",
-            "A página do Metabolismo mostra o saldo do dia. Um déficit pequeno e constante funciona melhor que um grande, e comer proteína ajuda a manter os músculos."
+            "O saldo registrado é a ingestão menos o gasto informado no mesmo dia. Refeições omitidas e dados ausentes limitam a comparação."
           ],
           "en": [
             "What is a calorie deficit?",
-            "A calorie deficit means energy intake is lower than energy use over time. Logged intake and wearable estimates are approximate."
+            "Logged balance is logged intake minus reported expenditure for the same day. Unlogged meals and missing data limit the comparison."
+          ],
+          "actions": [
+            "metabolism"
           ]
         }
       ]
@@ -560,18 +590,20 @@
           "en": [
             "Cycle phases and predictions",
             "Cycle predictions use the period starts you record and your cycle settings. They are estimates and should be viewed together with your tracked symptoms."
+          ],
+          "actions": [
+            "cycle"
           ]
         },
         {
           "id": "ciclo-ligar",
           "pt": [
             "Ligar o acompanhamento",
-            "No Perfil, com o sexo biológico Feminino, ligue \"Acompanhar o ciclo\". Depois marque no Diário o dia em que a menstruação começou.",
-            "A duração média do ciclo e o método ficam nos Ajustes da Saúde da mulher."
+            "Abra os ajustes do ciclo para ativar o acompanhamento e revisar a duração média e o método contraceptivo. Marque no Diário o dia em que a menstruação começou."
           ],
           "en": [
             "Turn on cycle tracking",
-            "Open Profile and enable cycle tracking in Women’s health. Record the day your period starts in the Diary."
+            "Open cycle settings to enable tracking and review average cycle length and contraception. Mark the first day of your period in the Diary."
           ],
           "actions": [
             "cycle"
@@ -599,6 +631,9 @@
           "en": [
             "Contraception and pregnancy",
             "Cycle settings can reflect the method you use. The app’s cycle estimates vary with the information you record and are not a contraception or pregnancy test."
+          ],
+          "actions": [
+            "cycle"
           ]
         }
       ]
@@ -619,7 +654,8 @@
           "en": [
             "How is BYND Age estimated?",
             "Where available, BYND Age is an estimate based on recorded signals such as sleep, activity and heart data. It can change as those records change."
-          ]
+          ],
+          "unavailable": true
         },
         {
           "id": "idade-mudou",
@@ -631,18 +667,20 @@
           "en": [
             "Why has my BYND Age changed?",
             "The estimate reflects patterns across recent measurements. Review the underlying signals to see which have changed over time."
-          ]
+          ],
+          "unavailable": true
         },
         {
           "id": "exame",
           "pt": [
             "Adicionar um exame",
-            "Procure a área de exames se ela estiver disponível na sua versão. Envie apenas resultados que deseja guardar na sua conta."
+            "No protótipo, BYND Labs é a área para enviar e consultar exames. O envio de PDFs de exames ainda não está disponível no app."
           ],
           "en": [
-            "Add a lab result",
-            "Look for the Labs area if it is available in your version. Only upload a result you want saved to your account."
-          ]
+            "Add a lab report",
+            "In the prototype, BYND Labs is where you submit and review lab reports. Uploading lab PDFs is currently unavailable in this app."
+          ],
+          "unavailable": true
         },
         {
           "id": "faixas",
@@ -654,7 +692,8 @@
           "en": [
             "Ideal, adequate and outside range",
             "A result range is a label for how a value compares with a reference. Read the lab’s own reference and discuss questions with the professional who ordered the test."
-          ]
+          ],
+          "unavailable": true
         }
       ]
     },
@@ -861,12 +900,16 @@
         {
           "id": "senha",
           "pt": [
-            "Trocar e-mail ou senha",
-            "Use as opções de entrada e recuperação de senha da sua conta. Para dúvidas sobre trocar o e-mail de entrada, fale com o suporte."
+            "Trocar o e-mail e configurar Face ID",
+            "Em Ajustes › Conta › E-mail, informe o novo endereço e confirme os códigos enviados ao e-mail atual e ao novo. A entrada por e-mail usa código, sem senha. Em um iPhone com Face ID configurado, ative o Face ID para desbloquear a sessão salva neste aparelho."
           ],
           "en": [
-            "Change your email or password",
-            "Use the sign-in and password reset options for the account you registered. For a question about changing your sign-in email, contact support."
+            "Change your email and set up Face ID",
+            "In Settings › Account › Email, enter the new address and confirm the codes sent to your current and new inboxes. Email sign-in uses a code. On an iPhone with Face ID set up, enable Face ID to unlock the saved session on that phone."
+          ],
+          "actions": [
+            "account-email",
+            "settings"
           ]
         },
         {
@@ -892,6 +935,9 @@
           "en": [
             "Sign out",
             "Choose Sign out at the bottom of the left menu. Sign in again with the same account to access your synced information."
+          ],
+          "actions": [
+            "account-email"
           ]
         }
       ]

@@ -103,6 +103,7 @@ List<Map<String, Object>> bandStepRecords(
       .convert(utf8.encode(serial.trim().toUpperCase()))
       .toString();
   final totals = <String, int>{};
+  final activityCalories = <String, int>{};
   final buckets = <(String, int), ({DateTime start, int steps})>{};
 
   for (final feed in ['totalActivity', 'detailActivity']) {
@@ -135,6 +136,16 @@ List<Map<String, Object>> bandStepRecords(
       final count = value.toInt();
       if (total) {
         if (count >= (totals[day] ?? -1)) totals[day] = count;
+        final energy = num.tryParse('${row['calories']}');
+        if (energy != null &&
+            energy.isFinite &&
+            energy >= 0 &&
+            energy <= 20000) {
+          final kcal = energy.round();
+          if (kcal >= (activityCalories[day] ?? -1)) {
+            activityCalories[day] = kcal;
+          }
+        }
         continue;
       }
       final minute = date.minute ~/ 10 * 10;
@@ -163,6 +174,17 @@ List<Map<String, Object>> bandStepRecords(
         'context': 'cumulative',
         'unit': 'count',
         'value': totals[day]!,
+      },
+    for (final day in activityCalories.keys.toList()..sort())
+      {
+        'metricType': 'calories',
+        'valueType': 'aggregate',
+        'statDate': day,
+        'clientReadingId':
+            'activity-kcal:$deviceKey:$day:${activityCalories[day]}',
+        'context': 'band_activity_kcal',
+        'unit': 'kcal',
+        'value': activityCalories[day]!,
       },
     for (final key
         in buckets.keys.toList()..sort((a, b) {

@@ -69,3 +69,65 @@ abstract final class AppHealthStyle {
   );
   static final hero = value.copyWith(fontSize: 44);
 }
+
+abstract final class AppHealthPanelStyle {
+  static const base = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFF182026), Color(0xFF151B20), AppHealthStyle.canvas],
+    stops: [0, .45, 1],
+  );
+  static const topLight = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [
+      Color(0xB32C3C4A),
+      Color(0x6B24313C),
+      Color(0x261C262E),
+      Color(0x001C262E),
+    ],
+    stops: [0, 140 / 380, 260 / 380, 1],
+  );
+  static const headerHeight = 108.0;
+  static const cardHeight = 170.0;
+  static const edge = 6.0;
+  static const cardGap = 6.0;
+  static const titleGap = 14.0;
+  static const sectionGap = 36.0;
+  static const radius = BorderRadius.all(Radius.circular(18));
+  static const cardPadding = EdgeInsets.fromLTRB(14, 16, 14, 15);
+  static const surface = Color(0x0BFFFFFF);
+  static const pageTitle = TextStyle(
+    fontFamily: AppFontFamilies.urbanist,
+    fontSize: 17,
+    fontWeight: FontWeight.w500,
+    color: AppColors.textPrimary,
+  );
+  static const sectionTitle = TextStyle(
+    fontFamily: AppFontFamilies.urbanist,
+    fontSize: 24,
+    fontWeight: FontWeight.w300,
+    letterSpacing: -.24,
+    height: 1.2,
+    color: AppColors.textPrimary,
+  );
+  static const label = TextStyle(
+    fontFamily: AppFontFamilies.urbanist,
+    fontSize: 15,
+    height: 1.25,
+    color: AppColors.textSecondary,
+  );
+  static const value = TextStyle(
+    fontFamily: AppFontFamilies.urbanist,
+    fontSize: 30,
+    fontWeight: FontWeight.w300,
+    letterSpacing: -.6,
+    height: 1,
+    color: AppColors.textPrimary,
+  );
+  static const unit = TextStyle(
+    fontFamily: AppFontFamilies.urbanist,
+    fontSize: 11,
+    color: AppColors.textHalf,
+  );
+}

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../design_system/design_system.dart';
+import '../../../../l10n/app_localizations_context.dart';
 import '../../application/device_scope.dart';
 import '../../domain/device_models.dart';
 
@@ -14,6 +15,7 @@ class _DeviceFirmwarePageState extends State<DeviceFirmwarePage> {
   bool _checking = true;
   bool _installing = false;
   bool _installed = false;
+  bool _canInstall = false;
   FirmwareRelease? _release;
   String? _error;
   @override
@@ -31,11 +33,21 @@ class _DeviceFirmwarePageState extends State<DeviceFirmwarePage> {
     final controller = DeviceScope.of(context);
     setState(() {
       _checking = true;
+      _release = null;
+      _canInstall = false;
       _error = null;
     });
     try {
       final release = await controller.checkFirmware();
-      if (mounted) setState(() => _release = release);
+      final canInstall = await controller.supportsOperation(
+        DeviceOperationType.firmwareUpdate,
+      );
+      if (mounted) {
+        setState(() {
+          _release = release;
+          _canInstall = canInstall;
+        });
+      }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -44,16 +56,16 @@ class _DeviceFirmwarePageState extends State<DeviceFirmwarePage> {
   }
 
   Future<void> _install() async {
+    final release = _release;
+    if (release == null || !_canInstall) return;
     final controller = DeviceScope.of(context);
+    final l10n = context.l10n;
     if (!await AppConfirmationSheet.show(
       context,
-      title: 'Atualizar a pulseira?',
-      message:
-          'Mantenha a pulseira perto do celular e não feche o app durante a atualização. A bateria precisa estar acima de 30%.',
-      confirmLabel: 'Instalar atualização',
-      note: controller.isDemo
-          ? 'Demonstração: nenhuma pulseira física será alterada.'
-          : null,
+      title: l10n.deviceFirmwareConfirmTitle,
+      message: l10n.deviceFirmwareConfirmMessage,
+      confirmLabel: l10n.deviceFirmwareInstall,
+      note: controller.isDemo ? l10n.deviceHardwareDemoNotice : null,
     )) {
       return;
     }
@@ -65,7 +77,7 @@ class _DeviceFirmwarePageState extends State<DeviceFirmwarePage> {
     try {
       await controller.perform(
         DeviceOperationType.firmwareUpdate,
-        release: _release,
+        release: release,
       );
       if (mounted) {
         setState(() {
@@ -83,6 +95,8 @@ class _DeviceFirmwarePageState extends State<DeviceFirmwarePage> {
   @override
   Widget build(BuildContext context) {
     final controller = DeviceScope.of(context);
+    final l10n = context.l10n;
+    final version = controller.device?.firmwareVersion ?? '';
     return PopScope(
       canPop: !_installing,
       child: Scaffold(
@@ -111,18 +125,16 @@ class _DeviceFirmwarePageState extends State<DeviceFirmwarePage> {
                         const SizedBox(height: 28),
                         Text(
                           _installing
-                              ? 'Atualizando…'
+                              ? l10n.deviceFirmwareInstalling
                               : _checking
-                              ? 'Verificando atualização…'
+                              ? l10n.deviceFirmwareChecking
                               : _error != null
-                              ? 'Vamos tentar de novo.'
+                              ? l10n.deviceFirmwareCheckFailed
                               : _release != null
-                              ? 'Uma nova versão chegou.'
+                              ? l10n.deviceFirmwareNewVersion
                               : _installed
-                              ? 'Pulseira atualizada.'
-                              : controller.isDemo
-                              ? 'Tudo em dia.'
-                              : 'Nenhuma atualização disponível.',
+                              ? l10n.deviceFirmwareInstalled
+                              : l10n.deviceFirmwareUpToDate,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontSize: 24,
@@ -131,7 +143,9 @@ class _DeviceFirmwarePageState extends State<DeviceFirmwarePage> {
                         ),
                         const SizedBox(height: 14),
                         Text(
-                          'Versão atual · ${controller.device?.firmwareVersion.isNotEmpty == true ? controller.device!.firmwareVersion : '—'}',
+                          l10n.deviceFirmwareCurrentVersion(
+                            version.isEmpty ? '—' : version,
+                          ),
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontSize: 14,
@@ -144,7 +158,7 @@ class _DeviceFirmwarePageState extends State<DeviceFirmwarePage> {
                             child: AppLoadingIndicator(
                               label: _installing && controller.progress != null
                                   ? '${(controller.progress! * 100).round()}%'
-                                  : 'Aguarde…',
+                                  : l10n.deviceFirmwareWait,
                             ),
                           ),
                         if (_error != null)
@@ -158,7 +172,9 @@ class _DeviceFirmwarePageState extends State<DeviceFirmwarePage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Versão ${_release!.version}',
+                                  l10n.deviceFirmwareReleaseVersion(
+                                    _release!.version,
+                                  ),
                                   style: const TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w500,
@@ -177,28 +193,37 @@ class _DeviceFirmwarePageState extends State<DeviceFirmwarePage> {
                             ),
                           ),
                           const SizedBox(height: 24),
-                          AppButton(
-                            label: 'Instalar atualização',
-                            expanded: true,
-                            onPressed: _install,
-                          ),
+                          if (_canInstall)
+                            AppButton(
+                              label: l10n.deviceFirmwareInstall,
+                              expanded: true,
+                              onPressed: _install,
+                            ),
                         ],
+                        if (!_checking &&
+                            !_installing &&
+                            !_canInstall &&
+                            _error == null)
+                          AppNotice(
+                            kind: AppNoticeKind.info,
+                            message: l10n.deviceFirmwareInstallUnavailable,
+                          ),
                         if (!_checking && !_installing) ...[
                           const SizedBox(height: 16),
                           AppButton(
-                            label: 'Verificar novamente',
+                            label: l10n.deviceFirmwareRetry,
                             variant: AppButtonVariant.secondary,
                             expanded: true,
                             onPressed: _check,
                           ),
                         ],
                         if (controller.isDemo)
-                          const Padding(
-                            padding: EdgeInsets.only(top: 24),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 24),
                             child: Text(
-                              'Modo demonstração · firmware de referência 2.4.1.',
+                              l10n.deviceFirmwareDemoNote,
                               textAlign: TextAlign.center,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 12,
                                 color: AppColors.textMuted,
                               ),

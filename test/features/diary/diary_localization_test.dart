@@ -20,6 +20,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 class CaptureLocaleDiary extends DemoDiaryRepository {
   String? parsedLocale;
   String? parsedText;
+  bool? parsedVoice;
   Completer<List<DiaryMoment>>? response;
   @override
   Future<List<DiaryMoment>> parse(
@@ -30,6 +31,7 @@ class CaptureLocaleDiary extends DemoDiaryRepository {
   }) async {
     parsedLocale = locale;
     parsedText = text;
+    parsedVoice = voice;
     return response?.future ?? [];
   }
 }
@@ -314,11 +316,22 @@ void main() {
   );
 
   testWidgets(
-    'capture switches native recognition and parser locale with the app language',
+    'reopened capture receives recognition and feedback in the new language',
     (tester) async {
       const channel = MethodChannel('plugin.csdcorp.com/speech_to_text');
       final messenger = tester.binding.defaultBinaryMessenger;
       final listenedLocales = <String?>[];
+      Future<void> emitSpeech(String method, String payload) async {
+        await messenger.handlePlatformMessage(
+          channel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            MethodCall(method, payload),
+          ),
+          (_) {},
+        );
+        await tester.pump();
+      }
+
       messenger.setMockMethodCallHandler(channel, (call) async {
         if (call.method == 'locales') {
           return ['en_US:English', 'pt_BR:Portuguese'];
@@ -335,18 +348,41 @@ void main() {
       await tester.tap(find.text('Speak'));
       await tester.pumpAndSettle();
       expect(listenedLocales, ['en_US']);
-      await SpeechToText().cancel();
+      await emitSpeech('notifyStatus', 'listening');
+      expect(find.text('Stop listening'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+
       await mount(tester, page, locale: 'pt');
       await tester.tap(find.text('Falar'));
       await tester.pumpAndSettle();
       expect(listenedLocales, ['en_US', 'pt_BR']);
-      await tester.enterText(
-        find.byKey(const Key('diary-capture-text')),
-        'Meu texto',
+      await emitSpeech('notifyStatus', 'listening');
+      expect(find.text('Parar de ouvir'), findsOneWidget);
+      await emitSpeech(
+        'textRecognition',
+        jsonEncode({
+          'resultType': 2,
+          'alternates': [
+            {'recognizedWords': 'Tomei café', 'confidence': 0.9},
+          ],
+        }),
       );
+      final text = find.byKey(const Key('diary-capture-text'));
+      expect(tester.widget<TextField>(text).controller!.text, 'Tomei café');
+      await emitSpeech(
+        'notifyError',
+        jsonEncode({
+          'errorMsg': 'error_language_unavailable',
+          'permanent': true,
+        }),
+      );
+      final pt = lookupAppLocalizations(const Locale('pt', 'BR'));
+      expect(find.text(pt.diarySpeechLanguageUnavailable), findsOneWidget);
       await tester.tap(find.text('Revisar registros'));
       await tester.pumpAndSettle();
       expect(repo.parsedLocale, 'pt-BR');
+      expect(repo.parsedText, 'Tomei café');
+      expect(repo.parsedVoice, isTrue);
       await SpeechToText().cancel();
       await tester.pumpWidget(const SizedBox());
       await tester.pump();

@@ -313,7 +313,7 @@ class ActivityWorkoutUploadService {
           'timezone': original['timezone'],
           'source': original['source'] == 'manual' ? 'manual' : 'app',
           'distanceMeters': ?distance,
-          'distanceSource': ?(distance == null ? null : 'gps'),
+          if (distance != null) 'distanceSource': _distanceSource(original),
           if (effort is int) 'effort': effort,
           if (completedSets is int) 'completedSets': completedSets,
           if (original['workout'] is Map) 'workout': original['workout'],
@@ -375,7 +375,7 @@ class ActivityWorkoutUploadService {
       'timezone': session['timezone'],
       'durationMilliseconds': session['durationMilliseconds'],
       'distanceMeters': ?rawDistance,
-      'distanceSource': ?(rawDistance == null ? null : 'gps'),
+      if (rawDistance != null) 'distanceSource': _distanceSource(session),
       if (session['effort'] is int) 'effort': session['effort'],
       if (session['completedSets'] is int)
         'completedSets': session['completedSets'],
@@ -405,6 +405,11 @@ class ActivityWorkoutUploadService {
     }
     return samples;
   }
+
+  String _distanceSource(Map<String, dynamic> session) =>
+      session['source'] == 'manual' || session['distanceSource'] == 'manual'
+      ? 'manual'
+      : 'gps';
 
   List<Map<String, Object?>> _routePoints(
     Object? rawRouteSegments,

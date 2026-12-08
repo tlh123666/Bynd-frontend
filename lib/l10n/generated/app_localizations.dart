@@ -453,6 +453,12 @@ abstract class AppLocalizations {
   /// **'Um plano de alimentação do seu jeito'**
   String get goalNutritionHint;
 
+  /// No description provided for @goalNutritionTargetsNote.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Se você já tem metas de calorias ou proteína, informe seus valores ao editar o plano. O Metabolismo usará essas metas.'**
+  String get goalNutritionTargetsNote;
+
   /// No description provided for @goalTrainingName.
   ///
   /// In pt_BR, this message translates to:
@@ -1434,8 +1440,26 @@ abstract class AppLocalizations {
   /// No description provided for @registrationEstimated.
   ///
   /// In pt_BR, this message translates to:
-  /// **'carga estimada de exemplo'**
+  /// **'Carga estimada'**
   String get registrationEstimated;
+
+  /// No description provided for @registrationVeryLight.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Muito leve'**
+  String get registrationVeryLight;
+
+  /// No description provided for @registrationUseSavedWorkout.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Usar um treino salvo'**
+  String get registrationUseSavedWorkout;
+
+  /// No description provided for @registrationSets.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{count, plural, one{1 série} other{{count} séries}}'**
+  String registrationSets(int count);
 
   /// No description provided for @registrationSave.
   ///
@@ -3967,6 +3991,12 @@ abstract class AppLocalizations {
   /// **'Não foi possível entrar com Google. Tente novamente ou use seu e-mail.'**
   String get authGoogleError;
 
+  /// No description provided for @authGoogleConfigurationError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Esta versão precisa de uma atualização na configuração do login com Google. Use seu e-mail para continuar.'**
+  String get authGoogleConfigurationError;
+
   /// No description provided for @authAppleError.
   ///
   /// In pt_BR, this message translates to:
@@ -4116,6 +4146,12 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Leia os Termos de Uso e a Política de Proteção de Dados antes de continuar.'**
   String get authLegalFootnote;
+
+  /// No description provided for @authLegalAgreementLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Li e concordo com os Termos de Uso e a Política de Proteção de Dados.'**
+  String get authLegalAgreementLabel;
 
   /// No description provided for @authRestore.
   ///
@@ -4723,6 +4759,138 @@ abstract class AppLocalizations {
   /// **'Atlas'**
   String get chatTitle;
 
+  /// No description provided for @chatAttachments.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Anexos e conversas'**
+  String get chatAttachments;
+
+  /// No description provided for @chatPreviousConversations.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Conversas anteriores'**
+  String get chatPreviousConversations;
+
+  /// No description provided for @chatChooseImage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Enviar imagem'**
+  String get chatChooseImage;
+
+  /// No description provided for @chatTakePhoto.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tirar foto'**
+  String get chatTakePhoto;
+
+  /// No description provided for @chatChoosePdf.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Enviar exame (PDF)'**
+  String get chatChoosePdf;
+
+  /// No description provided for @chatRemoveAttachment.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Remover anexo'**
+  String get chatRemoveAttachment;
+
+  /// No description provided for @chatSend.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Enviar mensagem'**
+  String get chatSend;
+
+  /// No description provided for @chatStopGeneration.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Parar resposta'**
+  String get chatStopGeneration;
+
+  /// No description provided for @chatStopVoice.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Parar ditado'**
+  String get chatStopVoice;
+
+  /// No description provided for @chatVoiceInput.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ditar pergunta'**
+  String get chatVoiceInput;
+
+  /// No description provided for @chatListening.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ouvindo…'**
+  String get chatListening;
+
+  /// No description provided for @chatOpeningAttachment.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Abrindo arquivo…'**
+  String get chatOpeningAttachment;
+
+  /// No description provided for @chatReadingAttachment.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Lendo anexo…'**
+  String get chatReadingAttachment;
+
+  /// No description provided for @chatReadAttachment.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O que você consegue ler neste anexo?'**
+  String get chatReadAttachment;
+
+  /// No description provided for @chatAttachmentUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O Atlas não consegue receber anexos no momento.'**
+  String get chatAttachmentUnavailable;
+
+  /// No description provided for @chatAttachmentTooLarge.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Escolha um arquivo de até 6 MB.'**
+  String get chatAttachmentTooLarge;
+
+  /// No description provided for @chatAttachmentType.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Escolha uma imagem JPEG, PNG ou WebP, ou um arquivo PDF.'**
+  String get chatAttachmentType;
+
+  /// No description provided for @chatAttachmentFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível abrir o arquivo. Tente novamente.'**
+  String get chatAttachmentFailed;
+
+  /// No description provided for @chatCameraUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A câmera não está disponível. Verifique a permissão ou escolha uma imagem.'**
+  String get chatCameraUnavailable;
+
+  /// No description provided for @chatVoiceUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O ditado está indisponível. Verifique a permissão do microfone ou digite sua pergunta.'**
+  String get chatVoiceUnavailable;
+
+  /// No description provided for @chatVoiceUnrecognized.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não consegui entender o áudio. Tente falar de novo.'**
+  String get chatVoiceUnrecognized;
+
+  /// No description provided for @chatMessageTooLong.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Encurte a mensagem para até 4.000 caracteres.'**
+  String get chatMessageTooLong;
+
   /// No description provided for @chatNew.
   ///
   /// In pt_BR, this message translates to:
@@ -4824,6 +4992,144 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Longevidade'**
   String get healthGroupLongevity;
+
+  /// No description provided for @healthPanelTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Painel de saúde'**
+  String get healthPanelTitle;
+
+  /// No description provided for @healthPanelRecoveryScore.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nota de recuperação'**
+  String get healthPanelRecoveryScore;
+
+  /// No description provided for @healthPanelSleepScore.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nota do sono'**
+  String get healthPanelSleepScore;
+
+  /// No description provided for @healthPanelFairSleep.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Regular'**
+  String get healthPanelFairSleep;
+
+  /// No description provided for @healthPanelRhythmLate.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Atrasado'**
+  String get healthPanelRhythmLate;
+
+  /// No description provided for @healthPanelRhythmEarly.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Adiantado'**
+  String get healthPanelRhythmEarly;
+
+  /// No description provided for @healthPanelRhythmAligned.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'No horário'**
+  String get healthPanelRhythmAligned;
+
+  /// No description provided for @healthPanelRhythmBaseline.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sem referência habitual'**
+  String get healthPanelRhythmBaseline;
+
+  /// No description provided for @healthPanelMind.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mente'**
+  String get healthPanelMind;
+
+  /// No description provided for @healthPanelRecordedStress.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Estresse registrado'**
+  String get healthPanelRecordedStress;
+
+  /// No description provided for @healthPanelRestingHeartRate.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'FC em repouso'**
+  String get healthPanelRestingHeartRate;
+
+  /// No description provided for @healthPanelDeficit.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Déficit'**
+  String get healthPanelDeficit;
+
+  /// No description provided for @healthPanelSurplus.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Superávit'**
+  String get healthPanelSurplus;
+
+  /// No description provided for @healthPanelMap.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mapa'**
+  String get healthPanelMap;
+
+  /// No description provided for @healthPanelPatterns.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O que se repete'**
+  String get healthPanelPatterns;
+
+  /// No description provided for @healthPanelPatternUnit.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'padrões'**
+  String get healthPanelPatternUnit;
+
+  /// No description provided for @healthPanelCycleDay.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dia do ciclo'**
+  String get healthPanelCycleDay;
+
+  /// No description provided for @healthPanelCycleTotal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'de {length}'**
+  String healthPanelCycleTotal(int length);
+
+  /// No description provided for @healthPanelLabs.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'BYND Labs'**
+  String get healthPanelLabs;
+
+  /// No description provided for @healthPanelExams.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Exames'**
+  String get healthPanelExams;
+
+  /// No description provided for @healthPanelBiologicalAge.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Idade biológica'**
+  String get healthPanelBiologicalAge;
+
+  /// No description provided for @healthPanelUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Indisponível no app'**
+  String get healthPanelUnavailable;
+
+  /// No description provided for @healthPanelLoading.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carregando…'**
+  String get healthPanelLoading;
 
   /// No description provided for @memoriaTitle.
   ///
@@ -14795,6 +15101,900 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Distância'**
   String get workoutHistoryDistance;
+
+  /// No description provided for @settingsBand.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pulseira'**
+  String get settingsBand;
+
+  /// No description provided for @settingsBandNone.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Parear pulseira'**
+  String get settingsBandNone;
+
+  /// No description provided for @settingsBandConnected.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Conectada'**
+  String get settingsBandConnected;
+
+  /// No description provided for @settingsBandDisconnected.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Desconectada'**
+  String get settingsBandDisconnected;
+
+  /// No description provided for @settingsWrist.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pulso em que usa'**
+  String get settingsWrist;
+
+  /// No description provided for @settingsWristQuestion.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Em qual braço está a pulseira?'**
+  String get settingsWristQuestion;
+
+  /// No description provided for @settingsWristNote.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A escolha fica salva na sua conta. A pulseira continua contando os passos com o algoritmo do próprio firmware.'**
+  String get settingsWristNote;
+
+  /// No description provided for @settingsWristLeft.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Esquerdo'**
+  String get settingsWristLeft;
+
+  /// No description provided for @settingsWristRight.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Direito'**
+  String get settingsWristRight;
+
+  /// No description provided for @settingsVibration.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Vibração'**
+  String get settingsVibration;
+
+  /// No description provided for @settingsVibrationUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A versão atual da pulseira não permite ajustar a intensidade de vibração pelo app.'**
+  String get settingsVibrationUnavailable;
+
+  /// No description provided for @settingsBandPairFirst.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pareie uma pulseira para escolher o pulso.'**
+  String get settingsBandPairFirst;
+
+  /// No description provided for @settingsBandVersion.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Versão da pulseira'**
+  String get settingsBandVersion;
+
+  /// No description provided for @settingsFaceId.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Entrar com Face ID'**
+  String get settingsFaceId;
+
+  /// No description provided for @settingsFaceIdReason.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Confirme sua identidade para abrir a sessão salva neste iPhone.'**
+  String get settingsFaceIdReason;
+
+  /// No description provided for @settingsFaceIdUnlock.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Desbloquear com Face ID'**
+  String get settingsFaceIdUnlock;
+
+  /// No description provided for @settingsFaceIdError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível confirmar com o Face ID. Tente novamente ou entre com e-mail.'**
+  String get settingsFaceIdError;
+
+  /// No description provided for @settingsFaceIdUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Disponível em um iPhone com Face ID configurado.'**
+  String get settingsFaceIdUnavailable;
+
+  /// No description provided for @settingsEmailNote.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O e-mail com que você entra no app.'**
+  String get settingsEmailNote;
+
+  /// No description provided for @settingsEmailVerify.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Enviaremos um código para seu e-mail atual e outro para o novo endereço.'**
+  String get settingsEmailVerify;
+
+  /// No description provided for @settingsCurrentCode.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Código do e-mail atual'**
+  String get settingsCurrentCode;
+
+  /// No description provided for @settingsNewCode.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Código do novo e-mail'**
+  String get settingsNewCode;
+
+  /// No description provided for @settingsEmailSaved.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'E-mail atualizado.'**
+  String get settingsEmailSaved;
+
+  /// No description provided for @settingsEmailSendError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível enviar os códigos. Confira o endereço e tente novamente em um minuto.'**
+  String get settingsEmailSendError;
+
+  /// No description provided for @settingsEmailConflict.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Este endereço já está em uso.'**
+  String get settingsEmailConflict;
+
+  /// No description provided for @settingsUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Indisponível nesta versão'**
+  String get settingsUnavailable;
+
+  /// No description provided for @goalSetupDeviceNote.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seu progresso usa os registros disponíveis na pulseira e no Diário.'**
+  String get goalSetupDeviceNote;
+
+  /// No description provided for @goalSetupReview.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Revise o que vai acompanhar'**
+  String get goalSetupReview;
+
+  /// No description provided for @goalPhases.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Etapas do plano'**
+  String get goalPhases;
+
+  /// No description provided for @goalPhaseStart.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Começar a rotina'**
+  String get goalPhaseStart;
+
+  /// No description provided for @goalPhaseBuild.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ganhar constância'**
+  String get goalPhaseBuild;
+
+  /// No description provided for @goalPhaseReview.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Revisar o progresso'**
+  String get goalPhaseReview;
+
+  /// No description provided for @goalPhaseStartBody.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nos primeiros 7 dias, registre sua rotina e veja quais metas cabem no seu dia.'**
+  String get goalPhaseStartBody;
+
+  /// No description provided for @goalPhaseBuildBody.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nas duas semanas seguintes, acompanhe suas metas e repita o que funcionou.'**
+  String get goalPhaseBuildBody;
+
+  /// No description provided for @goalPhaseReviewBody.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A partir da quarta semana, confira seus registros e ajuste as metas se precisar.'**
+  String get goalPhaseReviewBody;
+
+  /// No description provided for @goalGenerate.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Montar meu plano'**
+  String get goalGenerate;
+
+  /// No description provided for @goalGenerateError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O Atlas não conseguiu montar o plano agora. Tente novamente.'**
+  String get goalGenerateError;
+
+  /// No description provided for @goalDraftDescription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O Atlas usa as respostas desta etapa para montar as metas e ações. Você pode revisar antes de salvar.'**
+  String get goalDraftDescription;
+
+  /// No description provided for @goalWeekOne.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Semana 1'**
+  String get goalWeekOne;
+
+  /// No description provided for @goalWeekTwo.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Semanas 2 e 3'**
+  String get goalWeekTwo;
+
+  /// No description provided for @goalWeekFour.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Semana 4 em diante'**
+  String get goalWeekFour;
+
+  /// No description provided for @helpFeatureUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O recurso descrito neste artigo ainda não está disponível neste app.'**
+  String get helpFeatureUnavailable;
+
+  /// No description provided for @helpOpenEmail.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Alterar e-mail'**
+  String get helpOpenEmail;
+
+  /// No description provided for @helpOpenBandWrist.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pulso em que usa'**
+  String get helpOpenBandWrist;
+
+  /// No description provided for @helpOpenBandVibration.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Vibração'**
+  String get helpOpenBandVibration;
+
+  /// No description provided for @goalQuestionMultiple.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Escolha as opções que combinam com você.'**
+  String get goalQuestionMultiple;
+
+  /// No description provided for @helpNoBodyAlert.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhum alerta do corpo para o dia selecionado.'**
+  String get helpNoBodyAlert;
+
+  /// No description provided for @helpPPGHistory.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Histórico de PPG'**
+  String get helpPPGHistory;
+
+  /// No description provided for @settingsOperationUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Esta operação ainda não está disponível para esta pulseira.'**
+  String get settingsOperationUnavailable;
+
+  /// No description provided for @deviceFirmwareInstallUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Você pode consultar as versões. A instalação ainda não está disponível para esta pulseira.'**
+  String get deviceFirmwareInstallUnavailable;
+
+  /// No description provided for @deviceEraseUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Esta pulseira só permite apagar históricos inteiros. A opção para apagar somente os registros não sincronizados está indisponível.'**
+  String get deviceEraseUnavailable;
+
+  /// No description provided for @deviceEraseTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Apagar dados da pulseira'**
+  String get deviceEraseTitle;
+
+  /// No description provided for @deviceEraseDescription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Apaga os batimentos e o sono guardados na pulseira que ainda não foram enviados. Não dá para recuperar.'**
+  String get deviceEraseDescription;
+
+  /// No description provided for @deviceEraseConfirmTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Apagar dados da pulseira?'**
+  String get deviceEraseConfirmTitle;
+
+  /// No description provided for @deviceEraseConfirmation.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Os batimentos e o sono que ainda não foram enviados serão apagados. Não dá para recuperar. Os dados já sincronizados com sua conta ficam guardados.'**
+  String get deviceEraseConfirmation;
+
+  /// No description provided for @deviceEraseConfirm.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Apagar dados'**
+  String get deviceEraseConfirm;
+
+  /// No description provided for @deviceEraseSuccess.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registros não sincronizados apagados da pulseira.'**
+  String get deviceEraseSuccess;
+
+  /// No description provided for @deviceFirmwareAction.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Atualizar o firmware'**
+  String get deviceFirmwareAction;
+
+  /// No description provided for @deviceFirmwareActionDescription.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Consulta a versão atual e procura atualizações para a pulseira.'**
+  String get deviceFirmwareActionDescription;
+
+  /// No description provided for @deviceFirmwareConfirmTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Atualizar a pulseira?'**
+  String get deviceFirmwareConfirmTitle;
+
+  /// No description provided for @deviceFirmwareConfirmMessage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mantenha a pulseira perto do celular e não feche o app durante a atualização. A bateria precisa estar em pelo menos 30%.'**
+  String get deviceFirmwareConfirmMessage;
+
+  /// No description provided for @deviceFirmwareInstall.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Instalar atualização'**
+  String get deviceFirmwareInstall;
+
+  /// No description provided for @deviceHardwareDemoNotice.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Demonstração: nenhuma pulseira física será alterada.'**
+  String get deviceHardwareDemoNotice;
+
+  /// No description provided for @deviceFirmwareInstalling.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Atualizando…'**
+  String get deviceFirmwareInstalling;
+
+  /// No description provided for @deviceFirmwareChecking.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Verificando atualização…'**
+  String get deviceFirmwareChecking;
+
+  /// No description provided for @deviceFirmwareCheckFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível verificar ou instalar a atualização.'**
+  String get deviceFirmwareCheckFailed;
+
+  /// No description provided for @deviceFirmwareNewVersion.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Uma nova versão chegou.'**
+  String get deviceFirmwareNewVersion;
+
+  /// No description provided for @deviceFirmwareInstalled.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pulseira atualizada.'**
+  String get deviceFirmwareInstalled;
+
+  /// No description provided for @deviceFirmwareUpToDate.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhuma atualização disponível.'**
+  String get deviceFirmwareUpToDate;
+
+  /// No description provided for @deviceFirmwareCurrentVersion.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Versão atual · {version}'**
+  String deviceFirmwareCurrentVersion(String version);
+
+  /// No description provided for @deviceFirmwareReleaseVersion.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Versão {version}'**
+  String deviceFirmwareReleaseVersion(String version);
+
+  /// No description provided for @deviceFirmwareWait.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Aguarde…'**
+  String get deviceFirmwareWait;
+
+  /// No description provided for @deviceFirmwareRetry.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Verificar novamente'**
+  String get deviceFirmwareRetry;
+
+  /// No description provided for @deviceFirmwareDemoNote.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Modo demonstração · firmware de referência 2.4.1.'**
+  String get deviceFirmwareDemoNote;
+
+  /// No description provided for @goalPlanAnswers.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Suas escolhas'**
+  String get goalPlanAnswers;
+
+  /// No description provided for @goalKickoffSleep.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Acompanhe a hora de deitar e o sono desta semana. Comece pelos hábitos que você escolheu.'**
+  String get goalKickoffSleep;
+
+  /// No description provided for @goalKickoffMovement.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Reserve um momento para se mexer no horário que você escolheu e acompanhe os passos da semana.'**
+  String get goalKickoffMovement;
+
+  /// No description provided for @goalKickoffMetabolism.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registre o peso no Perfil e acompanhe os minutos ativos conforme as metas que você selecionou.'**
+  String get goalKickoffMetabolism;
+
+  /// No description provided for @goalKickoffMind.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Experimente a pausa que você escolheu e registre quando conseguiu fazê-la.'**
+  String get goalKickoffMind;
+
+  /// No description provided for @goalKickoffGlp.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registre no Diário as doses já previstas no seu tratamento. Use o plano para acompanhar os registros.'**
+  String get goalKickoffGlp;
+
+  /// No description provided for @goalKickoffCycle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registre no Diário os sintomas ou o início do ciclo quando acontecerem.'**
+  String get goalKickoffCycle;
+
+  /// No description provided for @settingsPairRequired.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pareie uma pulseira para continuar.'**
+  String get settingsPairRequired;
+
+  /// No description provided for @metTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Metabolismo'**
+  String get metTitle;
+
+  /// No description provided for @metEntry.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Refeições, gasto e metas de nutrição'**
+  String get metEntry;
+
+  /// No description provided for @metCalories.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Calorias'**
+  String get metCalories;
+
+  /// No description provided for @metProtein.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Proteína'**
+  String get metProtein;
+
+  /// No description provided for @metFiber.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Fibra'**
+  String get metFiber;
+
+  /// No description provided for @metFiberGrams.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Fibra (g)'**
+  String get metFiberGrams;
+
+  /// No description provided for @metCarbs.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carboidratos'**
+  String get metCarbs;
+
+  /// No description provided for @metFat.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Gordura'**
+  String get metFat;
+
+  /// No description provided for @metTargets.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Metas de nutrição'**
+  String get metTargets;
+
+  /// No description provided for @metPlanTargetsSource.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Metas do seu plano de Nutrição'**
+  String get metPlanTargetsSource;
+
+  /// No description provided for @metOpenNutritionPlan.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Abrir plano de Nutrição'**
+  String get metOpenNutritionPlan;
+
+  /// No description provided for @metPlanTargetsNote.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Edite no plano as metas vinculadas. As metas pessoais são usadas quando o plano não define aquele nutriente.'**
+  String get metPlanTargetsNote;
+
+  /// No description provided for @metTargetsNote.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Defina suas próprias metas. Deixe um campo vazio para usar o registro sem meta.'**
+  String get metTargetsNote;
+
+  /// No description provided for @metTargetInvalid.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Confira os valores das metas de nutrição.'**
+  String get metTargetInvalid;
+
+  /// No description provided for @metShowCalories.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mostrar calorias'**
+  String get metShowCalories;
+
+  /// No description provided for @metPlate.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seu prato'**
+  String get metPlate;
+
+  /// No description provided for @metLoggedIntake.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ingestão registrada'**
+  String get metLoggedIntake;
+
+  /// No description provided for @metLoggedBalance.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Saldo registrado'**
+  String get metLoggedBalance;
+
+  /// No description provided for @metExpenditure.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Gasto informado'**
+  String get metExpenditure;
+
+  /// No description provided for @metBasal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Gasto basal'**
+  String get metBasal;
+
+  /// No description provided for @metActive.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Gasto ativo'**
+  String get metActive;
+
+  /// No description provided for @metEnergyMissing.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O saldo precisa do gasto basal e ativo do mesmo dia. Calorias de treinos individuais aparecem em Atividades.'**
+  String get metEnergyMissing;
+
+  /// No description provided for @metIntakeMissing.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O saldo aparece quando todas as refeições registradas têm calorias informadas.'**
+  String get metIntakeMissing;
+
+  /// No description provided for @metBalanceNote.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Diferença entre ingestão registrada e gasto informado. Refeições não registradas ficam de fora.'**
+  String get metBalanceNote;
+
+  /// No description provided for @metPartial.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Total parcial dos registros com este nutriente informado.'**
+  String get metPartial;
+
+  /// No description provided for @metMeals.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O que você comeu e bebeu'**
+  String get metMeals;
+
+  /// No description provided for @metNoMeals.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhuma refeição registrada neste dia.'**
+  String get metNoMeals;
+
+  /// No description provided for @metAddMeal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Adicionar refeição'**
+  String get metAddMeal;
+
+  /// No description provided for @metActivities.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seus exercícios'**
+  String get metActivities;
+
+  /// No description provided for @metNoActivities.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhum treino registrado neste dia.'**
+  String get metNoActivities;
+
+  /// No description provided for @metRun.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Corrida'**
+  String get metRun;
+
+  /// No description provided for @metWalk.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Caminhada'**
+  String get metWalk;
+
+  /// No description provided for @metStrength.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Treino de força'**
+  String get metStrength;
+
+  /// No description provided for @metCycling.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ciclismo'**
+  String get metCycling;
+
+  /// No description provided for @metWeek.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sua semana'**
+  String get metWeek;
+
+  /// No description provided for @metNoTrend.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ainda não há dados suficientes para esta série.'**
+  String get metNoTrend;
+
+  /// No description provided for @wellnessDirection.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Direção do dia'**
+  String get wellnessDirection;
+
+  /// No description provided for @wellnessAtlasDirection.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Prioridade escolhida pelo Atlas'**
+  String get wellnessAtlasDirection;
+
+  /// No description provided for @metDirectionLog.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registre uma refeição ou bebida no Diário para começar.'**
+  String get metDirectionLog;
+
+  /// No description provided for @metDirectionComplete.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Revise as refeições registradas e preencha os dados nutricionais que você conhece.'**
+  String get metDirectionComplete;
+
+  /// No description provided for @metDirectionProtein.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Confira o registro de proteína em relação à meta que você definiu.'**
+  String get metDirectionProtein;
+
+  /// No description provided for @metDirectionWeek.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Compare os dias com dados na semana e veja quais registros estão completos.'**
+  String get metDirectionWeek;
+
+  /// No description provided for @rhythmTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ritmo circadiano'**
+  String get rhythmTitle;
+
+  /// No description provided for @rhythmEntry.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Horários, regularidade e suas últimas noites'**
+  String get rhythmEntry;
+
+  /// No description provided for @rhythmShift.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Desvio do horário habitual'**
+  String get rhythmShift;
+
+  /// No description provided for @rhythmLater.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mais tarde que o habitual'**
+  String get rhythmLater;
+
+  /// No description provided for @rhythmEarlier.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mais cedo que o habitual'**
+  String get rhythmEarlier;
+
+  /// No description provided for @rhythmStable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'No horário habitual'**
+  String get rhythmStable;
+
+  /// No description provided for @rhythmMainMetrics.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Principais métricas'**
+  String get rhythmMainMetrics;
+
+  /// No description provided for @rhythmBedtime.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Início da sessão de sono'**
+  String get rhythmBedtime;
+
+  /// No description provided for @rhythmMidpoint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ponto médio do sono'**
+  String get rhythmMidpoint;
+
+  /// No description provided for @rhythmUsualMidpoint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ponto médio habitual'**
+  String get rhythmUsualMidpoint;
+
+  /// No description provided for @rhythmWake.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Acordou'**
+  String get rhythmWake;
+
+  /// No description provided for @rhythmUsualWake.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Horário habitual de acordar'**
+  String get rhythmUsualWake;
+
+  /// No description provided for @rhythmWakeTarget.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Meta de acordar'**
+  String get rhythmWakeTarget;
+
+  /// No description provided for @rhythmBedtimeTarget.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Meta de deitar'**
+  String get rhythmBedtimeTarget;
+
+  /// No description provided for @rhythmRegularity.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Variação habitual do ponto médio'**
+  String get rhythmRegularity;
+
+  /// No description provided for @rhythmRecentNights.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Suas últimas noites'**
+  String get rhythmRecentNights;
+
+  /// No description provided for @rhythmNoNight.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhum sono principal registrado neste dia.'**
+  String get rhythmNoNight;
+
+  /// No description provided for @rhythmNeedsBaseline.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Precisamos de pelo menos cinco noites completas e com horários comparáveis para mostrar um desvio.'**
+  String get rhythmNeedsBaseline;
+
+  /// No description provided for @rhythmBaselineCount.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Noites válidas usadas na comparação'**
+  String get rhythmBaselineCount;
+
+  /// No description provided for @rhythmPartialNight.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Registro parcial'**
+  String get rhythmPartialNight;
+
+  /// No description provided for @rhythmMethod.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A comparação usa até 14 noites anteriores no mesmo fuso. O ponto médio é a metade do intervalo entre o início estimado do sono e o fim da sessão. É uma estimativa de horário baseada no registro da pulseira.'**
+  String get rhythmMethod;
+
+  /// No description provided for @rhythmDirectionCollect.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sincronize as próximas noites para criar uma referência do seu horário habitual.'**
+  String get rhythmDirectionCollect;
+
+  /// No description provided for @rhythmDirectionSteady.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tente manter horários de sono e de acordar semelhantes ao longo da semana.'**
+  String get rhythmDirectionSteady;
+
+  /// No description provided for @rhythmDirectionWake.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Revise a meta de acordar que você definiu nos ajustes do Sono.'**
+  String get rhythmDirectionWake;
+
+  /// No description provided for @rhythmDirectionWindDown.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Reserve um tempo para desacelerar antes de dormir.'**
+  String get rhythmDirectionWindDown;
 }
 
 class _AppLocalizationsDelegate

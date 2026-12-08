@@ -16,6 +16,7 @@ class DayStrip extends StatefulWidget {
     this.daysCount = 30,
     this.tone = DayStripTone.neutral,
     this.showCalendarIcon = false,
+    this.labelStyle,
     super.key,
   }) : assert(daysCount > 1),
        assert(day >= 0 && day < daysCount);
@@ -25,6 +26,7 @@ class DayStrip extends StatefulWidget {
   final int daysCount;
   final DayStripTone tone;
   final bool showCalendarIcon;
+  final TextStyle? labelStyle;
 
   @override
   State<DayStrip> createState() => _DayStripState();
@@ -49,6 +51,7 @@ class _DayStripState extends State<DayStrip> {
           day: day,
           selected: day == widget.day,
           showCalendarIcon: widget.showCalendarIcon,
+          labelStyle: widget.labelStyle,
         );
       },
     );
@@ -80,6 +83,7 @@ class _DayOption extends StatelessWidget {
     required this.day,
     required this.selected,
     required this.showCalendarIcon,
+    required this.labelStyle,
     super.key,
   });
 
@@ -87,6 +91,7 @@ class _DayOption extends StatelessWidget {
   final int day;
   final bool selected;
   final bool showCalendarIcon;
+  final TextStyle? labelStyle;
 
   String label(BuildContext context) {
     final strings = context.l10n;
@@ -143,7 +148,7 @@ class _DayOption extends StatelessWidget {
       label(context),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: AppTypography.body.copyWith(
+      style: (labelStyle ?? AppTypography.body).copyWith(
         fontSize: 15,
         color: selected ? AppColors.textPrimary : const Color(0x73F4F5F7),
       ),

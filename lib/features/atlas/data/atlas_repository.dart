@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_endpoints.dart';
+import 'models/attachment.dart';
 import 'models/capabilities.dart';
 import 'models/conversation.dart';
 import 'models/greeting.dart';
@@ -164,11 +165,18 @@ class AtlasRepository {
   // content_done/done/error）。这里只负责传输，不做状态机——状态机在
   // chat controller，换界面的代价才不会拖上协议层。
 
-  Future<AtlasConversation> createConversation({String? scope}) async {
+  Future<String?> accessToken() => _client.tokenProvider();
+
+  Future<AtlasConversation> createConversation({
+    String? scope,
+    String? locale,
+    String? expectedAccessToken,
+  }) async {
     final data = await _client.request(
       'POST',
       ApiEndpoints.assistantConversations,
-      body: {'locale': defaultLocale, 'scope': ?scope},
+      body: {'locale': locale ?? defaultLocale, 'scope': ?scope},
+      expectedAccessToken: expectedAccessToken,
     );
     return AtlasConversation.fromJson(data);
   }
@@ -251,28 +259,38 @@ class AtlasRepository {
     required String content,
     required String clientRequestId,
     String? statDate,
+    String? locale,
+    AtlasDraftAttachment? attachment,
+    String? expectedAccessToken,
+    Future<void>? abortTrigger,
   }) {
     return _client.postSseLines(
       ApiEndpoints.assistantMessages(conversationId),
+      expectedAccessToken: expectedAccessToken,
+      abortTrigger: abortTrigger,
       body: {
         'content': content,
-        'locale': defaultLocale,
+        'locale': locale ?? defaultLocale,
         'timezone': defaultTimezone,
         'stream': true,
         'clientRequestId': clientRequestId,
         'statDate': ?statDate,
+        if (attachment != null) 'attachment': attachment.toJson(),
       },
     );
   }
 
   Future<void> cancelGeneration(
     String conversationId,
-    String generationId,
-  ) async {
+    String generationId, {
+    String displayed = '',
+    String? expectedAccessToken,
+  }) async {
     await _client.request(
       'POST',
       ApiEndpoints.assistantCancelGeneration(conversationId),
-      body: {'generationId': generationId},
+      body: {'generationId': generationId, 'displayedContent': displayed},
+      expectedAccessToken: expectedAccessToken,
     );
   }
 

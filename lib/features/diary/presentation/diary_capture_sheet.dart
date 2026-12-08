@@ -1,6 +1,7 @@
 import '../../../l10n/app_localizations_context.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import '../../../design_system/design_system.dart';
 import '../../../design_system/tokens/app_diary_style.dart';
@@ -27,6 +28,7 @@ class _DiaryCaptureSheetState extends State<DiaryCaptureSheet> {
   final _speech = SpeechToText();
   List<DiaryMoment>? _review;
   bool _loading = false, _listening = false, _voice = false;
+  bool _startingSpeech = false;
   String _draftText = '';
   int _draftRevision = 0;
   String? _error;
@@ -59,28 +61,35 @@ class _DiaryCaptureSheetState extends State<DiaryCaptureSheet> {
     }
   }
 
+  void _onSpeechError(SpeechRecognitionError error) {
+    if (!mounted) return;
+    setState(() {
+      _listening = false;
+      _error = error.errorMsg.startsWith('error_language_')
+          ? context.l10n.diarySpeechLanguageUnavailable
+          : context.l10n.diaryUiCouldNotHearYouYouCanTypeBelow;
+    });
+  }
+
+  void _onSpeechStatus(String status) {
+    if (mounted) {
+      setState(() => _listening = status == SpeechToText.listeningStatus);
+    }
+  }
+
   Future<void> _listen() async {
+    if (_startingSpeech || _loading) return;
     if (_listening) {
       await _speech.stop();
       if (mounted) setState(() => _listening = false);
       return;
     }
+    setState(() {
+      _startingSpeech = true;
+      _error = null;
+    });
     try {
-      final ready = await _speech.initialize(
-        onError: (e) {
-          if (mounted) {
-            setState(() {
-              _listening = false;
-              _error = e.errorMsg.startsWith('error_language_')
-                  ? context.l10n.diarySpeechLanguageUnavailable
-                  : context.l10n.diaryUiCouldNotHearYouYouCanTypeBelow;
-            });
-          }
-        },
-        onStatus: (s) {
-          if (mounted) setState(() => _listening = s == 'listening');
-        },
-      );
+      final ready = await _speech.initialize();
       if (!mounted) return;
       if (!ready) {
         setState(
@@ -97,11 +106,16 @@ class _DiaryCaptureSheetState extends State<DiaryCaptureSheet> {
           _locale!;
       // Android's locale list can omit online recognition languages. In that
       // case request the app language explicitly and let the engine decide.
-      _voice = true;
+      // The recognizer is shared and initialize is only effective once.
+      _speech
+        ..errorListener = _onSpeechError
+        ..statusListener = _onSpeechStatus;
       await _speech.listen(
         listenOptions: SpeechListenOptions(localeId: speechLocale),
         onResult: (r) {
-          if (mounted) _text.text = r.recognizedWords;
+          if (!mounted || r.recognizedWords.trim().isEmpty) return;
+          _voice = true;
+          _text.text = r.recognizedWords;
         },
       );
     } catch (e) {
@@ -110,11 +124,13 @@ class _DiaryCaptureSheetState extends State<DiaryCaptureSheet> {
           () => _error = context.l10n.diaryUiCouldNotStartSpeechYouCanType,
         );
       }
+    } finally {
+      if (mounted) setState(() => _startingSpeech = false);
     }
   }
 
   Future<void> _parse() async {
-    if (_text.text.trim().isEmpty || _loading) return;
+    if (_text.text.trim().isEmpty || _loading || _startingSpeech) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -122,7 +138,9 @@ class _DiaryCaptureSheetState extends State<DiaryCaptureSheet> {
     var revision = _draftRevision;
     final locale = _locale!;
     try {
-      await _speech.stop();
+      if (_speech.statusListener == _onSpeechStatus) {
+        await _speech.stop();
+      }
       if (!mounted || _locale != locale) return;
       final text = _text.text.trim();
       if (text.isEmpty) return;
@@ -151,7 +169,12 @@ class _DiaryCaptureSheetState extends State<DiaryCaptureSheet> {
 
   @override
   void dispose() {
-    _speech.cancel();
+    if (_speech.statusListener == _onSpeechStatus) {
+      _speech
+        ..errorListener = null
+        ..statusListener = null;
+      unawaited(_speech.cancel());
+    }
     _text.dispose();
     super.dispose();
   }

@@ -7,9 +7,12 @@ import '../../core/auth/auth_session.dart';
 import '../../core/network/api_client.dart';
 
 import '../../design_system/design_system.dart';
+import '../../design_system/navigation/root_exit_guard.dart';
 import '../../shared/navigation/app_side_menu.dart';
+import '../../shared/navigation/app_tab_navigation.dart';
 import '../../l10n/app_localizations_context.dart';
 import '../profile/account_settings_page.dart';
+import '../profile/account_email_page.dart';
 import 'application/home_controller.dart';
 import 'presentation/widgets/home_content.dart';
 import '../activity/presentation/pages/activity_overview_page.dart';
@@ -21,6 +24,7 @@ import '../goals/presentation/goal_plans_page.dart';
 import '../help/presentation/help_page.dart';
 import 'presentation/pages/home_diary_page.dart';
 import 'presentation/widgets/home_account_guard.dart';
+import 'presentation/widgets/home_notice_carousel.dart';
 import '../profile/profile_page.dart';
 import '../atlas/application/atlas_greeting_store.dart';
 import '../atlas/application/atlas_scope.dart';
@@ -28,6 +32,7 @@ import '../atlas/presentation/pages/atlas_chat_page.dart';
 import '../atlas/presentation/pages/mapa_page.dart';
 import 'presentation/pages/home_signals_page.dart';
 import '../device/presentation/pages/device_management_page.dart';
+import '../device/presentation/pages/device_firmware_page.dart';
 import '../device/application/device_controller.dart';
 import '../device/application/device_scope.dart';
 import '../device/data/device_gateways.dart';
@@ -41,6 +46,8 @@ import '../steps/data/band_steps_sync.dart';
 import '../travel/presentation/travel_page.dart';
 import '../vitality/domain/vitality_models.dart';
 import '../vitality/presentation/pages/vitality_page.dart';
+import '../wellness/presentation/metabolism_page.dart';
+import '../wellness/presentation/rhythm_page.dart';
 import 'data/home_band_activity.dart';
 import 'domain/home_models.dart';
 import 'presentation/home_signal_destination.dart';
@@ -56,16 +63,23 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
+  static const _signalsRefreshInterval = Duration(minutes: 1);
+
   final GlobalKey _moreButtonKey = GlobalKey();
   int _selectedIndex = 0;
+  final RootExitController _localExitController = RootExitController();
+  ValueNotifier<int>? _tabSelection;
   late final HomeController _home;
   String? _homeLocale;
   DeviceController? _devices;
+  Timer? _healthTimer;
+  bool? _healthRouteCurrent;
   int _healthHistoryRevision = 0;
   bool _syncingBand = false;
   bool _devicePageOpen = false;
   DateTime? _lastBandSync;
   String? _lastBandId;
+  String? _lastBandAccount;
   bool _lastSyncComplete = false;
   String? _bandActivityAccount;
   List<HomeBandActivity> _bandActivities = const [];
@@ -81,25 +95,50 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _tabSelection = AppTabNavigation.selectionOf(context);
+    final selectedIndex = _tabSelection?.value ?? _selectedIndex;
+    final tabChanged = selectedIndex != _selectedIndex;
+    _selectedIndex = selectedIndex;
     _devices = DeviceScope.maybeOf(context);
     final revision = _devices?.healthHistoryRevision ?? 0;
-    if (revision != _healthHistoryRevision) {
-      _healthHistoryRevision = revision;
-      scheduleMicrotask(() {
-        if (mounted) unawaited(_home.reload());
-      });
-    }
-    if (_devices?.device?.connected == true) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_syncBand());
-      });
+    final historyChanged = revision != _healthHistoryRevision;
+    _healthHistoryRevision = revision;
+    final current = ModalRoute.isCurrentOf(context) != false;
+    final returnedToHome = current && _healthRouteCurrent == false;
+    _healthRouteCurrent = current;
+    if (!_home.demoData &&
+        AuthScope.maybeOf(context)?.isAuthenticated == true) {
+      _healthTimer ??= Timer.periodic(
+        _signalsRefreshInterval,
+        (_) => _checkHealth(),
+      );
+      if (current &&
+          (tabChanged ||
+              returnedToHome ||
+              historyChanged ||
+              _devices?.device != null)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _checkHealth(
+            refreshSignals: tabChanged || returnedToHome || historyChanged,
+          );
+        });
+      }
+    } else {
+      _healthTimer?.cancel();
+      _healthTimer = null;
     }
     final locale = context.l10n.localeName;
-    if (_homeLocale == locale) return;
-    _homeLocale = locale;
-    scheduleMicrotask(() {
-      if (mounted) unawaited(_home.setLocale(locale));
-    });
+    final localeChanged = _homeLocale != locale;
+    if (localeChanged) {
+      _homeLocale = locale;
+      scheduleMicrotask(() {
+        if (mounted) unawaited(_home.setLocale(locale));
+      });
+    }
+    if (localeChanged || tabChanged) _prepareAtlasGreeting();
+  }
+
+  void _prepareAtlasGreeting() {
     // 当前 tab 的开场白在页面层预取：用户点开 Atlas 弹窗之前就绪。
     unawaited(
       AtlasGreetingStore.instance.prepare(
@@ -118,6 +157,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _healthTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     if (widget.controller == null) _home.dispose();
     super.dispose();
@@ -125,12 +165,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) return;
-    unawaited(_home.reload());
-    unawaited(_syncBand(reconnect: true));
+    if (state == AppLifecycleState.resumed) _checkHealth();
   }
 
-  bool get _canSyncBand =>
+  bool get _healthViewVisible =>
       mounted &&
       (WidgetsBinding.instance.lifecycleState == null ||
           WidgetsBinding.instance.lifecycleState ==
@@ -141,14 +179,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       !_menuOpen &&
       !_quickActionsOpen;
 
-  Future<void> _refreshHealth() async {
-    await _home.reload();
-    await _syncBand(reconnect: true, force: true);
+  void _checkHealth({bool refreshSignals = true}) {
+    if (!_healthViewVisible ||
+        _home.demoData ||
+        AuthScope.maybeOf(context)?.isAuthenticated != true) {
+      return;
+    }
+    if (refreshSignals) unawaited(_home.refreshSignals());
+    unawaited(_syncBand());
   }
 
-  Future<void> _syncBand({bool reconnect = false, bool force = false}) async {
+  Future<void> _refreshHealth() async {
+    await _home.reload();
+    await _syncBand(force: true);
+  }
+
+  Future<void> _syncBand({bool force = false}) async {
+    if (!_healthViewVisible) return;
     final devices = _devices;
     final device = devices?.device;
+    final auth = AuthScope.maybeOf(context);
+    final token = AuthSession.instance.accessToken;
     if (_syncingBand ||
         !supportsNativeBand ||
         _home.demoData ||
@@ -158,19 +209,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         devices.loading ||
         device == null ||
         device.transportId == null ||
-        !_canSyncBand ||
-        AuthScope.maybeOf(context)?.isAuthenticated != true ||
-        (!reconnect && !device.connected)) {
+        auth?.isAuthenticated != true ||
+        token == null) {
       return;
     }
     final now = DateTime.now();
-    final account = AuthScope.maybeOf(context)?.userId;
-    final token = AuthSession.instance.accessToken;
+    final account = auth?.userId;
     final last = _lastBandSync;
-    final interval = Duration(minutes: _lastSyncComplete ? 30 : 3);
+    final interval = Duration(
+      minutes: _lastSyncComplete && device.connected ? 10 : 3,
+    );
     if (!force &&
         last != null &&
         _lastBandId == device.id &&
+        _lastBandAccount == account &&
         DateUtils.isSameDay(last, now) &&
         !now.isBefore(last) &&
         now.difference(last) < interval) {
@@ -179,45 +231,48 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _syncingBand = true;
     _lastBandSync = now;
     _lastBandId = device.id;
+    _lastBandAccount = account;
     _lastSyncComplete = false;
+    bool canContinue() =>
+        _healthViewVisible &&
+        AuthSession.instance.accessToken == token &&
+        identical(_devices, devices) &&
+        devices.device?.id == device.id &&
+        devices.device?.connected == true;
+
+    Future<bool> importSignals(Future<int> Function() sync) async {
+      final complete = await _importHistory(sync);
+      // Even an incomplete import can have committed some readings.
+      if (canContinue()) unawaited(_home.refreshSignals());
+      return complete;
+    }
+
+    final label = context.l10n.localeName.startsWith('pt')
+        ? 'Sincronizando pulseira'
+        : 'Syncing band';
     try {
       if (!device.connected) await devices.refresh();
-      if (!mounted ||
-          !_canSyncBand ||
-          devices.busy ||
-          devices.loading ||
-          devices.device?.id != device.id ||
-          devices.device?.connected != true) {
-        return;
-      }
+      if (!canContinue() || devices.busy || devices.loading) return;
       final client = ApiClient.configured(config: widget.config);
       final gateway = NativeHeartBandGateway();
-      final label = context.l10n.localeName.startsWith('pt')
-          ? 'Sincronizando pulseira'
-          : 'Syncing band';
       try {
         await devices.syncHealthHistory(label, (current) async {
-          final steps = await _importHistory(
+          final steps = await importSignals(
             () => BandStepsSync(client).sync(current),
           );
-          if (!_canSyncBand) return;
+          if (!canContinue()) return;
           // Complete the two imports independently. Some bands report one
           // kind of history even when another stream is empty or times out.
-          final sleep = await _importHistory(
+          final sleep = await importSignals(
             () => BandSleepSync(client).sync(current),
           );
-          if (!_canSyncBand) return;
-          final heart = await _importHistory(
+          if (!canContinue()) return;
+          final heart = await importSignals(
             () => HeartHistorySync(client, gateway).sync(current),
           );
+          if (!canContinue()) return;
           _lastSyncComplete = steps && sleep && heart;
-          if (account == null ||
-              token == null ||
-              !_canSyncBand ||
-              devices.device?.id != current.id ||
-              devices.device?.connected != true) {
-            return;
-          }
+          if (account == null) return;
           await _importHistory(() async {
             final activities = await HomeBandActivityStore(
               account,
@@ -350,7 +405,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final selected = await Navigator.of(
       context,
     ).push<int>(MaterialPageRoute(builder: (_) => const ProfilePage()));
-    if (mounted && selected != null) setState(() => _selectedIndex = selected);
+    if (mounted && selected != null) _showTab(selected);
   }
 
   Future<void> _openDevice() async {
@@ -369,7 +424,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     } finally {
       _devicePageOpen = false;
     }
-    if (mounted) unawaited(_syncBand(reconnect: true));
+    _checkHealth();
   }
 
   void _otherMenuItem(String label) {
@@ -480,13 +535,58 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     if (key == 'breathe') return BreathingPage.show(routeContext);
     if (key == 'trip') return TravelPage.show(routeContext);
+    if (key == 'body-alert') {
+      final snapshot = _home.snapshot;
+      final alert = snapshot?.alert;
+      if (alert != null && snapshot != null) {
+        return showHomeBodyAlert(
+          routeContext,
+          alert: alert,
+          date: snapshot.date,
+          demo: _home.demoData,
+          config: widget.config,
+        );
+      }
+      AppNotice.show(
+        routeContext,
+        kind: AppNoticeKind.info,
+        message: routeContext.l10n.helpNoBodyAlert,
+      );
+      return;
+    }
+    if (key == 'band-wrist' || key == 'firmware' || key == 'account-email') {
+      final auth = AuthScope.maybeOf(routeContext);
+      final device = DeviceScope.maybeOf(routeContext);
+      final available = key == 'account-email'
+          ? auth?.isAuthenticated == true
+          : device?.device != null &&
+                (key == 'firmware' || device?.isDemo == false);
+      if (!available) {
+        AppNotice.show(
+          routeContext,
+          kind: AppNoticeKind.info,
+          message: key == 'account-email'
+              ? routeContext.l10n.settingsUnavailable
+              : routeContext.l10n.settingsPairRequired,
+        );
+        return;
+      }
+      if (key == 'band-wrist') {
+        final band = device!.device!;
+        return _pushReference(routeContext, BandWristPage(device: band));
+      }
+    }
     final page = switch (key) {
       'device' => const DeviceManagementPage(),
+      'firmware' => const DeviceFirmwarePage(),
+      'band-vibration' => const BandVibrationPage(),
+      'account-email' => const AccountEmailPage(),
       'sleep' => SleepPage(config: widget.config, demo: _home.demoData),
-      'heart' || 'ppg' => HeartPage(
+      'heart' || 'ppg' || 'ppg-history' => HeartPage(
         config: widget.config,
         demo: _home.demoData,
         openRecording: key == 'ppg',
+        openRecordingHistory: key == 'ppg-history',
         onDestinationSelected: _featureDestination,
       ),
       'steps' => homeSignalDestination(
@@ -501,7 +601,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ),
       'activity' => const ActivityOverviewPage(),
       'diary' => const DiaryPage(),
-      'cycle' => const ProfilePage(),
+      'metabolism' => MetabolismPage(
+        date: _home.date,
+        demo: _home.demoData,
+        config: widget.config,
+      ),
+      'rhythm' => RhythmPage(
+        date: _home.date,
+        demo: _home.demoData,
+        config: widget.config,
+      ),
+      'cycle' => const ProfilePage(openCycleSettings: true),
       'map' => MapaPage(useDemoData: _home.demoData),
       'goals' => _goalPlansPage(),
       'membership' => const SubscriptionPage(),
@@ -537,24 +647,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _openAtlasSheet();
       return;
     }
-    setState(() => _selectedIndex = index);
-    // 切 tab 即预取对应模块的开场白。
-    unawaited(
-      AtlasGreetingStore.instance.prepare(
-        _originForTab(index),
-        AtlasScope.of(context),
-      ),
-    );
+    _showTab(index);
+  }
+
+  void _showTab(int index) {
+    final selection = _tabSelection;
+    if (selection != null && selection.value != index) {
+      selection.value = index;
+      return;
+    }
+    if (_selectedIndex != index) {
+      setState(() => _selectedIndex = index);
+      _prepareAtlasGreeting();
+    }
+    _checkHealth();
   }
 
   Future<void> _handleQuickAction(AppQuickAction action) async {
-    if (AppQuickActionNavigation.open(
-      context,
-      action,
-      demo: _home.demoData,
-      date: _home.date,
-      onDestinationSelected: _featureDestination,
-    )) {
+    if (AppQuickActionNavigation.open(context, action, demo: _home.demoData)) {
       return;
     }
     if (action == AppQuickAction.dayReview || action == AppQuickAction.meal) {
@@ -583,69 +693,93 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Scaffold(
-          // 所有主标签都延伸到悬浮玻璃导航后方，保证导航始终从真实页面
-          // 背景取样模糊，不露出 Scaffold 的固定深色底板。
-          extendBody: true,
-          backgroundColor: Colors.transparent,
-          // Atlas 不是 tab 页：TabBar.jsx 里点 Atlas 从底部滑出对话浮层
-          // （folha，盖住 tabbar），body 只驻留 Hoje / Comunidade / Saúde。
-          // body 索引映射：0→Hoje、2→Comunidade、3→Saúde。
-          body: IndexedStack(
-            index: _bodyIndex,
+    return RootExitGuard(
+      controller: RootExitScope.maybeOf(context) ?? _localExitController,
+      enabled: _selectedIndex == 0 && !_menuOpen && !_quickActionsOpen,
+      child: RootExitLease(
+        active: _menuOpen || _quickActionsOpen,
+        child: PopScope<Object?>(
+          canPop: !_menuOpen,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop || ModalRoute.of(context)?.isCurrent != true) return;
+            if (_quickActionsOpen) {
+              return; // The overlay handles this back event.
+            }
+            if (_menuOpen) {
+              setState(() => _menuOpen = false);
+            } else if (_selectedIndex != 0) {
+              _showTab(0);
+            }
+          },
+          child: Stack(
+            fit: StackFit.expand,
             children: [
-              HomeContent(
-                controller: _home,
-                bandActivity: _pendingBandActivity(),
-                onReviewBandActivity: _reviewBandActivity,
-                config: widget.config,
-                onRefresh: _refreshHealth,
-                onMenu: () => setState(() => _menuOpen = true),
-                onProfile: _openProfile,
-                onDevice: _openDevice,
-                onDestinationSelected: _featureDestination,
+              Scaffold(
+                // 所有主标签都延伸到悬浮玻璃导航后方，保证导航始终从真实页面
+                // 背景取样模糊，不露出 Scaffold 的固定深色底板。
+                extendBody: true,
+                backgroundColor: Colors.transparent,
+                // Atlas 不是 tab 页：TabBar.jsx 里点 Atlas 从底部滑出对话浮层
+                // （folha，盖住 tabbar），body 只驻留 Hoje / Comunidade / Saúde。
+                // body 索引映射：0→Hoje、2→Comunidade、3→Saúde。
+                body: IndexedStack(
+                  index: _bodyIndex,
+                  children: [
+                    HomeContent(
+                      controller: _home,
+                      bandActivity: _pendingBandActivity(),
+                      onReviewBandActivity: _reviewBandActivity,
+                      config: widget.config,
+                      onRefresh: _refreshHealth,
+                      onMenu: () => setState(() => _menuOpen = true),
+                      onProfile: _openProfile,
+                      onDevice: _openDevice,
+                      onDestinationSelected: _featureDestination,
+                    ),
+                    HomeAccountGuard(
+                      controller: _home,
+                      child: const CommunityPage(),
+                    ),
+                    HomeSignalsPage(
+                      controller: _home,
+                      showClose: false,
+                      onDestinationSelected: _featureDestination,
+                    ),
+                  ],
+                ),
+                bottomNavigationBar: AppBottomNav(
+                  selectedIndex: _selectedIndex,
+                  moreButtonKey: _moreButtonKey,
+                  moreOpen: _quickActionsOpen,
+                  onDestinationSelected: (index) {
+                    if (index == 1) {
+                      _openAtlasSheet();
+                      return;
+                    }
+                    _showTab(index);
+                  },
+                  onMorePressed: _openQuickActions,
+                ),
               ),
-              HomeAccountGuard(controller: _home, child: const CommunityPage()),
-              HomeSignalsPage(
-                controller: _home,
-                showClose: false,
-                onDestinationSelected: _featureDestination,
+              if (_quickActionsOpen)
+                Positioned.fill(
+                  child: AppQuickActionsOverlay(
+                    origin: _quickActionOrigin!,
+                    onClose: () => setState(() => _quickActionsOpen = false),
+                    onActionSelected: _handleQuickAction,
+                  ),
+                ),
+              AppSideMenu(
+                visible: _menuOpen,
+                onClose: () => setState(() => _menuOpen = false),
+                onSettings: _openSettings,
+                onDevice: _openDevice,
+                onOtherSelected: _otherMenuItem
               ),
             ],
           ),
-          bottomNavigationBar: AppBottomNav(
-            selectedIndex: _selectedIndex,
-            moreButtonKey: _moreButtonKey,
-            moreOpen: _quickActionsOpen,
-            onDestinationSelected: (index) {
-              if (index == 1) {
-                _openAtlasSheet();
-                return;
-              }
-              setState(() => _selectedIndex = index);
-            },
-            onMorePressed: _openQuickActions,
-          ),
         ),
-        if (_quickActionsOpen)
-          Positioned.fill(
-            child: AppQuickActionsOverlay(
-              origin: _quickActionOrigin!,
-              onClose: () => setState(() => _quickActionsOpen = false),
-              onActionSelected: _handleQuickAction,
-            ),
-          ),
-        AppSideMenu(
-          visible: _menuOpen,
-          onClose: () => setState(() => _menuOpen = false),
-          onSettings: _openSettings,
-          onDevice: _openDevice,
-          onOtherSelected: _otherMenuItem,
-        ),
-      ],
+      ),
     );
   }
 }

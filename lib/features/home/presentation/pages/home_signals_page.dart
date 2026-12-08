@@ -1,5 +1,7 @@
 import '../../../atlas/presentation/pages/mapa_page.dart';
 import '../../../vitality/presentation/widgets/vitality_entries.dart';
+import '../../../wellness/presentation/metabolism_page.dart';
+import '../../../wellness/presentation/rhythm_page.dart';
 import '../home_signal_destination.dart';
 import 'package:flutter/material.dart';
 import '../../../../design_system/design_system.dart';
@@ -96,13 +98,39 @@ class HomeSignalsPage extends StatelessWidget {
                               demo: controller.demoData,
                               onDestinationSelected: onDestinationSelected,
                             ),
-                            for (final group in _groups(strings))
+                            for (final group in _groups(strings)) ...[
                               _SignalGroup(
                                 title: group.title,
                                 cards: group.cards,
                                 controller: controller,
                                 onDestinationSelected: onDestinationSelected,
+                                header:
+                                    group.cards.first.signal ==
+                                        HomeSignal.calories
+                                    ? _WellnessEntry(
+                                        controller: controller,
+                                        title: strings.metTitle,
+                                        subtitle: strings.metEntry,
+                                        icon: Icons.restaurant_outlined,
+                                        page: MetabolismPage(
+                                          date: controller.date,
+                                          demo: controller.demoData,
+                                        ),
+                                      )
+                                    : null,
                               ),
+                              if (group.cards.first.signal == HomeSignal.sleep)
+                                _WellnessEntry(
+                                  controller: controller,
+                                  title: strings.rhythmTitle,
+                                  subtitle: strings.rhythmEntry,
+                                  icon: Icons.schedule_outlined,
+                                  page: RhythmPage(
+                                    date: controller.date,
+                                    demo: controller.demoData,
+                                  ),
+                                ),
+                            ],
                           ],
                         ),
                 ),
@@ -153,6 +181,48 @@ class HomeSignalsPage extends StatelessWidget {
   }
 }
 
+class _WellnessEntry extends StatelessWidget {
+  const _WellnessEntry({
+    required this.controller,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.page,
+  });
+  final HomeController controller;
+  final String title, subtitle;
+  final IconData icon;
+  final Widget page;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(3, 7, 3, 0),
+    child: AppGradientCard(
+      onTap: () => Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => HomeAccountGuard(controller: controller, child: page),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 21, color: AppColors.textMuted),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: AppTypography.listItem),
+                Text(subtitle, style: AppHealthStyle.small),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right, color: AppColors.textMuted, size: 19),
+        ],
+      ),
+    ),
+  );
+}
+
 /// sinais.html 的定稿色值。
 class _SinaisCss {
   static const bgTop = Color(0xFF222C38);
@@ -189,12 +259,14 @@ class _SignalGroup extends StatelessWidget {
     required this.cards,
     required this.controller,
     this.onDestinationSelected,
+    this.header,
   });
 
   final String title;
   final List<Measurement> cards;
   final HomeController controller;
   final ValueChanged<int>? onDestinationSelected;
+  final Widget? header;
 
   @override
   Widget build(BuildContext context) {
@@ -216,18 +288,19 @@ class _SignalGroup extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // .gr h2：Urbanist 300 / 24 / -0.01em
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Text(
-              title,
-              style: const TextStyle(
-                color: _SinaisCss.text,
-                fontSize: 24,
-                fontWeight: FontWeight.w300,
-                letterSpacing: -0.01,
+          header ??
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    color: _SinaisCss.text,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w300,
+                    letterSpacing: -0.01,
+                  ),
+                ),
               ),
-            ),
-          ),
           const SizedBox(height: 14),
           for (final row in rows)
             Padding(

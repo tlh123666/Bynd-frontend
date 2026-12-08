@@ -262,6 +262,14 @@ class DeviceController extends ChangeNotifier {
         return repository.checkFirmware(current);
       });
 
+  Future<bool> supportsOperation(DeviceOperationType type) async {
+    final driver = gateway;
+    if (driver is DeviceOperationCapabilities) {
+      return (driver as DeviceOperationCapabilities).supportsOperation(type);
+    }
+    return true;
+  }
+
   Future<void> perform(
     DeviceOperationType type, {
     FirmwareRelease? release,
@@ -279,11 +287,7 @@ class DeviceController extends ChangeNotifier {
           code: 'device_disconnected',
         );
       }
-      final driver = gateway;
-      if (driver is DeviceOperationCapabilities &&
-          !await (driver as DeviceOperationCapabilities).supportsOperation(
-            type,
-          )) {
+      if (!await supportsOperation(type)) {
         throw const DeviceFailure(
           'Esta operação ainda não é compatível com o SDK desta pulseira.',
           code: 'unsupported_operation',

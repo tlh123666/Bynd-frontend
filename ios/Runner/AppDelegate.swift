@@ -1,11 +1,13 @@
 import Flutter
 import UIKit
 import Photos
+import LocalAuthentication
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var activityShareChannel: FlutterMethodChannel?
   private var bandPlugin: BYNDBandPlugin?
+  private var faceIdChannel: FlutterMethodChannel?
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -17,6 +19,28 @@ import Photos
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let messenger = engineBridge.applicationRegistrar.messenger()
     bandPlugin = BYNDBandPlugin(messenger: messenger)
+    let faceId = FlutterMethodChannel(name: "com.bynd/face_id", binaryMessenger: messenger)
+    faceIdChannel = faceId
+    faceId.setMethodCallHandler { call, result in
+      let context = LAContext()
+      let available = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+        && context.biometryType == .faceID
+      switch call.method {
+      case "available":
+        result(available)
+      case "authenticate":
+        guard available, let reason = call.arguments as? String, !reason.isEmpty else {
+          result(false)
+          return
+        }
+        context.localizedFallbackTitle = ""
+        context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { authenticated, _ in
+          DispatchQueue.main.async { result(authenticated) }
+        }
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
     let channel = FlutterMethodChannel(name: "com.bynd.activity/share_image", binaryMessenger: messenger)
     activityShareChannel = channel
     channel.setMethodCallHandler { call, result in

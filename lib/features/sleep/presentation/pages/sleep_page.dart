@@ -393,7 +393,6 @@ class _SleepPageState extends State<SleepPage> {
                       context,
                       action,
                       demo: widget.demo,
-                      date: _controller.date,
                     )) {
                       return;
                     }

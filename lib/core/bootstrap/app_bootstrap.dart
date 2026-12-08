@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'dart:async';
 
-import '../auth/auth_session.dart';
 import '../config/app_config.dart';
 import '../config/app_config_loader.dart';
 import '../localization/app_locale_controller.dart';
@@ -15,13 +14,8 @@ abstract final class AppBootstrap {
   static Future<AppConfig> initialize() async {
     WidgetsFlutterBinding.ensureInitialized();
     final config = await AppConfigLoader.load();
-    try {
-      await AuthSession.instance.restore();
-    } catch (_) {
-      if (kDebugMode) {
-        debugPrint('BYND: secure session unavailable; continuing signed out.');
-      }
-    }
+    // AuthController restores and verifies the saved session before it is
+    // published to services that can access the account.
     try {
       await AppLocaleController.instance.initialize();
     } catch (_) {

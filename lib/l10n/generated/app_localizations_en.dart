@@ -220,6 +220,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goalNutritionHint => 'A nutrition plan that fits your routine';
 
   @override
+  String get goalNutritionTargetsNote =>
+      'If you already have calorie or protein targets, enter them when editing your plan. Metabolism will use those targets.';
+
+  @override
   String get goalTrainingName => 'Training';
 
   @override
@@ -777,7 +781,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get registrationOfTen => 'of 10';
 
   @override
-  String get registrationEstimated => 'Estimated demo load';
+  String get registrationEstimated => 'Estimated load';
+
+  @override
+  String get registrationVeryLight => 'Very light';
+
+  @override
+  String get registrationUseSavedWorkout => 'Use a saved workout';
+
+  @override
+  String registrationSets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sets',
+      one: '1 set',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get registrationSave => 'Save';
@@ -2160,6 +2181,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t sign in with Google. Try again or use your email.';
 
   @override
+  String get authGoogleConfigurationError =>
+      'This app build needs an updated Google sign-in configuration. Use email to continue.';
+
+  @override
   String get authAppleError =>
       'Couldn\'t sign in with Apple. Try again or use your email.';
 
@@ -2246,6 +2271,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get authLegalFootnote =>
       'Read the Terms of Use and Data Protection Policy before continuing.';
+
+  @override
+  String get authLegalAgreementLabel =>
+      'I have read and agree to the Terms of Use and the Data Protection Policy.';
 
   @override
   String get authRestore => 'Preparing your access…';
@@ -2581,6 +2610,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatTitle => 'Atlas';
 
   @override
+  String get chatAttachments => 'Attachments and conversations';
+
+  @override
+  String get chatPreviousConversations => 'Previous conversations';
+
+  @override
+  String get chatChooseImage => 'Send image';
+
+  @override
+  String get chatTakePhoto => 'Take photo';
+
+  @override
+  String get chatChoosePdf => 'Send exam (PDF)';
+
+  @override
+  String get chatRemoveAttachment => 'Remove attachment';
+
+  @override
+  String get chatSend => 'Send message';
+
+  @override
+  String get chatStopGeneration => 'Stop response';
+
+  @override
+  String get chatStopVoice => 'Stop dictation';
+
+  @override
+  String get chatVoiceInput => 'Dictate a question';
+
+  @override
+  String get chatListening => 'Listening…';
+
+  @override
+  String get chatOpeningAttachment => 'Opening file…';
+
+  @override
+  String get chatReadingAttachment => 'Reading attachment…';
+
+  @override
+  String get chatReadAttachment => 'What can you read in this attachment?';
+
+  @override
+  String get chatAttachmentUnavailable =>
+      'Atlas cannot accept attachments right now.';
+
+  @override
+  String get chatAttachmentTooLarge => 'Choose a file of up to 6 MB.';
+
+  @override
+  String get chatAttachmentType =>
+      'Choose a JPEG, PNG or WebP image, or a PDF file.';
+
+  @override
+  String get chatAttachmentFailed => 'The file could not be opened. Try again.';
+
+  @override
+  String get chatCameraUnavailable =>
+      'The camera is unavailable. Check the permission or pick an image.';
+
+  @override
+  String get chatVoiceUnavailable =>
+      'Dictation is unavailable. Check microphone permissions or type your question.';
+
+  @override
+  String get chatVoiceUnrecognized =>
+      'I couldn’t understand the audio. Try speaking again.';
+
+  @override
+  String get chatMessageTooLong =>
+      'Shorten the message to 4,000 characters or fewer.';
+
+  @override
   String get chatNew => 'New conversation';
 
   @override
@@ -2631,6 +2732,77 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get healthGroupLongevity => 'Longevity';
+
+  @override
+  String get healthPanelTitle => 'Health dashboard';
+
+  @override
+  String get healthPanelRecoveryScore => 'Recovery score';
+
+  @override
+  String get healthPanelSleepScore => 'Sleep score';
+
+  @override
+  String get healthPanelFairSleep => 'Fair';
+
+  @override
+  String get healthPanelRhythmLate => 'Delayed';
+
+  @override
+  String get healthPanelRhythmEarly => 'Earlier';
+
+  @override
+  String get healthPanelRhythmAligned => 'On schedule';
+
+  @override
+  String get healthPanelRhythmBaseline => 'Baseline unavailable';
+
+  @override
+  String get healthPanelMind => 'Mind';
+
+  @override
+  String get healthPanelRecordedStress => 'Recorded stress';
+
+  @override
+  String get healthPanelRestingHeartRate => 'Resting heart rate';
+
+  @override
+  String get healthPanelDeficit => 'Deficit';
+
+  @override
+  String get healthPanelSurplus => 'Surplus';
+
+  @override
+  String get healthPanelMap => 'Mapa';
+
+  @override
+  String get healthPanelPatterns => 'What repeats';
+
+  @override
+  String get healthPanelPatternUnit => 'patterns';
+
+  @override
+  String get healthPanelCycleDay => 'Cycle day';
+
+  @override
+  String healthPanelCycleTotal(int length) {
+    return 'of $length';
+  }
+
+  @override
+  String get healthPanelLabs => 'BYND Labs';
+
+  @override
+  String get healthPanelExams => 'Lab results';
+
+  @override
+  String get healthPanelBiologicalAge => 'Biological age';
+
+  @override
+  String get healthPanelUnavailable => 'Unavailable in the app';
+
+  @override
+  String get healthPanelLoading => 'Loading…';
 
   @override
   String get memoriaTitle => 'Memory';
@@ -7967,4 +8139,501 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get workoutHistoryDistance => 'Distance';
+
+  @override
+  String get settingsBand => 'Band';
+
+  @override
+  String get settingsBandNone => 'Pair band';
+
+  @override
+  String get settingsBandConnected => 'Connected';
+
+  @override
+  String get settingsBandDisconnected => 'Disconnected';
+
+  @override
+  String get settingsWrist => 'Wearing wrist';
+
+  @override
+  String get settingsWristQuestion => 'Which wrist do you wear the band on?';
+
+  @override
+  String get settingsWristNote =>
+      'Your selection is saved to your account. The band counts steps using its own firmware.';
+
+  @override
+  String get settingsWristLeft => 'Left';
+
+  @override
+  String get settingsWristRight => 'Right';
+
+  @override
+  String get settingsVibration => 'Vibration';
+
+  @override
+  String get settingsVibrationUnavailable =>
+      'This band version does not expose vibration strength controls to the app.';
+
+  @override
+  String get settingsBandPairFirst =>
+      'Pair a band to select your wearing wrist.';
+
+  @override
+  String get settingsBandVersion => 'Band version';
+
+  @override
+  String get settingsFaceId => 'Sign in with Face ID';
+
+  @override
+  String get settingsFaceIdReason =>
+      'Confirm your identity to open the saved session on this iPhone.';
+
+  @override
+  String get settingsFaceIdUnlock => 'Unlock with Face ID';
+
+  @override
+  String get settingsFaceIdError =>
+      'Face ID could not confirm your identity. Try again or sign in by email.';
+
+  @override
+  String get settingsFaceIdUnavailable =>
+      'Available on an iPhone with Face ID set up.';
+
+  @override
+  String get settingsEmailNote => 'The email you use to sign in to the app.';
+
+  @override
+  String get settingsEmailVerify =>
+      'We’ll send one code to your current email and another to your new address.';
+
+  @override
+  String get settingsCurrentCode => 'Code from current email';
+
+  @override
+  String get settingsNewCode => 'Code from new email';
+
+  @override
+  String get settingsEmailSaved => 'Email updated.';
+
+  @override
+  String get settingsEmailSendError =>
+      'Could not send the codes. Check the address and try again in a minute.';
+
+  @override
+  String get settingsEmailConflict => 'This email address is already in use.';
+
+  @override
+  String get settingsUnavailable => 'Unavailable in this version';
+
+  @override
+  String get goalSetupDeviceNote =>
+      'Your progress uses the available band and Diary records.';
+
+  @override
+  String get goalSetupReview => 'Review what you will track';
+
+  @override
+  String get goalPhases => 'Plan stages';
+
+  @override
+  String get goalPhaseStart => 'Start the routine';
+
+  @override
+  String get goalPhaseBuild => 'Build consistency';
+
+  @override
+  String get goalPhaseReview => 'Review progress';
+
+  @override
+  String get goalPhaseStartBody =>
+      'For the first 7 days, record your routine and see how your targets fit your day.';
+
+  @override
+  String get goalPhaseBuildBody =>
+      'Over the next two weeks, track your targets and repeat what worked.';
+
+  @override
+  String get goalPhaseReviewBody =>
+      'From week four, review your records and adjust your targets if needed.';
+
+  @override
+  String get goalGenerate => 'Build my plan';
+
+  @override
+  String get goalGenerateError =>
+      'Atlas could not build your plan right now. Try again.';
+
+  @override
+  String get goalDraftDescription =>
+      'Atlas uses your answers in this step to build targets and actions. You can review the plan before saving.';
+
+  @override
+  String get goalWeekOne => 'Week 1';
+
+  @override
+  String get goalWeekTwo => 'Weeks 2 and 3';
+
+  @override
+  String get goalWeekFour => 'Week 4 onward';
+
+  @override
+  String get helpFeatureUnavailable =>
+      'The feature described in this article is currently unavailable in this app.';
+
+  @override
+  String get helpOpenEmail => 'Change email';
+
+  @override
+  String get helpOpenBandWrist => 'Wearing wrist';
+
+  @override
+  String get helpOpenBandVibration => 'Vibration';
+
+  @override
+  String get goalQuestionMultiple => 'Choose the options that fit you.';
+
+  @override
+  String get helpNoBodyAlert =>
+      'There are no body alerts for the selected day.';
+
+  @override
+  String get helpPPGHistory => 'PPG history';
+
+  @override
+  String get settingsOperationUnavailable =>
+      'This operation is currently unavailable for this band.';
+
+  @override
+  String get deviceFirmwareInstallUnavailable =>
+      'You can check firmware versions. Installation is currently unavailable for this band.';
+
+  @override
+  String get deviceEraseUnavailable =>
+      'This band can only erase entire categories of history. Clearing only unsynced records is unavailable.';
+
+  @override
+  String get deviceEraseTitle => 'Erase band data';
+
+  @override
+  String get deviceEraseDescription =>
+      'Permanently erases heart rate and sleep records that are stored on the band and have yet to be uploaded.';
+
+  @override
+  String get deviceEraseConfirmTitle => 'Erase band data?';
+
+  @override
+  String get deviceEraseConfirmation =>
+      'Heart rate and sleep records that have yet to be uploaded will be permanently erased. Records already synced to your account are kept.';
+
+  @override
+  String get deviceEraseConfirm => 'Erase data';
+
+  @override
+  String get deviceEraseSuccess => 'Unsynced records erased from the band.';
+
+  @override
+  String get deviceFirmwareAction => 'Update firmware';
+
+  @override
+  String get deviceFirmwareActionDescription =>
+      'Check the current version and look for a band update.';
+
+  @override
+  String get deviceFirmwareConfirmTitle => 'Update the band?';
+
+  @override
+  String get deviceFirmwareConfirmMessage =>
+      'Keep the band close to your phone and leave the app open during the update. The battery must be at least 30%.';
+
+  @override
+  String get deviceFirmwareInstall => 'Install update';
+
+  @override
+  String get deviceHardwareDemoNotice => 'Demo only. Your band is unaffected.';
+
+  @override
+  String get deviceFirmwareInstalling => 'Updating…';
+
+  @override
+  String get deviceFirmwareChecking => 'Checking for an update…';
+
+  @override
+  String get deviceFirmwareCheckFailed =>
+      'The update could not be checked or installed.';
+
+  @override
+  String get deviceFirmwareNewVersion => 'A new version is available.';
+
+  @override
+  String get deviceFirmwareInstalled => 'Band updated.';
+
+  @override
+  String get deviceFirmwareUpToDate => 'No update available.';
+
+  @override
+  String deviceFirmwareCurrentVersion(String version) {
+    return 'Current version · $version';
+  }
+
+  @override
+  String deviceFirmwareReleaseVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get deviceFirmwareWait => 'Please wait…';
+
+  @override
+  String get deviceFirmwareRetry => 'Check again';
+
+  @override
+  String get deviceFirmwareDemoNote => 'Demo mode · reference firmware 2.4.1.';
+
+  @override
+  String get goalPlanAnswers => 'Your answers';
+
+  @override
+  String get goalKickoffSleep =>
+      'Track your bedtime and sleep this week. Start with the habits you chose.';
+
+  @override
+  String get goalKickoffMovement =>
+      'Make time to move during the window you chose and track your steps this week.';
+
+  @override
+  String get goalKickoffMetabolism =>
+      'Log your weight in Profile and track active minutes according to your selected targets.';
+
+  @override
+  String get goalKickoffMind =>
+      'Try the break you chose and record when you were able to take it.';
+
+  @override
+  String get goalKickoffGlp =>
+      'Use the Diary to record the doses already scheduled in your care plan. Follow those records in your goal plan.';
+
+  @override
+  String get goalKickoffCycle =>
+      'Log symptoms or the start of your cycle in the Diary when they happen.';
+
+  @override
+  String get settingsPairRequired => 'Pair a band to continue.';
+
+  @override
+  String get metTitle => 'Metabolism';
+
+  @override
+  String get metEntry => 'Meals, energy and nutrition goals';
+
+  @override
+  String get metCalories => 'Calories';
+
+  @override
+  String get metProtein => 'Protein';
+
+  @override
+  String get metFiber => 'Fiber';
+
+  @override
+  String get metFiberGrams => 'Fiber (g)';
+
+  @override
+  String get metCarbs => 'Carbohydrates';
+
+  @override
+  String get metFat => 'Fat';
+
+  @override
+  String get metTargets => 'Nutrition goals';
+
+  @override
+  String get metPlanTargetsSource => 'Targets from your Nutrition plan';
+
+  @override
+  String get metOpenNutritionPlan => 'Open Nutrition plan';
+
+  @override
+  String get metPlanTargetsNote =>
+      'Edit linked targets in your plan. Personal targets apply when the plan does not set that nutrient.';
+
+  @override
+  String get metTargetsNote =>
+      'Set your own goals. Leave a field blank to track that nutrient without a target.';
+
+  @override
+  String get metTargetInvalid => 'Check your nutrition target values.';
+
+  @override
+  String get metShowCalories => 'Show calories';
+
+  @override
+  String get metPlate => 'Your plate';
+
+  @override
+  String get metLoggedIntake => 'Logged intake';
+
+  @override
+  String get metLoggedBalance => 'Logged balance';
+
+  @override
+  String get metExpenditure => 'Reported expenditure';
+
+  @override
+  String get metBasal => 'Basal expenditure';
+
+  @override
+  String get metActive => 'Active expenditure';
+
+  @override
+  String get metEnergyMissing =>
+      'The balance needs both basal and active expenditure for the day. Individual workout calories are shown under Activities.';
+
+  @override
+  String get metIntakeMissing =>
+      'The balance appears when every logged meal has a calorie value.';
+
+  @override
+  String get metBalanceNote =>
+      'Difference between logged intake and reported expenditure. Unlogged meals are excluded.';
+
+  @override
+  String get metPartial =>
+      'Partial total from records that include this nutrient.';
+
+  @override
+  String get metMeals => 'What you ate and drank';
+
+  @override
+  String get metNoMeals => 'No meals logged on this day.';
+
+  @override
+  String get metAddMeal => 'Add meal';
+
+  @override
+  String get metActivities => 'Your workouts';
+
+  @override
+  String get metNoActivities => 'No workouts logged on this day.';
+
+  @override
+  String get metRun => 'Run';
+
+  @override
+  String get metWalk => 'Walk';
+
+  @override
+  String get metStrength => 'Strength training';
+
+  @override
+  String get metCycling => 'Cycling';
+
+  @override
+  String get metWeek => 'Your week';
+
+  @override
+  String get metNoTrend => 'There is not enough data for this series yet.';
+
+  @override
+  String get wellnessDirection => 'Day guidance';
+
+  @override
+  String get wellnessAtlasDirection => 'Priority selected by Atlas';
+
+  @override
+  String get metDirectionLog =>
+      'Log a meal or drink in the Diary to get started.';
+
+  @override
+  String get metDirectionComplete =>
+      'Review your logged meals and add the nutrition information you know.';
+
+  @override
+  String get metDirectionProtein =>
+      'Review your logged protein against the goal you set.';
+
+  @override
+  String get metDirectionWeek =>
+      'Compare days with data this week and see which entries are complete.';
+
+  @override
+  String get rhythmTitle => 'Circadian rhythm';
+
+  @override
+  String get rhythmEntry => 'Sleep timing, regularity and recent nights';
+
+  @override
+  String get rhythmShift => 'Shift from usual timing';
+
+  @override
+  String get rhythmLater => 'Later than usual';
+
+  @override
+  String get rhythmEarlier => 'Earlier than usual';
+
+  @override
+  String get rhythmStable => 'At your usual time';
+
+  @override
+  String get rhythmMainMetrics => 'Key metrics';
+
+  @override
+  String get rhythmBedtime => 'Sleep session start';
+
+  @override
+  String get rhythmMidpoint => 'Sleep midpoint';
+
+  @override
+  String get rhythmUsualMidpoint => 'Usual sleep midpoint';
+
+  @override
+  String get rhythmWake => 'Woke up';
+
+  @override
+  String get rhythmUsualWake => 'Usual wake time';
+
+  @override
+  String get rhythmWakeTarget => 'Wake time goal';
+
+  @override
+  String get rhythmBedtimeTarget => 'Bedtime goal';
+
+  @override
+  String get rhythmRegularity => 'Usual midpoint variation';
+
+  @override
+  String get rhythmRecentNights => 'Your recent nights';
+
+  @override
+  String get rhythmNoNight => 'No main sleep session on record for this day.';
+
+  @override
+  String get rhythmNeedsBaseline =>
+      'At least five complete nights with comparable timings are needed to show a shift.';
+
+  @override
+  String get rhythmBaselineCount => 'Valid nights used for comparison';
+
+  @override
+  String get rhythmPartialNight => 'Partial recording';
+
+  @override
+  String get rhythmMethod =>
+      'The comparison uses up to 14 earlier nights in the same time zone. The midpoint is halfway between estimated sleep onset and the end of the session. This is a timing estimate based on the band record.';
+
+  @override
+  String get rhythmDirectionCollect =>
+      'Sync the next few nights to build a reference for your usual timing.';
+
+  @override
+  String get rhythmDirectionSteady =>
+      'Try to keep sleep and wake times similar throughout the week.';
+
+  @override
+  String get rhythmDirectionWake =>
+      'Review the wake time goal you set in Sleep settings.';
+
+  @override
+  String get rhythmDirectionWindDown =>
+      'Set aside some time to wind down before bed.';
 }

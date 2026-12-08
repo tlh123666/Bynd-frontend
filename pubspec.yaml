@@ -65,6 +65,7 @@ dependencies:
   firebase_messaging: ^17.1.0
   html: ^0.15.7
   markdown: ^7.3.1
+  file_selector: 1.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -93,6 +94,7 @@ flutter:
     - assets/config/
     - assets/icons/site/
     - assets/images/
+    - assets/images/community/
     - assets/images/diary/
     - assets/images/reading/
     - assets/images/exercise_anatomy/

@@ -12,6 +12,7 @@ class GoalMetric {
   double get maximum => (json['max'] as num).toDouble();
   double get increment => (json['step'] as num).toDouble();
   bool get canChangeValue => maximum > minimum;
+  bool get usesNumericInput => key == 'calories' || key == 'protein';
   GoalTarget get defaultTarget => GoalTarget(
     key,
     (json['default'] as num).toDouble(),
@@ -80,11 +81,13 @@ class GoalPlan {
     this.template,
     this.week,
     this.percent,
-    this.progress,
-  );
+    this.progress, {
+    this.setup,
+  });
   final String id, template;
   final int week, percent;
   final List<GoalProgress> progress;
+  final GoalSetup? setup;
 
   factory GoalPlan.fromJson(Map<String, dynamic> json) => GoalPlan(
     json['id'] as String,
@@ -94,7 +97,52 @@ class GoalPlan {
     _records(
       json['progress'],
     ).map(GoalProgress.fromJson).toList(growable: false),
+    setup: switch (json['setup']) {
+      final Map<String, dynamic> setup => GoalSetup.fromJson(setup),
+      _ => null,
+    },
   );
+}
+
+class GoalPhase {
+  const GoalPhase(this.title, this.steps);
+  final String title;
+  final List<String> steps;
+  Map<String, dynamic> toJson() => {'title': title, 'steps': steps};
+}
+
+class GoalSetup {
+  const GoalSetup(this.answers, {this.summary = '', this.phases = const []});
+  final Map<String, List<String>> answers;
+  final String summary;
+  final List<GoalPhase> phases;
+
+  factory GoalSetup.fromJson(Map<String, dynamic> json) => GoalSetup(
+    (json['answers'] as Map<String, dynamic>? ?? const {}).map(
+      (key, value) => MapEntry(key, (value as List).cast<String>()),
+    ),
+    summary: json['summary'] as String? ?? '',
+    phases: [
+      for (final phase in _records(json['phases']))
+        GoalPhase(
+          phase['title'] as String,
+          (phase['steps'] as List).cast<String>(),
+        ),
+    ],
+  );
+
+  Map<String, dynamic> toJson() => {
+    'answers': answers,
+    if (summary.isNotEmpty) 'summary': summary,
+    if (phases.isNotEmpty)
+      'phases': phases.map((phase) => phase.toJson()).toList(),
+  };
+}
+
+class GoalDraft {
+  const GoalDraft(this.setup, this.targets);
+  final GoalSetup setup;
+  final List<GoalTarget> targets;
 }
 
 class GoalPlans {
@@ -123,7 +171,20 @@ abstract interface class GoalPlansRepository {
   void dispose();
 }
 
-class RemoteGoalPlans implements GoalPlansRepository {
+abstract interface class GuidedGoalPlans {
+  Future<void> startGuided(
+    GoalTemplate template,
+    List<GoalTarget> targets,
+    GoalSetup setup,
+  );
+  Future<GoalDraft> draft(
+    GoalTemplate template,
+    GoalSetup setup,
+    String locale,
+  );
+}
+
+class RemoteGoalPlans implements GoalPlansRepository, GuidedGoalPlans {
   RemoteGoalPlans(this.client) : _token = AuthSession.instance.accessToken;
 
   static const _path = '/me/goal-plans';
@@ -136,7 +197,21 @@ class RemoteGoalPlans implements GoalPlansRepository {
   );
 
   @override
-  Future<void> start(GoalTemplate template, List<GoalTarget> targets) async {
+  Future<void> start(GoalTemplate template, List<GoalTarget> targets) =>
+      _start(template, targets);
+
+  @override
+  Future<void> startGuided(
+    GoalTemplate template,
+    List<GoalTarget> targets,
+    GoalSetup setup,
+  ) => _start(template, targets, setup: setup);
+
+  Future<void> _start(
+    GoalTemplate template,
+    List<GoalTarget> targets, {
+    GoalSetup? setup,
+  }) async {
     await client.request(
       'POST',
       _path,
@@ -145,7 +220,32 @@ class RemoteGoalPlans implements GoalPlansRepository {
         'template': template.key,
         'timezone': localIanaTimezone(),
         'targets': targets.map((target) => target.toJson()).toList(),
+        if (setup != null) 'setup': setup.toJson(),
       },
+    );
+  }
+
+  @override
+  Future<GoalDraft> draft(
+    GoalTemplate template,
+    GoalSetup setup,
+    String locale,
+  ) async {
+    final data = await client.request(
+      'POST',
+      '$_path/draft',
+      expectedAccessToken: _token,
+      body: {
+        'template': template.key,
+        'answers': setup.answers,
+        'locale': locale,
+      },
+    );
+    return GoalDraft(
+      GoalSetup.fromJson(data['setup'] as Map<String, dynamic>),
+      _records(
+        data['targets'],
+      ).map(GoalTarget.fromJson).toList(growable: false),
     );
   }
 

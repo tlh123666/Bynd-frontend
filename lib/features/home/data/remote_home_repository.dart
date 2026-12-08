@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/local_timezone.dart';
+import '../../atlas/data/models/mapa.dart';
 import '../../community/data/remote_community_repository.dart';
 import '../domain/home_models.dart';
 import '../domain/home_feed.dart';
@@ -115,17 +116,107 @@ class RemoteHomeRepository implements HomeRepository {
     'locale': locale,
   };
 
-  Future<Map<String, dynamic>> _summary(DateTime date) async {
+  Future<Map<String, dynamic>> _summary(
+    DateTime date, {
+    String? accessToken,
+  }) async {
     try {
       return await client.request(
         'GET',
         '/me/health-data/daily-summary',
         queryParameters: {'statDate': homeDateKey(date)},
+        expectedAccessToken: accessToken,
       );
     } on ApiException catch (e) {
       if (e.code == 'http_404') return {};
       rethrow;
     }
+  }
+
+  Future<Map<String, dynamic>> _sleep(DateTime date, {String? accessToken}) =>
+      client.request(
+        'GET',
+        '/me/sleep/experience',
+        queryParameters: {'date': homeDateKey(date)},
+        expectedAccessToken: accessToken,
+      );
+
+  Future<Map<String, dynamic>> _heart(DateTime date, {String? accessToken}) =>
+      client.request(
+        'GET',
+        '/me/heart-rate/experience',
+        queryParameters: {'date': homeDateKey(date), 'timezone': _timezone()},
+        expectedAccessToken: accessToken,
+      );
+
+  num? _signalValue(
+    HomeSignal signal,
+    Map<String, dynamic> summary,
+    Object? sleep,
+    Object? heart,
+  ) {
+    final value = switch (signal) {
+      HomeSignal.sleep when sleep is Map && sleep['hasData'] == true =>
+        sleep['sleepMinutes'] ?? summary[signal.jsonKey],
+      HomeSignal.rhr when heart is Map =>
+        heart['restingHeartRate'] ?? summary[signal.jsonKey],
+      _ => summary[signal.jsonKey],
+    };
+    return value is num && value.isFinite ? value : null;
+  }
+
+  Future<
+    ({
+      Map<HomeSignal, HomeMeasurement> measurements,
+      double? sleepScore,
+      double? stressScore,
+    })
+  >
+  readSignalChanges(HomeSnapshot previous, {String? accessToken}) async {
+    Future<Map<String, dynamic>?> available(
+      Future<Map<String, dynamic>> read,
+    ) async {
+      try {
+        return await read;
+      } on ApiException {
+        return null;
+      }
+    }
+
+    final date = previous.date;
+    final [summary, sleep, heart] = await Future.wait([
+      available(_summary(date, accessToken: accessToken)),
+      available(_sleep(date, accessToken: accessToken)),
+      available(_heart(date, accessToken: accessToken)),
+    ]);
+    final changes = <HomeSignal, HomeMeasurement>{};
+    for (final signal in HomeSignal.values) {
+      final oldValue = previous.measurement(signal).value;
+      final primaryAvailable = switch (signal) {
+        HomeSignal.sleep => sleep != null,
+        HomeSignal.rhr => heart != null,
+        _ => summary != null,
+      };
+      if (!primaryAvailable && oldValue != null) continue;
+      final value = _signalValue(
+        signal,
+        summary ?? const {},
+        sleep?['summary'],
+        heart?['summary'],
+      );
+      if (value == oldValue || (value == null && summary == null)) continue;
+      // The old qualitative explanation may describe a different reading.
+      changes[signal] = HomeMeasurement(signal, value: value);
+    }
+    return (
+      measurements: changes,
+      sleepScore: sleep == null
+          ? previous.sleepScore
+          : _sleepScore(sleep['summary']),
+      stressScore: summary == null
+          ? previous.stressScore
+          : healthPanelScore(summary['stressScore']),
+    );
   }
 
   @override
@@ -154,23 +245,8 @@ class RemoteHomeRepository implements HomeRepository {
         ),
         _summary(date),
         optional(client.request('GET', '/me/profile')),
-        optional(
-          client.request(
-            'GET',
-            '/me/sleep/experience',
-            queryParameters: {'date': homeDateKey(date)},
-          ),
-        ),
-        optional(
-          client.request(
-            'GET',
-            '/me/heart-rate/experience',
-            queryParameters: {
-              'date': homeDateKey(date),
-              'timezone': _timezone(),
-            },
-          ),
-        ),
+        optional(_sleep(date)),
+        optional(_heart(date)),
         // Mapa describes current relationships, not a historical day's snapshot.
         if (homeDay(date) == homeDay(DateTime.now()))
           optional(client.request('GET', '/mapa/overview')),
@@ -193,13 +269,6 @@ class RemoteHomeRepository implements HomeRepository {
       HomeSignal.oxygen: 'blood_oxygen',
     };
     for (final signal in HomeSignal.values) {
-      final value = switch (signal) {
-        HomeSignal.sleep when sleep is Map && sleep['hasData'] == true =>
-          sleep['sleepMinutes'] ?? summary[signal.jsonKey],
-        HomeSignal.rhr when heart is Map =>
-          heart['restingHeartRate'] ?? summary[signal.jsonKey],
-        _ => summary[signal.jsonKey],
-      };
       final description = descriptions[aliases[signal] ?? signal.name];
       // Heart-rate analysis can concern average HR, not resting HR. Do not
       // attach that status to the resting measurement.
@@ -208,7 +277,7 @@ class RemoteHomeRepository implements HomeRepository {
           : description?['message'] as String? ?? '';
       measurements[signal] = HomeMeasurement(
         signal,
-        value: value is num && value.isFinite ? value : null,
+        value: _signalValue(signal, summary, sleep, heart),
         caption: message,
         status: signal == HomeSignal.rhr
             ? HomeSignalStatus.neutral
@@ -237,11 +306,19 @@ class RemoteHomeRepository implements HomeRepository {
           .first,
       avatarUrl: profile['avatarUrl'] as String?,
       patterns: relationships is List ? relationships.length : null,
+      mapa: mapa.isEmpty ? null : MapaOverview.fromJson(mapa),
+      sleepScore: _sleepScore(sleep),
+      stressScore: healthPanelScore(summary['stressScore']),
       partial: partial,
       feed: feed,
       alert: HomeAlert.fromJson(direction['alert']),
     );
   }
+
+  double? _sleepScore(Object? summary) =>
+      summary is Map && summary['hasData'] == true
+      ? healthPanelScore(summary['sleepScore'])
+      : null;
 
   @override
   Future<List<HomeHistoryPoint>> history(

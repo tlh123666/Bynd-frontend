@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'month_calendar.dart';
 
 import 'package:flutter/material.dart';
 
@@ -306,108 +307,31 @@ class _CalendarContent extends StatelessWidget {
   final ValueChanged<int> onSelectDay;
 
   @override
-  Widget build(BuildContext context) {
-    final firstWeekdayOffset = (month.weekday + 6) % 7;
-    final daysInMonth = DateUtils.getDaysInMonth(month.year, month.month);
-    final cellCount = firstWeekdayOffset + daysInMonth;
-    final rowCount = (cellCount / 7).ceil();
-    final firstAvailableIndex = firstAvailableDay.difference(today).inDays;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [
-            _MonthButton(
-              tooltip: context.l10n.previousMonth,
-              icon: Icons.chevron_left,
-              enabled: canGoBack,
-              onPressed: onPreviousMonth,
-            ),
-            Expanded(
-              child: Text(
-                '${monthNames[month.month - 1]} ${month.year}',
-                textAlign: TextAlign.center,
-                style: AppTypography.title.copyWith(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            ),
-            _MonthButton(
-              tooltip: context.l10n.nextMonth,
-              icon: Icons.chevron_right,
-              enabled: canGoForward,
-              onPressed: onNextMonth,
-            ),
-          ],
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      AppMonthCalendar(
+        dateKeyBuilder: (date) => ValueKey(
+          'day-calendar-date-${DateTime.utc(today.year, today.month, today.day).difference(DateTime.utc(date.year, date.month, date.day)).inDays}',
         ),
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            for (final weekday in weekdays)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    weekday.toUpperCase(),
-                    textAlign: TextAlign.center,
-                    style: AppTypography.caption.copyWith(
-                      color: const Color(0x80F4F5F7),
-                      fontSize: 11,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                ),
-              ),
-          ],
+        month: month,
+        selectedDate: today.subtract(Duration(days: selectedDay)),
+        onPreviousMonth: canGoBack ? onPreviousMonth : null,
+        onNextMonth: canGoForward ? onNextMonth : null,
+        isEnabled: (date) =>
+            !date.isAfter(today) && !date.isBefore(firstAvailableDay),
+        onSelect: (date) => onSelectDay(
+          DateTime.utc(
+            today.year,
+            today.month,
+            today.day,
+          ).difference(DateTime.utc(date.year, date.month, date.day)).inDays,
         ),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final cellWidth = (constraints.maxWidth - 24) / 7;
-            final cellHeight = (52.0 * rowCount) + (4.0 * (rowCount - 1));
-            return SizedBox(
-              height: cellHeight,
-              child: GridView.builder(
-                padding: EdgeInsets.zero,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: rowCount * 7,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 7,
-                  crossAxisSpacing: 4,
-                  mainAxisSpacing: 4,
-                  childAspectRatio: cellWidth / 52,
-                ),
-                itemBuilder: (context, index) {
-                  final dayNumber = index - firstWeekdayOffset + 1;
-                  if (dayNumber < 1 || dayNumber > daysInMonth) {
-                    return const SizedBox.shrink();
-                  }
-                  final date = DateTime(month.year, month.month, dayNumber);
-                  final dayOffset = today.difference(date).inDays;
-                  final isFuture = dayOffset < 0;
-                  final isOutsideRange = dayOffset > -firstAvailableIndex;
-                  final isSelected = dayOffset == selectedDay;
-                  final enabled = !isFuture && !isOutsideRange;
-
-                  // 恢复状态点依赖原型中的演示数据，接入真实数据前不绘制，避免误导。
-                  return _CalendarDay(
-                    key: ValueKey('day-calendar-date-$dayOffset'),
-                    dayNumber: dayNumber,
-                    selected: isSelected,
-                    enabled: enabled,
-                    onTap: enabled ? () => onSelectDay(dayOffset) : null,
-                  );
-                },
-              ),
-            );
-          },
-        ),
-        const SizedBox(height: 20),
-        _RecoveryLegend(),
-      ],
-    );
-  }
+      ),
+      const SizedBox(height: 20),
+      const _RecoveryLegend(),
+    ],
+  );
 }
 
 /// 图例只解释原型中的颜色名称，不表示某一天已有恢复数据。
@@ -466,101 +390,6 @@ class _RecoveryLegendItem extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _MonthButton extends StatelessWidget {
-  const _MonthButton({
-    required this.tooltip,
-    required this.icon,
-    required this.enabled,
-    required this.onPressed,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final bool enabled;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 40,
-    height: 40,
-    child: IconButton(
-      tooltip: tooltip,
-      onPressed: enabled ? onPressed : null,
-      icon: Icon(icon, size: 23),
-      color: AppColors.textPrimary,
-      disabledColor: AppColors.textPrimary.withValues(alpha: .25),
-      padding: EdgeInsets.zero,
-    ),
-  );
-}
-
-class _CalendarDay extends StatelessWidget {
-  const _CalendarDay({
-    required this.dayNumber,
-    required this.selected,
-    required this.enabled,
-    required this.onTap,
-    super.key,
-  });
-
-  final int dayNumber;
-  final bool selected;
-  final bool enabled;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: '$dayNumber',
-      selected: selected,
-      button: enabled,
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            if (selected)
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.textPrimary.withValues(alpha: .12),
-                ),
-              ),
-            Align(
-              alignment: const Alignment(0, -.15),
-              child: Text(
-                '$dayNumber',
-                style: AppTypography.label.copyWith(
-                  fontSize: 15,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: AppColors.textPrimary.withValues(
-                    alpha: enabled ? 1 : .25,
-                  ),
-                ),
-              ),
-            ),
-            if (selected)
-              Positioned(
-                bottom: 13,
-                child: Container(
-                  width: 12,
-                  height: 2.4,
-                  decoration: BoxDecoration(
-                    color: AppColors.textPrimary,
-                    borderRadius: AppRadii.pillBorder,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }

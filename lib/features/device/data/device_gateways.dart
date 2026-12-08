@@ -159,13 +159,18 @@ class MethodChannelDeviceGateway
 
   @override
   Future<bool> supportsOperation(DeviceOperationType type) async {
-    final supported = await _call<Map>('capabilities');
-    return supported?[switch (type) {
-          DeviceOperationType.restart => 'restart',
-          DeviceOperationType.eraseData => 'eraseUnsyncedData',
-          DeviceOperationType.firmwareUpdate => 'installFirmware',
-        }] ==
-        true;
+    try {
+      final supported = await _call<Map>('capabilities');
+      return supported?[switch (type) {
+            DeviceOperationType.restart => 'restart',
+            DeviceOperationType.eraseData => 'eraseUnsyncedData',
+            DeviceOperationType.firmwareUpdate => 'installFirmware',
+          }] ==
+          true;
+    } on DeviceFailure catch (error) {
+      if (error.code == 'unsupported_platform') return false;
+      rethrow;
+    }
   }
 
   Map<String, dynamic> _args(DeviceSnapshot device) {
@@ -248,10 +253,16 @@ class MethodChannelDeviceGateway
 
   @override
   Future<void> execute(DeviceSnapshot device, DeviceOperationType type) async {
-    await _call<void>(
-      type == DeviceOperationType.restart ? 'restart' : 'eraseUnsyncedData',
-      _args(device),
-    );
+    final method = switch (type) {
+      DeviceOperationType.restart => 'restart',
+      DeviceOperationType.eraseData => 'eraseUnsyncedData',
+      DeviceOperationType.firmwareUpdate => throw ArgumentError.value(
+        type,
+        'type',
+        'Firmware updates require installFirmware and release metadata.',
+      ),
+    };
+    await _call<void>(method, _args(device));
   }
 
   @override

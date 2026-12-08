@@ -5,6 +5,7 @@ import '../../../../core/network/api_client.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../../../shared/navigation/app_quick_action_navigation.dart';
+import '../../../../shared/navigation/app_tab_navigation.dart';
 import '../../../diary/presentation/diary_page.dart';
 import '../../data/activity_workout_history_service.dart';
 import '../../data/local_activity_session_store.dart';
@@ -136,7 +137,17 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
   }
 
   void _onQuickAction(AppQuickAction action) {
-    if (AppQuickActionNavigation.open(context, action)) return;
+    if (AppQuickActionNavigation.open(
+      context,
+      action,
+      onActivityChanged: action == AppQuickAction.logActivity
+          ? () {
+              if (mounted) _loadFirstPage();
+            }
+          : null,
+    )) {
+      return;
+    }
     if (action == AppQuickAction.dayReview || action == AppQuickAction.meal) {
       Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -420,9 +431,8 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
             selectedIndex: null,
             moreButtonKey: _moreKey,
             moreOpen: _menuOpen,
-            onDestinationSelected: (index) {
-              if (index == 0) Navigator.of(context).pop(index);
-            },
+            onDestinationSelected: (index) =>
+                AppTabNavigation.open(context, index, origin: 'activity'),
             onMorePressed: _openMenu,
           ),
         ),

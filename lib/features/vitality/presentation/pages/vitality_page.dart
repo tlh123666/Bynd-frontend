@@ -299,12 +299,7 @@ class _VitalityPageState extends State<VitalityPage> {
                   origin: _origin!,
                   onClose: () => setState(() => _more = false),
                   onActionSelected: (action) {
-                    if (AppQuickActionNavigation.open(
-                      c,
-                      action,
-                      demo: _demo,
-                      date: _controller.date,
-                    )) {
+                    if (AppQuickActionNavigation.open(c, action, demo: _demo)) {
                       return;
                     }
                     if (action == AppQuickAction.dayReview ||
