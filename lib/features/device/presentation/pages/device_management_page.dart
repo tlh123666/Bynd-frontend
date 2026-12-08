@@ -5,6 +5,7 @@ import '../../../../l10n/app_localizations_context.dart';
 import '../../application/device_controller.dart';
 import '../../application/device_scope.dart';
 import '../../domain/device_models.dart';
+import '../widgets/band_action_confirmation.dart';
 import '../widgets/device_connection_scene.dart';
 import 'device_firmware_page.dart';
 import 'device_information_page.dart';
@@ -21,58 +22,13 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
   bool _confirming = false;
   void _open(Widget page) =>
       Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page));
-  Future<void> _confirm(
-    DeviceController controller, {
-    required String title,
-    required String message,
-    required String confirm,
-    required Future<void> Function() action,
-    required String success,
-    DeviceOperationType? operation,
-    bool danger = false,
-  }) async {
-    if (_confirming || controller.busy) return;
+  Future<void> _confirm(DeviceController controller, BandAction action) async {
+    if (_confirming) return;
     _confirming = true;
-    if (operation != null) {
-      var supported = false;
-      try {
-        supported = await controller.supportsOperation(operation);
-      } catch (_) {
-        // The confirmation is only shown when the native bridge supports it.
-      }
-      if (!mounted) return;
-      if (!supported) {
-        _confirming = false;
-        AppNotice.show(
-          context,
-          kind: AppNoticeKind.info,
-          message: operation == DeviceOperationType.eraseData
-              ? context.l10n.deviceEraseUnavailable
-              : context.l10n.settingsOperationUnavailable,
-        );
-        return;
-      }
-    }
-    final accepted = await AppConfirmationSheet.show(
-      context,
-      title: title,
-      message: message,
-      confirmLabel: confirm,
-      danger: danger,
-      note: controller.isDemo ? context.l10n.deviceHardwareDemoNotice : null,
-    );
-    _confirming = false;
-    if (!accepted || !mounted) return;
     try {
-      await action();
-      if (mounted) {
-        AppNotice.success(
-          context,
-          '${controller.isDemo ? 'Demonstração: ' : ''}$success',
-        );
-      }
-    } catch (error) {
-      if (mounted) AppNotice.error(context, error.toString());
+      await confirmBandAction(context, controller, action);
+    } finally {
+      _confirming = false;
     }
   }
 
@@ -257,15 +213,7 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
           'Desparear a pulseira',
           'Remove a ligação Bluetooth entre esta pulseira e o app.',
           AppSvgAssets.deviceUnpair,
-          () => _confirm(
-            controller,
-            title: 'Desparear a pulseira?',
-            message:
-                'A ligação entre esta pulseira e a sua conta será removida. Seus dados já sincronizados continuam guardados.',
-            confirm: 'Desparear',
-            action: controller.unpair,
-            success: 'Pulseira despareada.',
-          ),
+          () => _confirm(controller, BandAction.unpair),
         ),
         _action(
           context.l10n.deviceFirmwareAction,
@@ -277,16 +225,7 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
           'Reiniciar a pulseira',
           'Desliga e liga de novo. Seus dados ficam guardados.',
           AppSvgAssets.deviceRestart,
-          () => _confirm(
-            controller,
-            title: 'Reiniciar a pulseira?',
-            message:
-                'A conexão será interrompida por alguns instantes. Seus dados ficam guardados.',
-            confirm: 'Reiniciar',
-            operation: DeviceOperationType.restart,
-            action: () => controller.perform(DeviceOperationType.restart),
-            success: 'Reinício confirmado pela pulseira.',
-          ),
+          () => _confirm(controller, BandAction.restart),
         ),
         _action(
           'Segurança e normas',
@@ -298,16 +237,7 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
           context.l10n.deviceEraseTitle,
           context.l10n.deviceEraseDescription,
           AppSvgAssets.deviceErase,
-          () => _confirm(
-            controller,
-            title: context.l10n.deviceEraseConfirmTitle,
-            message: context.l10n.deviceEraseConfirmation,
-            confirm: context.l10n.deviceEraseConfirm,
-            operation: DeviceOperationType.eraseData,
-            danger: true,
-            action: () => controller.perform(DeviceOperationType.eraseData),
-            success: context.l10n.deviceEraseSuccess,
-          ),
+          () => _confirm(controller, BandAction.erase),
           danger: true,
         ),
       ],

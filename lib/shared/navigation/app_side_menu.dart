@@ -147,17 +147,6 @@ class AppSideMenu extends StatelessWidget {
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 28),
-                                _MenuGroup(
-                                  children: [
-                                    _MenuItem(
-                                      strings.signOut,
-                                      AppSvgAssets.menuSignOut,
-                                      () => onOtherSelected(strings.signOut),
-                                      signOut: true,
-                                    ),
-                                  ],
-                                ),
                               ],
                             ),
                           ),
@@ -223,17 +212,11 @@ class _MenuGroup extends StatelessWidget {
 }
 
 class _MenuItem extends StatelessWidget {
-  const _MenuItem(
-    this.label,
-    this.iconAsset,
-    this.onTap, {
-    this.signOut = false,
-  });
+  const _MenuItem(this.label, this.iconAsset, this.onTap);
 
   final String label;
   final String iconAsset;
   final VoidCallback onTap;
-  final bool signOut;
 
   @override
   Widget build(BuildContext context) => InkWell(
@@ -250,25 +233,16 @@ class _MenuItem extends StatelessWidget {
             AppSvgIcon(
               iconAsset,
               size: 20,
-              color: signOut ? AppColors.menuExit : AppColors.textSecondary,
+              color: AppColors.textSecondary,
             ),
             const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                label,
-                style: signOut
-                    ? AppSideMenuStyle.label.copyWith(color: AppColors.menuExit)
-                    : AppSideMenuStyle.label,
-              ),
+            Expanded(child: Text(label, style: AppSideMenuStyle.label)),
+            const SizedBox(width: 14),
+            const AppSvgIcon(
+              AppSvgAssets.menuNext,
+              size: 14,
+              color: AppColors.textHalf,
             ),
-            if (!signOut) ...[
-              const SizedBox(width: 14),
-              const AppSvgIcon(
-                AppSvgAssets.menuNext,
-                size: 14,
-                color: AppColors.textHalf,
-              ),
-            ],
           ],
         ),
       ),

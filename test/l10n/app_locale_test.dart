@@ -82,8 +82,11 @@ void main() {
     );
     await tester.tap(find.text('Ajustes'));
     await tester.pumpAndSettle();
+    // 新设置页内容很长，用页面自带搜索过滤出语言项再断言。
+    await tester.enterText(find.byType(TextField).first, 'Idioma');
+    await tester.pumpAndSettle();
     expect(find.byIcon(Icons.language), findsOneWidget);
-    await tester.tap(find.text('Idioma'));
+    await tester.tap(find.byIcon(Icons.language));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
     final scrimOpacity = tester
@@ -111,9 +114,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pumpAndSettle();
 
-    // 切换后整棵应用树改为英文：设置页标题与语言卡片文案跟着变。
+    // 切换后整棵应用树改为英文：设置页标题跟着变，语言行可用英文搜索到。
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Language'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'Language');
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.language), findsOneWidget);
     expect(
       (await SharedPreferences.getInstance()).getString('bynd_locale'),
       'en',

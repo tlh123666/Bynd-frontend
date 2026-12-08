@@ -15270,6 +15270,288 @@ abstract class AppLocalizations {
   /// **'Versão da pulseira'**
   String get settingsBandVersion;
 
+  /// No description provided for @settingsSearch.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Buscar um ajuste'**
+  String get settingsSearch;
+
+  /// No description provided for @settingsAppVersion.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'BYND · versão {version}'**
+  String settingsAppVersion(String version);
+
+  /// No description provided for @settingsSearchEmpty.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhum ajuste encontrado.'**
+  String get settingsSearchEmpty;
+
+  /// No description provided for @settingsVibrationHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A vibração é usada no despertador e nos avisos da pulseira.'**
+  String get settingsVibrationHint;
+
+  /// No description provided for @settingsBandSerial.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Número de série'**
+  String get settingsBandSerial;
+
+  /// No description provided for @settingsBandUpdate.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Atualizar a pulseira'**
+  String get settingsBandUpdate;
+
+  /// No description provided for @settingsBandReplace.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Parear outra pulseira'**
+  String get settingsBandReplace;
+
+  /// No description provided for @settingsBandUnpair.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Desparear a pulseira'**
+  String get settingsBandUnpair;
+
+  /// No description provided for @settingsBandRestart.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Reiniciar a pulseira'**
+  String get settingsBandRestart;
+
+  /// No description provided for @settingsBandSafety.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Segurança e normas'**
+  String get settingsBandSafety;
+
+  /// No description provided for @settingsSafetyCareTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Cuide da sua pulseira'**
+  String get settingsSafetyCareTitle;
+
+  /// No description provided for @settingsSafetyCare.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mantenha os sensores e a pele limpos e secos. Retire a pulseira se sentir irritação e siga as instruções do seu modelo.'**
+  String get settingsSafetyCare;
+
+  /// No description provided for @settingsSafetyChargingTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carregamento'**
+  String get settingsSafetyChargingTitle;
+
+  /// No description provided for @settingsSafetyCharging.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Use o carregador indicado pelo fabricante. Não carregue a pulseira molhada.'**
+  String get settingsSafetyCharging;
+
+  /// No description provided for @settingsSafetyData.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Desparear a pulseira mantém os dados que já foram sincronizados na sua conta. A exclusão de registros locais depende do suporte do firmware.'**
+  String get settingsSafetyData;
+
+  /// No description provided for @settingsSafetyUpdatesTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Atualizações'**
+  String get settingsSafetyUpdatesTitle;
+
+  /// No description provided for @settingsSafetyUpdates.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Use apenas atualizações publicadas para o seu modelo e mantenha o celular e a pulseira carregados e próximos durante a instalação.'**
+  String get settingsSafetyUpdates;
+
+  /// No description provided for @settingsSafetyRegulatoryTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Informações regulatórias'**
+  String get settingsSafetyRegulatoryTitle;
+
+  /// No description provided for @settingsSafetyRegulatory.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Consulte a embalagem e o manual do fabricante para certificações e limites de uso do seu modelo.'**
+  String get settingsSafetyRegulatory;
+
+  /// No description provided for @settingsUnpairTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Desparear a pulseira?'**
+  String get settingsUnpairTitle;
+
+  /// No description provided for @settingsUnpairBody.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A pulseira será desvinculada da sua conta. Os dados já sincronizados ficam guardados.'**
+  String get settingsUnpairBody;
+
+  /// No description provided for @settingsUnpairConfirm.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Desparear'**
+  String get settingsUnpairConfirm;
+
+  /// No description provided for @settingsUnpairSuccess.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pulseira despareada.'**
+  String get settingsUnpairSuccess;
+
+  /// No description provided for @settingsRestartTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Reiniciar a pulseira?'**
+  String get settingsRestartTitle;
+
+  /// No description provided for @settingsRestartBody.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A conexão será interrompida por alguns instantes. Seus dados ficam guardados.'**
+  String get settingsRestartBody;
+
+  /// No description provided for @settingsRestartConfirm.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Reiniciar'**
+  String get settingsRestartConfirm;
+
+  /// No description provided for @settingsRestartSuccess.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Reinício confirmado pela pulseira.'**
+  String get settingsRestartSuccess;
+
+  /// No description provided for @settingsSleepNotices.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Avisos do Sono'**
+  String get settingsSleepNotices;
+
+  /// No description provided for @settingsRecoveryNotices.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Avisos da Recuperação'**
+  String get settingsRecoveryNotices;
+
+  /// No description provided for @settingsEnergyNotices.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Avisos da Energia'**
+  String get settingsEnergyNotices;
+
+  /// No description provided for @settingsLabNotices.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Avisos do BYND Labs'**
+  String get settingsLabNotices;
+
+  /// No description provided for @settingsWindDown.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Hora de desacelerar'**
+  String get settingsWindDown;
+
+  /// No description provided for @settingsWindDownLead.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{minutes} min antes de deitar'**
+  String settingsWindDownLead(int minutes);
+
+  /// No description provided for @settingsMorningSummary.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Resumo da manhã'**
+  String get settingsMorningSummary;
+
+  /// No description provided for @settingsEnergyPeak.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Hora do pico'**
+  String get settingsEnergyPeak;
+
+  /// No description provided for @settingsEnergyDip.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pausa no vale'**
+  String get settingsEnergyDip;
+
+  /// No description provided for @settingsNextLabTest.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Próximo exame'**
+  String get settingsNextLabTest;
+
+  /// No description provided for @settingsLabMarker.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Marcador fora da faixa'**
+  String get settingsLabMarker;
+
+  /// No description provided for @settingsAddReminder.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Adicionar lembrete'**
+  String get settingsAddReminder;
+
+  /// No description provided for @settingsNotificationPermission.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Permita as notificações do BYND nos ajustes do celular para ativar o lembrete.'**
+  String get settingsNotificationPermission;
+
+  /// No description provided for @settingsReminderError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível atualizar o lembrete. Tente novamente.'**
+  String get settingsReminderError;
+
+  /// No description provided for @settingsReminderScheduleError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O lembrete foi salvo, mas o celular não conseguiu atualizar a notificação.'**
+  String get settingsReminderScheduleError;
+
+  /// No description provided for @settingsYourData.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seus dados'**
+  String get settingsYourData;
+
+  /// No description provided for @settingsSleepReport.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Relatório de sono para o médico'**
+  String get settingsSleepReport;
+
+  /// No description provided for @settingsSleepReportHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Exporta as noites registradas e suas fases em PDF.'**
+  String get settingsSleepReportHint;
+
+  /// No description provided for @settingsReportEmpty.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhuma noite disponível para exportar.'**
+  String get settingsReportEmpty;
+
+  /// No description provided for @settingsReportError.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível exportar o relatório.'**
+  String get settingsReportError;
+
   /// No description provided for @settingsFaceId.
   ///
   /// In pt_BR, this message translates to:

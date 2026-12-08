@@ -8129,6 +8129,163 @@ class AppLocalizationsPt extends AppLocalizations {
   String get settingsBandVersion => 'Versão da pulseira';
 
   @override
+  String get settingsSearch => 'Buscar um ajuste';
+
+  @override
+  String settingsAppVersion(String version) {
+    return 'BYND · versão $version';
+  }
+
+  @override
+  String get settingsSearchEmpty => 'Nenhuma definição encontrada.';
+
+  @override
+  String get settingsVibrationHint =>
+      'A vibração é utilizada no despertador e nos avisos da pulseira.';
+
+  @override
+  String get settingsBandSerial => 'Número de série';
+
+  @override
+  String get settingsBandUpdate => 'Atualizar a pulseira';
+
+  @override
+  String get settingsBandReplace => 'Emparelhar outra pulseira';
+
+  @override
+  String get settingsBandUnpair => 'Desemparelhar a pulseira';
+
+  @override
+  String get settingsBandRestart => 'Reiniciar a pulseira';
+
+  @override
+  String get settingsBandSafety => 'Segurança e normas';
+
+  @override
+  String get settingsSafetyCareTitle => 'Cuida da tua pulseira';
+
+  @override
+  String get settingsSafetyCare =>
+      'Mantém os sensores e a pele limpos e secos. Retira a pulseira se sentires irritação e segue as instruções do teu modelo.';
+
+  @override
+  String get settingsSafetyChargingTitle => 'Carregamento';
+
+  @override
+  String get settingsSafetyCharging =>
+      'Usa o carregador indicado pelo fabricante. Não carregues a pulseira molhada.';
+
+  @override
+  String get settingsSafetyData =>
+      'Desemparelhar a pulseira mantém os dados que já foram sincronizados na tua conta. A eliminação de registos locais depende do suporte do firmware.';
+
+  @override
+  String get settingsSafetyUpdatesTitle => 'Atualizações';
+
+  @override
+  String get settingsSafetyUpdates =>
+      'Usa apenas atualizações publicadas para o teu modelo e mantém o telemóvel e a pulseira carregados e próximos durante a instalação.';
+
+  @override
+  String get settingsSafetyRegulatoryTitle => 'Informações regulamentares';
+
+  @override
+  String get settingsSafetyRegulatory =>
+      'Consulta a embalagem e o manual do fabricante para as certificações e os limites de utilização do teu modelo.';
+
+  @override
+  String get settingsUnpairTitle => 'Desemparelhar a pulseira?';
+
+  @override
+  String get settingsUnpairBody =>
+      'A pulseira será desvinculada da tua conta. Os dados já sincronizados ficam guardados.';
+
+  @override
+  String get settingsUnpairConfirm => 'Desemparelhar';
+
+  @override
+  String get settingsUnpairSuccess => 'Pulseira desemparelhada.';
+
+  @override
+  String get settingsRestartTitle => 'Reiniciar a pulseira?';
+
+  @override
+  String get settingsRestartBody =>
+      'A ligação será interrompida por instantes. Os teus dados ficam guardados.';
+
+  @override
+  String get settingsRestartConfirm => 'Reiniciar';
+
+  @override
+  String get settingsRestartSuccess => 'Reinício confirmado pela pulseira.';
+
+  @override
+  String get settingsSleepNotices => 'Avisos do Sono';
+
+  @override
+  String get settingsRecoveryNotices => 'Avisos da Recuperação';
+
+  @override
+  String get settingsEnergyNotices => 'Avisos da Energia';
+
+  @override
+  String get settingsLabNotices => 'Avisos do BYND Labs';
+
+  @override
+  String get settingsWindDown => 'Hora de abrandar';
+
+  @override
+  String settingsWindDownLead(int minutes) {
+    return '$minutes min antes de te deitares';
+  }
+
+  @override
+  String get settingsMorningSummary => 'Resumo da manhã';
+
+  @override
+  String get settingsEnergyPeak => 'Hora do pico';
+
+  @override
+  String get settingsEnergyDip => 'Pausa no vale';
+
+  @override
+  String get settingsNextLabTest => 'Próximo exame';
+
+  @override
+  String get settingsLabMarker => 'Marcador fora do intervalo';
+
+  @override
+  String get settingsAddReminder => 'Adicionar lembrete';
+
+  @override
+  String get settingsNotificationPermission =>
+      'Permite as notificações da BYND nas definições do telemóvel para ativar o lembrete.';
+
+  @override
+  String get settingsReminderError =>
+      'Não foi possível atualizar o lembrete. Tenta novamente.';
+
+  @override
+  String get settingsReminderScheduleError =>
+      'O lembrete foi guardado, mas o telemóvel não conseguiu atualizar a notificação.';
+
+  @override
+  String get settingsYourData => 'Os teus dados';
+
+  @override
+  String get settingsSleepReport => 'Relatório de sono para o médico';
+
+  @override
+  String get settingsSleepReportHint =>
+      'Exporta as noites registadas e as suas fases em PDF.';
+
+  @override
+  String get settingsReportEmpty => 'Não há noites disponíveis para exportar.';
+
+  @override
+  String get settingsReportError => 'Não foi possível exportar o relatório.';
+
+  @override
   String get settingsFaceId => 'Entrar com Face ID';
 
   @override
@@ -16763,6 +16920,163 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get settingsBandVersion => 'Versão da pulseira';
+
+  @override
+  String get settingsSearch => 'Buscar um ajuste';
+
+  @override
+  String settingsAppVersion(String version) {
+    return 'BYND · versão $version';
+  }
+
+  @override
+  String get settingsSearchEmpty => 'Nenhum ajuste encontrado.';
+
+  @override
+  String get settingsVibrationHint =>
+      'A vibração é usada no despertador e nos avisos da pulseira.';
+
+  @override
+  String get settingsBandSerial => 'Número de série';
+
+  @override
+  String get settingsBandUpdate => 'Atualizar a pulseira';
+
+  @override
+  String get settingsBandReplace => 'Parear outra pulseira';
+
+  @override
+  String get settingsBandUnpair => 'Desparear a pulseira';
+
+  @override
+  String get settingsBandRestart => 'Reiniciar a pulseira';
+
+  @override
+  String get settingsBandSafety => 'Segurança e normas';
+
+  @override
+  String get settingsSafetyCareTitle => 'Cuide da sua pulseira';
+
+  @override
+  String get settingsSafetyCare =>
+      'Mantenha os sensores e a pele limpos e secos. Retire a pulseira se sentir irritação e siga as instruções do seu modelo.';
+
+  @override
+  String get settingsSafetyChargingTitle => 'Carregamento';
+
+  @override
+  String get settingsSafetyCharging =>
+      'Use o carregador indicado pelo fabricante. Não carregue a pulseira molhada.';
+
+  @override
+  String get settingsSafetyData =>
+      'Desparear a pulseira mantém os dados que já foram sincronizados na sua conta. A exclusão de registros locais depende do suporte do firmware.';
+
+  @override
+  String get settingsSafetyUpdatesTitle => 'Atualizações';
+
+  @override
+  String get settingsSafetyUpdates =>
+      'Use apenas atualizações publicadas para o seu modelo e mantenha o celular e a pulseira carregados e próximos durante a instalação.';
+
+  @override
+  String get settingsSafetyRegulatoryTitle => 'Informações regulatórias';
+
+  @override
+  String get settingsSafetyRegulatory =>
+      'Consulte a embalagem e o manual do fabricante para certificações e limites de uso do seu modelo.';
+
+  @override
+  String get settingsUnpairTitle => 'Desparear a pulseira?';
+
+  @override
+  String get settingsUnpairBody =>
+      'A pulseira será desvinculada da sua conta. Os dados já sincronizados ficam guardados.';
+
+  @override
+  String get settingsUnpairConfirm => 'Desparear';
+
+  @override
+  String get settingsUnpairSuccess => 'Pulseira despareada.';
+
+  @override
+  String get settingsRestartTitle => 'Reiniciar a pulseira?';
+
+  @override
+  String get settingsRestartBody =>
+      'A conexão será interrompida por alguns instantes. Seus dados ficam guardados.';
+
+  @override
+  String get settingsRestartConfirm => 'Reiniciar';
+
+  @override
+  String get settingsRestartSuccess => 'Reinício confirmado pela pulseira.';
+
+  @override
+  String get settingsSleepNotices => 'Avisos do Sono';
+
+  @override
+  String get settingsRecoveryNotices => 'Avisos da Recuperação';
+
+  @override
+  String get settingsEnergyNotices => 'Avisos da Energia';
+
+  @override
+  String get settingsLabNotices => 'Avisos do BYND Labs';
+
+  @override
+  String get settingsWindDown => 'Hora de desacelerar';
+
+  @override
+  String settingsWindDownLead(int minutes) {
+    return '$minutes min antes de deitar';
+  }
+
+  @override
+  String get settingsMorningSummary => 'Resumo da manhã';
+
+  @override
+  String get settingsEnergyPeak => 'Hora do pico';
+
+  @override
+  String get settingsEnergyDip => 'Pausa no vale';
+
+  @override
+  String get settingsNextLabTest => 'Próximo exame';
+
+  @override
+  String get settingsLabMarker => 'Marcador fora da faixa';
+
+  @override
+  String get settingsAddReminder => 'Adicionar lembrete';
+
+  @override
+  String get settingsNotificationPermission =>
+      'Permita as notificações do BYND nos ajustes do celular para ativar o lembrete.';
+
+  @override
+  String get settingsReminderError =>
+      'Não foi possível atualizar o lembrete. Tente novamente.';
+
+  @override
+  String get settingsReminderScheduleError =>
+      'O lembrete foi salvo, mas o celular não conseguiu atualizar a notificação.';
+
+  @override
+  String get settingsYourData => 'Seus dados';
+
+  @override
+  String get settingsSleepReport => 'Relatório de sono para o médico';
+
+  @override
+  String get settingsSleepReportHint =>
+      'Exporta as noites registradas e suas fases em PDF.';
+
+  @override
+  String get settingsReportEmpty => 'Nenhuma noite disponível para exportar.';
+
+  @override
+  String get settingsReportError => 'Não foi possível exportar o relatório.';
 
   @override
   String get settingsFaceId => 'Entrar com Face ID';

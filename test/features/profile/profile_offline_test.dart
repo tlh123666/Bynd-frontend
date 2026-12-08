@@ -75,6 +75,8 @@ void main() {
       final cache = AccountCache('test.profile.readonly', accountId: 'alice');
       await cache.merge({
         'profile': {'fullName': 'Alice', 'biologicalSex': 'male'},
+        'measurements': <String, dynamic>{},
+        'cycleSettings': <String, dynamic>{},
       });
       var requests = 0;
       final api = ApiClient(
@@ -113,7 +115,11 @@ void main() {
       'fullName': 'Alice',
       'biologicalSex': 'male',
     };
-    await cache.merge({'profile': profile});
+    await cache.merge({
+      'profile': profile,
+      'measurements': <String, dynamic>{},
+      'cycleSettings': <String, dynamic>{},
+    });
     final methods = <String>[];
     final api = ApiClient(
       baseUrl: Uri.parse('https://example.org/api/v1'),
@@ -160,6 +166,7 @@ void main() {
         );
         await cache.merge({
           'profile': {'fullName': 'Alice', 'biologicalSex': 'female'},
+          'measurements': <String, dynamic>{},
           'cycleSettings': {
             'trackingEnabled': true,
             'reproductiveStage': 'menstruating',
