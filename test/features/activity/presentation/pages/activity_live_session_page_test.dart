@@ -36,6 +36,7 @@ void main() {
           location: location,
           recordRoute: false,
           activityName: 'Corrida',
+          activity: ActivityTypeCatalog.findById('corrida'),
         ),
       ),
     );
@@ -85,6 +86,7 @@ void main() {
                     location: location,
                     recordRoute: false,
                     activityName: 'Corrida',
+                    activity: ActivityTypeCatalog.findById('corrida'),
                   ),
                 ),
               ),
@@ -138,6 +140,7 @@ void main() {
           location: location,
           recordRoute: false,
           activityName: 'Corrida',
+          activity: ActivityTypeCatalog.findById('corrida'),
           initialSession: {
             'sessionId': 'recover-heart-session',
             'activityName': 'Corrida',
@@ -253,6 +256,7 @@ void main() {
           location: location,
           recordRoute: false,
           activityName: 'Corrida',
+          activity: ActivityTypeCatalog.findById('corrida'),
         ),
       ),
     );
@@ -383,6 +387,7 @@ void main() {
                     location: location,
                     recordRoute: false,
                     activityName: 'Corrida',
+                    activity: ActivityTypeCatalog.findById('corrida'),
                   ),
                 ),
               ),
@@ -445,6 +450,7 @@ void main() {
           location: location,
           recordRoute: true,
           activityName: 'Corrida',
+          activity: ActivityTypeCatalog.findById('corrida'),
         ),
       ),
     );
@@ -468,6 +474,7 @@ void main() {
           location: location,
           recordRoute: false,
           activityName: 'Corrida',
+          activity: ActivityTypeCatalog.findById('corrida'),
         ),
       ),
     );

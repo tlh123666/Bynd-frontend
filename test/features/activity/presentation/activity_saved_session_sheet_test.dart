@@ -233,6 +233,7 @@ void main() {
           builder: (context) => Scaffold(
             body: TextButton(
               onPressed: () => ActivitySavedSessionSheet.show(context, {
+                'activityId': 'musculacao',
                 'activityName': 'Musculação',
                 'durationMilliseconds': 44000,
                 'completedSets': 0,
@@ -278,6 +279,7 @@ void main() {
           builder: (context) => Scaffold(
             body: TextButton(
               onPressed: () => ActivitySavedSessionSheet.show(context, {
+                'activityId': 'musculacao',
                 'activityName': 'Musculação',
                 'durationMilliseconds': 120000,
                 'completedSets': 1,
