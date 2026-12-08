@@ -72,6 +72,30 @@ void main() {
     await tester.tapAt(tester.getTopLeft(scale) + const Offset(10, 40));
     await tester.pumpAndSettle();
     expect(tester.widget<ActivityEffortScale>(scale).value, 1);
+    final scaleBounds = tester.getRect(scale);
+    await tester.tapAt(
+      Offset(scaleBounds.left + scaleBounds.width * .45, scaleBounds.center.dy),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<ActivityEffortScale>(scale).value, 5);
+    final levelLabel = find.text('MODERADA');
+    await tester.scrollUntilVisible(
+      levelLabel,
+      -100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    const moderateBlue = Color(0xff9cc4ff);
+    expect(tester.widget<Text>(levelLabel).style?.color, moderateBlue);
+    final bars = tester.widgetList<Container>(
+      find.descendant(of: scale, matching: find.byType(Container)),
+    );
+    expect(
+      bars
+          .map((bar) => bar.decoration)
+          .whereType<BoxDecoration>()
+          .where((decoration) => decoration.color == moderateBlue),
+      hasLength(5),
+    );
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
@@ -83,7 +107,7 @@ void main() {
     expect(record['source'], 'manual');
     expect(record.containsKey('distanceMeters'), isFalse);
     expect(record['durationMilliseconds'], 45 * 60000);
-    expect(record['effort'], 1);
+    expect(record['effort'], 5);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Abrir'), findsOneWidget);
@@ -171,10 +195,16 @@ void main() {
   testWidgets('strength registration saves a selected exercise and its sets', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(390, 844);
+    const screen = Size(390, 844);
+    const systemPadding = FakeViewPadding(top: 24, bottom: 20);
+    tester.view.physicalSize = screen;
     tester.view.devicePixelRatio = 1;
+    tester.view.padding = systemPadding;
+    tester.view.viewPadding = systemPadding;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('pt', 'BR'),
@@ -193,6 +223,13 @@ void main() {
     );
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final save = find.widgetWithText(AppButton, 'Salvar');
+    final saveBounds = tester.getRect(save);
+    expect(
+      saveBounds.bottom,
+      lessThanOrEqualTo(screen.height - systemPadding.bottom),
+    );
     await tester.tap(find.text('Corrida'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Musculação');
@@ -221,6 +258,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(add);
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
     await tester.enterText(find.byType(TextField), 'supino inclinado');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Supino inclinado com barra'));
@@ -235,7 +273,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Duplicar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Salvar'));
+    expect(tester.getRect(save), saveBounds);
+    await tester.tap(save);
     await tester.pumpAndSettle();
     final record = (await LocalActivitySessionStore(null).load()).single;
     expect(record['activityId'], 'musculacao');

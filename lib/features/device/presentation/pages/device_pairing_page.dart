@@ -1,6 +1,9 @@
-import 'package:flutter/material.dart';
 import 'dart:async';
+
+import 'package:flutter/material.dart';
+
 import '../../../../design_system/design_system.dart';
+import '../../../../l10n/app_localizations_context.dart';
 import '../../application/device_controller.dart';
 import '../../application/device_scope.dart';
 import '../../domain/device_models.dart';
@@ -59,17 +62,17 @@ class _DevicePairingPageState extends State<DevicePairingPage> {
 
   Future<void> _pair(DiscoveredBand band, DeviceController controller) async {
     if (_pairing) return;
+    final l10n = context.l10n;
     final replacing = controller.device;
     if (replacing != null &&
         !await AppConfirmationSheet.show(
           context,
-          title: 'Substituir a pulseira?',
-          message:
-              '${band.name} será a pulseira deste app. Os dados já enviados pela sua pulseira atual ficam guardados.',
-          confirmLabel: 'Parear pulseira',
-          note: controller.isDemo
-              ? 'Demonstração: nenhuma pulseira física será alterada.'
-              : null,
+          title: l10n.devicePairingReplaceTitle,
+          message: l10n.devicePairingReplaceMessage(
+            band.name.isEmpty ? l10n.devicePairingUnnamedDevice : band.name,
+          ),
+          confirmLabel: l10n.settingsBandNone,
+          note: controller.isDemo ? l10n.deviceHardwareDemoNotice : null,
         )) {
       return;
     }
@@ -84,8 +87,8 @@ class _DevicePairingPageState extends State<DevicePairingPage> {
         AppNotice.success(
           context,
           controller.isDemo
-              ? 'Demonstração: pulseira pareada.'
-              : 'Pulseira pareada.',
+              ? context.l10n.devicePairingDemoSuccess
+              : context.l10n.devicePairingSuccess,
         );
         Navigator.pop(context, true);
       }
@@ -99,6 +102,7 @@ class _DevicePairingPageState extends State<DevicePairingPage> {
   @override
   Widget build(BuildContext context) {
     final controller = DeviceScope.of(context);
+    final l10n = context.l10n;
     return PopScope(
       canPop: !_pairing,
       child: Scaffold(
@@ -107,7 +111,7 @@ class _DevicePairingPageState extends State<DevicePairingPage> {
             child: Column(
               children: [
                 AppDetailHeader(
-                  title: 'Parear pulseira',
+                  title: l10n.settingsBandNone,
                   onClose: _pairing ? null : () => Navigator.pop(context),
                 ),
                 Expanded(
@@ -124,17 +128,17 @@ class _DevicePairingPageState extends State<DevicePairingPage> {
                           ),
                         ),
                         const SizedBox(height: 20),
-                        const Text(
-                          'Sua BYND, por perto.',
-                          style: TextStyle(
+                        Text(
+                          l10n.devicePairingHeadline,
+                          style: const TextStyle(
                             fontSize: 26,
                             fontWeight: FontWeight.w300,
                           ),
                         ),
                         const SizedBox(height: 12),
-                        const Text(
-                          'Ative o Bluetooth, deixe a pulseira carregada e aproxime-a do celular. Selecione a sua pulseira quando ela aparecer.',
-                          style: TextStyle(
+                        Text(
+                          l10n.devicePairingInstructions,
+                          style: const TextStyle(
                             fontSize: 14,
                             height: 1.5,
                             color: AppColors.textSecondary,
@@ -142,10 +146,9 @@ class _DevicePairingPageState extends State<DevicePairingPage> {
                         ),
                         if (controller.isDemo) ...[
                           const SizedBox(height: 16),
-                          const AppNotice(
+                          AppNotice(
                             kind: AppNoticeKind.info,
-                            message:
-                                'Modo demonstração. As pulseiras abaixo são simuladas.',
+                            message: l10n.devicePairingDemoNotice,
                           ),
                         ],
                         const SizedBox(height: 24),
@@ -155,8 +158,8 @@ class _DevicePairingPageState extends State<DevicePairingPage> {
                               padding: const EdgeInsets.all(24),
                               child: AppLoadingIndicator(
                                 label: _pairing
-                                    ? 'Conectando pulseira…'
-                                    : 'Procurando pulseiras…',
+                                    ? l10n.devicePairingConnecting
+                                    : l10n.devicePairingScanning,
                               ),
                             ),
                           ),
@@ -169,9 +172,9 @@ class _DevicePairingPageState extends State<DevicePairingPage> {
                         ],
                         if (!_scanning && !_pairing) ...[
                           if (_bands.isEmpty && _error == null)
-                            const Text(
-                              'Nenhuma pulseira encontrada. Confira o Bluetooth e tente novamente.',
-                              style: TextStyle(
+                            Text(
+                              l10n.devicePairingEmpty,
+                              style: const TextStyle(
                                 color: AppColors.textSecondary,
                                 height: 1.5,
                               ),
@@ -180,16 +183,22 @@ class _DevicePairingPageState extends State<DevicePairingPage> {
                             Padding(
                               padding: const EdgeInsets.only(bottom: 10),
                               child: AppActionCard(
-                                title: band.name,
-                                description:
-                                    'Sinal ${band.rssi >= -65 ? 'forte' : 'próximo'} · toque para conectar',
+                                title: band.name.isEmpty
+                                    ? l10n.devicePairingUnnamedDevice
+                                    : band.name,
+                                description: switch (band.rssi) {
+                                  >= 0 || <= -127 => l10n.devicePairingConnect,
+                                  >= -65 => l10n.devicePairingStrongSignal,
+                                  >= -85 => l10n.devicePairingModerateSignal,
+                                  _ => l10n.devicePairingWeakSignal,
+                                },
                                 iconAsset: AppSvgAssets.devicePair,
                                 onTap: () => _pair(band, controller),
                               ),
                             ),
                           const SizedBox(height: 18),
                           AppButton(
-                            label: 'Procurar novamente',
+                            label: l10n.devicePairingRescan,
                             expanded: true,
                             variant: AppButtonVariant.secondary,
                             onPressed: _scan,

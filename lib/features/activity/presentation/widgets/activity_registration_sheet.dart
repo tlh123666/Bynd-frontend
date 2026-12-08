@@ -38,6 +38,7 @@ class ActivityRegistrationSheet extends StatefulWidget {
       context,
       topInset: math.max(MediaQuery.viewPaddingOf(context).top, 20) + 34,
       showHandle: false,
+      constrainContentHeight: true,
       enableDrag: false,
       barrierDismissible: true,
       waitForExit: true,
@@ -389,20 +390,10 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   @override
   Widget build(BuildContext context) {
     final s = context.l10n;
-    final screen = MediaQuery.sizeOf(context);
-    final top = math.max(MediaQuery.viewPaddingOf(context).top, 20) + 34;
-    final height = math.max(
-      0.0,
-      screen.height - top - MediaQuery.viewPaddingOf(context).bottom,
-    );
-    final content = SizedBox(
-      height: height,
+    final content = SizedBox.expand(
       child: Column(
         children: [
-          ActivityFrostedSheetHeader(
-            title: s.registrationTitle,
-            height: math.min(62, height),
-          ),
+          ActivityFrostedSheetHeader(title: s.registrationTitle),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),

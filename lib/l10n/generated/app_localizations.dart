@@ -15546,6 +15546,102 @@ abstract class AppLocalizations {
   /// **'Modo demonstração · firmware de referência 2.4.1.'**
   String get deviceFirmwareDemoNote;
 
+  /// No description provided for @devicePairingHeadline.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sua BYND, por perto.'**
+  String get devicePairingHeadline;
+
+  /// No description provided for @devicePairingInstructions.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ative o Bluetooth e aproxime a pulseira carregada do celular. Selecione sua pulseira quando ela aparecer.'**
+  String get devicePairingInstructions;
+
+  /// No description provided for @devicePairingDemoNotice.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Modo demonstração. As pulseiras abaixo são simuladas.'**
+  String get devicePairingDemoNotice;
+
+  /// No description provided for @devicePairingScanning.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Procurando pulseiras…'**
+  String get devicePairingScanning;
+
+  /// No description provided for @devicePairingConnecting.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Conectando pulseira…'**
+  String get devicePairingConnecting;
+
+  /// No description provided for @devicePairingEmpty.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhum dispositivo Bluetooth encontrado. Confira o Bluetooth, aproxime sua pulseira e tente novamente.'**
+  String get devicePairingEmpty;
+
+  /// No description provided for @devicePairingRescan.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Procurar novamente'**
+  String get devicePairingRescan;
+
+  /// No description provided for @devicePairingUnnamedDevice.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dispositivo sem nome'**
+  String get devicePairingUnnamedDevice;
+
+  /// No description provided for @devicePairingConnect.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Toque para conectar'**
+  String get devicePairingConnect;
+
+  /// No description provided for @devicePairingStrongSignal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sinal forte'**
+  String get devicePairingStrongSignal;
+
+  /// No description provided for @devicePairingModerateSignal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sinal moderado'**
+  String get devicePairingModerateSignal;
+
+  /// No description provided for @devicePairingWeakSignal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sinal fraco'**
+  String get devicePairingWeakSignal;
+
+  /// No description provided for @devicePairingReplaceTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Substituir a pulseira?'**
+  String get devicePairingReplaceTitle;
+
+  /// No description provided for @devicePairingReplaceMessage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{name} será a pulseira deste app. Os dados já sincronizados da sua pulseira atual ficam guardados.'**
+  String devicePairingReplaceMessage(String name);
+
+  /// No description provided for @devicePairingSuccess.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pulseira pareada.'**
+  String get devicePairingSuccess;
+
+  /// No description provided for @devicePairingDemoSuccess.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Demonstração: pulseira pareada.'**
+  String get devicePairingDemoSuccess;
+
   /// No description provided for @goalPlanAnswers.
   ///
   /// In pt_BR, this message translates to:
