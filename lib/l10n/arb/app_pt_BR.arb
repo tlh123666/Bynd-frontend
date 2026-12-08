@@ -2977,6 +2977,27 @@
   "deviceFirmwareWait": "Aguarde…",
   "deviceFirmwareRetry": "Verificar novamente",
   "deviceFirmwareDemoNote": "Modo demonstração · firmware de referência 2.4.1.",
+  "devicePairingHeadline": "Sua BYND, por perto.",
+  "devicePairingInstructions": "Ative o Bluetooth e aproxime a pulseira carregada do celular. Selecione sua pulseira quando ela aparecer.",
+  "devicePairingDemoNotice": "Modo demonstração. As pulseiras abaixo são simuladas.",
+  "devicePairingScanning": "Procurando pulseiras…",
+  "devicePairingConnecting": "Conectando pulseira…",
+  "devicePairingEmpty": "Nenhum dispositivo Bluetooth encontrado. Confira o Bluetooth, aproxime sua pulseira e tente novamente.",
+  "devicePairingRescan": "Procurar novamente",
+  "devicePairingUnnamedDevice": "Dispositivo sem nome",
+  "devicePairingConnect": "Toque para conectar",
+  "devicePairingStrongSignal": "Sinal forte",
+  "devicePairingModerateSignal": "Sinal moderado",
+  "devicePairingWeakSignal": "Sinal fraco",
+  "devicePairingReplaceTitle": "Substituir a pulseira?",
+  "devicePairingReplaceMessage": "{name} será a pulseira deste app. Os dados já sincronizados da sua pulseira atual ficam guardados.",
+  "@devicePairingReplaceMessage": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "devicePairingSuccess": "Pulseira pareada.",
+  "devicePairingDemoSuccess": "Demonstração: pulseira pareada.",
   "@deviceFirmwareCurrentVersion": {
     "placeholders": {
       "version": {

@@ -27,6 +27,7 @@ class ExerciseSelectionSheet extends StatefulWidget {
     context,
     topInset: math.max(MediaQuery.viewPaddingOf(context).top, 20) + 34,
     showHandle: false,
+    constrainContentHeight: true,
     barrierColor: AppColors.contentSheetVeil,
     waitForExit: true,
     builder: (_) => ExerciseSelectionSheet(
@@ -69,30 +70,21 @@ class _ExerciseSelectionSheetState extends State<ExerciseSelectionSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: _buildContent);
+
+  Widget _buildContent(BuildContext context, BoxConstraints constraints) {
     final s = context.l10n;
-    final media = MediaQuery.of(context);
-    final height = math.max(
-      0.0,
-      media.size.height -
-          math.max(media.viewPadding.top, 20) -
-          34 -
-          media.viewPadding.bottom -
-          media.viewInsets.bottom,
-    );
     // 浏览器初始化或键盘占满屏幕时，避免固定搜索栏挤压到负高度。
-    if (height < 180 || media.size.width < 120) {
-      return SizedBox(height: height);
+    if (constraints.maxHeight < 180 || constraints.maxWidth < 120) {
+      return const SizedBox.expand();
     }
-    return SizedBox(
-      height: height,
+    return SizedBox.expand(
       child: Column(
         children: [
           ActivityFrostedSheetHeader(
             title: widget.replaceMode
                 ? s.workoutReplaceExercise
                 : s.exerciseSelectorTitle,
-            height: math.min(62, height),
           ),
           Expanded(
             child: FutureBuilder<List<ExerciseCatalogItem>>(
@@ -238,7 +230,7 @@ class _ExerciseSelectionSheetState extends State<ExerciseSelectionSheet> {
                               );
                             },
                           ),
-                          if (height >= 180 && !widget.replaceMode)
+                          if (!widget.replaceMode)
                             Positioned(
                               left: 16,
                               right: 16,
