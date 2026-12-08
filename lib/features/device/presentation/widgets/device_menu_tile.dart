@@ -36,7 +36,11 @@ class DeviceMenuTile extends StatelessWidget {
     final status = band == null
         ? (loading ? strings.loading : add)
         : (band.connected ? connected : disconnected);
-    final battery = band?.batteryPercent?.clamp(0, 100);
+    // A cached reading from the last session must not be shown once the band
+    // drops: "Disconnected · 64%" reads as a live measurement.
+    final battery = band?.connected == true
+        ? band?.batteryPercent?.clamp(0, 100)
+        : null;
     return Semantics(
       button: true,
       child: AppGradientCard(
