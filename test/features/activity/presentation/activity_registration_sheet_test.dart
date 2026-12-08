@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -127,6 +128,46 @@ void main() {
     expect((await store.load()).single['syncStatus'], 'uploaded');
   });
 
+  test('queued workout keeps its account when the token changes', () async {
+    const userId = 'queued-workout-owner';
+    AuthTokenStore.instance.setAccessToken('token-a');
+    addTearDown(AuthTokenStore.instance.clear);
+    final store = LocalActivitySessionStore(userId);
+    final draft = <String, Object?>{
+      'activityId': 'corrida',
+      'source': 'manual',
+      'startedAt': '2026-12-05T10:00:00Z',
+      'endedAt': '2026-12-05T10:45:00Z',
+      'durationMilliseconds': 2700000,
+    };
+    final first = await store.save(draft);
+    final second = await store.save(draft);
+    final started = Completer<void>();
+    final response = Completer<http.Response>();
+    final sends = <String?>[];
+    final client = ApiClient(
+      baseUrl: Uri.parse('https://unit.example/api/v1'),
+      tokenProvider: () async => AuthTokenStore.instance.accessToken,
+      client: MockClient((request) async {
+        sends.add(request.headers['authorization']);
+        if (!started.isCompleted) started.complete();
+        return response.future;
+      }),
+    );
+    addTearDown(client.close);
+    final service = ActivityWorkoutUploadService(client: client);
+    final firstUpload = service.syncOne(userId, first);
+    await started.future;
+    final queued = service.syncOne(userId, second);
+    AuthTokenStore.instance.setAccessToken('token-b');
+    response.complete(
+      http.Response('{"code":200,"data":{"id":"workout-a"}}', 200),
+    );
+    await Future.wait([firstUpload, queued]);
+    expect(sends, ['Bearer token-a']);
+    expect((await store.load()).first['syncStatus'], 'pending');
+  });
+
   testWidgets('strength registration saves a selected exercise and its sets', (
     tester,
   ) async {
@@ -186,11 +227,20 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Adicionar (1)'));
     await tester.pumpAndSettle();
+    final exerciseOptions = find.bySemanticsLabel(
+      'Opções de Supino inclinado com barra',
+    );
+    await tester.ensureVisible(exerciseOptions);
+    await tester.tap(exerciseOptions);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Duplicar'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();
     final record = (await LocalActivitySessionStore(null).load()).single;
     expect(record['activityId'], 'musculacao');
-    expect(record['completedSets'], 1);
+    expect(record['completedSets'], 2);
+    expect(record['workout']['exercises'], hasLength(1));
     expect(record['workout']['exercises'][0]['id'], 'supino-incl-barra');
     expect(find.byType(ActivitySavedSessionSheet), findsOneWidget);
     expect(tester.takeException(), isNull);
