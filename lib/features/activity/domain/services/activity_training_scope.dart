@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../models/activity_type.dart';
 import '../models/activity_type_catalog.dart';
 
@@ -6,11 +8,36 @@ import '../models/activity_type_catalog.dart';
 /// The server applies the same rule with `OnlyTrainingSessions`: a catalog
 /// entry marked non-training (recovery / daily activities) is excluded, while
 /// historical IDs that are not in the catalog are still counted as training.
-/// Keeping both sides aligned prevents a sauna from being reported as a
-/// workout on one screen but not on another.
+/// The backend catalog is operator-editable, so the directory snapshot loaded
+/// from the server is the source of truth; [ActivityTypeCatalog] is only an
+/// offline fallback before the directory is available.
 abstract final class ActivityTrainingScope {
+  /// Server-owned isTraining values keyed by activity id. Replaced on every
+  /// successful directory load so operator edits and newly added activities
+  /// are reflected in every statistics surface.
+  static final Map<String, bool> _serverTrainingFlags = {};
+
+  /// Replaces the server flags with a full directory snapshot. This is a full
+  /// replace, not a merge: disabling an activity removes it from the server
+  /// directory and must stop it counting as training.
+  static void applyDirectory(Iterable<ActivityType> types) {
+    applyServerFlags({for (final type in types) type.id: type.isTraining});
+  }
+
+  @visibleForTesting
+  static void applyServerFlags(Map<String, bool> flags) {
+    _serverTrainingFlags
+      ..clear()
+      ..addAll(flags);
+  }
+
+  @visibleForTesting
+  static void resetForTesting() => _serverTrainingFlags.clear();
+
   static bool isTrainingId(String? id) {
     if (id == null || id.isEmpty) return true;
+    final serverFlag = _serverTrainingFlags[id];
+    if (serverFlag != null) return serverFlag;
     final type = ActivityTypeCatalog.findById(id);
     return type == null || type.isTraining;
   }

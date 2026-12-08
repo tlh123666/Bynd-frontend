@@ -147,7 +147,8 @@ abstract final class ReadingMetrics {
     final end = DateTime.utc(date.year, date.month, date.day);
     for (final session in sessions) {
       final id = session['activityId'];
-      if (id is! String || !ActivityTrainingScope.isTrainingId(id)) {
+      if (id is! String ||
+          !ActivityTrainingScope.isTrainingSession(session)) {
         continue;
       }
       final start = DateTime.tryParse(

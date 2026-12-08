@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_endpoints.dart';
 import '../domain/models/activity_type.dart';
+import '../domain/services/activity_training_scope.dart';
 
 const _activityDirectoryResponseTimeout = Duration(seconds: 10);
 
@@ -52,6 +53,9 @@ class ActivityTypeDirectoryService {
     if (directory.types.isEmpty) {
       throw const FormatException('Activity directory is empty');
     }
+    // The server catalog is operator-editable. Publish its isTraining flags
+    // so every statistics surface follows the same source of truth.
+    ActivityTrainingScope.applyDirectory(directory.types);
     return directory;
   }
 
