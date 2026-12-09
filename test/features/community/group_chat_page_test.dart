@@ -204,6 +204,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const Key('group-attachments')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('group-checkin')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('checkin-section')), findsOneWidget);
@@ -246,6 +248,8 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('group-attachments')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('group-checkin')));
     await tester.pumpAndSettle();

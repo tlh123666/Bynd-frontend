@@ -255,6 +255,29 @@ class RemoteCommunityRepository {
     return CommunityMessage.fromJson(data);
   }
 
+  Future<CommunityMessage> sendPhotoMessage(
+    String groupId,
+    List<int> bytes, {
+    required String clientRequestId,
+    String caption = '',
+    String? replyToMessageId,
+  }) async {
+    final query = Uri(
+      queryParameters: {
+        'clientRequestId': clientRequestId,
+        'caption': caption,
+        'replyToMessageId': ?replyToMessageId,
+      },
+    ).query;
+    final data = await client.uploadFile(
+      '${ApiEndpoints.communityGroupMessages(groupId)}/photo?$query',
+      bytes: bytes,
+      filename: 'checkin.png',
+      expectedAccessToken: expectedAccessToken,
+    );
+    return CommunityMessage.fromJson(data);
+  }
+
   Future<CommunityMessage> sendAudioMessage(
     String groupId,
     List<int> bytes,

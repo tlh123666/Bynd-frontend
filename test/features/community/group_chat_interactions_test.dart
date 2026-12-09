@@ -179,12 +179,12 @@ void main() {
       "Urbanist",
     )..addFont(rootBundle.load("assets/fonts/Urbanist.ttf"))).load();
   });
-  testWidgets('mention button opens members and sends selected user IDs', (
-    tester,
-  ) async {
+  testWidgets('typing @ opens members without an @ button', (tester) async {
     final server = ChatServer();
     await mount(tester, server);
-    await tester.tap(find.byIcon(Icons.alternate_email_rounded));
+    expect(find.byIcon(Icons.alternate_email_rounded), findsNothing);
+    expect(find.byKey(const ValueKey('mention-bruno')), findsNothing);
+    await tester.enterText(find.byKey(const Key('group-message-draft')), '@');
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('mention-bruno')), findsOneWidget);
     await capture(tester, 'chat-mention-preview');

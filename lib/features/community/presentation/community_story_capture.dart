@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' show ImageFilter, ImageByteFormat;
+import 'package:flutter/rendering.dart';
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:image_picker/image_picker.dart' show ImagePicker, ImageSource;
@@ -17,9 +18,12 @@ class CommunityStoryCapture extends StatefulWidget {
     super.key,
     required this.repository,
     required this.groups,
+    this.messageGroupId,
+    this.replyToMessageId,
   });
   final RemoteCommunityRepository repository;
   final List<CommunityGroup> groups;
+  final String? messageGroupId, replyToMessageId;
   @override
   State<CommunityStoryCapture> createState() => _CommunityStoryCaptureState();
 }
@@ -149,6 +153,8 @@ class _CommunityStoryCaptureState extends State<CommunityStoryCapture>
         builder: (_) => CommunityStoryComposer(
           repository: widget.repository,
           groups: widget.groups,
+          messageGroupId: widget.messageGroupId,
+          replyToMessageId: widget.replyToMessageId,
           snapshot: _snapshot,
           photoBytes: photo,
           photoOnly: photoOnly,
@@ -481,12 +487,15 @@ class CommunityStoryComposer extends StatefulWidget {
     super.key,
     required this.repository,
     required this.groups,
+    this.messageGroupId,
+    this.replyToMessageId,
     required this.snapshot,
     this.photoBytes,
     this.photoOnly = false,
   });
   final RemoteCommunityRepository repository;
   final List<CommunityGroup> groups;
+  final String? messageGroupId, replyToMessageId;
   final Map<String, dynamic> snapshot;
   final Uint8List? photoBytes;
   final bool photoOnly;
@@ -497,6 +506,7 @@ class CommunityStoryComposer extends StatefulWidget {
 class _CommunityStoryComposerState extends State<CommunityStoryComposer>
     with SingleTickerProviderStateMixin {
   final _caption = TextEditingController();
+  final _previewKeys = <int, GlobalKey>{};
   final _pages = PageController();
   final _groups = <String>{};
   late final _animate = AnimationController(
@@ -558,7 +568,12 @@ class _CommunityStoryComposerState extends State<CommunityStoryComposer>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Legenda do story', style: storyFont(18)),
+            Text(
+              widget.messageGroupId == null
+                  ? 'Legenda do story'
+                  : 'Legenda da foto',
+              style: storyFont(18),
+            ),
             const SizedBox(height: 16),
             TextField(
               key: const Key('story-caption'),
@@ -607,12 +622,44 @@ class _CommunityStoryComposerState extends State<CommunityStoryComposer>
       _error = null;
     });
     try {
-      await widget.repository.publishStory(
-        {...spec, 'clientRequestId': _requestId},
-        photoBytes: _removeBackground && template.$1 != 'photo'
-            ? null
-            : widget.photoBytes,
-      );
+      if (widget.messageGroupId != null) {
+        if (widget.photoBytes != null) {
+          await precacheImage(MemoryImage(widget.photoBytes!), context);
+        }
+        await _animate.animateTo(
+          1,
+          duration: const Duration(milliseconds: 200),
+        );
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+        final boundary =
+            _previewKeys[_template]?.currentContext?.findRenderObject()
+                as RenderRepaintBoundary?;
+        if (boundary == null || boundary.debugNeedsPaint) {
+          throw StateError('Aguarde a imagem terminar de carregar.');
+        }
+        final image = await boundary.toImage(pixelRatio: 3);
+        final encoded = await image.toByteData(format: ImageByteFormat.png);
+        image.dispose();
+        if (encoded == null) {
+          throw StateError('Não foi possível preparar a foto.');
+        }
+        await widget.repository.sendPhotoMessage(
+          widget.messageGroupId!,
+          encoded.buffer.asUint8List(),
+          clientRequestId: _requestId,
+          caption: _caption.text.trim(),
+          replyToMessageId: widget.replyToMessageId,
+        );
+      } else {
+        await widget.repository.publishStory(
+          {...spec, 'clientRequestId': _requestId},
+          photoBytes: _removeBackground && template.$1 != 'photo'
+              ? null
+              : widget.photoBytes,
+        );
+      }
+
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -695,7 +742,9 @@ class _CommunityStoryComposerState extends State<CommunityStoryComposer>
                         children: [
                           Expanded(
                             child: Text(
-                              'Novo story · hoje',
+                              widget.messageGroupId == null
+                                  ? 'Novo story · hoje'
+                                  : 'Foto do check-in',
                               style: storyFont(13, color: storyMuted),
                             ),
                           ),
@@ -727,15 +776,21 @@ class _CommunityStoryComposerState extends State<CommunityStoryComposer>
                             child: SizedBox(
                               width: 200,
                               height: 267,
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(16),
-                                child: AnimatedBuilder(
-                                  animation: _animate,
-                                  builder: (_, _) => StoryVisual(
-                                    story: _draft(i),
-                                    preview: true,
-                                    progress: _animate.value,
-                                    photoBytes: widget.photoBytes,
+                              child: RepaintBoundary(
+                                key: _previewKeys.putIfAbsent(
+                                  i,
+                                  () => GlobalKey(),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: AnimatedBuilder(
+                                    animation: _animate,
+                                    builder: (_, _) => StoryVisual(
+                                      story: _draft(i),
+                                      preview: true,
+                                      progress: _animate.value,
+                                      photoBytes: widget.photoBytes,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -938,7 +993,9 @@ class _CommunityStoryComposerState extends State<CommunityStoryComposer>
                                 showLabel: false,
                               )
                             : Text(
-                                'Compartilhar em ${_groups.length} ${_groups.length == 1 ? 'grupo' : 'grupos'}',
+                                widget.messageGroupId != null
+                                    ? 'Enviar no grupo'
+                                    : 'Compartilhar em ${_groups.length} ${_groups.length == 1 ? 'grupo' : 'grupos'}',
                                 style: storyFont(
                                   13,
                                   color: const Color(0xFF14181C),
@@ -947,7 +1004,9 @@ class _CommunityStoryComposerState extends State<CommunityStoryComposer>
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'O story fica disponível por 24 horas nos grupos selecionados.',
+                        widget.messageGroupId == null
+                            ? 'O story fica disponível por 24 horas nos grupos selecionados.'
+                            : 'A foto será enviada somente neste grupo.',
                         textAlign: TextAlign.center,
                         style: storyFont(11, color: storyMuted),
                       ),

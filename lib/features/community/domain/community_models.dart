@@ -107,6 +107,7 @@ class CommunityMessage {
     required this.isRecalled,
     required this.canRecall,
     required this.mentionsMe,
+    this.photoUrl,
     this.audioUrl,
     this.audioDurationMs = 0,
     this.replyToId,
@@ -134,6 +135,7 @@ class CommunityMessage {
       isRecalled: json['isRecalled'] as bool? ?? false,
       canRecall: json['canRecall'] as bool? ?? false,
       mentionsMe: json['mentionsMe'] as bool? ?? false,
+      photoUrl: json['photoUrl'] as String?,
       audioUrl: json['audioUrl'] as String?,
       audioDurationMs: (json['audioDurationMs'] as num?)?.toInt() ?? 0,
       replyToId: replyTo is Map ? replyTo['id'] as String? : null,
@@ -167,6 +169,7 @@ class CommunityMessage {
   final bool mentionsMe;
 
   /// `GroupMessageData.replyTo`（引用消息）与 @ 字段，旧版响应可缺省。
+  final String? photoUrl;
   final String? audioUrl;
   final int audioDurationMs;
   final String? replyToId;
