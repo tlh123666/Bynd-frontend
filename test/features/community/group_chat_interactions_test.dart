@@ -1,0 +1,347 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:new_jcvital/core/network/api_client.dart';
+import 'package:new_jcvital/features/community/data/remote_community_repository.dart';
+import 'package:new_jcvital/features/community/data/group_audio_capture.dart';
+import 'package:new_jcvital/features/community/presentation/group_chat_page.dart';
+import 'package:new_jcvital/features/community/presentation/group_audio_message.dart';
+
+const group = {
+  'group': {
+    'id': 'g1',
+    'name': 'Família',
+    'role': 'owner',
+    'memberCount': 2,
+    'messageMuted': false,
+  },
+  'members': [
+    {'userId': 'me', 'displayName': 'Camila', 'role': 'owner', 'isMe': true},
+    {
+      'userId': 'bruno',
+      'displayName': 'Bruno',
+      'role': 'member',
+      'isMe': false,
+    },
+  ],
+};
+Map<String, dynamic> message(String id, String content) => {
+  'id': id,
+  'groupId': 'g1',
+  'authorUserId': 'bruno',
+  'authorDisplayName': 'Bruno',
+  'content': content,
+  'createdAt': '2026-12-09T10:00:00Z',
+  'isMine': false,
+};
+
+class ChatServer {
+  final requests = <http.Request>[];
+  bool failSend = false, liked = false, failAudio = false;
+  late final api = ApiClient(
+    baseUrl: Uri.parse('https://example.test/api/v1'),
+    tokenProvider: () async => 'token',
+    client: MockClient((r) async {
+      requests.add(r);
+      final path = r.url.path;
+      Object data;
+      if (path.endsWith('/like')) {
+        liked = (jsonDecode(r.body) as Map)['liked'] == true;
+        data = {
+          'messageId': 'card',
+          'likeCount': liked ? 2 : 1,
+          'likedByMe': liked,
+        };
+      } else if (path.endsWith('/audio')) {
+        if (failAudio) return http.Response('{}', 503);
+        data = {
+          ...message('audio', '[Áudio]'),
+          'isMine': true,
+          'audioUrl': 'https://audio.test/voice.m4a',
+          'audioDurationMs': 2000,
+        };
+      } else if (path.endsWith('/messages') && r.method == 'POST') {
+        if (failSend) return http.Response('{}', 503);
+        final body = jsonDecode(r.body) as Map;
+        data = {
+          ...message('new', body['content'] as String),
+          'isMine': true,
+          if (body['replyToMessageId'] != null)
+            'replyTo': {
+              'id': body['replyToMessageId'],
+              'content': 'Bom dia',
+              'authorDisplayName': 'Bruno',
+            },
+        };
+      } else if (path.endsWith('/messages')) {
+        data = {
+          'items': [
+            message('text', 'Bom dia'),
+            {
+              ...message('card', '✓ Check-in de hoje\nTreino · 35 min'),
+              'likeCount': liked ? 2 : 1,
+              'likedByMe': liked,
+            },
+          ],
+        };
+      } else if (path.endsWith('/goals')) {
+        data = {'items': []};
+      } else if (path.endsWith('/messages/read')) {
+        data = {};
+      } else {
+        data = group;
+      }
+      return http.Response(
+        jsonEncode({'code': 200, 'data': data}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    }),
+  );
+}
+
+class FakeAudio implements GroupAudioCapture {
+  int starts = 0, cancels = 0;
+  bool disposed = false;
+  @override
+  Future<void> start() async {
+    starts++;
+  }
+
+  @override
+  Future<RecordedGroupAudio?> stop() async =>
+      RecordedGroupAudio(Uint8List.fromList([1, 2, 3, 4]), 2000);
+  @override
+  Future<void> cancel() async {
+    cancels++;
+  }
+
+  @override
+  Future<void> dispose() async {
+    disposed = true;
+  }
+}
+
+Future<void> mount(
+  WidgetTester tester,
+  ChatServer server, {
+  GroupAudioCapture? audio,
+}) async {
+  tester.view.physicalSize = const Size(400, 860);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(server.api.close);
+  await tester.pumpWidget(
+    MaterialApp(
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: const [Locale('pt', 'BR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: RepaintBoundary(
+        key: const Key('chat-capture'),
+        child: GroupChatPage(
+          groupId: 'g1',
+          groupName: 'Família',
+          repository: RemoteCommunityRepository(server.api),
+          audioCapture: audio,
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> capture(WidgetTester tester, String name) async {
+  if (!Directory('../_scratch').existsSync()) return;
+  final boundary = tester.renderObject<RenderRepaintBoundary>(
+    find.byKey(const Key('chat-capture')),
+  );
+  await tester.runAsync(() async {
+    final image = await boundary.toImage(pixelRatio: 1);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    await File(
+      '../_scratch/$name.png',
+    ).writeAsBytes(bytes!.buffer.asUint8List());
+    image.dispose();
+  });
+}
+
+void main() {
+  setUpAll(() async {
+    await (FontLoader(
+      "Urbanist",
+    )..addFont(rootBundle.load("assets/fonts/Urbanist.ttf"))).load();
+  });
+  testWidgets('mention button opens members and sends selected user IDs', (
+    tester,
+  ) async {
+    final server = ChatServer();
+    await mount(tester, server);
+    await tester.tap(find.byIcon(Icons.alternate_email_rounded));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('mention-bruno')), findsOneWidget);
+    await capture(tester, 'chat-mention-preview');
+    await tester.tap(find.byKey(const ValueKey('mention-bruno')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('group-message-draft')),
+      '@Bruno Bom dia',
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Enviar'));
+    await tester.pumpAndSettle();
+    final request = server.requests.lastWhere(
+      (r) => r.method == 'POST' && r.url.path.endsWith('/messages'),
+    );
+    expect((jsonDecode(request.body) as Map)['mentionedUserIds'], ['bruno']);
+    expect(tester.takeException(), isNull);
+  });
+  test('audio upload does not cross account boundaries', () async {
+    var calls = 0;
+    final api = ApiClient(
+      baseUrl: Uri.parse('https://example.test'),
+      tokenProvider: () async => 'new-account',
+      client: MockClient((request) async {
+        calls++;
+        return http.Response('{}', 200);
+      }),
+    );
+    addTearDown(api.close);
+    final repo = RemoteCommunityRepository(
+      api,
+      expectedAccessToken: 'old-account',
+    );
+    await expectLater(
+      repo.sendAudioMessage('group', [1, 2, 3], 2000),
+      throwsA(
+        isA<ApiException>().having((e) => e.code, 'code', 'account_changed'),
+      ),
+    );
+    expect(calls, 0);
+  });
+  testWidgets(
+    'long press replies to a specific message and cancels its preview',
+    (tester) async {
+      final server = ChatServer();
+      await mount(tester, server);
+      await tester.longPress(find.text('Bom dia'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Responder'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('group-reply-preview')), findsOneWidget);
+      await capture(tester, 'chat-reply-preview');
+      await tester.enterText(
+        find.byKey(const Key('group-message-draft')),
+        'Boa manhã',
+      );
+      await tester.pump();
+      await tester.tap(find.byTooltip('Enviar'));
+      await tester.pumpAndSettle();
+      final request = server.requests.lastWhere(
+        (r) => r.method == 'POST' && r.url.path.endsWith('/messages'),
+      );
+      expect((jsonDecode(request.body) as Map)['replyToMessageId'], 'text');
+      expect(find.byKey(const Key('group-reply-preview')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets('swipe replies and failed sends retain text and quote', (
+    tester,
+  ) async {
+    final server = ChatServer()..failSend = true;
+    await mount(tester, server);
+    await tester.drag(
+      find.byKey(const ValueKey('reply-swipe-text')),
+      const Offset(230, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('group-reply-preview')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('group-message-draft')),
+      'resposta',
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Enviar'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('group-message-draft')))
+          .controller!
+          .text,
+      'resposta',
+    );
+    expect(find.byKey(const Key('group-reply-preview')), findsOneWidget);
+    await tester.tap(find.byTooltip('Não responder'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('group-reply-preview')), findsNothing);
+  });
+  testWidgets('card likes persist through message refresh and can be removed', (
+    tester,
+  ) async {
+    final server = ChatServer();
+    await mount(tester, server);
+    await tester.tap(find.byKey(const ValueKey('message-like-card')));
+    await tester.pumpAndSettle();
+    expect(server.liked, isTrue);
+    expect(find.text('2'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(find.text('2'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('message-like-card')));
+    await tester.pumpAndSettle();
+    expect(server.liked, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets(
+    'records playable audio, retains failed upload for retry, and supports discard',
+    (tester) async {
+      final server = ChatServer()..failAudio = true;
+      final audio = FakeAudio();
+      await mount(tester, server, audio: audio);
+      await tester.tap(find.byTooltip('Falar'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      expect(audio.starts, 1);
+      await capture(tester, 'chat-voice-preview');
+      expect(find.text('Gravando'), findsOneWidget);
+      await tester.tap(find.byTooltip('Enviar áudio'));
+      await tester.pumpAndSettle();
+      expect(find.text('Áudio pronto'), findsOneWidget);
+      server.failAudio = false;
+      await tester.tap(find.byTooltip('Enviar áudio'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GroupAudioMessage), findsOneWidget);
+      expect(
+        server.requests.where((r) => r.url.path.endsWith('/audio')).length,
+        2,
+      );
+      final audioRequests = server.requests
+          .where((r) => r.url.path.endsWith('/audio'))
+          .toList();
+      expect(
+        audioRequests.first.url.queryParameters['clientRequestId'],
+        isNotEmpty,
+      );
+      expect(
+        audioRequests.last.url.queryParameters['clientRequestId'],
+        audioRequests.first.url.queryParameters['clientRequestId'],
+      );
+      await tester.tap(find.byTooltip('Falar'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Descartar áudio'));
+      await tester.pumpAndSettle();
+      expect(audio.cancels, 1);
+      expect(find.text('Gravando'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      expect(audio.disposed, isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}

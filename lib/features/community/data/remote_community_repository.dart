@@ -215,6 +215,39 @@ class RemoteCommunityRepository {
     return CommunityMessage.fromJson(data);
   }
 
+  Future<CommunityMessage> sendAudioMessage(
+    String groupId,
+    List<int> bytes,
+    int durationMs, {
+    String? replyToMessageId,
+    String? clientRequestId,
+  }) async {
+    final query = Uri(
+      queryParameters: {
+        'durationMs': '$durationMs',
+        'clientRequestId': ?clientRequestId,
+        'replyToMessageId': ?replyToMessageId,
+      },
+    ).query;
+    final data = await client.uploadFile(
+      '${ApiEndpoints.communityGroupMessages(groupId)}/audio?$query',
+      bytes: bytes,
+      filename: 'voice.m4a',
+      expectedAccessToken: expectedAccessToken,
+    );
+    return CommunityMessage.fromJson(data);
+  }
+
+  Future<Map<String, dynamic>> setMessageLike(
+    String groupId,
+    String messageId,
+    bool liked,
+  ) => _call(
+    'PUT',
+    '${ApiEndpoints.communityGroupMessage(groupId, messageId)}/like',
+    body: {'liked': liked},
+  );
+
   /// 后端 `MarkGroupMessagesReadRequest.lastMessageId` 是必填 UUID，
   /// 空 body 会直接 400；只在真的有消息时调用。
   Future<void> markMessagesRead(

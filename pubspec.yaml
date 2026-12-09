@@ -46,6 +46,15 @@ dependencies:
   timezone: ^0.11.1
   image_picker: ^1.2.1
   speech_to_text: ^7.5.0
+  record:
+    hosted: https://pub.dev
+    version: ^7.2.0
+  just_audio:
+    hosted: https://pub.dev
+    version: ^0.10.6
+  path_provider:
+    hosted: https://pub.dev
+    version: ^2.1.5
   google_sign_in: ^6.2.1
   sign_in_with_apple: ^8.2.0
   # RevenueCat StoreKit / Play Billing wrapper. Apple public SDK keys are

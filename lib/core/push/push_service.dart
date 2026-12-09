@@ -3,7 +3,8 @@ import 'dart:io' show Platform;
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'push_token_registration.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../auth/auth_session.dart';
@@ -28,23 +29,36 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   debugPrint('BYND push: background message ${message.messageId}');
 }
 
-class PushService {
+class PushService with WidgetsBindingObserver {
   PushService({ApiClient? client, AuthSession? session})
-    : _client = client ?? ApiClient.configured(),
+    : _injectedClient = client,
       _session = session ?? AuthSession.instance;
 
-  final ApiClient _client;
+  final ApiClient? _injectedClient;
+  String? _registrationAccessToken;
+  late final ApiClient _client =
+      _injectedClient ??
+      ApiClient.configured(
+        session: _session,
+        tokenProvider: () async => _registrationAccessToken,
+      );
+  late final PushTokenRegistration _registration = PushTokenRegistration(
+    session: _session,
+    // HTTP v1 requires the registration token, not the installation ID.
+    // ignore: deprecated_member_use
+    readToken: () => FirebaseMessaging.instance.getToken(),
+    send: _sendRegistration,
+  );
   final AuthSession _session;
   bool _started = false;
-  String? _currentToken;
   StreamSubscription<String>? _tokenRefreshSub;
   StreamSubscription<RemoteMessage>? _foregroundSub;
-  void Function()? _authListener;
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
 
   static const String _androidChannelId = 'bynd_push';
   static const String _androidChannelName = 'BYND notifications';
+  static const String communityChannelId = 'bynd_community_messages';
 
   Future<void> initialize() async {
     if (_started) return;
@@ -85,6 +99,14 @@ class PushService {
           importance: Importance.defaultImportance,
         ),
       );
+      await androidPlugin?.createNotificationChannel(
+        const AndroidNotificationChannel(
+          communityChannelId,
+          'Mensagens da comunidade',
+          description: 'Novas mensagens e menções nos seus grupos',
+          importance: Importance.high,
+        ),
+      );
       await androidPlugin?.requestNotificationsPermission();
     } catch (e) {
       debugPrint('BYND push: local notifications setup failed ($e).');
@@ -107,64 +129,44 @@ class PushService {
     // 后端 FCM HTTP v1 messages:send 不接受，推送会静默送不到。
     // ignore: deprecated_member_use
     _tokenRefreshSub = FirebaseMessaging.instance.onTokenRefresh.listen(
-      (token) => unawaited(_registerToken(token)),
+      _registration.tokenChanged,
+      onError: (Object _) => unawaited(_registration.sync()),
     );
-    // 登录/登出时上报或注销 token。
-    _authListener = () => unawaited(_syncWithAuthState());
-    _session.addListener(_authListener!);
-
-    await _syncWithAuthState();
+    WidgetsBinding.instance.addObserver(this);
+    _registration.start();
   }
 
-  Future<void> _syncWithAuthState() async {
-    if (!_session.isAuthenticated) {
-      final token = _currentToken;
-      if (token != null) {
-        try {
-          await _client.request(
-            'DELETE',
-            ApiEndpoints.pushToken,
-            body: {'token': token},
-          );
-        } catch (e) {
-          debugPrint('BYND push: token removal failed ($e).');
-        }
-      }
-      return;
-    }
-    try {
-      // 后端走 FCM HTTP v1 messages:send，只认传统 registration token。
-      // 不要调用 register()：它走 FID 路径，且 manifest 里的 FID 开关会
-      // 禁用 getToken()。这里直接读 getToken()，轮换由 onTokenRefresh 接管。
-      // ignore: deprecated_member_use
-      final token = await FirebaseMessaging.instance.getToken();
-      if (token != null) await _registerToken(token);
-    } catch (e) {
-      debugPrint('BYND push: registration failed ($e).');
-    }
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_registration.sync());
   }
 
-  Future<void> _registerToken(String token) async {
-    _currentToken = token;
-    if (!_session.isAuthenticated) return;
-    try {
-      await _client.request(
-        'POST',
-        ApiEndpoints.pushToken,
-        body: {
-          'token': token,
+  Future<void> _sendRegistration(
+    String method,
+    String token,
+    String accessToken,
+  ) async {
+    // A logout revocation must use the account that registered the token,
+    // rather than the next account's credentials. The registrar serializes calls.
+    _registrationAccessToken = accessToken;
+    await _client.request(
+      method,
+      ApiEndpoints.pushToken,
+      expectedAccessToken: accessToken,
+      body: {
+        'token': token,
+        if (method == 'POST') ...{
           'platform': Platform.isIOS ? 'ios' : 'android',
           'locale': AppLocaleController.instance.value.toLanguageTag(),
         },
-      );
-    } catch (e) {
-      debugPrint('BYND push: token registration failed ($e).');
-    }
+      },
+    );
   }
 
   Future<void> _showForeground(RemoteMessage message) async {
     final notification = message.notification;
     if (notification == null) return;
+    final community = message.data['kind'] == 'group_message';
     try {
       await _localNotifications.show(
         id: notification.hashCode,
@@ -172,10 +174,13 @@ class PushService {
         body: notification.body ?? '',
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
-            _androidChannelId,
-            _androidChannelName,
-            importance: Importance.defaultImportance,
-            priority: Priority.defaultPriority,
+            community ? communityChannelId : _androidChannelId,
+            community ? 'Mensagens da comunidade' : _androidChannelName,
+            importance: community
+                ? Importance.high
+                : Importance.defaultImportance,
+            priority: community ? Priority.high : Priority.defaultPriority,
+            tag: community ? message.data['messageId'] : null,
           ),
           iOS: const DarwinNotificationDetails(),
         ),
@@ -189,6 +194,8 @@ class PushService {
   Future<void> dispose() async {
     await _tokenRefreshSub?.cancel();
     await _foregroundSub?.cancel();
-    if (_authListener != null) _session.removeListener(_authListener!);
+    WidgetsBinding.instance.removeObserver(this);
+    await _registration.dispose();
+    if (_injectedClient == null) _client.close();
   }
 }
