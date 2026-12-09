@@ -1,3 +1,5 @@
+import 'dart:convert';
+import '../domain/community_story.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_endpoints.dart';
 import '../domain/community_models.dart';
@@ -182,6 +184,44 @@ class RemoteCommunityRepository {
         ApiEndpoints.communityInvitationResponse(invitationId),
         body: {'accept': accept},
       );
+
+  Future<List<CommunityStory>> listStories() async {
+    final data = await _call('GET', ApiEndpoints.communityStories);
+    return (data['items'] as List? ?? [])
+        .whereType<Map>()
+        .map((j) => CommunityStory.fromJson(Map<String, dynamic>.from(j)))
+        .where((s) => !s.isExpired)
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> storyContext() =>
+      _call('GET', ApiEndpoints.communityStoryContext);
+  Future<void> viewStory(String id) =>
+      _call('POST', '${ApiEndpoints.communityStory(id)}/view', body: const {});
+  Future<Map<String, dynamic>> likeStory(String id, bool liked) => _call(
+    'PUT',
+    '${ApiEndpoints.communityStory(id)}/like',
+    body: {'liked': liked},
+  );
+  Future<void> replyStory(String id, String content) => _call(
+    'POST',
+    '${ApiEndpoints.communityStory(id)}/reply',
+    body: {'content': content},
+  );
+  Future<CommunityStory> publishStory(
+    Map<String, dynamic> metadata, {
+    List<int>? photoBytes,
+  }) async {
+    final data = photoBytes == null
+        ? await _call('POST', ApiEndpoints.communityStories, body: metadata)
+        : await client.uploadFile(
+            '${ApiEndpoints.communityStories}?${Uri(queryParameters: {'metadata': jsonEncode(metadata)}).query}',
+            bytes: photoBytes,
+            filename: 'story.jpg',
+            expectedAccessToken: expectedAccessToken,
+          );
+    return CommunityStory.fromJson(data);
+  }
 
   // ---- 消息 ----
 

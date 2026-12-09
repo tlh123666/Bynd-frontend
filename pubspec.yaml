@@ -44,6 +44,9 @@ dependencies:
   flutter_timezone: ^5.1.1
   flutter_local_notifications: ^22.3.0
   timezone: ^0.11.1
+  camera:
+    hosted: https://pub.dev
+    version: ^0.12.2
   image_picker: ^1.2.1
   speech_to_text: ^7.5.0
   record:

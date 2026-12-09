@@ -258,6 +258,10 @@ class ApiEndpoints {
       '${communityGroupMessages(groupId)}/read';
   static String communityGroupNotificationSettings(String groupId) =>
       '${communityGroup(groupId)}/notification-settings';
+  static const String communityStories = '/api/v1/me/community/stories';
+  static const String communityStoryContext =
+      '/api/v1/me/community/stories/context';
+  static String communityStory(String id) => '$communityStories/$id';
   static const String communityMessageNotifications =
       '$community/message-notifications';
   static const String communityChallenges = '$community/challenges';

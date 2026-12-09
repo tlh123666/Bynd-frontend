@@ -5,6 +5,9 @@ part of 'community_page.dart';
 class _CommunityHomeSurface extends StatefulWidget {
   const _CommunityHomeSurface({
     required this.loading,
+    required this.stories,
+    required this.onNewStory,
+    required this.onStory,
     required this.error,
     required this.groups,
     required this.challenges,
@@ -24,6 +27,9 @@ class _CommunityHomeSurface extends StatefulWidget {
     required this.groupRows,
     required this.challengeRows,
   });
+  final List<CommunityStory> stories;
+  final VoidCallback onNewStory;
+  final ValueChanged<CommunityStory> onStory;
   final bool loading;
   final String? error;
   final List<CommunityGroup> groups;
@@ -528,71 +534,22 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
     ),
   );
   Widget _people() {
-    final members = <String, CommunityMember>{};
-    for (final g in widget.groups) {
-      for (final m in g.members) {
-        members[m.userId] = m;
+    CommunityMember? me;
+    for (final group in widget.groups) {
+      for (final member in group.members) {
+        if (member.isMe) {
+          me = member;
+          break;
+        }
       }
     }
-    final people = members.values.toList()
-      ..sort(
-        (a, b) => a.isMe == b.isMe
-            ? 0
-            : a.isMe
-            ? -1
-            : 1,
-      );
-    return SizedBox(
-      height: 100,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
-        itemCount: people.length + widget.groups.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 6),
-        itemBuilder: (_, i) {
-          final member = i < people.length ? people[i] : null;
-          final group = member == null
-              ? widget.groups[i - people.length]
-              : widget.groups.firstWhere(
-                  (g) => g.members.any((m) => m.userId == member.userId),
-                );
-          // A ring represents a real unread conversation, never a fabricated story.
-          return GestureDetector(
-            onTap: () => widget.onGroup(group),
-            child: SizedBox(
-              width: 74,
-              child: Column(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: group.unreadCount > 0
-                            ? const Color(0xFFFF6900)
-                            : Colors.transparent,
-                        width: 2,
-                      ),
-                    ),
-                    child: CommunityAvatar(
-                      name: member?.displayName ?? group.name,
-                      avatarUrl: member?.avatarUrl ?? group.avatarUrl,
-                      size: 58,
-                    ),
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                    member?.displayName ?? group.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: font(13, color: const Color(0xB8F4F5F7)),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+    final cached = AccountCache('profile.v1').peek?['profile'] as Map?;
+    return CommunityStoryRail(
+      stories: widget.stories,
+      onCreate: widget.onNewStory,
+      onStory: widget.onStory,
+      selfName: me?.displayName ?? cached?['fullName'] as String? ?? 'BYND',
+      selfAvatar: me?.avatarUrl ?? cached?['avatarUrl'] as String?,
     );
   }
 
