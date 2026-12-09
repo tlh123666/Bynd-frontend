@@ -4,6 +4,12 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/auth/auth_session.dart';
+import '../../../core/storage/account_cache.dart';
+import '../domain/community_story.dart';
+import 'community_story_rail.dart';
+import 'community_story_viewer.dart';
+import 'community_story_capture.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/app_localizations_context.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -33,10 +39,17 @@ class CommunityPage extends StatefulWidget {
 
 class _CommunityPageState extends State<CommunityPage> {
   late final RemoteCommunityRepository _repo =
-      widget.repository ?? RemoteCommunityRepository(ApiClient.configured());
+      widget.repository ??
+      RemoteCommunityRepository(
+        ApiClient.configured(),
+        expectedAccessToken: AuthSession.instance.accessToken,
+      );
 
   final Map<String, List<CommunityRankingEntry>> _rankings = {};
   final Map<String, CommunityMessage?> _previews = {};
+  List<CommunityStory> _stories = const [];
+  final _storyCache = AccountCache('community.stories.v1');
+  Map<String, dynamic> _storySnapshot = {};
   List<CuratedChallenge> _catalog = const [];
   bool _loading = true;
   int _loadEpoch = 0;
@@ -52,6 +65,59 @@ class _CommunityPageState extends State<CommunityPage> {
   void initState() {
     super.initState();
     _reload();
+    unawaited(_preloadStoryContext());
+  }
+
+  Future<void> _preloadStoryContext() async {
+    try {
+      final value = await _repo.storyContext();
+      if (mounted) _storySnapshot = value;
+    } catch (_) {}
+  }
+
+  Future<void> _newStory() async {
+    final result = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CommunityStoryCapture(
+          repository: _repo,
+          groups: _groups.where((g) => g.membershipState == 'joined').toList(),
+        ),
+      ),
+    );
+    if (mounted && result == true) await _reload();
+  }
+
+  Future<void> _openStory(CommunityStory story) async {
+    final seen = await Navigator.of(context).push<List<String>>(
+      MaterialPageRoute(
+        builder: (_) => CommunityStoryViewer(
+          stories: _stories,
+          initialStory: story,
+          repository: _repo,
+          viewerSnapshot: _storySnapshot,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (seen != null) {
+      setState(
+        () => _stories = _stories
+            .map((s) => seen.contains(s.seenKey) ? s.markViewed() : s)
+            .toList(),
+      );
+    }
+    unawaited(_refreshStories());
+  }
+
+  Future<void> _refreshStories() async {
+    try {
+      final stories = await _repo.listStories();
+      if (!mounted) return;
+      setState(() => _stories = stories);
+      await _storyCache.merge({
+        'items': stories.map((s) => s.toJson()).toList(),
+      });
+    } catch (_) {}
   }
 
   Future<void> _reload() async {
@@ -72,10 +138,21 @@ class _CommunityPageState extends State<CommunityPage> {
         }
       }
 
+      final storyCache = await _storyCache.read();
+      if (!mounted || epoch != _loadEpoch) return;
+      if (_stories.isEmpty && storyCache?['items'] is List) {
+        _stories = (storyCache!['items'] as List)
+            .whereType<Map>()
+            .map((j) => CommunityStory.fromJson(Map<String, dynamic>.from(j)))
+            .where((s) => !s.isExpired)
+            .toList();
+      }
+      final storiesRequest = _repo.listStories().catchError((_) => _stories);
       final initial = await Future.wait<Object>([
         retainOnFailure(_repo.listGroups(), _groups),
         retainOnFailure(_repo.listInvitations(), _invitations),
         retainOnFailure(_repo.listChallenges(), _catalog),
+        storiesRequest,
       ]);
       if (failures == 3) {
         throw StateError('Community is temporarily unavailable');
@@ -83,6 +160,7 @@ class _CommunityPageState extends State<CommunityPage> {
       final groups = initial[0] as List<CommunityGroup>;
       final invitations = initial[1] as List<CommunityInvitation>;
       final catalog = initial[2] as List<CuratedChallenge>;
+      final stories = initial[3] as List<CommunityStory>;
       // New servers include a compact personal summary. Older deployments keep
       // working via detail requests; opening the hub never marks days as read/done.
       final mine = await Future.wait(
@@ -151,11 +229,15 @@ class _CommunityPageState extends State<CommunityPage> {
         _previews
           ..clear()
           ..addAll(previews);
+        _stories = stories;
         _catalog = catalog;
         _groups = groups;
         _invitations = invitations;
         _mine = mine;
         _loading = false;
+      });
+      await _storyCache.merge({
+        'items': stories.map((s) => s.toJson()).toList(),
       });
     } catch (error) {
       if (!mounted || epoch != _loadEpoch) return;
@@ -291,6 +373,9 @@ class _CommunityPageState extends State<CommunityPage> {
 
   @override
   Widget build(BuildContext context) => _CommunityHomeSurface(
+    stories: _stories,
+    onNewStory: _newStory,
+    onStory: _openStory,
     loading: _loading,
     error: _error,
     groups: _groups.where((g) => g.membershipState == 'joined').toList(),

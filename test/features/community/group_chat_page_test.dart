@@ -176,8 +176,7 @@ void main() {
     expect(find.byIcon(Icons.notifications_off_outlined), findsOneWidget);
     final patch = m.seen.firstWhere(
       (r) =>
-          r.url.path.endsWith('/notification-settings') &&
-          r.method == 'PATCH',
+          r.url.path.endsWith('/notification-settings') && r.method == 'PATCH',
     );
     expect((jsonDecode(patch.body) as Map)['muted'], isTrue);
     expect(tester.takeException(), isNull);
@@ -205,7 +204,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.tap(find.byKey(const Key('group-checkin')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('checkin-section')), findsOneWidget);
 
@@ -248,7 +247,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.tap(find.byKey(const Key('group-checkin')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Passos'));
     await tester.tap(find.text('Passos'));

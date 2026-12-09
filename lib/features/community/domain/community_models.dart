@@ -107,6 +107,11 @@ class CommunityMessage {
     required this.isRecalled,
     required this.canRecall,
     required this.mentionsMe,
+    this.audioUrl,
+    this.audioDurationMs = 0,
+    this.replyToId,
+    this.likeCount = 0,
+    this.likedByMe = false,
     this.replyToContent = '',
     this.replyToAuthor = '',
     this.mentionedUserIds = const [],
@@ -129,7 +134,18 @@ class CommunityMessage {
       isRecalled: json['isRecalled'] as bool? ?? false,
       canRecall: json['canRecall'] as bool? ?? false,
       mentionsMe: json['mentionsMe'] as bool? ?? false,
-      replyToContent: replyTo is Map ? replyTo['content'] as String? ?? '' : '',
+      audioUrl: json['audioUrl'] as String?,
+      audioDurationMs: (json['audioDurationMs'] as num?)?.toInt() ?? 0,
+      replyToId: replyTo is Map ? replyTo['id'] as String? : null,
+      likeCount: (json['likeCount'] as num?)?.toInt() ?? 0,
+      likedByMe: json['likedByMe'] == true,
+      replyToContent: replyTo is Map
+          ? (replyTo['isRecalled'] == true
+                ? 'Mensagem apagada'
+                : (replyTo['content'] as String? ?? '').isEmpty
+                ? 'Mensagem indisponível'
+                : replyTo['content'] as String)
+          : '',
       replyToAuthor: replyTo is Map
           ? replyTo['authorDisplayName'] as String? ?? ''
           : '',
@@ -151,6 +167,11 @@ class CommunityMessage {
   final bool mentionsMe;
 
   /// `GroupMessageData.replyTo`（引用消息）与 @ 字段，旧版响应可缺省。
+  final String? audioUrl;
+  final int audioDurationMs;
+  final String? replyToId;
+  final int likeCount;
+  final bool likedByMe;
   final String replyToContent;
   final String replyToAuthor;
   final List<String> mentionedUserIds;

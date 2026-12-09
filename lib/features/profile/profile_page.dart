@@ -36,6 +36,8 @@ class _ProfilePageState extends State<ProfilePage> {
   late final _api = widget.api ?? ApiClient.configured();
   late final _cache = widget.cache ?? AccountCache('profile.v1');
   bool _restored = false;
+  bool _measurementsLoaded = false;
+  bool _cycleSettingsLoaded = false;
   final _refresh = ElasticRefreshController();
   Map<String, dynamic> _profile = {};
   Map<String, dynamic> _measurements = {};
@@ -69,6 +71,10 @@ class _ProfilePageState extends State<ProfilePage> {
     _cycleSettings = Map<String, dynamic>.from(
       value['cycleSettings'] as Map? ?? {},
     );
+    _measurementsLoaded =
+        value['measurementsLoaded'] as bool? ?? value['measurements'] is Map;
+    _cycleSettingsLoaded =
+        value['cycleSettingsLoaded'] as bool? ?? value['cycleSettings'] is Map;
     _cycleTracking = _cycleSettings['trackingEnabled'] == true;
     _restored = _profile.isNotEmpty;
     if (_restored) _loading = false;
@@ -78,15 +84,17 @@ class _ProfilePageState extends State<ProfilePage> {
     'profile': _profile,
     'measurements': _measurements,
     'cycleSettings': _cycleSettings,
+    'measurementsLoaded': _measurementsLoaded,
+    'cycleSettingsLoaded': _cycleSettingsLoaded,
   });
 
   Future<void> _restore() async {
     final cached = await _cache.read();
     if (!mounted) return;
     if (cached != null) setState(() => _applyCache(cached));
-    final complete =
-        cached?['measurements'] is Map && cached?['cycleSettings'] is Map;
-    if (!_restored || !complete) await _load();
+    if (!_restored || !_measurementsLoaded || !_cycleSettingsLoaded) {
+      await _load();
+    }
     if (mounted && widget.openCycleSettings && _restored) {
       await _openCycleSettings();
     }
@@ -111,7 +119,12 @@ class _ProfilePageState extends State<ProfilePage> {
         Map<String, String>? query,
       }) async {
         try {
-          return await _api.request('GET', path, queryParameters: query);
+          final data = await _api.request('GET', path, queryParameters: query);
+          if (path == ApiEndpoints.bodyMeasurements) _measurementsLoaded = true;
+          if (path == ApiEndpoints.femaleHealthSettings) {
+            _cycleSettingsLoaded = true;
+          }
+          return data;
         } catch (error) {
           partialError ??= error;
           return fallback;
@@ -123,7 +136,12 @@ class _ProfilePageState extends State<ProfilePage> {
         read(
           ApiEndpoints.bodyMeasurements,
           {
-            'items': [_measurements],
+            'items': [
+              {
+                ..._measurements,
+                'recordedAt': _measurements['weightRecordedAt'],
+              },
+            ],
           },
           query: const {'pageSize': '30'},
         ),
