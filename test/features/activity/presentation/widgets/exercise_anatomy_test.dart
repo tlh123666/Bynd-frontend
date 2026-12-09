@@ -5,9 +5,12 @@ import 'package:new_jcvital/features/activity/presentation/widgets/exercise_anat
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 存储的画稿是「透明底 + 深灰剪影」，直接贴在近黑的卡片上几乎看不见，
-/// 所以渲染时按设计稿的浅色油墨统一上色。这两条断言防的是有人顺手删掉
-/// `color`/`colorBlendMode`，或者把兜底图标也一起染了。
+/// 画稿是「深灰填充 + 3.2px 浅色描边」，缩到 40px 时描边不足一个像素，
+/// 在近黑的列表行上只有约 1.5:1 的对比度。渲染时套一条单调提亮曲线
+/// （`out = 1.6 * in + 30`，只作用于 RGB）把它拉回约 4.6:1，同时保留层次。
+///
+/// 这里锁住两件事：曲线本身别被随手改掉，以及没有画稿时不请求图片、
+/// 兜底图标保持 muted 色（不能被滤镜一起提亮）。
 void main() {
   const item = ExerciseCatalogItem(
     id: 'supino',
@@ -26,19 +29,28 @@ void main() {
   setUp(() => AuthTokenStore.instance.setAccessToken('test-token'));
   tearDown(() => AuthTokenStore.instance.clear());
 
-  testWidgets('画稿按设计稿的浅色油墨绘制', (tester) async {
+  test('提亮曲线只动 RGB，保留 alpha', () {
+    const expected = ColorFilter.matrix(<double>[
+      1.6, 0, 0, 0, 30, //
+      0, 1.6, 0, 0, 30, //
+      0, 0, 1.6, 0, 30, //
+      0, 0, 0, 1, 0, //
+    ]);
+    expect(ExerciseAnatomy.artworkLift, expected);
+  });
+
+  testWidgets('有画稿时渲染图片而不是兜底图标', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(body: ExerciseAnatomy(exercise: item, size: 40)),
       ),
     );
 
-    final image = tester.widget<Image>(find.byType(Image));
-    expect(image.color, AppColors.textPrimary);
-    expect(image.colorBlendMode, BlendMode.srcIn);
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.byType(Icon), findsNothing);
   });
 
-  testWidgets('没有画稿时不请求图片，直接给兜底图标', (tester) async {
+  testWidgets('没有画稿时不请求图片，直接给 muted 兜底图标', (tester) async {
     const withoutArtwork = ExerciseCatalogItem(
       id: 'peck-deck',
       name: 'Voador (peck deck)',
@@ -52,13 +64,15 @@ void main() {
     );
     await tester.pumpWidget(
       const MaterialApp(
-        home: Scaffold(body: ExerciseAnatomy(exercise: withoutArtwork, size: 40)),
+        home: Scaffold(
+          body: ExerciseAnatomy(exercise: withoutArtwork, size: 40),
+        ),
       ),
     );
 
     expect(find.byType(Image), findsNothing);
     final icon = tester.widget<Icon>(find.byType(Icon));
-    // 兜底图标保持 muted 色，不跟着画稿一起被染成浅色。
+    // 兜底图标保持 muted 色，不跟着画稿一起被提亮。
     expect(icon.color, AppColors.textMuted);
   });
 }

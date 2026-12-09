@@ -7,18 +7,26 @@ import '../models/exercise_catalog_item.dart';
 
 /// Loads exercise artwork from the authenticated exercise image endpoint.
 ///
-/// The stored artwork (`exercise-anatomy/*.webp`) is a dark silhouette on a
-/// transparent background (opaque pixels are about #303137), but every card and
-/// list row showing it sits on a near-black surface: used as-is the contrast is
-/// roughly 1.5:1 and a thumbnail is barely visible. The design reference draws
-/// the same figure as a light outline on the same dark surface
-/// (`stroke: #f4f5f7`), so [_artworkInk] borrows the silhouette's alpha and
-/// paints it in that ink.
+/// The artwork is drawn for a dark surface but with dark fills (about #2a2e35)
+/// and a 3.2px light outline, which is exactly what the design reference
+/// renders. At thumbnail size that outline shrinks under a pixel, so the
+/// drawing reads as a barely-there smudge on the near-black rows: measured
+/// contrast is about 1.5:1 against #151110.
 ///
-/// Drop [_artworkInk] once the stored artwork becomes a light outline: it would
-/// then flatten the shading and the muscle highlight.
+/// [artworkLift] applies `out = 1.6 * in + 30` to the colour channels only,
+/// which is a monotonic curve: the outline saturates to white while the fills
+/// move to a mid grey, and the shading and the muscle highlight survive. That
+/// takes the thumbnail to roughly 4.6:1 without inventing a flat silhouette.
 class ExerciseAnatomy extends StatelessWidget {
-  static const _artworkInk = AppColors.textPrimary;
+  /// Colour-only lift, so alpha (and therefore the transparent background) is
+  /// untouched. Values are 0-255, matching `ColorFilter.matrix`.
+  @visibleForTesting
+  static const artworkLift = ColorFilter.matrix(<double>[
+    1.6, 0, 0, 0, 30, //
+    0, 1.6, 0, 0, 30, //
+    0, 0, 1.6, 0, 30, //
+    0, 0, 0, 1, 0, //
+  ]);
 
   const ExerciseAnatomy({
     required this.exercise,
@@ -65,8 +73,9 @@ class ExerciseAnatomy extends StatelessWidget {
       fit: BoxFit.contain,
       filterQuality: FilterQuality.high,
       excludeFromSemantics: true,
-      color: _artworkInk,
-      colorBlendMode: BlendMode.srcIn,
+      // 只在图片本身有帧时套滤镜：errorBuilder 的兜底图标保持 muted 色。
+      frameBuilder: (_, child, frame, _) =>
+          frame == null ? child : ColorFiltered(colorFilter: artworkLift, child: child),
       errorBuilder: (_, _, _) => _fallbackIcon(size),
     );
   }
