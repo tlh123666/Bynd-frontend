@@ -583,7 +583,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get workoutLocalNote =>
-      'Salvo apenas neste dispositivo · não sincronizado';
+      'Alguns treinos estão guardados apenas neste dispositivo · não sincronizados';
 
   @override
   String get workoutDefaultsNote => 'Valores iniciais de exemplo';
@@ -9478,7 +9478,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get workoutLocalNote =>
-      'Salvo apenas neste dispositivo · não sincronizado';
+      'Alguns treinos estão salvos apenas neste dispositivo · não sincronizados';
 
   @override
   String get workoutDefaultsNote => 'Valores iniciais de exemplo';

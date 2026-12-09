@@ -1062,7 +1062,7 @@ abstract class AppLocalizations {
   /// No description provided for @workoutLocalNote.
   ///
   /// In pt_BR, this message translates to:
-  /// **'Salvo apenas neste dispositivo · não sincronizado'**
+  /// **'Alguns treinos estão salvos apenas neste dispositivo · não sincronizados'**
   String get workoutLocalNote;
 
   /// No description provided for @workoutDefaultsNote.

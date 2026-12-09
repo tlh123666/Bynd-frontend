@@ -580,7 +580,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exerciseAddMore => 'Add exercise';
 
   @override
-  String get workoutLocalNote => 'Stored on this device only · not synced';
+  String get workoutLocalNote =>
+      'Some workouts are stored on this device only · not synced';
 
   @override
   String get workoutDefaultsNote => 'Example starting values';

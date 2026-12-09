@@ -290,6 +290,9 @@ class _StrengthWorkoutSheetState extends State<StrengthWorkoutSheet> {
       for (final plan in _demoPlans)
         if (!_hidden.contains(plan.id)) overrides[plan.id] ?? plan,
     ];
+    final hasUnsyncedPlans =
+        local.any((plan) => plan.origin == WorkoutPlanOrigin.device) ||
+        overrides.isNotEmpty;
     return SizedBox(
       height: height,
       child: Column(
@@ -353,7 +356,7 @@ class _StrengthWorkoutSheetState extends State<StrengthWorkoutSheet> {
                       color: AppColors.textSecondary,
                     ),
                   ),
-                if (local.isNotEmpty || overrides.isNotEmpty)
+                if (hasUnsyncedPlans)
                   Text(
                     s.workoutLocalNote,
                     style: AppTypography.caption.copyWith(

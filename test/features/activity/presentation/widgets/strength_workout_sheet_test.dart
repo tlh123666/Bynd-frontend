@@ -318,7 +318,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Treino local'), findsOneWidget);
     expect(
-      find.text('Salvo apenas neste dispositivo · não sincronizado'),
+      find.text(
+        'Alguns treinos estão salvos apenas neste dispositivo · não sincronizados',
+      ),
       findsOneWidget,
     );
     await tester.tap(find.text('Treino local'));

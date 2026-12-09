@@ -216,7 +216,7 @@
   },
   "exerciseDraftNote": "Prévia local · ainda não é possível salvar o treino",
   "exerciseAddMore": "Adicionar exercício",
-  "workoutLocalNote": "Salvo apenas neste dispositivo · não sincronizado",
+  "workoutLocalNote": "Alguns treinos estão salvos apenas neste dispositivo · não sincronizados",
   "workoutDefaultsNote": "Valores iniciais de exemplo",
   "workoutSaveError": "Não foi possível salvar neste dispositivo. Tente novamente.",
   "workoutLoadError": "Não foi possível carregar os treinos locais.",

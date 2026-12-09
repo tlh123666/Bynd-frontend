@@ -194,7 +194,7 @@
   },
   "exerciseDraftNote": "Local preview · saving is not connected yet",
   "exerciseAddMore": "Add exercise",
-  "workoutLocalNote": "Stored on this device only · not synced",
+  "workoutLocalNote": "Some workouts are stored on this device only · not synced",
   "workoutDefaultsNote": "Example starting values",
   "workoutSaveError": "Could not save on this device. Please try again.",
   "workoutLoadError": "Could not load local workouts.",
