@@ -6,9 +6,17 @@ import 'package:new_jcvital/features/activity/data/local_activity_session_store.
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_saved_session_sheet.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_share_sheet.dart';
 import 'package:new_jcvital/features/activity/presentation/models/exercise_catalog_item.dart';
+import '../activity_type_directory_test_support.dart';
+
+import '../exercise_catalog_test_support.dart';
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    installExerciseCatalogTestItems();
+    SharedPreferences.setMockInitialValues({});
+    installActivityTypeDirectoryTestLoader();
+  });
+  tearDown(removeActivityTypeDirectoryTestLoader);
   testWidgets('已保存会话通过玻璃菜单打开真实数据分享面板', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -235,6 +243,8 @@ void main() {
               onPressed: () => ActivitySavedSessionSheet.show(context, {
                 'activityId': 'musculacao',
                 'activityName': 'Musculação',
+                'isTraining': true,
+                'workout': {'exercises': <Object>[]},
                 'durationMilliseconds': 44000,
                 'completedSets': 0,
                 'effort': 6,
@@ -285,12 +295,13 @@ void main() {
                 'completedSets': 1,
                 'effort': 7,
                 'load': 245,
+                'strengthVolumeKgReps': 420,
                 'workout': {
                   'exercises': [
                     {
                       'id': 'supino',
                       'sets': [
-                        {'amount': 12, 'weight': 35},
+                        {'amount': 12, 'weight': 35, 'completed': true},
                         {'amount': 9, 'weight': 22},
                       ],
                     },
@@ -322,10 +333,12 @@ void main() {
     expect(find.text('1/2'), findsOneWidget);
     expect(find.text('12 × 35 kg'), findsOneWidget);
     expect(find.text('9 × 22 kg'), findsNothing);
-    // 力量记录的负荷并进 Séries 那一行，强度不在详情里重复。
-    expect(find.text('Carga do treino'), findsOneWidget);
+    // 力量训练量、通用活动负荷和努力程度使用独立指标展示。
+    expect(find.text('Volume de carga'), findsOneWidget);
+    expect(find.text('420 kg·rep'), findsOneWidget);
+    expect(find.text('Carga da atividade'), findsOneWidget);
     expect(find.text('245'), findsOneWidget);
-    expect(find.text('7 / 10'), findsNothing);
+    expect(find.text('7 / 10'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

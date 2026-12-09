@@ -155,6 +155,8 @@ class ApiEndpoints {
   static const String workoutActivitiesVersion =
       '/api/v1/workout-activities/version';
   static const String exerciseCatalog = '/api/v1/exercise-catalog';
+  static const String workoutTemplateCatalog =
+      '/api/v1/workout-template-catalog';
   static const String workoutTemplates = '/api/v1/me/workout-templates';
   static String workoutTemplate(String id) =>
       '$workoutTemplates/${Uri.encodeComponent(id)}';
@@ -174,6 +176,10 @@ class ApiEndpoints {
 
   /// Daily session-RPE history with the previous 28 local days as a baseline.
   static const String workoutLoadTrend = '/api/v1/me/workouts/load-trend';
+
+  /// Current local weather for the training preparation page. Coordinates are
+  /// sent in the body instead of query parameters to keep them out of access logs.
+  static const String currentWeather = '/api/v1/me/weather/current';
 
   /// 单次训练的正式详情。
   ///

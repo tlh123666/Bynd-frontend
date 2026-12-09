@@ -11,7 +11,10 @@ import 'package:new_jcvital/features/activity/presentation/widgets/activity_edit
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_effort_scale.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/exercise_selection_sheet.dart';
 
+import '../exercise_catalog_test_support.dart';
+
 void main() {
+  setUp(installExerciseCatalogTestItems);
   testWidgets('仅修改主观强度时保留原始秒和毫秒', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -371,7 +374,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Carga do treino'), findsOneWidget);
+    expect(find.text('Carga da atividade'), findsOneWidget);
     expect(find.text('245'), findsOneWidget);
     expect(find.text('Esforço'), findsOneWidget);
     expect(find.text('7 / 10'), findsOneWidget);
@@ -379,7 +382,7 @@ void main() {
   });
 
   testWidgets('没有强度也没有负荷时不留一行空的指标', (tester) async {
-    // 旧记录两个值都缺。留一行 "Carga do treino — / Esforço —" 只会让用户
+    // 旧记录两个值都缺。留一行 "Carga da atividade — / Esforço —" 只会让用户
     // 以为数据坏了，设计稿里这种情况整行不出现。
     tester.view.physicalSize = const Size(400, 840);
     tester.view.devicePixelRatio = 1;
@@ -402,7 +405,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Carga do treino'), findsNothing);
+    expect(find.text('Carga da atividade'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

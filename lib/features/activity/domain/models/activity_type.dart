@@ -30,6 +30,42 @@ enum ActivityLivePageFamily {
   overview,
 }
 
+/// 比赛类活动的计时结构。
+///
+/// 原型用两张表描述这件事：`LUTA_ROUNDS`（格斗，5 回合 × 3 分钟 + 1 分钟休息）
+/// 和 `PARTES_JOGO`（球类，按项目分半场/节/局）。没有分节结构的项目走
+/// [continuous]，页面只显示总时长，不会编造出不存在的半场数。
+enum ActivityMatchFormat { rounds, periods, continuous }
+
+/// 分节比赛的段名。数量与段名由活动目录提供，页面只负责本地化。
+enum ActivityMatchSegmentUnit { half, quarter, period, chukker }
+
+/// 一个比赛类活动的赛制描述。
+///
+/// [segmentCount] 为 0 表示连续计时，没有分段进度条。
+class ActivityMatchStructure {
+  const ActivityMatchStructure.rounds()
+    : format = ActivityMatchFormat.rounds,
+      segmentCount = 5,
+      segmentUnit = null;
+
+  const ActivityMatchStructure.periods({
+    required this.segmentCount,
+    required this.segmentUnit,
+  }) : format = ActivityMatchFormat.periods,
+       assert(segmentCount > 1, '分段比赛至少要有两段'),
+       assert(segmentUnit != null, '分段比赛必须给出段名');
+
+  const ActivityMatchStructure.continuous()
+    : format = ActivityMatchFormat.continuous,
+      segmentCount = 0,
+      segmentUnit = null;
+
+  final ActivityMatchFormat format;
+  final int segmentCount;
+  final ActivityMatchSegmentUnit? segmentUnit;
+}
+
 /// 一个可选活动及其页面能力。
 ///
 /// [id] 是持久化和接口使用的稳定键，不能使用翻译后的名称代替。
@@ -43,6 +79,7 @@ class ActivityType {
     this.hasRouteToggle = false,
     this.usesStrengthSets = false,
     this.launchMode = ActivityLaunchMode.preparation,
+    this.matchStructure = const ActivityMatchStructure.continuous(),
     this.displayName,
     this.description,
     this.iconKey,
@@ -62,6 +99,10 @@ class ActivityType {
   final bool hasRouteToggle;
   final bool usesStrengthSets;
   final ActivityLaunchMode launchMode;
+
+  /// 仅 [ActivityLivePageFamily.match] 有意义；其他家族保持连续计时默认值。
+  final ActivityMatchStructure matchStructure;
+
   final String? displayName;
   final String? description;
   final String? iconKey;

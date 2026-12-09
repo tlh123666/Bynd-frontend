@@ -4,21 +4,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:new_jcvital/features/activity/data/activity_type_directory_service.dart';
 import 'package:new_jcvital/features/device/application/device_controller.dart';
 import 'package:new_jcvital/features/device/application/device_scope.dart';
 import '../../../device/device_test_support.dart';
 import '../../application/activity_location_controller_test.dart'
     show FakeLocationSource, point;
 
-import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
+import '../../fixtures/activity_type_catalog.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_preparation_page.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_session_overlay.dart';
 import '../../activity_type_directory_test_support.dart';
 
 void main() {
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
     installActivityTypeDirectoryTestLoader();
+    await ActivityDirectoryStore.instance.ensureLoaded(locale: 'pt_BR');
   });
   tearDown(removeActivityTypeDirectoryTestLoader);
 
@@ -38,7 +40,9 @@ void main() {
             child: child!,
           ),
           home: ActivityPreparationPage(
-            initialActivity: ActivityTypeCatalog.findById('corrida')!,
+            initialActivity: ActivityDirectoryStore.instance.findById(
+              'corrida',
+            )!,
             locationSource: FakeLocationSource()..enabled = false,
           ),
         ),
@@ -65,7 +69,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ActivityPreparationPage(
-          initialActivity: ActivityTypeCatalog.findById('corrida')!,
+          initialActivity: ActivityDirectoryStore.instance.findById('corrida')!,
           locationSource: source,
         ),
       ),
@@ -101,7 +105,9 @@ void main() {
           child: child!,
         ),
         home: ActivityPreparationPage(
-          initialActivity: ActivityTypeCatalog.findById('musculacao')!,
+          initialActivity: ActivityDirectoryStore.instance.findById(
+            'musculacao',
+          )!,
         ),
       ),
     );
@@ -124,20 +130,22 @@ void main() {
           child: child!,
         ),
         home: ActivityPreparationPage(
-          initialActivity: ActivityTypeCatalog.findById('musculacao')!,
+          initialActivity: ActivityDirectoryStore.instance.findById(
+            'musculacao',
+          )!,
         ),
       ),
     );
     final header = find.text('Musculação');
     final heart = find.byKey(const ValueKey('preparation-heart-rate'));
     final panel = find.byKey(const ValueKey('activity-preparation-controls'));
-    final weather = find.text('Dados ilustrativos · não conectados');
+    final unavailable = find.text('DADOS INDISPONÍVEIS');
     final button = find.text('Iniciar atividade');
     final before = [
       header,
       heart,
       panel,
-      weather,
+      unavailable,
       button,
     ].map((finder) => tester.getTopLeft(finder).dy).toList();
     final gesture = await tester.startGesture(const Offset(200, 230));
@@ -149,7 +157,7 @@ void main() {
     final displacement = tester.getTopLeft(heart).dy - before[1];
     expect(displacement, greaterThan(0));
     for (var i = 2; i < before.length; i++) {
-      final finder = [header, heart, panel, weather, button][i];
+      final finder = [header, heart, panel, unavailable, button][i];
       expect(
         tester.getTopLeft(finder).dy - before[i],
         closeTo(displacement, .01),
@@ -170,7 +178,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ActivityPreparationPage(
-          initialActivity: ActivityTypeCatalog.findById('musculacao')!,
+          initialActivity: ActivityDirectoryStore.instance.findById(
+            'musculacao',
+          )!,
         ),
       ),
     );
@@ -185,7 +195,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('小屏准备页展示演示天气并进入倒计时', (tester) async {
+  testWidgets('小屏准备页缺少天气和负荷接口数据时显示缺数状态并可开始', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -194,7 +204,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ActivityPreparationPage(
-          initialActivity: ActivityTypeCatalog.findById('corrida')!,
+          initialActivity: ActivityDirectoryStore.instance.findById('corrida')!,
         ),
       ),
     );
@@ -203,11 +213,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('route-recording-switch')));
     await tester.pumpAndSettle();
     expect(find.text('Pulseira desconectada'), findsOneWidget);
-    expect(find.text('Dados ilustrativos · não conectados'), findsOneWidget);
+    expect(find.text('Dados ilustrativos · não conectados'), findsNothing);
     expect(find.text('Frequência cardíaca indisponível'), findsWidgets);
+    expect(find.text('DADOS INDISPONÍVEIS'), findsOneWidget);
+    expect(find.text('26°'), findsNothing);
+    expect(find.text('Brasília'), findsNothing);
     expect(
       find.text('Carga sugerida · LEVE', findRichText: true),
-      findsOneWidget,
+      findsNothing,
     );
     expect(find.text('Preparação'), findsNothing);
     final startButton = tester.widget<FilledButton>(
@@ -222,7 +235,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('较矮屏幕可滚动查看演示面板并切换负荷', (tester) async {
+  testWidgets('较矮屏幕可滚动查看缺数状态并开始运动', (tester) async {
     tester.view.physicalSize = const Size(320, 480);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -230,17 +243,19 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ActivityPreparationPage(
-          initialActivity: ActivityTypeCatalog.findById('musculacao')!,
+          initialActivity: ActivityDirectoryStore.instance.findById(
+            'musculacao',
+          )!,
         ),
       ),
     );
     expect(find.byType(Scrollable), findsWidgets);
-    await tester.ensureVisible(
+    await tester.ensureVisible(find.text('DADOS INDISPONÍVEIS'));
+    expect(
       find.text('Carga sugerida · LEVE', findRichText: true),
+      findsNothing,
     );
-    await tester.tap(find.byType(Switch).last);
-    await tester.pumpAndSettle();
-    expect(find.text('Carga sugerida · desligada'), findsOneWidget);
+    expect(find.text('26°'), findsNothing);
     await tester.ensureVisible(find.text('Iniciar atividade'));
     expect(tester.takeException(), isNull);
   });
@@ -250,7 +265,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ActivityPreparationPage(
-          initialActivity: ActivityTypeCatalog.findById('corrida')!,
+          initialActivity: ActivityDirectoryStore.instance.findById('corrida')!,
           locationSource: source,
         ),
       ),
@@ -284,7 +299,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ActivityPreparationPage(
-          initialActivity: ActivityTypeCatalog.findById('ciclismo')!,
+          initialActivity: ActivityDirectoryStore.instance.findById(
+            'ciclismo',
+          )!,
           locationSource: source,
         ),
       ),
@@ -315,7 +332,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ActivityPreparationPage(
-          initialActivity: ActivityTypeCatalog.findById('esteira')!,
+          initialActivity: ActivityDirectoryStore.instance.findById('esteira')!,
           locationSource: source,
         ),
       ),
@@ -340,7 +357,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ActivityPreparationPage(
-          initialActivity: ActivityTypeCatalog.findById('musculacao')!,
+          initialActivity: ActivityDirectoryStore.instance.findById(
+            'musculacao',
+          )!,
           locationSource: source,
         ),
       ),
@@ -365,7 +384,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ActivityPreparationPage(
-          initialActivity: ActivityTypeCatalog.findById('corrida')!,
+          initialActivity: ActivityDirectoryStore.instance.findById('corrida')!,
         ),
       ),
     );
@@ -388,7 +407,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ActivityPreparationPage(
-          initialActivity: ActivityTypeCatalog.findById('corrida')!,
+          initialActivity: ActivityDirectoryStore.instance.findById('corrida')!,
         ),
       ),
     );
@@ -420,7 +439,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ActivityPreparationPage(
-          initialActivity: ActivityTypeCatalog.findById('corrida')!,
+          initialActivity: ActivityDirectoryStore.instance.findById('corrida')!,
           locationSource: source,
         ),
       ),
@@ -459,7 +478,9 @@ void main() {
         home: DeviceScope(
           controller: controller,
           child: ActivityPreparationPage(
-            initialActivity: ActivityTypeCatalog.findById('musculacao')!,
+            initialActivity: ActivityDirectoryStore.instance.findById(
+              'musculacao',
+            )!,
           ),
         ),
       ),
@@ -492,7 +513,9 @@ void main() {
         home: DeviceScope(
           controller: controller,
           child: ActivityPreparationPage(
-            initialActivity: ActivityTypeCatalog.findById('musculacao')!,
+            initialActivity: ActivityDirectoryStore.instance.findById(
+              'musculacao',
+            )!,
           ),
         ),
       ),

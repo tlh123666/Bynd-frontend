@@ -1,14 +1,13 @@
 import 'dart:convert';
 
-import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/auth/auth_session.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_endpoints.dart';
 
-/// 原型目录的静态动作资料，不包含用户训练或设备数据。
-/// 来源：bynd-app/src/exercicios.js；原型注明肌肉数据源为 Unlicense。
+/// Exercise metadata returned by the server exercise catalog.
 class ExerciseCatalogItem {
   static const _cacheKey = 'activity.exercise_catalog.cache.v1';
   static const _apiCacheLifetime = Duration(minutes: 15);
@@ -30,13 +29,29 @@ class ExerciseCatalogItem {
   final bool bodyweight;
   final List<String> muscles;
 
-  /// 编译时包含目录，避免开发服务器或离线缓存遗漏新资源导致加载失败。
+  /// In-memory copy of the most recent API catalog response.
   static Future<List<ExerciseCatalogItem>>? _loading;
   static List<ExerciseCatalogItem>? _loadedItems;
   static String? _loadedToken;
   static DateTime? _loadedAt;
   static DateTime? _retryAfter;
   static bool _loadedFromApi = false;
+
+  /// Optional in-memory fixture hook for tests. Production always uses the API
+  /// or a previously persisted API response.
+  @visibleForTesting
+  static List<ExerciseCatalogItem>? testItems;
+
+  @visibleForTesting
+  static void resetForTesting() {
+    testItems = null;
+    _loading = null;
+    _loadedItems = null;
+    _loadedToken = null;
+    _loadedAt = null;
+    _retryAfter = null;
+    _loadedFromApi = false;
+  }
 
   static Future<ExerciseCatalogPage> loadPage({
     String? cursor,
@@ -46,8 +61,19 @@ class ExerciseCatalogItem {
   }) async {
     final boundedPageSize = pageSize.clamp(1, 50);
     final token = AuthSession.instance.accessToken;
+    final fixture = testItems;
+    if (fixture != null) {
+      return _loadLocalPage(
+        sourceItems: fixture,
+        cursor: cursor,
+        group: group,
+        query: query,
+        pageSize: boundedPageSize,
+      );
+    }
+    _resetForToken(token);
     if (token == null || token.isEmpty) {
-      final cached = _loadedItems ?? await _loadBundledCatalog();
+      final cached = await _loadCachedCatalog();
       return _loadLocalPage(
         sourceItems: cached,
         cursor: cursor,
@@ -79,7 +105,9 @@ class ExerciseCatalogItem {
         nextCursor: data['nextCursor'] as String?,
       );
     } catch (_) {
+      final cached = await _loadCachedCatalog();
       return _loadLocalPage(
+        sourceItems: cached,
         cursor: cursor,
         group: group,
         query: query,
@@ -95,7 +123,7 @@ class ExerciseCatalogItem {
     required String query,
     required int pageSize,
   }) async {
-    final items = sourceItems ?? _loadedItems ?? await _loadBundledCatalog();
+    final items = sourceItems ?? _loadedItems ?? await _loadCachedCatalog();
     final needle = _normalize(query);
     final filtered = items
         .where((item) {
@@ -145,31 +173,16 @@ class ExerciseCatalogItem {
     responseTimeout: const Duration(seconds: 3),
   );
 
-  static Future<List<ExerciseCatalogItem>> _loadLocalCatalog() async {
+  static Future<List<ExerciseCatalogItem>> _loadCachedCatalog() async {
     final memoryCache = _loadedItems;
     if (memoryCache != null) return memoryCache;
-    try {
-      final cached = (await SharedPreferences.getInstance()).getString(
-        _cacheKey,
-      );
-      if (cached != null) {
-        final rows = jsonDecode(cached);
-        if (rows is List && rows.isNotEmpty) return _parseRows(rows);
-      }
-    } catch (_) {
-      // Fall back to the bundled catalog.
+    final cached = (await SharedPreferences.getInstance()).getString(_cacheKey);
+    if (cached == null) throw StateError('Exercise catalog unavailable');
+    final rows = jsonDecode(cached);
+    if (rows is! List || rows.isEmpty) {
+      throw const FormatException('Invalid cached exercise catalog');
     }
-    return _loadBundledCatalog();
-  }
-
-  static Future<List<ExerciseCatalogItem>> _loadBundledCatalog() async {
-    final decoded = jsonDecode(
-      await rootBundle.loadString('assets/data/exercise_catalog.json'),
-    );
-    if (decoded is! List) {
-      throw const FormatException('Invalid exercise catalog');
-    }
-    return _parseRows(decoded);
+    return _parseRows(rows);
   }
 
   factory ExerciseCatalogItem.fromJson(Map<String, dynamic> json) =>
@@ -189,14 +202,9 @@ class ExerciseCatalogItem {
 
   static Future<List<ExerciseCatalogItem>> load() {
     final token = AuthSession.instance.accessToken;
-    if (_loadedToken != token) {
-      _loadedToken = token;
-      _loading = null;
-      _loadedItems = null;
-      _loadedAt = null;
-      _retryAfter = null;
-      _loadedFromApi = false;
-    }
+    final fixture = testItems;
+    if (fixture != null) return Future.value(fixture);
+    _resetForToken(token);
     final cached = _loadedItems;
     final now = DateTime.now();
     if (cached != null) {
@@ -216,6 +224,14 @@ class ExerciseCatalogItem {
           now.isBefore(_retryAfter!)) {
         return Future<List<ExerciseCatalogItem>>.value(cached);
       }
+    }
+    if (token == null || token.isEmpty) {
+      return _loadCachedCatalog().then((items) {
+        _loadedItems = items;
+        _loadedAt = DateTime.now();
+        _loadedFromApi = false;
+        return items;
+      });
     }
 
     final pending = _loading;
@@ -264,8 +280,18 @@ class ExerciseCatalogItem {
       }
       return _ExerciseCatalogLoadResult(items, fromApi: true);
     } catch (_) {
-      return _ExerciseCatalogLoadResult(await _loadLocalCatalog());
+      return _ExerciseCatalogLoadResult(await _loadCachedCatalog());
     }
+  }
+
+  static void _resetForToken(String? token) {
+    if (_loadedToken == token) return;
+    _loadedToken = token;
+    _loading = null;
+    _loadedItems = null;
+    _loadedAt = null;
+    _retryAfter = null;
+    _loadedFromApi = false;
   }
 
   static List<ExerciseCatalogItem> _parseRows(List<dynamic> rows) {

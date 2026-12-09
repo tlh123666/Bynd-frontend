@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,17 +17,18 @@ import 'package:new_jcvital/features/activity/presentation/widgets/activity_save
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 import '../activity_type_directory_test_support.dart';
+import '../exercise_catalog_test_support.dart';
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues({
-      'activity.exercise_catalog.cache.v1': File(
-        'assets/data/exercise_catalog.json',
-      ).readAsStringSync(),
-    });
+    SharedPreferences.setMockInitialValues({});
+    installExerciseCatalogTestItems();
     installActivityTypeDirectoryTestLoader();
   });
-  tearDown(removeActivityTypeDirectoryTestLoader);
+  tearDown(() {
+    removeActivityTypeDirectoryTestLoader();
+    resetExerciseCatalogTestItems();
+  });
   testWidgets('persists a manual activity and opens its saved detail', (
     tester,
   ) async {
@@ -56,18 +56,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AppFrostedModalSheet), findsOneWidget);
     expect(find.text('Registrar atividade'), findsOneWidget);
-    // session-RPE：默认 RPE 6 × 45 分钟 = 270。接口未接入时（widget 测试没有
-    // 网络）显示的就是离线兜底值，它必须与服务端同式，否则这条断言会先红。
+    // 未登录或接口不可用时用本地同公式兜底：6 × 45 = 270，档位按 effort=6 取 moderate。
     expect(find.text('270'), findsOneWidget);
+    expect(find.text('MODERADA'), findsOneWidget);
     expect(find.text('CARGA ESTIMADA'), findsOneWidget);
     final save = find.widgetWithText(AppButton, 'Salvar');
-    expect(tester.widget<AppButton>(save).onPressed, isNull);
+    expect(tester.widget<AppButton>(save).onPressed, isNotNull);
     await tester.ensureVisible(find.text('Duração'));
     await tester.tap(find.text('Duração'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Concluído'));
     await tester.pumpAndSettle();
-    expect(tester.widget<AppButton>(save).onPressed, isNull);
+    expect(tester.widget<AppButton>(save).onPressed, isNotNull);
     await tester.scrollUntilVisible(
       find.byKey(const Key('registration-effort')),
       250,
@@ -286,6 +286,12 @@ void main() {
     expect(record['completedSets'], 2);
     expect(record['workout']['exercises'], hasLength(1));
     expect(record['workout']['exercises'][0]['id'], 'supino-incl-barra');
+    expect(
+      (record['workout']['exercises'][0]['sets'] as List).every(
+        (set) => set['completed'] == true,
+      ),
+      isTrue,
+    );
     expect(find.byType(ActivitySavedSessionSheet), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

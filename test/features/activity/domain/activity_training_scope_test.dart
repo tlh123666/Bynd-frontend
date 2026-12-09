@@ -7,18 +7,9 @@ void main() {
   tearDown(() => ActivityTrainingScope.resetForTesting());
 
   group('ActivityTrainingScope without a loaded directory', () {
-    test('excludes recovery and daily catalog entries', () {
-      expect(ActivityTrainingScope.isTrainingId('sauna'), isFalse);
-      expect(ActivityTrainingScope.isTrainingId('massagem'), isFalse);
-      expect(ActivityTrainingScope.isTrainingId('fisioterapia'), isFalse);
-      expect(ActivityTrainingScope.isTrainingId('trajeto'), isFalse);
-      expect(ActivityTrainingScope.isTrainingId('limpeza'), isFalse);
-    });
-
-    test('keeps training activities including breathing', () {
-      expect(ActivityTrainingScope.isTrainingId('corrida'), isTrue);
-      expect(ActivityTrainingScope.isTrainingId('musculacao'), isTrue);
-      expect(ActivityTrainingScope.isTrainingId('respiracao'), isTrue);
+    test('unknown historical IDs use the legacy training behavior', () {
+      expect(ActivityTrainingScope.isTrainingId('legacy-run'), isTrue);
+      expect(ActivityTrainingScope.isTrainingId('sauna'), isTrue);
     });
 
     test('counts unmapped nonempty legacy IDs as training', () {
@@ -41,7 +32,7 @@ void main() {
       },
     );
 
-    test('saved session uses persisted flag then falls back to catalog', () {
+    test('saved session uses its persisted classification when available', () {
       expect(
         ActivityTrainingScope.isTrainingSession({
           'activityId': 'sauna',
@@ -58,7 +49,7 @@ void main() {
       );
       expect(
         ActivityTrainingScope.isTrainingSession({'activityId': 'sauna'}),
-        isFalse,
+        isTrue,
       );
       expect(
         ActivityTrainingScope.isTrainingSession({'activityId': 'corrida'}),
@@ -111,23 +102,28 @@ void main() {
       expect(ActivityTrainingScope.isTrainingId('new-workout'), isTrue);
     });
 
-    test('a full replace removes disabled activities from the server view', () {
-      ActivityTrainingScope.applyDirectory([
-        serverType('sauna', isTraining: true),
-      ]);
-      expect(ActivityTrainingScope.isTrainingId('sauna'), isTrue);
+    test(
+      'a full replace removes disabled activities from the server snapshot',
+      () {
+        ActivityTrainingScope.applyDirectory([
+          serverType('sauna', isTraining: true),
+        ]);
+        expect(ActivityTrainingScope.isTrainingId('sauna'), isTrue);
 
-      // Second snapshot no longer contains sauna (disabled server-side).
-      ActivityTrainingScope.applyDirectory([
-        serverType(
-          'corrida',
-          category: ActivityCategory.cardio,
-          isTraining: true,
-        ),
-      ]);
-      // Falls back to the bundled catalog, where sauna is non-training.
-      expect(ActivityTrainingScope.isTrainingId('sauna'), isFalse);
-    });
+        // Second snapshot no longer contains sauna (disabled server-side).
+        ActivityTrainingScope.applyDirectory([
+          serverType(
+            'corrida',
+            category: ActivityCategory.cardio,
+            isTraining: true,
+          ),
+        ]);
+        // No client-owned category fallback: unknown legacy IDs keep the
+        // backend-compatible behavior until their saved server classification is
+        // available.
+        expect(ActivityTrainingScope.isTrainingId('sauna'), isTrue);
+      },
+    );
 
     test('old sessions without a saved flag follow the server directory', () {
       ActivityTrainingScope.applyDirectory([

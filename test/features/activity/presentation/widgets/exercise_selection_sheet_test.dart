@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -14,54 +13,33 @@ import 'package:new_jcvital/features/activity/presentation/widgets/exercise_anat
 import 'package:new_jcvital/features/activity/presentation/models/exercise_anatomy_assets.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 
+import '../../exercise_catalog_test_support.dart';
+
 void main() {
   setUp(() {
+    installExerciseCatalogTestItems();
     SharedPreferences.setMockInitialValues({});
     AuthTokenStore.instance.clear();
-    TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger
-        .setMockMessageHandler('flutter/assets', (message) async {
-          final key = const StringCodec().decodeMessage(message!);
-          if (key == null) return null;
-          final asset = File(key);
-          if (!asset.existsSync()) return null;
-          final bytes = await asset.readAsBytes();
-          return ByteData.sublistView(Uint8List.fromList(bytes));
-        });
   });
 
   tearDown(() {
     AuthTokenStore.instance.clear();
-    TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger
-        .setMockMessageHandler('flutter/assets', null);
+    ExerciseCatalogItem.resetForTesting();
   });
 
-  testWidgets('资源请求失败时目录仍可加载且与原型数据一致', (tester) async {
+  testWidgets('测试目录夹具支持分页，运行时目录由接口提供', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    var assetRequests = 0;
-    tester.binding.defaultBinaryMessenger.setMockMessageHandler(
-      'flutter/assets',
-      (message) async {
-        final key = const StringCodec().decodeMessage(message!);
-        if (key != 'assets/data/exercise_catalog.json') return null;
-        assetRequests++;
-        final bytes = File(key!).readAsBytesSync();
-        return ByteData.sublistView(Uint8List.fromList(bytes));
-      },
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMessageHandler(
-        'flutter/assets',
-        null,
-      ),
-    );
     final loaded = await tester.runAsync(ExerciseCatalogItem.load);
     expect(loaded, isNotNull);
     final items = loaded!;
     final source =
-        jsonDecode(File('assets/data/exercise_catalog.json').readAsStringSync())
+        jsonDecode(
+              File(
+                'test/features/activity/fixtures/exercise_catalog.json',
+              ).readAsStringSync(),
+            )
             as List<dynamic>;
     expect(items, hasLength(218));
-    expect(assetRequests, 1);
     expect(items.map((e) => e.id).toSet(), hasLength(218));
     for (var index = 0; index < source.length; index++) {
       final row = source[index] as Map<String, dynamic>;

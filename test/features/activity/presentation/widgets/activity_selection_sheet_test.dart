@@ -3,11 +3,11 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_jcvital/design_system/tokens/app_colors.dart';
-import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
+import '../../fixtures/activity_type_catalog.dart';
 import 'package:new_jcvital/features/activity/data/activity_type_directory_service.dart';
-import 'package:new_jcvital/features/activity/presentation/localization/activity_type_hints_pt_br.dart';
-import 'package:new_jcvital/features/activity/presentation/localization/activity_type_names_pt_br.dart';
-import 'package:new_jcvital/features/activity/presentation/localization/activity_type_search_aliases.dart';
+import '../../fixtures/activity_type_hints_pt_br.dart';
+import '../../fixtures/activity_type_names_pt_br.dart';
+import '../../fixtures/activity_type_search_aliases.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_selection_sheet.dart';
 import '../../activity_type_directory_test_support.dart';
 
@@ -253,6 +253,7 @@ void main() {
   testWidgets('编辑选择页支持中文和英文别名及单选标识', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('pt', 'BR'),
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(

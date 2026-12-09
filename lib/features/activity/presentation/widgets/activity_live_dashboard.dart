@@ -138,6 +138,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
       final item = plan.exercises[_strengthExercise];
       _restSetNumber = _strengthSet + 1;
       _restSetTotal = item.sets.length;
+      item.sets[_strengthSet].completed = true;
       final restSeconds = item.exercise.unit == 'reps' ? 90 : 45;
       _completedSets++;
       _strengthSet++;
@@ -206,31 +207,29 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
           ...?previous?.exercises,
           for (final exercise in selected) WorkoutDraftExercise(exercise),
         ],
+        origin: previous?.origin ?? WorkoutPlanOrigin.device,
       );
     });
     widget.onTrainingChanged?.call(_liveWorkout?.copy(), _completedSets);
   }
 
-  static const _roundActivities = {
-    'muay-thai',
-    'mma',
-    'karate',
-    'taekwondo',
-    'judo',
-    'boxe',
-    'kickboxing',
-    'jiu-jitsu',
-    'luta-olimpica',
-    'artes-marciais',
-    'box-fitness',
-  };
+  /// 比赛类活动的赛制由活动目录给出；不在 match 家族里的活动没有第三屏比赛页。
+  ActivityMatchStructure? get _match {
+    final activity = widget.activity;
+    if (activity == null) return null;
+    final family = activity.resolveLivePageFamily(
+      routeRecordingEnabled: widget.recordRoute,
+    );
+    if (family != ActivityLivePageFamily.match) return null;
+    return activity.matchStructure;
+  }
+
   bool get _map =>
       widget.activity?.resolveLivePageFamily(
             routeRecordingEnabled: widget.recordRoute,
           ) ==
           ActivityLivePageFamily.map &&
       widget.recordRoute;
-  bool get _rounds => _roundActivities.contains(widget.activity?.id);
 
   @override
   void dispose() {
@@ -472,8 +471,10 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
           ? s.liveMap
           : _hasStrengthPlan || _freeStrength
           ? s.liveStrengthSets
-          : _rounds
-          ? s.liveRounds
+          : _match != null
+          ? (_match!.format == ActivityMatchFormat.rounds
+                ? s.liveRounds
+                : s.liveGame)
           : s.liveOverview,
     ];
     return Scaffold(
@@ -546,7 +547,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                       _ThirdPage(
                         activity: widget.activity,
                         name: widget.activityName,
-                        rounds: _rounds,
+                        match: _match,
                         showMap: _map,
                         time: time,
                         elapsed: widget.elapsed,

@@ -235,7 +235,11 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
   }
 
   Future<void> _openEntry(_HistoryEntry entry) async {
-    if (entry.localSession != null) {
+    // A remote history row may carry its local outbox copy for editing and
+    // display metadata. Prefer the server detail whenever the remote record
+    // exists, otherwise new server-computed fields (such as strength volume)
+    // are lost by opening that stale local snapshot.
+    if (entry.remote == null && entry.localSession != null) {
       await ActivitySavedSessionSheet.show(context, entry.localSession!);
       if (mounted) await _loadFirstPage();
       return;

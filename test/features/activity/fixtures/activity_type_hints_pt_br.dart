@@ -1,4 +1,4 @@
-import '../../domain/models/activity_type.dart';
+import 'package:new_jcvital/features/activity/domain/models/activity_type.dart';
 
 /// 与网页原型 `descMod()` 对齐的活动说明。
 ///

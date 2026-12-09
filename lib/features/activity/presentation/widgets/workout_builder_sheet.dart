@@ -22,12 +22,17 @@ class WorkoutBuilderSheet extends StatefulWidget {
     this._initialId,
     this._initialClientRequestId,
     this._initialName,
+    this._initialOrigin = WorkoutPlanOrigin.device,
   });
   final _WorkoutDraft _draft;
   final LocalWorkoutStore _store;
   final String? _initialId;
   final String? _initialClientRequestId;
   final String? _initialName;
+
+  /// 编辑已有模板时带上它原来的来源：示例的修改只留本地，服务器模板要走
+  /// PUT。丢了它会把示例当成新模板 POST 到用户账号下。
+  final WorkoutPlanOrigin _initialOrigin;
 
   static Future<LocalWorkoutPlan?> show(
     BuildContext context, {
@@ -54,6 +59,7 @@ class WorkoutBuilderSheet extends StatefulWidget {
           initialId: initialPlan?.id,
           initialClientRequestId: initialPlan?.clientRequestId,
           initialName: initialPlan?.name,
+          initialOrigin: initialPlan?.origin ?? WorkoutPlanOrigin.device,
         ),
       );
       if (!context.mounted ||
@@ -132,6 +138,7 @@ class _WorkoutBuilderSheetState extends State<WorkoutBuilderSheet> {
       clientRequestId: widget._initialClientRequestId ?? _draftClientRequestId,
       name: name.isEmpty ? _suggestedName(context, widget._draft) : name,
       exercises: [for (final item in widget._draft.exercises) item.copy()],
+      origin: widget._initialOrigin,
     );
     try {
       if (widget._initialId == null) {
@@ -166,7 +173,7 @@ class _WorkoutBuilderSheetState extends State<WorkoutBuilderSheet> {
       _errorMessage = null;
     });
     try {
-      await widget._store.delete(id);
+      await widget._store.delete(id, origin: widget._initialOrigin);
       // 确认弹窗退出及存储完成后，才能关闭当前编辑器。
       if (mounted && ModalRoute.of(context)?.isCurrent == true) {
         Navigator.pop(context, _BuilderAction.saved);

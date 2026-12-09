@@ -7,16 +7,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_endpoints.dart';
 import '../domain/models/activity_type.dart';
-import '../domain/models/activity_type_catalog.dart';
 import '../domain/services/activity_training_scope.dart';
 
 const _activityDirectoryResponseTimeout = Duration(seconds: 10);
 
 /// Loads the server-owned activity directory and keeps the last good snapshot.
 ///
-/// The network payload is the only source of names, icons, grouping and
-/// `isTraining`. The bundled [ActivityTypeCatalog] is used only as an offline
-/// fallback for stable IDs the server snapshot does not know about.
+/// The network payload is the source of names, icons, grouping and
+/// `isTraining`. A persisted copy of the last successful response is used
+/// when offline; there is no bundled activity catalog fallback.
 class ActivityTypeDirectoryService {
   ActivityTypeDirectoryService({ApiClient? client})
     : _client = client ?? ApiClient.configured();
@@ -481,17 +480,13 @@ class ActivityDirectoryStore {
   }
 }
 
-/// Resolves an activity for display, preferring the server snapshot and
-/// falling back to the bundled catalog for IDs the server did not return
-/// (offline start, or an activity disabled after it was recorded).
+/// Resolves an activity from the current or cached server snapshot.
 ActivityType? resolveActivityType(String? id) {
   if (id == null || id.isEmpty) return null;
-  return ActivityDirectoryStore.instance.findById(id) ??
-      ActivityTypeCatalog.findById(id);
+  return ActivityDirectoryStore.instance.findById(id);
 }
 
-/// Activities offered by pickers: the server directory when it is available.
+/// Activities offered by pickers from the current server directory snapshot.
 List<ActivityType> selectableActivityTypes() {
-  final types = ActivityDirectoryStore.instance.types;
-  return types.isEmpty ? ActivityTypeCatalog.all : types;
+  return ActivityDirectoryStore.instance.types;
 }

@@ -1,16 +1,14 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/activity_type.dart';
-import '../models/activity_type_catalog.dart';
 
 /// Decides whether an activity counts toward training statistics.
 ///
 /// The server applies the same rule with `OnlyTrainingSessions`: a catalog
 /// entry marked non-training (recovery / daily activities) is excluded, while
-/// historical IDs that are not in the catalog are still counted as training.
-/// The backend catalog is operator-editable, so the directory snapshot loaded
-/// from the server is the source of truth; [ActivityTypeCatalog] is only an
-/// offline fallback before the directory is available.
+/// historical IDs that are not in the server snapshot are still counted as
+/// training. The persisted server snapshot provides the offline classification
+/// when one is available.
 abstract final class ActivityTrainingScope {
   /// Server-owned isTraining values keyed by activity id. Replaced on every
   /// successful directory load so operator edits and newly added activities
@@ -39,8 +37,10 @@ abstract final class ActivityTrainingScope {
     if (id == null || id.isEmpty) return false;
     final serverFlag = _serverTrainingFlags[id];
     if (serverFlag != null) return serverFlag;
-    final type = ActivityTypeCatalog.findById(id);
-    return type == null || type.isTraining;
+    // Historical IDs can remain after an activity is removed from the current
+    // directory. Preserve the backend's legacy-ID behavior without guessing
+    // from a client-owned catalog.
+    return true;
   }
 
   /// Whether a persisted local session counts as training.

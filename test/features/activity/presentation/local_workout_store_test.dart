@@ -7,6 +7,7 @@ import 'package:new_jcvital/features/activity/data/local_workout_store.dart';
 import 'package:new_jcvital/features/activity/data/workout_template_api.dart';
 import 'package:new_jcvital/features/activity/presentation/models/exercise_catalog_item.dart';
 import 'package:new_jcvital/features/activity/presentation/models/workout_draft_exercise.dart';
+import '../exercise_catalog_test_support.dart';
 
 /// 远端同步的透传替身：保留本地 id、不上报、不返回远端数据。
 /// 这些用例验证的是本地存储语义，故让远端层保持「无远端数据」。
@@ -31,11 +32,43 @@ class _PassThroughTemplateApi extends WorkoutTemplateApi {
   Future<void> delete(String id) async {}
 }
 
+/// 记录是否真的向服务器写过东西：用来证明「要不要同步」取决于来源，
+/// 而不是 id 的写法。
+class _RecordingTemplateApi extends WorkoutTemplateApi {
+  _RecordingTemplateApi() : super();
+
+  final calls = <String>[];
+
+  @override
+  Future<List<LocalWorkoutPlan>> list() async => const [];
+
+  @override
+  Future<LocalWorkoutPlan> create(LocalWorkoutPlan plan) async {
+    calls.add('create');
+    return plan.copy();
+  }
+
+  @override
+  Future<LocalWorkoutPlan> createOrUpdate(LocalWorkoutPlan plan) async {
+    calls.add('createOrUpdate');
+    return plan.copy();
+  }
+
+  @override
+  Future<LocalWorkoutPlan> update(LocalWorkoutPlan plan) async {
+    calls.add('update');
+    return plan.copy();
+  }
+
+  @override
+  Future<void> delete(String id) async => calls.add('delete');
+}
+
 void main() {
-  // ExerciseCatalogItem.load() 现在会通过 rootBundle 读取打包的动作目录，
-  // 纯单元测试需要先初始化 binding。
+  // Pure unit tests use an in-memory API response fixture for exercise data.
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
+    installExerciseCatalogTestItems();
     SharedPreferences.setMockInitialValues({});
     AuthTokenStore.instance.setAccessToken('test-token');
   });
@@ -134,7 +167,7 @@ void main() {
     plans = await store.load();
     expect(plans.first.name, 'Editado (2)');
     expect(plans.map((p) => p.id).toSet().length, 3);
-    await store.delete(before.first.id);
+    await store.delete(before.first.id, origin: WorkoutPlanOrigin.device);
     plans = await store.load();
     expect(plans.map((p) => p.name), ['Editado (2)', 'A']);
     await expectLater(store.update(before.first), throwsStateError);
@@ -149,12 +182,13 @@ void main() {
         id: 'demo:0',
         name: '示例',
         exercises: [WorkoutDraftExercise(exercise)],
+        origin: WorkoutPlanOrigin.catalog,
       ),
     );
     await store.add(
       LocalWorkoutPlan(name: '本地', exercises: [WorkoutDraftExercise(exercise)]),
     );
-    await store.delete('demo:0');
+    await store.delete('demo:0', origin: WorkoutPlanOrigin.catalog);
     expect((await store.load()).single.name, '本地');
     expect(await store.hiddenDemoIds(), {'demo:0'});
     expect(await makeStore('bob').hiddenDemoIds(), isEmpty);
@@ -164,6 +198,7 @@ void main() {
           id: 'demo:0',
           name: '旧示例',
           exercises: [WorkoutDraftExercise(exercise)],
+          origin: WorkoutPlanOrigin.catalog,
         ),
       ),
       throwsStateError,
@@ -179,6 +214,7 @@ void main() {
       id: 'demo:5',
       name: 'Pernas (2)',
       exercises: [WorkoutDraftExercise(exercise)],
+      origin: WorkoutPlanOrigin.catalog,
     );
     final store = makeStore('alice');
     await store.add(original);
@@ -205,5 +241,91 @@ void main() {
     await store.duplicate(plans[1], demoPlans: [occupiedDemo]);
     expect((await store.load()).first.name, 'Pernas (3) (2)');
     expect((await makeStore('alice').load()).length, 4);
+  });
+  test('训练记录复制保留完成组，普通模板 JSON 不携带会话状态', () async {
+    final exercise = (await ExerciseCatalogItem.load()).first;
+    final plan = LocalWorkoutPlan(
+      name: 'Treino',
+      exercises: [
+        WorkoutDraftExercise.withSets(exercise, [
+          WorkoutDraftSet(amount: 8, weight: 20, completed: true),
+          WorkoutDraftSet(amount: 8, weight: 20),
+        ]),
+      ],
+    );
+
+    final copy = plan.copy();
+    expect(copy.exercises.single.sets.first.completed, isTrue);
+    final templateSets =
+        (plan.toJson()['exercises'] as List).single['sets'] as List;
+    expect(templateSets.first.containsKey('completed'), isFalse);
+    final sessionSets =
+        (plan.toJson(includeCompletion: true)['exercises'] as List)
+                .single['sets']
+            as List;
+    expect(sessionSets.first['completed'], isTrue);
+    expect(sessionSets.last.containsKey('completed'), isFalse);
+  });
+
+  test('来源跟着接口走，与 id 写法无关', () async {
+    final exercise = (await ExerciseCatalogItem.load()).first;
+    // 同一串 UUID：写成示例就不许同步，写成设备模板才同步。
+    const uuid = '8b1f4c62-5d3a-4c88-9b21-7f0d2e6a9c15';
+
+    final catalogApi = _RecordingTemplateApi();
+    final catalogStore = LocalWorkoutStore('alice', api: catalogApi);
+    await catalogStore.save(
+      LocalWorkoutPlan(
+        id: uuid,
+        name: '示例',
+        exercises: [WorkoutDraftExercise(exercise)],
+        origin: WorkoutPlanOrigin.catalog,
+      ),
+    );
+    expect(catalogApi.calls, isEmpty, reason: '示例只留在本地，不能写服务器');
+    final saved = (await catalogStore.load()).single;
+    expect(saved.id, uuid);
+    expect(saved.origin, WorkoutPlanOrigin.catalog);
+
+    final deviceApi = _RecordingTemplateApi();
+    final deviceStore = LocalWorkoutStore('bob', api: deviceApi);
+    await deviceStore.save(
+      LocalWorkoutPlan(
+        id: uuid,
+        name: '本地',
+        exercises: [WorkoutDraftExercise(exercise)],
+      ),
+    );
+    expect(deviceApi.calls, ['createOrUpdate']);
+  });
+
+  test('旧数据没有 origin 字段时按 id 约定回退来源', () async {
+    final key =
+        'activity.workouts.v1.${base64Url.encode(utf8.encode('user:alice'))}';
+    final exercise = (await ExerciseCatalogItem.load()).first;
+    final legacyRemote = LocalWorkoutPlan(
+      id: '65b0f0a4-1e8b-4f6a-9a2c-0d1e2f3a4b5c',
+      name: '远端',
+      exercises: [WorkoutDraftExercise(exercise)],
+    ).toJson()..remove('origin');
+    final legacyCatalog = LocalWorkoutPlan(
+      id: 'demo:9',
+      name: '示例',
+      exercises: [WorkoutDraftExercise(exercise)],
+    ).toJson()..remove('origin');
+    SharedPreferences.setMockInitialValues({
+      key: jsonEncode([
+        legacyRemote,
+        legacyCatalog,
+        {'id': 'demo:10', 'deleted': true},
+      ]),
+    });
+
+    final plans = await makeStore('alice').load();
+    // 远端行的 id 形状仍然指向服务器，替身里没有它 → 被清掉；
+    // 示例留在本地，墓碑也照旧可读。
+    expect(plans.map((p) => p.name), ['示例']);
+    expect(plans.single.origin, WorkoutPlanOrigin.catalog);
+    expect(await makeStore('alice').hiddenDemoIds(), {'demo:10'});
   });
 }

@@ -175,7 +175,7 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
   Widget build(BuildContext context) {
     final strings = context.l10n;
     final activityName = activityTypeLocalizedName(_activity, strings);
-    // 没有实际地图时显示静态示例心率；路线预览开启时保留地图区域。
+    // 没有实际地图时显示心率缺数状态；路线预览开启时保留地图区域。
     final showHeartRate = !(_activity.hasRouteToggle && _routeRecordingEnabled);
     final deviceController = DeviceScope.maybeOf(context);
     final device = deviceController?.device;
@@ -186,9 +186,7 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
       children: [
         Expanded(
           child: showHeartRate
-              ? ActivityPreparationHeartRate(
-                  demo: deviceController?.isDemo == true,
-                )
+              ? const ActivityPreparationHeartRate()
               : const SizedBox(),
         ),
         Padding(

@@ -5,14 +5,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:new_jcvital/core/network/api_client.dart';
+import 'package:new_jcvital/features/activity/data/activity_type_directory_service.dart';
 import 'package:new_jcvital/features/activity/data/activity_workout_history_service.dart';
 import 'package:new_jcvital/features/activity/data/local_activity_session_store.dart';
-import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
+import '../fixtures/activity_type_catalog.dart';
+import 'package:new_jcvital/features/activity/domain/services/activity_training_scope.dart';
 import 'package:new_jcvital/features/activity/presentation/localization/activity_type_localizations.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_registration_sheet.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_selection_sheet.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../activity_type_directory_test_support.dart';
 
 /// 「最近使用」以前只读本机存储：换设备、重装后这块是空的，补录的旧活动
 /// 还会因为写入顺序跑到最前面。这组用例钉住三条来源规则——
@@ -23,10 +26,22 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     strings = await AppLocalizations.delegate.load(const Locale('pt', 'BR'));
+    ActivityDirectoryStore.instance.resetForTesting();
+    ActivityTypeDirectoryService.testLoader = testActivityTypeDirectory;
+    await ActivityDirectoryStore.instance.ensureLoaded(locale: 'pt_BR');
   });
 
-  String nameOf(String id) =>
-      activityTypeLocalizedName(ActivityTypeCatalog.findById(id)!, strings);
+  tearDown(() {
+    ActivityTypeDirectoryService.testLoader = null;
+    ActivityDirectoryStore.instance.resetForTesting();
+    ActivityTrainingScope.resetForTesting();
+  });
+
+  String nameOf(String id) => activityTypeLocalizedName(
+    ActivityDirectoryStore.instance.findById(id) ??
+        ActivityTypeCatalog.findById(id)!,
+    strings,
+  );
 
   ActivityWorkoutHistoryService serviceReturning(
     List<Map<String, String>> items, {
@@ -67,6 +82,7 @@ void main() {
         home: Scaffold(
           body: ActivityRegistrationSheet(
             initialDay: 1,
+            initialType: ActivityDirectoryStore.instance.findById('corrida')!,
             historyService: service,
           ),
         ),
