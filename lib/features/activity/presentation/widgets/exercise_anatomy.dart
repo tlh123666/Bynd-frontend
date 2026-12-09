@@ -6,7 +6,20 @@ import '../../../../design_system/design_system.dart';
 import '../models/exercise_catalog_item.dart';
 
 /// Loads exercise artwork from the authenticated exercise image endpoint.
+///
+/// The stored artwork (`exercise-anatomy/*.webp`) is a dark silhouette on a
+/// transparent background (opaque pixels are about #303137), but every card and
+/// list row showing it sits on a near-black surface: used as-is the contrast is
+/// roughly 1.5:1 and a thumbnail is barely visible. The design reference draws
+/// the same figure as a light outline on the same dark surface
+/// (`stroke: #f4f5f7`), so [_artworkInk] borrows the silhouette's alpha and
+/// paints it in that ink.
+///
+/// Drop [_artworkInk] once the stored artwork becomes a light outline: it would
+/// then flatten the shading and the muscle highlight.
 class ExerciseAnatomy extends StatelessWidget {
+  static const _artworkInk = AppColors.textPrimary;
+
   const ExerciseAnatomy({
     required this.exercise,
     this.animate = false,
@@ -52,6 +65,8 @@ class ExerciseAnatomy extends StatelessWidget {
       fit: BoxFit.contain,
       filterQuality: FilterQuality.high,
       excludeFromSemantics: true,
+      color: _artworkInk,
+      colorBlendMode: BlendMode.srcIn,
       errorBuilder: (_, _, _) => _fallbackIcon(size),
     );
   }
