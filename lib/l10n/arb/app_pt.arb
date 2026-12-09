@@ -535,6 +535,26 @@
   "waitingForSensors": "Aguardando integração de sensores e sessão",
   "weatherUnavailable": "Clima indisponível",
   "weatherNotIntegrated": "Localização e serviço meteorológico não integrados",
+  "preparationWeatherLabel": "Clima local",
+  "preparationWeatherFetch": "Obter clima local",
+  "preparationWeatherLoading": "Consultando o clima local…",
+  "preparationWeatherPermission": "Permita o acesso à localização para consultar o clima.",
+  "preparationWeatherRetry": "Tentar novamente",
+  "preparationWeatherAttribution": "Fonte: WeatherAPI.com",
+  "preparationWeatherInfo": "Informações sobre o clima",
+  "preparationWeatherDisclaimer": "As informações meteorológicas exibidas aqui são apenas para fins gerais. As condições atuais e previsões são probabilísticas e podem não ser precisas para sua localização ou horário. Não use esses dados como única base para decisões de segurança ou emergências. Consulte os serviços meteorológicos oficiais quando a precisão for importante.",
+  "preparationWeatherFeelsLike": "Sensação de {temperature}°C",
+  "@preparationWeatherFeelsLike": {
+    "placeholders": {
+      "temperature": { "type": "int" }
+    }
+  },
+  "preparationWeatherHumidity": "Umidade {humidity}%",
+  "@preparationWeatherHumidity": {
+    "placeholders": {
+      "humidity": { "type": "int" }
+    }
+  },
   "suggestedLoadUnavailable": "Carga sugerida indisponível",
   "loadNotIntegrated": "Dados e cálculo da carga ainda não integrados",
   "howToStart": "Como deseja começar?",

@@ -5,9 +5,6 @@ import 'package:new_jcvital/design_system/components/app_frosted_surface.dart';
 import 'package:new_jcvital/design_system/tokens/app_colors.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_overview_page.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_history_page.dart';
-import 'package:new_jcvital/features/activity/presentation/widgets/activity_detail_sheet.dart';
-import 'package:new_jcvital/features/activity/presentation/models/demo_history_activity.dart';
-import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 import 'package:new_jcvital/design_system/components/app_page_header.dart';
 import 'package:new_jcvital/design_system/components/app_icon.dart';
 
@@ -24,33 +21,6 @@ void main() {
     expect(find.byKey(const ValueKey('activity-history-chart')), findsNothing);
     expect(find.text('Sauna'), findsNothing);
     expect(find.text('Musculação'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('活动详情支持英文文案和示例数据标识', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => ActivityDetailSheet.show(
-                context,
-                DemoHistoryActivity.examples.last,
-              ),
-              child: const Text('Open'),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('Open'));
-    await tester.pumpAndSettle();
-    expect(find.text('Yesterday, 19:40 to 20:00'), findsOneWidget);
-    expect(find.text('Example · illustrative data'), findsOneWidget);
-    expect(find.text('Average HR'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

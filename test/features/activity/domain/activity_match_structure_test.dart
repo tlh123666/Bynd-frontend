@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/features/activity/domain/models/activity_type.dart';
-import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
+import '../fixtures/activity_type_catalog.dart';
 
 /// 原型 `treinos.js` 的 `LUTA_ROUNDS`：按回合计时的格斗项目。
 const _roundIds = {
@@ -78,7 +78,10 @@ void main() {
     expect(ids, containsAll(_periodIds.keys));
 
     final configured = matchTypes
-        .where((type) => type.matchStructure.format != ActivityMatchFormat.continuous)
+        .where(
+          (type) =>
+              type.matchStructure.format != ActivityMatchFormat.continuous,
+        )
         .map((type) => type.id)
         .toSet();
     expect(configured, {..._roundIds, ..._periodIds.keys});

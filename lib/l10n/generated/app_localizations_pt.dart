@@ -1447,6 +1447,42 @@ class AppLocalizationsPt extends AppLocalizations {
       'Localização e serviço meteorológico não integrados';
 
   @override
+  String get preparationWeatherLabel => 'Clima local';
+
+  @override
+  String get preparationWeatherFetch => 'Obter clima local';
+
+  @override
+  String get preparationWeatherLoading => 'Consultando o clima local…';
+
+  @override
+  String get preparationWeatherPermission =>
+      'Permita o acesso à localização para consultar o clima.';
+
+  @override
+  String get preparationWeatherRetry => 'Tentar novamente';
+
+  @override
+  String get preparationWeatherAttribution => 'Fonte: WeatherAPI.com';
+
+  @override
+  String get preparationWeatherInfo => 'Informações sobre o clima';
+
+  @override
+  String get preparationWeatherDisclaimer =>
+      'As informações meteorológicas exibidas aqui são apenas para fins gerais. As condições atuais e previsões são probabilísticas e podem não ser precisas para sua localização ou horário. Não use esses dados como única base para decisões de segurança ou emergências. Consulte os serviços meteorológicos oficiais quando a precisão for importante.';
+
+  @override
+  String preparationWeatherFeelsLike(int temperature) {
+    return 'Sensação de $temperature°C';
+  }
+
+  @override
+  String preparationWeatherHumidity(int humidity) {
+    return 'Umidade $humidity%';
+  }
+
+  @override
   String get suggestedLoadUnavailable => 'Carga sugerida indisponível';
 
   @override
@@ -10304,6 +10340,42 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get weatherNotIntegrated =>
       'Localização e serviço meteorológico não integrados';
+
+  @override
+  String get preparationWeatherLabel => 'Clima local';
+
+  @override
+  String get preparationWeatherFetch => 'Obter clima local';
+
+  @override
+  String get preparationWeatherLoading => 'Consultando o clima local…';
+
+  @override
+  String get preparationWeatherPermission =>
+      'Permita o acesso à localização para consultar o clima.';
+
+  @override
+  String get preparationWeatherRetry => 'Tentar novamente';
+
+  @override
+  String get preparationWeatherAttribution => 'Fonte: WeatherAPI.com';
+
+  @override
+  String get preparationWeatherInfo => 'Informações sobre o clima';
+
+  @override
+  String get preparationWeatherDisclaimer =>
+      'As informações meteorológicas exibidas aqui são apenas para fins gerais. As condições atuais e previsões são probabilísticas e podem não ser precisas para sua localização ou horário. Não use esses dados como única base para decisões de segurança ou emergências. Consulte os serviços meteorológicos oficiais quando a precisão for importante.';
+
+  @override
+  String preparationWeatherFeelsLike(int temperature) {
+    return 'Sensação de $temperature°C';
+  }
+
+  @override
+  String preparationWeatherHumidity(int humidity) {
+    return 'Umidade $humidity%';
+  }
 
   @override
   String get suggestedLoadUnavailable => 'Carga sugerida indisponível';

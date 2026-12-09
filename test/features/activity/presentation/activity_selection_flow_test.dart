@@ -16,8 +16,11 @@ import 'package:new_jcvital/features/home/home_sky_background.dart';
 import 'package:new_jcvital/features/profile/account_settings_page.dart';
 import '../activity_type_directory_test_support.dart';
 
+import '../exercise_catalog_test_support.dart';
+
 void main() {
   setUp(() {
+    installExerciseCatalogTestItems();
     SharedPreferences.setMockInitialValues({});
     installActivityTypeDirectoryTestLoader();
   });

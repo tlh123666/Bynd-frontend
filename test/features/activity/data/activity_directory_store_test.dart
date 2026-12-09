@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/features/activity/data/activity_type_directory_service.dart';
-import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
 import 'package:new_jcvital/features/activity/domain/services/activity_training_scope.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -50,7 +49,7 @@ void main() {
     ActivityTrainingScope.resetForTesting();
   });
 
-  test('服务端快照成为所有界面的活动来源，未收录的 ID 仍回退内置目录', () async {
+  test('服务端快照成为所有界面的活动来源，未收录的 ID 不伪造目录记录', () async {
     ActivityTypeDirectoryService.testLoader =
         ({required String locale}) async => ActivityTypeDirectoryData.fromJson(
           _payload(id: 'escalada', name: 'Escalada', isTraining: false),
@@ -66,10 +65,8 @@ void main() {
     expect(resolveActivityType('escalada')?.displayName, 'Escalada');
     // 统计口径跟随服务端标志，而不是内置目录的分类推断。
     expect(ActivityTrainingScope.isTrainingId('escalada'), isFalse);
-    // 服务端没有返回的稳定 ID 仍可解析，历史记录不会显示成裸 ID。
-    final fallback = resolveActivityType('corrida');
-    expect(fallback, isNotNull);
-    expect(fallback!.id, ActivityTypeCatalog.findById('corrida')!.id);
+    // 服务端没有返回的类型不从前端静态目录补造。
+    expect(resolveActivityType('corrida'), isNull);
     expect(selectableActivityTypes().map((type) => type.id), ['escalada']);
   });
 

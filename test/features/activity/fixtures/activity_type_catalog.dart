@@ -1,6 +1,6 @@
-import 'activity_type.dart';
+import 'package:new_jcvital/features/activity/domain/models/activity_type.dart';
 
-/// 对照网页 `treinos.js` 的 140 个稳定活动 ID 与实时页分支。
+/// Test fixture for activity IDs and live-page capabilities from the prototype.
 ///
 /// 此目录记录原型的呈现能力，不代表传感器授权、数据可用或算法已被产品确认。
 abstract final class ActivityTypeCatalog {

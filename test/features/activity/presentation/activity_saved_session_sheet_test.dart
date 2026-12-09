@@ -6,9 +6,17 @@ import 'package:new_jcvital/features/activity/data/local_activity_session_store.
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_saved_session_sheet.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_share_sheet.dart';
 import 'package:new_jcvital/features/activity/presentation/models/exercise_catalog_item.dart';
+import '../activity_type_directory_test_support.dart';
+
+import '../exercise_catalog_test_support.dart';
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    installExerciseCatalogTestItems();
+    SharedPreferences.setMockInitialValues({});
+    installActivityTypeDirectoryTestLoader();
+  });
+  tearDown(removeActivityTypeDirectoryTestLoader);
   testWidgets('已保存会话通过玻璃菜单打开真实数据分享面板', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -235,6 +243,8 @@ void main() {
               onPressed: () => ActivitySavedSessionSheet.show(context, {
                 'activityId': 'musculacao',
                 'activityName': 'Musculação',
+                'isTraining': true,
+                'workout': {'exercises': <Object>[]},
                 'durationMilliseconds': 44000,
                 'completedSets': 0,
                 'effort': 6,

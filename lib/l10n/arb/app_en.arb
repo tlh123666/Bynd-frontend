@@ -535,6 +535,26 @@
   "waitingForSensors": "Waiting for sensor and session integration",
   "weatherUnavailable": "Weather unavailable",
   "weatherNotIntegrated": "Location and weather service are not integrated",
+  "preparationWeatherLabel": "Local weather",
+  "preparationWeatherFetch": "Get local weather",
+  "preparationWeatherLoading": "Getting local weather…",
+  "preparationWeatherPermission": "Allow location access to get local weather.",
+  "preparationWeatherRetry": "Try again",
+  "preparationWeatherAttribution": "WeatherAPI.com",
+  "preparationWeatherInfo": "Weather information",
+  "preparationWeatherDisclaimer": "Weather information here is for general information only. Current conditions and forecasts are probabilistic and may not be accurate for your exact location or time. Do not use this as the only basis for personal-safety or emergency decisions. Consult official weather services when accuracy matters.",
+  "preparationWeatherFeelsLike": "Feels like {temperature}°C",
+  "@preparationWeatherFeelsLike": {
+    "placeholders": {
+      "temperature": { "type": "int" }
+    }
+  },
+  "preparationWeatherHumidity": "Humidity {humidity}%",
+  "@preparationWeatherHumidity": {
+    "placeholders": {
+      "humidity": { "type": "int" }
+    }
+  },
   "suggestedLoadUnavailable": "Suggested load unavailable",
   "loadNotIntegrated": "Load data and calculation are not integrated yet",
   "howToStart": "How would you like to start?",

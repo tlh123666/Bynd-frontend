@@ -1438,6 +1438,42 @@ class AppLocalizationsEn extends AppLocalizations {
       'Location and weather service are not integrated';
 
   @override
+  String get preparationWeatherLabel => 'Local weather';
+
+  @override
+  String get preparationWeatherFetch => 'Get local weather';
+
+  @override
+  String get preparationWeatherLoading => 'Getting local weather…';
+
+  @override
+  String get preparationWeatherPermission =>
+      'Allow location access to get local weather.';
+
+  @override
+  String get preparationWeatherRetry => 'Try again';
+
+  @override
+  String get preparationWeatherAttribution => 'WeatherAPI.com';
+
+  @override
+  String get preparationWeatherInfo => 'Weather information';
+
+  @override
+  String get preparationWeatherDisclaimer =>
+      'Weather information here is for general information only. Current conditions and forecasts are probabilistic and may not be accurate for your exact location or time. Do not use this as the only basis for personal-safety or emergency decisions. Consult official weather services when accuracy matters.';
+
+  @override
+  String preparationWeatherFeelsLike(int temperature) {
+    return 'Feels like $temperature°C';
+  }
+
+  @override
+  String preparationWeatherHumidity(int humidity) {
+    return 'Humidity $humidity%';
+  }
+
+  @override
   String get suggestedLoadUnavailable => 'Suggested load unavailable';
 
   @override

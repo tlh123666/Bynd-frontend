@@ -2,11 +2,11 @@ import 'package:new_jcvital/features/activity/data/activity_type_directory_servi
 import 'workout_template_catalog_test_support.dart';
 import 'package:new_jcvital/features/activity/domain/services/activity_training_scope.dart';
 import 'package:new_jcvital/features/activity/domain/models/activity_type.dart';
-import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
-import 'package:new_jcvital/features/activity/presentation/localization/activity_type_hints_pt_br.dart';
+import 'fixtures/activity_type_catalog.dart';
+import 'fixtures/activity_type_hints_pt_br.dart';
 import 'package:new_jcvital/features/activity/presentation/localization/activity_type_localizations.dart';
-import 'package:new_jcvital/features/activity/presentation/localization/activity_type_names_pt_br.dart';
-import 'package:new_jcvital/features/activity/presentation/localization/activity_type_search_aliases.dart';
+import 'fixtures/activity_type_names_pt_br.dart';
+import 'fixtures/activity_type_search_aliases.dart';
 
 void installActivityTypeDirectoryTestLoader() {
   // The store is a process-wide singleton: reset it so one test's snapshot or
@@ -29,13 +29,12 @@ Future<ActivityTypeDirectoryData> testActivityTypeDirectory({
           livePageFamily: type.livePageFamily,
           hasRouteToggle: type.hasRouteToggle,
           usesStrengthSets: type.usesStrengthSets,
-          displayName: language == 'pt'
-              ? portugueseName
-              : activityTypeEnglishSearchName(type),
+          displayName: language == 'pt' ? portugueseName : type.id,
           description: language == 'pt' ? activityTypeHintPtBr(type) : null,
           searchAliases: [
-            activityTypeEnglishSearchName(type),
+            type.id,
             portugueseName,
+            if (type.id == 'musculacao') 'strength training',
             ?activityTypeSearchAliasesZh[type.id],
           ],
         );

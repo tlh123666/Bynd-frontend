@@ -16,7 +16,6 @@ import '../../data/activity_workout_history_service.dart';
 import '../../data/activity_workout_upload_service.dart';
 import '../../data/local_workout_store.dart';
 import '../../domain/models/activity_type.dart';
-import '../../domain/models/activity_type_catalog.dart';
 import '../../data/activity_type_directory_service.dart';
 import '../localization/activity_type_localizations.dart';
 import '../models/workout_draft_exercise.dart';
@@ -32,10 +31,12 @@ import 'workout_exercise_row.dart';
 class ActivityRegistrationSheet extends StatefulWidget {
   const ActivityRegistrationSheet({
     required this.initialDay,
+    required this.initialType,
     this.historyService,
     super.key,
   });
   final int initialDay;
+  final ActivityType initialType;
 
   /// 「最近使用」的数据来源。默认走配置好的网络客户端；测试注入假实现。
   final ActivityWorkoutHistoryService? historyService;
@@ -46,6 +47,14 @@ class ActivityRegistrationSheet extends StatefulWidget {
     VoidCallback? onSaved,
     ActivityWorkoutHistoryService? historyService,
   }) async {
+    final directory = await ActivityDirectoryStore.instance.ensureLoaded(
+      locale: context.l10n.localeName,
+    );
+    if (!context.mounted) return;
+    if (directory == null || directory.types.isEmpty) {
+      AppNotice.error(context, context.l10n.authNetworkError);
+      return;
+    }
     final ownerId = AuthScope.maybeOf(context)?.userId;
     final session = await AppFrostedModalSheet.show<Map<String, Object?>>(
       context,
@@ -58,6 +67,7 @@ class ActivityRegistrationSheet extends StatefulWidget {
       barrierColor: AppColors.contentSheetVeil,
       builder: (_) => ActivityRegistrationSheet(
         initialDay: initialDay,
+        initialType: directory.types.first,
         historyService: historyService,
       ),
     );
@@ -76,8 +86,7 @@ class ActivityRegistrationSheet extends StatefulWidget {
 
 class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   late int day = widget.initialDay.clamp(0, 29);
-  late ActivityType type =
-      resolveActivityType('corrida') ?? ActivityTypeCatalog.all.first;
+  late ActivityType type = widget.initialType;
   int duration = 45;
   int effort = 6;
   int? startOverride;
@@ -92,11 +101,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   String? _ownerId;
   bool _initialized = false;
 
-  // 服务端返回的权威估算；为空表示当前显示的是本地兜底值。
-  //
-  // 每次用户改用力程度或时长都会先把这两个置空、立即用本地公式重画，再防抖
-  // 请求服务端覆盖。做成「先本地后远端」而不是「等远端再画」，是因为拖动
-  // 力度条时必须 0 延迟反馈——等一次网络往返会让滑动看起来卡住。
+  // 服务端返回的权威估算；尚未返回或接口不可用时退回本地同公式。
   int? _remoteLoad;
   String? _remoteBand;
   Timer? _loadEstimateDebounce;
@@ -115,7 +120,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     _templates = [];
     _templatesRequested = false;
     unawaited(_loadRecent(ownerId));
-    // 面板打开时先本地算一次，再补一次服务端权威值。
+    // 面板打开时先用本地估算占位，再补一次服务端权威值。
     _scheduleLoadEstimate();
   }
 
@@ -210,15 +215,16 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     }
   }
 
-  /// 面板顶部显示的负荷值：优先服务端，接口不可用时回退本地兜底公式。
-  int get _displayedLoad => _remoteLoad ?? load;
-
-  /// 负荷带：同样优先服务端下发的枚举，保证与其它端同一档位。
+  /// 本地兜底：与后端 sRPE 同一个公式（RPE × 分钟）。
   ///
-  /// 档位只下枚举不下载文案——文案要跟客户端语言走，服务端不该维护一份翻译表。
-  String get _displayedBand => _remoteBand ?? _localBand(effort);
+  /// 「断网也能登记」是这个面板的设计前提，所以服务端值缺失时必须仍有数字可
+  /// 显示；服务端一旦返回就以它为权威——公式将来要接心率/体重，客户端只是近似。
+  int get _localLoad => effort * duration;
 
-  static String _localBand(int effort) {
+  /// 本地档位，档界与后端 `workoutLoadBand` 一致。
+  ///
+  /// 档位只看 effort、不看负荷值：6 分钟和 90 分钟都该显示「MODERADA」。
+  String get _localBand {
     if (effort <= 2) return 'very_light';
     if (effort <= 4) return 'light';
     if (effort <= 6) return 'moderate';
@@ -226,6 +232,12 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     return 'maximum';
   }
 
+  /// 服务端权威值优先，缺失时退回本地估算。
+  String get _displayedLoad => '${_remoteLoad ?? _localLoad}';
+
+  /// 负荷带：同样优先服务端下发的枚举，保证与其它端同一档位。
+  ///
+  /// 档位只下枚举不下载文案——文案要跟客户端语言走，服务端不该维护一份翻译表。
   String _bandLabel(String band) {
     final s = context.l10n;
     switch (band) {
@@ -242,8 +254,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     }
   }
 
-  /// 入参变化后重排一次估算请求：先立刻回到本地兜底值，再在停顿 320ms 后
-  /// 才请求服务端。拖动过程中每一帧都发请求既浪费也会让数字在响应回来时乱跳。
+  /// 入参变化后清除旧估算，并在停顿 320ms 后请求服务端，避免拖动时频繁请求。
   void _scheduleLoadEstimate() {
     _loadEstimateDebounce?.cancel();
     if (_remoteLoad != null || _remoteBand != null) {
@@ -289,8 +300,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
         if (remoteBand is String) _remoteBand = remoteBand;
       });
     } catch (_) {
-      // 估算只是辅助信息：接口不可用时安静地保持本地值，
-      // 不弹错误、不阻断保存。
+      // 估算只是辅助信息：接口不可用时保留本地兜底值，不阻断保存。
     }
   }
 
@@ -372,8 +382,6 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     }
   }
 
-  // 离线兜底与服务端都按 session-RPE 计算：RPE × 有效训练分钟。
-  int get load => effort * duration;
   int get start {
     if (startOverride case final value?) return value;
     if (day != 0) return 7 * 60 + 15;
@@ -582,7 +590,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      '$_displayedLoad',
+                      _displayedLoad,
                       style: AppTypography.title.copyWith(
                         fontSize: 48,
                         height: 1,
@@ -713,7 +721,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
                       ),
                     ),
                     Text(
-                      _bandLabel(_displayedBand).toUpperCase(),
+                      _bandLabel(_remoteBand ?? _localBand).toUpperCase(),
                       style: AppTypography.caption.copyWith(
                         color: ActivityEffortScale.colors[effort - 1],
                         letterSpacing: 1.2,

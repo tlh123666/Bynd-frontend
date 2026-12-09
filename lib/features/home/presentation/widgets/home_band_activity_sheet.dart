@@ -16,11 +16,10 @@ typedef HomeBandActivityReview =
       String? rejection,
     });
 
-String homeBandActivityName(BuildContext context, String id) =>
-    activityTypeLocalizedName(
-      resolveActivityType(id) ?? resolveActivityType('outro')!,
-      context.l10n,
-    );
+String homeBandActivityName(BuildContext context, String id) {
+  final type = resolveActivityType(id);
+  return type == null ? id : activityTypeLocalizedName(type, context.l10n);
+}
 
 class HomeBandActivitySheet extends StatefulWidget {
   const HomeBandActivitySheet({

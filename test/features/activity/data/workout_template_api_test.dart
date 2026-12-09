@@ -9,10 +9,13 @@ import 'package:new_jcvital/features/activity/data/workout_template_api.dart';
 import 'package:new_jcvital/features/activity/presentation/models/exercise_catalog_item.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../exercise_catalog_test_support.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
+    installExerciseCatalogTestItems();
     SharedPreferences.setMockInitialValues({});
     AuthTokenStore.instance.setAccessToken('template-token');
   });

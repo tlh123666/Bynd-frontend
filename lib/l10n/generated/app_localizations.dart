@@ -2635,6 +2635,66 @@ abstract class AppLocalizations {
   /// **'Localização e serviço meteorológico não integrados'**
   String get weatherNotIntegrated;
 
+  /// No description provided for @preparationWeatherLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Clima local'**
+  String get preparationWeatherLabel;
+
+  /// No description provided for @preparationWeatherFetch.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Obter clima local'**
+  String get preparationWeatherFetch;
+
+  /// No description provided for @preparationWeatherLoading.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Consultando o clima local…'**
+  String get preparationWeatherLoading;
+
+  /// No description provided for @preparationWeatherPermission.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Permita o acesso à localização para consultar o clima.'**
+  String get preparationWeatherPermission;
+
+  /// No description provided for @preparationWeatherRetry.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tentar novamente'**
+  String get preparationWeatherRetry;
+
+  /// No description provided for @preparationWeatherAttribution.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Fonte: WeatherAPI.com'**
+  String get preparationWeatherAttribution;
+
+  /// No description provided for @preparationWeatherInfo.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Informações sobre o clima'**
+  String get preparationWeatherInfo;
+
+  /// No description provided for @preparationWeatherDisclaimer.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'As informações meteorológicas exibidas aqui são apenas para fins gerais. As condições atuais e previsões são probabilísticas e podem não ser precisas para sua localização ou horário. Não use esses dados como única base para decisões de segurança ou emergências. Consulte os serviços meteorológicos oficiais quando a precisão for importante.'**
+  String get preparationWeatherDisclaimer;
+
+  /// No description provided for @preparationWeatherFeelsLike.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sensação de {temperature}°C'**
+  String preparationWeatherFeelsLike(int temperature);
+
+  /// No description provided for @preparationWeatherHumidity.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Umidade {humidity}%'**
+  String preparationWeatherHumidity(int humidity);
+
   /// No description provided for @suggestedLoadUnavailable.
   ///
   /// In pt_BR, this message translates to:

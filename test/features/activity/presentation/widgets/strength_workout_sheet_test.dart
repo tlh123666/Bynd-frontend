@@ -20,8 +20,11 @@ import 'package:new_jcvital/features/activity/presentation/widgets/exercise_anat
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 import '../../activity_type_directory_test_support.dart';
 
+import '../../exercise_catalog_test_support.dart';
+
 void main() {
   setUp(() {
+    installExerciseCatalogTestItems();
     SharedPreferences.setMockInitialValues({});
     installActivityTypeDirectoryTestLoader();
   });
@@ -118,7 +121,6 @@ void main() {
     await tester.pumpAndSettle();
     await tapStrengthActivity(tester, label: 'Strength training');
     await tester.pumpAndSettle();
-    expect(find.text('Demo templates · not saved workouts'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(StrengthWorkoutSheet), findsNothing);

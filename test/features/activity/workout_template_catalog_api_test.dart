@@ -2,15 +2,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_jcvital/features/activity/data/local_workout_store.dart';
 import 'package:new_jcvital/features/activity/data/workout_template_catalog_api.dart';
+import 'exercise_catalog_test_support.dart';
 import 'workout_template_catalog_test_support.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    // 模板里的动作要按 id 解析回目录条目；目录已随资源下发改成测试夹具。
+    installExerciseCatalogTestItems();
     installWorkoutTemplateCatalogTestLoader();
   });
-  tearDown(removeWorkoutTemplateCatalogTestLoader);
+  tearDown(() {
+    removeWorkoutTemplateCatalogTestLoader();
+    resetExerciseCatalogTestItems();
+  });
 
   test(
     'the default page covers the whole catalog and pages stay bounded',

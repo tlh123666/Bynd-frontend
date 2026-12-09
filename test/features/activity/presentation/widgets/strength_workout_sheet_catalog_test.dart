@@ -4,14 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_jcvital/features/activity/data/workout_template_catalog_api.dart';
-import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
+import '../../fixtures/activity_type_catalog.dart';
 import 'package:new_jcvital/features/activity/presentation/models/exercise_catalog_item.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/strength_workout_sheet.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 import '../../activity_type_directory_test_support.dart';
 
+import '../../exercise_catalog_test_support.dart';
+
 void main() {
   setUp(() {
+    installExerciseCatalogTestItems();
     SharedPreferences.setMockInitialValues({});
     installActivityTypeDirectoryTestLoader();
   });

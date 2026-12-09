@@ -11,8 +11,12 @@ import 'package:new_jcvital/features/activity/data/local_activity_session_store.
 import 'package:new_jcvital/features/activity/presentation/pages/activity_history_page.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_saved_session_sheet.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
+import '../activity_type_directory_test_support.dart';
 
 void main() {
+  setUp(installActivityTypeDirectoryTestLoader);
+  tearDown(removeActivityTypeDirectoryTestLoader);
+
   testWidgets('本地保存的会话可从历史列表重新打开', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await LocalActivitySessionStore(null).save({

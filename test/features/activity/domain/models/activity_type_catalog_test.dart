@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_jcvital/features/activity/domain/models/activity_type.dart';
-import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
+import '../../fixtures/activity_type_catalog.dart';
 
 void main() {
   group('ActivityTypeCatalog', () {

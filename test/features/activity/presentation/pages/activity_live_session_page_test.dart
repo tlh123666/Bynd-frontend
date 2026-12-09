@@ -3,15 +3,20 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/features/activity/application/activity_location_controller.dart';
-import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
+import '../../fixtures/activity_type_catalog.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_live_session_page.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_effort_scale.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_end_session_sheet.dart';
 import 'package:new_jcvital/features/activity/presentation/models/exercise_catalog_item.dart';
 import 'package:new_jcvital/design_system/design_system.dart';
 
+import '../../exercise_catalog_test_support.dart';
+
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    installExerciseCatalogTestItems();
+    SharedPreferences.setMockInitialValues({});
+  });
 
   Future<void> pumpUntilText(WidgetTester tester, String value) async {
     final finder = find.text(value);

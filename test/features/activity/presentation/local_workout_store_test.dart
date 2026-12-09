@@ -7,6 +7,7 @@ import 'package:new_jcvital/features/activity/data/local_workout_store.dart';
 import 'package:new_jcvital/features/activity/data/workout_template_api.dart';
 import 'package:new_jcvital/features/activity/presentation/models/exercise_catalog_item.dart';
 import 'package:new_jcvital/features/activity/presentation/models/workout_draft_exercise.dart';
+import '../exercise_catalog_test_support.dart';
 
 /// 远端同步的透传替身：保留本地 id、不上报、不返回远端数据。
 /// 这些用例验证的是本地存储语义，故让远端层保持「无远端数据」。
@@ -64,10 +65,10 @@ class _RecordingTemplateApi extends WorkoutTemplateApi {
 }
 
 void main() {
-  // ExerciseCatalogItem.load() 现在会通过 rootBundle 读取打包的动作目录，
-  // 纯单元测试需要先初始化 binding。
+  // Pure unit tests use an in-memory API response fixture for exercise data.
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
+    installExerciseCatalogTestItems();
     SharedPreferences.setMockInitialValues({});
     AuthTokenStore.instance.setAccessToken('test-token');
   });
@@ -327,5 +328,4 @@ void main() {
     expect(plans.single.origin, WorkoutPlanOrigin.catalog);
     expect(await makeStore('alice').hiddenDemoIds(), {'demo:10'});
   });
-
 }
