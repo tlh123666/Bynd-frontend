@@ -82,8 +82,6 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   int effort = 6;
   int? startOverride;
   double? distanceMeters;
-  bool _durationConfirmed = false;
-  bool _effortConfirmed = false;
   bool _typeChosen = false;
   bool _saving = false;
   List<String> _recentIds = [];
@@ -104,8 +102,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   Timer? _loadEstimateDebounce;
   int _loadEstimateSeq = 0;
 
-  bool get _canSave =>
-      !invalid && !_saving && _durationConfirmed && _effortConfirmed;
+  bool get _canSave => !_saving;
   bool get _hasDistance => type.hasRouteToggle;
 
   @override
@@ -205,7 +202,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
       if (!mounted || ownerId != _ownerId) return;
       setState(
         () => _templates = templates
-            .where((plan) => !plan.id.startsWith('demo:'))
+            .where((plan) => plan.origin != WorkoutPlanOrigin.catalog)
             .toList(),
       );
     } catch (_) {
@@ -304,7 +301,15 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   }
 
   Future<void> _save() async {
-    if (!_canSave) return;
+    if (_saving) return;
+    if (invalid) {
+      AppNotice.show(
+        context,
+        kind: AppNoticeKind.warning,
+        message: context.l10n.registrationInvalid,
+      );
+      return;
+    }
     final now = DateTime.now();
     final startedAt = DateTime(
       now.year,
@@ -332,7 +337,10 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
         'distanceSource': 'manual',
       },
       if (workout != null) ...{
-        'workout': workout.toJson(),
+        'workout': workout.toJson(
+          includeCompletion: true,
+          completeAllSets: true,
+        ),
         'completedSets': workout.setCount,
       },
     };
@@ -434,7 +442,6 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     if (!mounted || result == null) return;
     setState(() {
       duration = math.max(5, result[0] * 60 + result[1]);
-      _durationConfirmed = true;
     });
     _scheduleLoadEstimate();
   }
@@ -692,17 +699,6 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
                         : '${NumberFormat.decimalPattern(Localizations.localeOf(context).toString()).format(distanceMeters! / 1000)} km',
                     chooseDistance,
                   ),
-                if (invalid)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                      s.registrationInvalid,
-                      style: const TextStyle(
-                        color: Color(0xffffa69c),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
                 const SizedBox(height: 25),
                 _label(s.registrationEffort),
                 const SizedBox(height: 10),
@@ -757,6 +753,8 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
               child: AppButton(
                 label: s.registrationSave,
                 loading: _saving,
+                disabledBackgroundColor: const Color(0xfff4f5f7),
+                disabledForegroundColor: const Color(0xff121418),
                 onPressed: _canSave ? _save : null,
               ),
             ),
@@ -859,7 +857,6 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     onChanged: (value) {
       setState(() {
         effort = value;
-        _effortConfirmed = true;
       });
       _scheduleLoadEstimate();
     },

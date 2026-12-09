@@ -230,6 +230,7 @@ abstract final class ActivityTypeCatalog {
       id: 'box-fitness',
       category: ActivityCategory.strength,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.rounds(),
     ),
     ActivityType(
       id: 'ginastica',
@@ -241,11 +242,19 @@ abstract final class ActivityTypeCatalog {
       id: 'futsal',
       category: ActivityCategory.sports,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.periods(
+        segmentCount: 2,
+        segmentUnit: ActivityMatchSegmentUnit.half,
+      ),
     ),
     ActivityType(
       id: 'futebol-society',
       category: ActivityCategory.sports,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.periods(
+        segmentCount: 2,
+        segmentUnit: ActivityMatchSegmentUnit.half,
+      ),
     ),
     ActivityType(
       id: 'futevolei',
@@ -266,11 +275,19 @@ abstract final class ActivityTypeCatalog {
       id: 'futebol',
       category: ActivityCategory.sports,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.periods(
+        segmentCount: 2,
+        segmentUnit: ActivityMatchSegmentUnit.half,
+      ),
     ),
     ActivityType(
       id: 'basquete',
       category: ActivityCategory.sports,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.periods(
+        segmentCount: 4,
+        segmentUnit: ActivityMatchSegmentUnit.quarter,
+      ),
     ),
     ActivityType(
       id: 'volei',
@@ -281,6 +298,10 @@ abstract final class ActivityTypeCatalog {
       id: 'handebol',
       category: ActivityCategory.sports,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.periods(
+        segmentCount: 2,
+        segmentUnit: ActivityMatchSegmentUnit.half,
+      ),
     ),
     ActivityType(
       id: 'tenis',
@@ -343,51 +364,91 @@ abstract final class ActivityTypeCatalog {
       id: 'rugby',
       category: ActivityCategory.sports,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.periods(
+        segmentCount: 2,
+        segmentUnit: ActivityMatchSegmentUnit.half,
+      ),
     ),
     ActivityType(
       id: 'futebol-americano',
       category: ActivityCategory.sports,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.periods(
+        segmentCount: 4,
+        segmentUnit: ActivityMatchSegmentUnit.quarter,
+      ),
     ),
     ActivityType(
       id: 'futebol-australiano',
       category: ActivityCategory.sports,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.periods(
+        segmentCount: 4,
+        segmentUnit: ActivityMatchSegmentUnit.quarter,
+      ),
     ),
     ActivityType(
       id: 'futebol-gaelico',
       category: ActivityCategory.sports,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.periods(
+        segmentCount: 2,
+        segmentUnit: ActivityMatchSegmentUnit.half,
+      ),
     ),
     ActivityType(
       id: 'hurling',
       category: ActivityCategory.sports,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.periods(
+        segmentCount: 2,
+        segmentUnit: ActivityMatchSegmentUnit.half,
+      ),
     ),
     ActivityType(
       id: 'hoquei-grama',
       category: ActivityCategory.sports,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.periods(
+        segmentCount: 4,
+        segmentUnit: ActivityMatchSegmentUnit.quarter,
+      ),
     ),
     ActivityType(
       id: 'hoquei-gelo',
       category: ActivityCategory.sports,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.periods(
+        segmentCount: 3,
+        segmentUnit: ActivityMatchSegmentUnit.period,
+      ),
     ),
     ActivityType(
       id: 'lacrosse',
       category: ActivityCategory.sports,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.periods(
+        segmentCount: 4,
+        segmentUnit: ActivityMatchSegmentUnit.quarter,
+      ),
     ),
     ActivityType(
       id: 'netball',
       category: ActivityCategory.sports,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.periods(
+        segmentCount: 4,
+        segmentUnit: ActivityMatchSegmentUnit.quarter,
+      ),
     ),
     ActivityType(
       id: 'ultimate',
       category: ActivityCategory.sports,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.periods(
+        segmentCount: 2,
+        segmentUnit: ActivityMatchSegmentUnit.half,
+      ),
     ),
     ActivityType(
       id: 'spikeball',
@@ -414,6 +475,10 @@ abstract final class ActivityTypeCatalog {
       id: 'polo',
       category: ActivityCategory.sports,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.periods(
+        segmentCount: 4,
+        segmentUnit: ActivityMatchSegmentUnit.chukker,
+      ),
     ),
     ActivityType(
       id: 'motocross',
@@ -440,26 +505,31 @@ abstract final class ActivityTypeCatalog {
       id: 'muay-thai',
       category: ActivityCategory.combat,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.rounds(),
     ),
     ActivityType(
       id: 'mma',
       category: ActivityCategory.combat,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.rounds(),
     ),
     ActivityType(
       id: 'karate',
       category: ActivityCategory.combat,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.rounds(),
     ),
     ActivityType(
       id: 'taekwondo',
       category: ActivityCategory.combat,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.rounds(),
     ),
     ActivityType(
       id: 'judo',
       category: ActivityCategory.combat,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.rounds(),
     ),
     ActivityType(
       id: 'capoeira',
@@ -470,26 +540,31 @@ abstract final class ActivityTypeCatalog {
       id: 'boxe',
       category: ActivityCategory.combat,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.rounds(),
     ),
     ActivityType(
       id: 'kickboxing',
       category: ActivityCategory.combat,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.rounds(),
     ),
     ActivityType(
       id: 'jiu-jitsu',
       category: ActivityCategory.combat,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.rounds(),
     ),
     ActivityType(
       id: 'luta-olimpica',
       category: ActivityCategory.combat,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.rounds(),
     ),
     ActivityType(
       id: 'artes-marciais',
       category: ActivityCategory.combat,
       livePageFamily: ActivityLivePageFamily.match,
+      matchStructure: ActivityMatchStructure.rounds(),
     ),
     // 水上活动
     ActivityType(

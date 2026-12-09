@@ -1299,53 +1299,17 @@ abstract class AppLocalizations {
   /// **'Modelos de demonstração · não são treinos salvos'**
   String get strengthDemoNote;
 
+  /// No description provided for @workoutLoadMore.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carregar mais treinos'**
+  String get workoutLoadMore;
+
   /// No description provided for @strengthDemoUnavailable.
   ///
   /// In pt_BR, this message translates to:
   /// **'Os modelos e o editor ainda não estão conectados.'**
   String get strengthDemoUnavailable;
-
-  /// No description provided for @strengthDemoName1.
-  ///
-  /// In pt_BR, this message translates to:
-  /// **'Demonstração'**
-  String get strengthDemoName1;
-
-  /// No description provided for @strengthDemoName2.
-  ///
-  /// In pt_BR, this message translates to:
-  /// **'Pernas e glúteos'**
-  String get strengthDemoName2;
-
-  /// No description provided for @strengthDemoName3.
-  ///
-  /// In pt_BR, this message translates to:
-  /// **'Superiores'**
-  String get strengthDemoName3;
-
-  /// No description provided for @strengthDemoName4.
-  ///
-  /// In pt_BR, this message translates to:
-  /// **'Corpo todo'**
-  String get strengthDemoName4;
-
-  /// No description provided for @strengthDemoName5.
-  ///
-  /// In pt_BR, this message translates to:
-  /// **'Pernas'**
-  String get strengthDemoName5;
-
-  /// No description provided for @strengthDemoName6.
-  ///
-  /// In pt_BR, this message translates to:
-  /// **'Superiores e core'**
-  String get strengthDemoName6;
-
-  /// No description provided for @strengthDemoName7.
-  ///
-  /// In pt_BR, this message translates to:
-  /// **'Treino leve · mobilidade'**
-  String get strengthDemoName7;
 
   /// No description provided for @strengthExerciseCount.
   ///
@@ -1386,8 +1350,14 @@ abstract class AppLocalizations {
   /// No description provided for @activityDetailLoad.
   ///
   /// In pt_BR, this message translates to:
-  /// **'Carga do treino'**
+  /// **'Carga da atividade'**
   String get activityDetailLoad;
+
+  /// No description provided for @activityDetailStrengthVolume.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Volume de carga'**
+  String get activityDetailStrengthVolume;
 
   /// No description provided for @activityDetailEffortShort.
   ///
@@ -14927,6 +14897,72 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Falta'**
   String get liveRemaining;
+
+  /// No description provided for @liveGame.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Jogo'**
+  String get liveGame;
+
+  /// No description provided for @liveMatchTime.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tempo de jogo'**
+  String get liveMatchTime;
+
+  /// No description provided for @liveMatchInPlay.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'em jogo'**
+  String get liveMatchInPlay;
+
+  /// No description provided for @liveMatchSegmentOf.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{label} de {total}'**
+  String liveMatchSegmentOf(String label, int total);
+
+  /// No description provided for @liveMatchSegmentLength.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{unit} de ~{minutes} min'**
+  String liveMatchSegmentLength(String unit, int minutes);
+
+  /// No description provided for @liveMatchNextBlock.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'próximos 10 min em {time}'**
+  String liveMatchNextBlock(String time);
+
+  /// No description provided for @liveMatchSegmentTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{index, select, 1{Primeiro {unit}} 2{Segundo {unit}} 3{Terceiro {unit}} 4{Quarto {unit}} 5{Quinto {unit}} other{{index}º {unit}}}'**
+  String liveMatchSegmentTitle(String index, String unit);
+
+  /// No description provided for @liveMatchUnitsHalf.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{count, plural, =1{tempo} other{tempos}}'**
+  String liveMatchUnitsHalf(int count);
+
+  /// No description provided for @liveMatchUnitsQuarter.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{count, plural, =1{quarto} other{quartos}}'**
+  String liveMatchUnitsQuarter(int count);
+
+  /// No description provided for @liveMatchUnitsPeriod.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{count, plural, =1{período} other{períodos}}'**
+  String liveMatchUnitsPeriod(int count);
+
+  /// No description provided for @liveMatchUnitsChukker.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{count, plural, =1{chukker} other{chukkers}}'**
+  String liveMatchUnitsChukker(int count);
 
   /// No description provided for @liveExerciseUnavailable.
   ///

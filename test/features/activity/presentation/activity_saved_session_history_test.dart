@@ -117,6 +117,107 @@ void main() {
     },
   );
 
+  testWidgets('已同步记录存在本地副本时仍打开服务端训练量详情', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await LocalActivitySessionStore(null).save({
+      'activityId': 'crossfit',
+      'activityName': 'Crossfit',
+      'startedAt': '2026-12-09T20:41:00Z',
+      'endedAt': '2026-12-09T20:42:31Z',
+      'durationMilliseconds': 91000,
+      'effort': 8,
+      'completedSets': 1,
+      'syncStatus': 'uploaded',
+      'remoteWorkoutId': 'remote-strength',
+      'workout': {
+        'exercises': [
+          {
+            'id': 'agachamento',
+            'sets': [
+              {'amount': 10, 'weight': 40, 'completed': true},
+            ],
+          },
+        ],
+      },
+    });
+    var detailRequests = 0;
+    final detail = {
+      'id': 'remote-strength',
+      'activityId': 'crossfit',
+      'startAt': '2026-12-09T20:41:00Z',
+      'endAt': '2026-12-09T20:42:31Z',
+      'activeSeconds': 91,
+      'durationMilliseconds': 91000,
+      'load': 12,
+      'effort': 8,
+      'completedSets': 1,
+      'strengthVolumeKgReps': 400,
+      'workout': {
+        'name': 'Treino de teste',
+        'exercises': [
+          {
+            'id': 'agachamento',
+            'sets': [
+              {'amount': 10, 'weight': 40, 'completed': true},
+            ],
+          },
+        ],
+      },
+    };
+    final client = ApiClient(
+      baseUrl: Uri.parse('https://unit.example/api/v1'),
+      tokenProvider: () async => 'fixture-token',
+      client: MockClient((request) async {
+        final path = request.url.path;
+        late final Map<String, dynamic> data;
+        if (path.endsWith('/remote-strength')) {
+          detailRequests++;
+          data = detail;
+        } else if (path.endsWith('/load-trend')) {
+          data = {'items': <Object>[]};
+        } else {
+          data = {
+            'items': [
+              {
+                'id': 'remote-strength',
+                'activityId': 'crossfit',
+                'startAt': '2026-12-09T20:41:00Z',
+                'endAt': '2026-12-09T20:42:31Z',
+                'activeSeconds': 91,
+                'elapsedSeconds': 91,
+                'load': 12,
+              },
+            ],
+          };
+        }
+        return http.Response(jsonEncode({'code': 200, 'data': data}), 200);
+      }),
+    );
+    addTearDown(client.close);
+    tester.view.physicalSize = const Size(400, 804);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ActivityHistoryPage(
+          historyService: ActivityWorkoutHistoryService(client: client),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Crossfit'));
+    await tester.tap(find.text('Crossfit'));
+    await tester.pumpAndSettle();
+
+    expect(detailRequests, 1);
+    expect(find.text('400 kg·rep'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('本地记录在列表里按同一公式显示负荷', (tester) async {
     // 还没同步的记录没有服务端 load，但列表仍要显示 carga：用与后端一致的
     // effort × 有效分钟 补算，否则同一页上两种来源的数字口径会打架。

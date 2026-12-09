@@ -184,6 +184,8 @@ void main() {
     await tester.pump();
     expect(snapshot!.exercises.first.sets.first.amount, 12);
     expect(snapshot!.exercises.first.sets.first.weight, 35);
+    expect(snapshot!.exercises.first.sets.first.completed, isFalse);
+    expect(snapshot!.exercises.first.sets.last.completed, isFalse);
     expect(plan.exercises.first.sets.first.amount, 8);
     expect(plan.exercises.first.sets.first.weight, 30);
     await tester.tap(find.byIcon(Icons.check).last);
@@ -193,6 +195,8 @@ void main() {
     await tester.pump();
     expect(find.text('420 kg'), findsOneWidget);
     expect(find.text('1/2'), findsOneWidget);
+    expect(snapshot!.exercises.first.sets.first.completed, isTrue);
+    expect(snapshot!.copy().exercises.first.sets.first.completed, isTrue);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

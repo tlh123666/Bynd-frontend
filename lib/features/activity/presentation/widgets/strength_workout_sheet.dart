@@ -5,10 +5,10 @@ import 'package:flutter/material.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../core/auth/auth_scope.dart';
 import '../../data/local_workout_store.dart';
+import '../../data/workout_template_catalog_api.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../domain/models/activity_type.dart';
 import '../localization/activity_type_localizations.dart';
-import '../models/demo_workout_plans.dart';
 import 'activity_type_icon.dart';
 import 'workout_builder_sheet.dart';
 import 'workout_delete_confirmation_sheet.dart';
@@ -22,6 +22,10 @@ class StrengthWorkoutSheet extends StatefulWidget {
     this.loadFailed = false,
     required this.store,
     required this.demoPlans,
+    required this.demoCursor,
+    required this.demoLocale,
+    this.onCatalogPageLoaded,
+    this.onCatalogLoadFailed,
     required this.hiddenDemoIds,
     super.key,
   });
@@ -30,6 +34,10 @@ class StrengthWorkoutSheet extends StatefulWidget {
   final bool loadFailed;
   final LocalWorkoutStore store;
   final List<LocalWorkoutPlan> demoPlans;
+  final String? demoCursor;
+  final String demoLocale;
+  final void Function(WorkoutTemplateCatalogPage page)? onCatalogPageLoaded;
+  final VoidCallback? onCatalogLoadFailed;
   final Set<String> hiddenDemoIds;
 
   /// 选择新建时先关闭本叶片；编辑器关闭后恢复训练列表。
@@ -40,15 +48,12 @@ class StrengthWorkoutSheet extends StatefulWidget {
     // 按登录用户隔离本地模板，访客使用独立命名空间。
     final store = LocalWorkoutStore(AuthScope.maybeOf(context)?.userId);
     final s = context.l10n;
-    final demos = await demoWorkoutPlans([
-      s.strengthDemoName1,
-      s.strengthDemoName2,
-      s.strengthDemoName3,
-      s.strengthDemoName4,
-      s.strengthDemoName5,
-      s.strengthDemoName6,
-      s.strengthDemoName7,
-    ]);
+    // 模板目录不在弹层前预取：一次网络往返最长要等 15s 连接 + 30s 接收
+    // （ApiClient 默认超时），用户点一下会看到十几秒的空白，弱网/离线必然踩。
+    // 面板先弹出，首屏由 _StrengthWorkoutSheetState 自己拉。
+    List<LocalWorkoutPlan> demos = [];
+    String? demoCursor;
+    final demoLocale = s.localeName.replaceAll('_', '-');
     while (context.mounted) {
       List<LocalWorkoutPlan> plans = [];
       Set<String> hidden = {};
@@ -72,6 +77,12 @@ class StrengthWorkoutSheet extends StatefulWidget {
           loadFailed: loadFailed,
           store: store,
           demoPlans: demos,
+          demoCursor: demoCursor,
+          demoLocale: demoLocale,
+          onCatalogPageLoaded: (page) {
+            demos = [...demos, ...page.items];
+            demoCursor = page.nextCursor;
+          },
           hiddenDemoIds: hidden,
         ),
       );
@@ -112,13 +123,75 @@ class _StrengthAction {
 class _StrengthWorkoutSheetState extends State<StrengthWorkoutSheet> {
   late List<LocalWorkoutPlan> _plans = widget.localPlans;
   late Set<String> _hidden = widget.hiddenDemoIds;
+  late List<LocalWorkoutPlan> _demoPlans = List.of(widget.demoPlans);
+  String? _nextDemoCursor;
+  bool _loadingDemoPage = false;
+  bool _catalogPending = false;
+  bool _catalogFailed = false;
   bool _actionFailed = false;
   bool _busy = false;
 
+  // 一个面板只建一个客户端：ApiClient.configured() 每次都会新建 http.Client，
+  // 每翻一页造一个既不复用连接也不回收。延迟到首次使用，构造失败才留在
+  // 调用方的 try 里。
+  WorkoutTemplateCatalogApi? _catalogApi;
+  WorkoutTemplateCatalogApi get _catalog =>
+      _catalogApi ??= WorkoutTemplateCatalogApi();
+
+  @override
+  void initState() {
+    super.initState();
+    _nextDemoCursor = widget.demoCursor;
+    if (_demoPlans.isEmpty && _nextDemoCursor == null) {
+      _catalogPending = true;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _loadDemoPage(initial: true),
+      );
+    }
+  }
+
+  Future<void> _loadDemoPage({bool initial = false}) async {
+    if (!mounted) return;
+    final cursor = _nextDemoCursor;
+    if (_loadingDemoPage || (!initial && cursor == null)) return;
+    setState(() {
+      _loadingDemoPage = true;
+      _catalogFailed = false;
+    });
+    try {
+      final page = await _catalog.list(
+        cursor: cursor,
+        locale: widget.demoLocale,
+      );
+      if (!mounted) return;
+      final knownIds = _demoPlans.map((plan) => plan.id).toSet();
+      setState(() {
+        _demoPlans = [
+          ..._demoPlans,
+          for (final plan in page.items)
+            if (knownIds.add(plan.id)) plan,
+        ];
+        _nextDemoCursor = page.nextCursor;
+      });
+      widget.onCatalogPageLoaded?.call(page);
+    } catch (_) {
+      if (mounted) setState(() => _catalogFailed = true);
+      widget.onCatalogLoadFailed?.call();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loadingDemoPage = false;
+          _catalogPending = false;
+        });
+      }
+    }
+  }
+
   Future<void> _showOptions(
     BuildContext anchorContext,
-    LocalWorkoutPlan plan,
-  ) async {
+    LocalWorkoutPlan plan, {
+    required Iterable<LocalWorkoutPlan> demoPlans,
+  }) async {
     if (_busy) return;
     final box = anchorContext.findRenderObject() as RenderBox;
     final overlay =
@@ -173,9 +246,9 @@ class _StrengthWorkoutSheetState extends State<StrengthWorkoutSheet> {
     });
     try {
       if (action == _WorkoutMenuAction.delete) {
-        await widget.store.delete(plan.id);
+        await widget.store.delete(plan.id, origin: plan.origin);
       } else {
-        await widget.store.duplicate(plan, demoPlans: widget.demoPlans);
+        await widget.store.duplicate(plan, demoPlans: demoPlans);
       }
       final plans = await widget.store.load();
       final hidden = await widget.store.hiddenDemoIds();
@@ -204,13 +277,17 @@ class _StrengthWorkoutSheetState extends State<StrengthWorkoutSheet> {
           media.viewPadding.bottom -
           media.viewInsets.bottom,
     );
-    final local = _plans.where((p) => !p.id.startsWith('demo:')).toList();
+    final local = _plans
+        .where((p) => p.origin != WorkoutPlanOrigin.catalog)
+        .toList();
     final overrides = {
-      for (final plan in _plans.where((p) => p.id.startsWith('demo:')))
+      for (final plan in _plans.where(
+        (p) => p.origin == WorkoutPlanOrigin.catalog,
+      ))
         plan.id: plan,
     };
     final demos = [
-      for (final plan in widget.demoPlans)
+      for (final plan in _demoPlans)
         if (!_hidden.contains(plan.id)) overrides[plan.id] ?? plan,
     ];
     return SizedBox(
@@ -242,11 +319,31 @@ class _StrengthWorkoutSheetState extends State<StrengthWorkoutSheet> {
                   label: s.yourWorkouts,
                   count: demos.length + local.length,
                 ),
-                if (widget.loadFailed)
+                if (widget.loadFailed || _catalogFailed)
                   Text(
                     s.workoutLoadError,
                     style: AppTypography.caption.copyWith(
                       color: AppColors.textSecondary,
+                    ),
+                  ),
+                if (_catalogFailed && _demoPlans.isEmpty)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: _loadingDemoPage
+                          ? null
+                          : () => _loadDemoPage(initial: true),
+                      child: Text(s.exerciseRetry),
+                    ),
+                  ),
+                if (_catalogPending && _demoPlans.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Center(
+                      child: SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
                     ),
                   ),
                 if (_actionFailed)
@@ -281,7 +378,8 @@ class _StrengthWorkoutSheetState extends State<StrengthWorkoutSheet> {
                       _StrengthAction(_StrengthActionKind.start, plan),
                     ),
                     optionsLabel: s.strengthOptions(plan.name),
-                    onOptions: (anchor) => _showOptions(anchor, plan),
+                    onOptions: (anchor) =>
+                        _showOptions(anchor, plan, demoPlans: demos),
                   ),
                 // 提醒示例来源，避免将原型模板误认为账号中的真实训练。
                 Text(
@@ -308,7 +406,22 @@ class _StrengthWorkoutSheetState extends State<StrengthWorkoutSheet> {
                       _StrengthAction(_StrengthActionKind.start, plan),
                     ),
                     optionsLabel: s.strengthOptions(plan.name),
-                    onOptions: (anchor) => _showOptions(anchor, plan),
+                    onOptions: (anchor) =>
+                        _showOptions(anchor, plan, demoPlans: demos),
+                  ),
+                if (_nextDemoCursor != null ||
+                    (_loadingDemoPage && _demoPlans.isNotEmpty))
+                  Center(
+                    child: TextButton.icon(
+                      onPressed: _loadingDemoPage ? null : _loadDemoPage,
+                      icon: _loadingDemoPage
+                          ? const SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.expand_more),
+                      label: Text(s.workoutLoadMore),
+                    ),
                   ),
                 _SectionLabel(label: s.otherWays),
                 _WorkoutRow(

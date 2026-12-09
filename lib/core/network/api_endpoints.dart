@@ -155,6 +155,8 @@ class ApiEndpoints {
   static const String workoutActivitiesVersion =
       '/api/v1/workout-activities/version';
   static const String exerciseCatalog = '/api/v1/exercise-catalog';
+  static const String workoutTemplateCatalog =
+      '/api/v1/workout-template-catalog';
   static const String workoutTemplates = '/api/v1/me/workout-templates';
   static String workoutTemplate(String id) =>
       '$workoutTemplates/${Uri.encodeComponent(id)}';

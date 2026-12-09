@@ -243,7 +243,7 @@ void main() {
     expect(find.byType(StrengthWorkoutSheet), findsOneWidget);
 
     expect(find.text('SEUS TREINOS'), findsOneWidget);
-    expect(find.text('Demonstração'), findsOneWidget);
+    expect(find.text('Pernas e glúteos'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Modelos de demonstração · não são treinos salvos'),
       120,

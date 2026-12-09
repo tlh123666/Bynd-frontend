@@ -343,6 +343,9 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
                 clientRequestId: matching.single.clientRequestId,
                 name: matching.single.name,
                 exercises: exercises,
+                // 覆盖的是哪一类模板，保存时就走哪条路：丢了来源会把服务器
+                // 模板当成新模板重新 POST 一份。
+                origin: matching.single.origin,
               ),
             );
           } else {

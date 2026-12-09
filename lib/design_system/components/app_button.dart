@@ -21,6 +21,8 @@ class AppButton extends StatelessWidget {
     this.loading = false,
     this.expanded = false,
     this.wrapLabel = false,
+    this.disabledBackgroundColor,
+    this.disabledForegroundColor,
     this.height,
     this.horizontalPadding = AppSpacing.lg,
     super.key,
@@ -35,6 +37,8 @@ class AppButton extends StatelessWidget {
   final bool loading;
   final bool expanded;
   final bool wrapLabel;
+  final Color? disabledBackgroundColor;
+  final Color? disabledForegroundColor;
   final double? height;
   final double horizontalPadding;
 
@@ -50,7 +54,7 @@ class AppButton extends StatelessWidget {
       _ => AppColors.textPrimary,
     };
     final contentColor = loading || onPressed == null
-        ? AppColors.textDim
+        ? (disabledForegroundColor ?? AppColors.textDim)
         : foreground;
     final baseStyle = switch (variant) {
       AppButtonVariant.primary => AppButtonStyles.filled,
@@ -59,6 +63,20 @@ class AppButton extends StatelessWidget {
       AppButtonVariant.ghost => AppButtonStyles.text,
     };
     final style = baseStyle.copyWith(
+      backgroundColor: disabledBackgroundColor == null
+          ? null
+          : WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.disabled)
+                  ? disabledBackgroundColor
+                  : baseStyle.backgroundColor?.resolve(states),
+            ),
+      foregroundColor: disabledForegroundColor == null
+          ? null
+          : WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.disabled)
+                  ? disabledForegroundColor
+                  : baseStyle.foregroundColor?.resolve(states),
+            ),
       minimumSize: WidgetStatePropertyAll(Size(0, height)),
       padding: WidgetStatePropertyAll(
         EdgeInsets.symmetric(

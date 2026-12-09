@@ -9,6 +9,58 @@ import '../presentation/models/exercise_catalog_item.dart';
 import '../presentation/models/workout_draft_exercise.dart';
 import 'workout_template_api.dart';
 
+/// 模板的来源，决定保存和删除时是否需要访问服务器。
+///
+/// 以前靠 id 的写法推断来源（`demo:` 前缀是示例、UUID 形状是服务器模板），
+/// 于是 id 的编码方式变成了接口契约：服务端换一种 id 写法，客户端就会把
+/// 只读示例当成用户自己的模板，甚至尝试 PUT 到别人的路径上。来源是「哪个
+/// 接口返回的」这个事实，与 id 长什么样无关，所以显式携带。
+enum WorkoutPlanOrigin {
+  /// 本设备创建，尚未同步；登录状态下保存需要先创建到服务器。
+  device,
+
+  /// 服务器上属于当前用户的模板。
+  remote,
+
+  /// 服务端下发的只读示例：不写服务器，编辑后以同一 id 覆盖本地副本，
+  /// 删除只是在本地隐藏。
+  catalog,
+}
+
+/// 服务器模板的 id 形状，只用于识别本次改版前写入的旧数据。
+final _remoteIdPattern = RegExp(
+  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+);
+
+WorkoutPlanOrigin? _originFromJson(Object? raw) {
+  if (raw is! String) return null;
+  for (final value in WorkoutPlanOrigin.values) {
+    if (value.name == raw) return value;
+  }
+  return null;
+}
+
+/// IDs used by the first catalog API version. Keep the mapping so local copies
+/// and hidden-template markers continue to match the stable server IDs.
+const _legacyCatalogIds = <String, String>{
+  'demo:1': 'catalog-legs-glutes',
+  'demo:2': 'catalog-upper-body',
+  'demo:3': 'catalog-full-body',
+  'demo:4': 'catalog-legs',
+  'demo:5': 'catalog-upper-body-core',
+  'demo:6': 'catalog-light-mobility',
+};
+
+String _canonicalCatalogId(String id) => _legacyCatalogIds[id] ?? id;
+
+/// 旧版本没有 origin 字段，只能按当时的编码约定反推来源：UUID 是服务器模板，
+/// `demo:` 前缀是示例。仅用于读历史数据，新写入一律带 origin。
+WorkoutPlanOrigin _legacyOrigin(String id) {
+  if (_remoteIdPattern.hasMatch(id)) return WorkoutPlanOrigin.remote;
+  if (id.startsWith('demo:')) return WorkoutPlanOrigin.catalog;
+  return WorkoutPlanOrigin.device;
+}
+
 /// 保存在当前设备的训练模板，不代表已完成的运动或服务器数据。
 class LocalWorkoutPlan {
   LocalWorkoutPlan({
@@ -16,6 +68,7 @@ class LocalWorkoutPlan {
     String? clientRequestId,
     required this.name,
     required this.exercises,
+    this.origin = WorkoutPlanOrigin.device,
   }) : id = id ?? _newId(),
        clientRequestId = clientRequestId ?? id ?? _newId();
   static String _newId() {
@@ -32,8 +85,12 @@ class LocalWorkoutPlan {
   final String clientRequestId;
   final String name;
   final List<WorkoutDraftExercise> exercises;
+  final WorkoutPlanOrigin origin;
 
-  static Future<LocalWorkoutPlan?> fromJson(Object? value) async {
+  static Future<LocalWorkoutPlan?> fromJson(
+    Object? value, {
+    WorkoutPlanOrigin origin = WorkoutPlanOrigin.device,
+  }) async {
     if (value == null) return null;
     if (value is! Map ||
         value['name'] is! String ||
@@ -59,13 +116,15 @@ class LocalWorkoutPlan {
             set['weight'] is! num ||
             (set['amount'] as int) < 1 ||
             (set['weight'] as num) < 0 ||
-            !(set['weight'] as num).isFinite) {
+            !(set['weight'] as num).isFinite ||
+            (set['completed'] != null && set['completed'] is! bool)) {
           throw const FormatException('Invalid active set');
         }
         sets.add(
           WorkoutDraftSet(
             amount: set['amount'] as int,
             weight: (set['weight'] as num).toDouble(),
+            completed: set['completed'] == true,
           ),
         );
       }
@@ -83,6 +142,7 @@ class LocalWorkoutPlan {
           : null,
       name: value['name'] as String,
       exercises: exercises,
+      origin: _originFromJson(value['origin']) ?? origin,
     );
   }
 
@@ -90,9 +150,13 @@ class LocalWorkoutPlan {
   double get liftedWeight =>
       exercises.fold(0, (sum, item) => sum + item.liftedWeight);
 
-  Map<String, Object> toJson() => {
+  Map<String, Object> toJson({
+    bool includeCompletion = false,
+    bool completeAllSets = false,
+  }) => {
     'id': id,
     'clientRequestId': clientRequestId,
+    'origin': origin.name,
     'name': name,
     'exercises': [
       for (final item in exercises)
@@ -100,18 +164,28 @@ class LocalWorkoutPlan {
           'id': item.exercise.id,
           'sets': [
             for (final set in item.sets)
-              {'amount': set.amount, 'weight': set.weight},
+              {
+                'amount': set.amount,
+                'weight': set.weight,
+                if (includeCompletion && (set.completed || completeAllSets))
+                  'completed': true,
+              },
           ],
         },
     ],
   };
 
   /// 保存和开始时复制，避免多个页面共享可变的组数。
-  LocalWorkoutPlan copy({String? id, String? name}) => LocalWorkoutPlan(
+  LocalWorkoutPlan copy({
+    String? id,
+    String? name,
+    WorkoutPlanOrigin? origin,
+  }) => LocalWorkoutPlan(
     id: id ?? this.id,
     clientRequestId: clientRequestId,
     name: name ?? this.name,
     exercises: [for (final item in exercises) item.copy()],
+    origin: origin ?? this.origin,
   );
 }
 
@@ -147,7 +221,7 @@ class LocalWorkoutStore {
       final api = _templateApi;
       var remote = await api.list();
       for (final plan in local.where(
-        (item) => !item.id.startsWith('demo:') && !_isRemoteId(item.id),
+        (item) => item.origin == WorkoutPlanOrigin.device,
       )) {
         final existing = remote.where(
           (item) => item.clientRequestId == plan.clientRequestId,
@@ -155,15 +229,18 @@ class LocalWorkoutStore {
         if (existing.isEmpty) remote.add(await api.createOrUpdate(plan));
       }
       final remoteIds = remote.map((plan) => plan.id).toSet();
-      if (remote.isNotEmpty || local.any((plan) => _isRemoteId(plan.id))) {
+      if (remote.isNotEmpty ||
+          local.any((plan) => plan.origin == WorkoutPlanOrigin.remote)) {
         await _mutate((plans, _) {
           for (final old in local.where(
-            (plan) => !plan.id.startsWith('demo:') && !_isRemoteId(plan.id),
+            (plan) => plan.origin == WorkoutPlanOrigin.device,
           )) {
             plans.removeWhere((plan) => plan.id == old.id);
           }
           plans.removeWhere(
-            (plan) => _isRemoteId(plan.id) && !remoteIds.contains(plan.id),
+            (plan) =>
+                plan.origin == WorkoutPlanOrigin.remote &&
+                !remoteIds.contains(plan.id),
           );
           for (final item in remote.reversed) {
             final index = plans.indexWhere((plan) => plan.id == item.id);
@@ -176,7 +253,7 @@ class LocalWorkoutStore {
         });
       } else {
         await _mutate((plans, _) {
-          plans.removeWhere((plan) => _isRemoteId(plan.id));
+          plans.removeWhere((plan) => plan.origin == WorkoutPlanOrigin.remote);
         });
       }
       final (plans, _) = await _readState();
@@ -199,11 +276,15 @@ class LocalWorkoutStore {
     for (var index = 0; index < decoded.length; index++) {
       final value = decoded[index];
       if (value is Map && value['deleted'] == true) {
-        if (value['id'] is! String ||
-            !(value['id'] as String).startsWith('demo:')) {
+        // 只有示例会被隐藏；本地或服务器模板删除是直接移除，留下墓碑说明
+        // 数据被改坏了，宁可报错也不能默默吞掉。
+        final storedId = value['id'];
+        if (storedId is! String ||
+            (_originFromJson(value['origin']) ?? _legacyOrigin(storedId)) !=
+                WorkoutPlanOrigin.catalog) {
           throw const FormatException('Invalid deleted workout');
         }
-        hidden.add(value['id'] as String);
+        hidden.add(_canonicalCatalogId(storedId));
         continue;
       }
       if (value is! Map ||
@@ -211,10 +292,16 @@ class LocalWorkoutStore {
           value['exercises'] is! List) {
         throw const FormatException('Invalid workout');
       }
-      final id = value['id'] ?? 'legacy:$index';
-      if (id is! String || id.isEmpty || !ids.add(id)) {
+      final storedId = value['id'] ?? 'legacy:$index';
+      if (storedId is! String || storedId.isEmpty) {
         throw const FormatException('Invalid workout id');
       }
+      final origin =
+          _originFromJson(value['origin']) ?? _legacyOrigin(storedId);
+      final id = origin == WorkoutPlanOrigin.catalog
+          ? _canonicalCatalogId(storedId)
+          : storedId;
+      if (!ids.add(id)) throw const FormatException('Invalid workout id');
       final exercises = <WorkoutDraftExercise>[];
       for (final row in value['exercises'] as List) {
         if (row is! Map || row['id'] is! String || row['sets'] is! List) {
@@ -251,6 +338,7 @@ class LocalWorkoutStore {
               : id,
           name: value['name'] as String,
           exercises: exercises,
+          origin: origin,
         ),
       );
     }
@@ -261,9 +349,7 @@ class LocalWorkoutStore {
 
   /// 同一标识覆盖已有模板；旧版本无标识数据在首次写入时安全迁移。
   Future<void> save(LocalWorkoutPlan plan) {
-    if (_userId != null &&
-        !plan.id.startsWith('demo:') &&
-        !_isRemoteId(plan.id)) {
+    if (_userId != null && plan.origin == WorkoutPlanOrigin.device) {
       if (AuthSession.instance.accessToken == null) {
         throw StateError(
           'Authentication is required to save a workout template',
@@ -313,14 +399,14 @@ class LocalWorkoutStore {
     Future<void> Function(LocalWorkoutPlan) persist,
   ) async {
     var snapshot = plan.copy();
-    if (_userId != null && !snapshot.id.startsWith('demo:')) {
+    if (_userId != null && snapshot.origin != WorkoutPlanOrigin.catalog) {
       if (AuthSession.instance.accessToken == null) {
         throw StateError(
           'Authentication is required to save a workout template',
         );
       }
       final api = _templateApi;
-      snapshot = _isRemoteId(snapshot.id)
+      snapshot = snapshot.origin == WorkoutPlanOrigin.remote
           ? await api.update(snapshot)
           : await api.createOrUpdate(snapshot);
     }
@@ -336,10 +422,12 @@ class LocalWorkoutStore {
           plans.removeWhere((item) => item.id == plan.id);
         }
         final index = plans.indexWhere((p) => p.id == snapshot.id);
+        // 服务器模板可能只存在于服务端（本地被清过），允许写回本地；
+        // 本地模板和已隐藏的示例不允许凭空重建，否则会悄悄复活已删除的数据。
         if (index < 0 &&
-            (!snapshot.id.startsWith('demo:') ||
-                hidden.contains(snapshot.id)) &&
-            !_isRemoteId(snapshot.id)) {
+            snapshot.origin != WorkoutPlanOrigin.remote &&
+            (snapshot.origin != WorkoutPlanOrigin.catalog ||
+                hidden.contains(snapshot.id))) {
           throw StateError('Workout no longer exists');
         }
         if (index < 0) {
@@ -382,7 +470,7 @@ class LocalWorkoutStore {
     final current = await _readState();
     final plans = current.$1;
     final hidden = current.$2;
-    if (snapshot.id.startsWith('demo:')
+    if (snapshot.origin == WorkoutPlanOrigin.catalog
         ? hidden.contains(snapshot.id)
         : !plans.any((p) => p.id == snapshot.id)) {
       throw StateError('Workout no longer exists');
@@ -408,19 +496,29 @@ class LocalWorkoutStore {
     await save(copy);
   }
 
-  Future<void> delete(String id) async {
-    if (_userId != null && !id.startsWith('demo:')) {
+  /// 删除模板。
+  ///
+  /// [origin] 由调用方给出，而不是从 id 反推：示例可能是被本地覆盖过的副本，
+  /// 也可能只存在于服务端目录里，靠字符串判断在 id 换写法那天就会出错。
+  /// 示例只在本地隐藏（服务端目录是公共数据，用户删不掉）；本地模板顺带删掉
+  /// 服务端对应行；服务器模板直接删服务端。
+  Future<void> delete(String id, {required WorkoutPlanOrigin origin}) async {
+    final local = (await _readState()).$1
+        .where((plan) => plan.id == id)
+        .toList();
+    if (origin != WorkoutPlanOrigin.catalog && local.length != 1) {
+      throw StateError('Workout no longer exists');
+    }
+    if (_userId != null && origin != WorkoutPlanOrigin.catalog) {
       if (AuthSession.instance.accessToken == null) {
         throw StateError(
           'Authentication is required to delete a workout template',
         );
       }
       final api = _templateApi;
-      if (_isRemoteId(id)) {
+      if (origin == WorkoutPlanOrigin.remote) {
         await api.delete(id);
       } else {
-        final local = (await _readState()).$1.where((plan) => plan.id == id);
-        if (local.length != 1) throw StateError('Workout no longer exists');
         final remote = await api.list();
         final matches = remote.where(
           (plan) => plan.clientRequestId == local.single.clientRequestId,
@@ -431,17 +529,13 @@ class LocalWorkoutStore {
     await _mutate((plans, hidden) {
       final index = plans.indexWhere((p) => p.id == id);
       if (index >= 0) plans.removeAt(index);
-      if (id.startsWith('demo:')) {
+      if (origin == WorkoutPlanOrigin.catalog) {
         hidden.add(id);
       } else if (index < 0) {
         throw StateError('Workout no longer exists');
       }
     });
   }
-
-  bool _isRemoteId(String id) => RegExp(
-    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
-  ).hasMatch(id);
 
   Future<void> _mutate(
     void Function(List<LocalWorkoutPlan>, Set<String>) change,
@@ -461,7 +555,9 @@ class LocalWorkoutStore {
           _key,
           jsonEncode([
             for (final item in plans) item.toJson(),
-            for (final id in hidden) {'id': id, 'deleted': true},
+            // 墓碑只用于隐藏示例，来源因此总是 catalog。
+            for (final id in hidden)
+              {'id': id, 'deleted': true, 'origin': 'catalog'},
           ]),
         )) {
           throw StateError('Unable to save workout');

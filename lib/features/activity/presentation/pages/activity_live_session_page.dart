@@ -352,7 +352,10 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       ),
       'effort': ?effort,
       if (_isTraining) 'completedSets': _sessionCompletedSets,
-      if (_isTraining) 'workout': (_sessionWorkout ?? widget.workout)?.toJson(),
+      if (_isTraining)
+        'workout': (_sessionWorkout ?? widget.workout)?.toJson(
+          includeCompletion: true,
+        ),
       'heartRateSamples': [
         for (final sample in _heartRateSamples) sample.toJson(),
       ],
@@ -555,7 +558,9 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
           .toIso8601String(),
       'activeSegmentStartReason': _activeSegmentStartReason,
       'completedSets': _sessionCompletedSets,
-      'workout': (_sessionWorkout ?? widget.workout)?.toJson(),
+      'workout': (_sessionWorkout ?? widget.workout)?.toJson(
+        includeCompletion: true,
+      ),
       'heartRateSamples': [
         for (final sample in _heartRateSamples) sample.toJson(),
       ],

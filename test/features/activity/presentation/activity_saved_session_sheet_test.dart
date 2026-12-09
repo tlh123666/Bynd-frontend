@@ -285,12 +285,13 @@ void main() {
                 'completedSets': 1,
                 'effort': 7,
                 'load': 245,
+                'strengthVolumeKgReps': 420,
                 'workout': {
                   'exercises': [
                     {
                       'id': 'supino',
                       'sets': [
-                        {'amount': 12, 'weight': 35},
+                        {'amount': 12, 'weight': 35, 'completed': true},
                         {'amount': 9, 'weight': 22},
                       ],
                     },
@@ -322,10 +323,12 @@ void main() {
     expect(find.text('1/2'), findsOneWidget);
     expect(find.text('12 × 35 kg'), findsOneWidget);
     expect(find.text('9 × 22 kg'), findsNothing);
-    // 力量记录的负荷并进 Séries 那一行，强度不在详情里重复。
-    expect(find.text('Carga do treino'), findsOneWidget);
+    // 力量训练量、通用活动负荷和努力程度使用独立指标展示。
+    expect(find.text('Volume de carga'), findsOneWidget);
+    expect(find.text('420 kg·rep'), findsOneWidget);
+    expect(find.text('Carga da atividade'), findsOneWidget);
     expect(find.text('245'), findsOneWidget);
-    expect(find.text('7 / 10'), findsNothing);
+    expect(find.text('7 / 10'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

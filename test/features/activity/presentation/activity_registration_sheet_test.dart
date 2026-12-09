@@ -61,13 +61,13 @@ void main() {
     expect(find.text('270'), findsOneWidget);
     expect(find.text('CARGA ESTIMADA'), findsOneWidget);
     final save = find.widgetWithText(AppButton, 'Salvar');
-    expect(tester.widget<AppButton>(save).onPressed, isNull);
+    expect(tester.widget<AppButton>(save).onPressed, isNotNull);
     await tester.ensureVisible(find.text('Duração'));
     await tester.tap(find.text('Duração'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Concluído'));
     await tester.pumpAndSettle();
-    expect(tester.widget<AppButton>(save).onPressed, isNull);
+    expect(tester.widget<AppButton>(save).onPressed, isNotNull);
     await tester.scrollUntilVisible(
       find.byKey(const Key('registration-effort')),
       250,
@@ -286,6 +286,12 @@ void main() {
     expect(record['completedSets'], 2);
     expect(record['workout']['exercises'], hasLength(1));
     expect(record['workout']['exercises'][0]['id'], 'supino-incl-barra');
+    expect(
+      (record['workout']['exercises'][0]['sets'] as List).every(
+        (set) => set['completed'] == true,
+      ),
+      isTrue,
+    );
     expect(find.byType(ActivitySavedSessionSheet), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

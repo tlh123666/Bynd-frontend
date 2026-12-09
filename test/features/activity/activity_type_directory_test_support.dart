@@ -1,4 +1,5 @@
 import 'package:new_jcvital/features/activity/data/activity_type_directory_service.dart';
+import 'workout_template_catalog_test_support.dart';
 import 'package:new_jcvital/features/activity/domain/services/activity_training_scope.dart';
 import 'package:new_jcvital/features/activity/domain/models/activity_type.dart';
 import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
@@ -12,6 +13,7 @@ void installActivityTypeDirectoryTestLoader() {
   // cached fallback cannot leak into the next one.
   ActivityDirectoryStore.instance.resetForTesting();
   ActivityTypeDirectoryService.testLoader = testActivityTypeDirectory;
+  installWorkoutTemplateCatalogTestLoader();
 }
 
 Future<ActivityTypeDirectoryData> testActivityTypeDirectory({
@@ -57,6 +59,7 @@ Future<ActivityTypeDirectoryData> testActivityTypeDirectory({
 
 void removeActivityTypeDirectoryTestLoader() {
   ActivityTypeDirectoryService.testLoader = null;
+  removeWorkoutTemplateCatalogTestLoader();
   ActivityDirectoryStore.instance.resetForTesting();
   ActivityTrainingScope.resetForTesting();
 }

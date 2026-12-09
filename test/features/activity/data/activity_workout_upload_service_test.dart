@@ -149,4 +149,61 @@ void main() {
     expect(requestBody!.containsKey('samples'), isTrue);
     expect(requestBody!['samples'], isEmpty);
   });
+
+  test('训练上传保留逐组完成状态', () async {
+    Map<String, dynamic>? requestBody;
+    final client = ApiClient(
+      baseUrl: Uri.parse('http://localhost/api/v1'),
+      tokenProvider: () async => 'test-token',
+      client: MockClient((request) async {
+        requestBody = jsonDecode(request.body) as Map<String, dynamic>;
+        return http.Response(
+          jsonEncode({
+            'code': 200,
+            'msg': 'OK',
+            'data': {'id': 'remote-set-status'},
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    final store = LocalActivitySessionStore('alice');
+    await store.save({
+      'sessionId': 'session-set-status',
+      'activityId': 'musculacao',
+      'startedAt': '2026-12-06T08:00:00Z',
+      'endedAt': '2026-12-06T08:30:00Z',
+      'durationMilliseconds': 30 * 60 * 1000,
+      'completedSets': 1,
+      'segments': [
+        {
+          'index': 0,
+          'startAt': '2026-12-06T08:00:00Z',
+          'endAt': '2026-12-06T08:30:00Z',
+          'startReason': 'start',
+          'endReason': 'finish',
+        },
+      ],
+      'workout': {
+        'name': 'Treino',
+        'exercises': [
+          {
+            'id': 'supino',
+            'sets': [
+              {'amount': 8, 'weight': 20, 'completed': true},
+              {'amount': 8, 'weight': 20},
+            ],
+          },
+        ],
+      },
+    });
+
+    await ActivityWorkoutUploadService(client: client).syncPending('alice');
+
+    final sets = requestBody!['workout']['exercises'][0]['sets'] as List;
+    expect(sets.first['completed'], isTrue);
+    expect(sets.last.containsKey('completed'), isFalse);
+    expect(requestBody!['completedSets'], 1);
+  });
 }

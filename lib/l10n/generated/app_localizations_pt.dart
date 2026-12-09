@@ -712,29 +712,11 @@ class AppLocalizationsPt extends AppLocalizations {
       'Modelos de demonstração · não são treinos salvos';
 
   @override
+  String get workoutLoadMore => 'Carregar mais treinos';
+
+  @override
   String get strengthDemoUnavailable =>
       'Os modelos e o editor ainda não estão conectados.';
-
-  @override
-  String get strengthDemoName1 => 'Demonstração';
-
-  @override
-  String get strengthDemoName2 => 'Pernas e glúteos';
-
-  @override
-  String get strengthDemoName3 => 'Superiores';
-
-  @override
-  String get strengthDemoName4 => 'Corpo todo';
-
-  @override
-  String get strengthDemoName5 => 'Pernas';
-
-  @override
-  String get strengthDemoName6 => 'Superiores e core';
-
-  @override
-  String get strengthDemoName7 => 'Treino leve · mobilidade';
 
   @override
   String strengthExerciseCount(int exercises, int sets) {
@@ -760,7 +742,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get activityDetailEffortPeaks => 'Picos de esforço';
 
   @override
-  String get activityDetailLoad => 'Carga do treino';
+  String get activityDetailLoad => 'Carga da atividade';
+
+  @override
+  String get activityDetailStrengthVolume => 'Volume de carga';
 
   @override
   String get activityDetailEffortShort => 'Esforço';
@@ -7933,6 +7918,87 @@ class AppLocalizationsPt extends AppLocalizations {
   String get liveRemaining => 'Falta';
 
   @override
+  String get liveGame => 'Jogo';
+
+  @override
+  String get liveMatchTime => 'Tempo de jogo';
+
+  @override
+  String get liveMatchInPlay => 'em jogo';
+
+  @override
+  String liveMatchSegmentOf(String label, int total) {
+    return '$label de $total';
+  }
+
+  @override
+  String liveMatchSegmentLength(String unit, int minutes) {
+    return '$unit de ~$minutes min';
+  }
+
+  @override
+  String liveMatchNextBlock(String time) {
+    return 'próximos 10 min em $time';
+  }
+
+  @override
+  String liveMatchSegmentTitle(String index, String unit) {
+    String _temp0 = intl.Intl.selectLogic(index, {
+      '1': 'Primeiro $unit',
+      '2': 'Segundo $unit',
+      '3': 'Terceiro $unit',
+      '4': 'Quarto $unit',
+      '5': 'Quinto $unit',
+      'other': '$indexº $unit',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String liveMatchUnitsHalf(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'tempos',
+      one: 'tempo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String liveMatchUnitsQuarter(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'quartos',
+      one: 'quarto',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String liveMatchUnitsPeriod(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'períodos',
+      one: 'período',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String liveMatchUnitsChukker(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'chukkers',
+      one: 'chukker',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get liveExerciseUnavailable =>
       'Registro dos exercícios ainda indisponível';
 
@@ -9505,29 +9571,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Modelos de demonstração · não são treinos salvos';
 
   @override
+  String get workoutLoadMore => 'Carregar mais treinos';
+
+  @override
   String get strengthDemoUnavailable =>
       'Os modelos e o editor ainda não estão conectados.';
-
-  @override
-  String get strengthDemoName1 => 'Demonstração';
-
-  @override
-  String get strengthDemoName2 => 'Pernas e glúteos';
-
-  @override
-  String get strengthDemoName3 => 'Superiores';
-
-  @override
-  String get strengthDemoName4 => 'Corpo todo';
-
-  @override
-  String get strengthDemoName5 => 'Pernas';
-
-  @override
-  String get strengthDemoName6 => 'Superiores e core';
-
-  @override
-  String get strengthDemoName7 => 'Treino leve · mobilidade';
 
   @override
   String strengthExerciseCount(int exercises, int sets) {
@@ -9553,7 +9601,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get activityDetailEffortPeaks => 'Picos de esforço';
 
   @override
-  String get activityDetailLoad => 'Carga do treino';
+  String get activityDetailLoad => 'Carga da atividade';
+
+  @override
+  String get activityDetailStrengthVolume => 'Volume de carga';
 
   @override
   String get activityDetailEffortShort => 'Esforço';
@@ -16724,6 +16775,87 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get liveRemaining => 'Falta';
+
+  @override
+  String get liveGame => 'Jogo';
+
+  @override
+  String get liveMatchTime => 'Tempo de jogo';
+
+  @override
+  String get liveMatchInPlay => 'em jogo';
+
+  @override
+  String liveMatchSegmentOf(String label, int total) {
+    return '$label de $total';
+  }
+
+  @override
+  String liveMatchSegmentLength(String unit, int minutes) {
+    return '$unit de ~$minutes min';
+  }
+
+  @override
+  String liveMatchNextBlock(String time) {
+    return 'próximos 10 min em $time';
+  }
+
+  @override
+  String liveMatchSegmentTitle(String index, String unit) {
+    String _temp0 = intl.Intl.selectLogic(index, {
+      '1': 'Primeiro $unit',
+      '2': 'Segundo $unit',
+      '3': 'Terceiro $unit',
+      '4': 'Quarto $unit',
+      '5': 'Quinto $unit',
+      'other': '$indexº $unit',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String liveMatchUnitsHalf(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'tempos',
+      one: 'tempo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String liveMatchUnitsQuarter(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'quartos',
+      one: 'quarto',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String liveMatchUnitsPeriod(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'períodos',
+      one: 'período',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String liveMatchUnitsChukker(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'chukkers',
+      one: 'chukker',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get liveExerciseUnavailable =>

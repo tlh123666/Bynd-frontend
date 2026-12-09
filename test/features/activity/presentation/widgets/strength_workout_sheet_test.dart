@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_jcvital/design_system/components/app_frosted_modal_sheet.dart';
 import 'package:new_jcvital/design_system/components/app_button.dart';
 import 'package:new_jcvital/features/activity/data/local_workout_store.dart';
+import 'package:new_jcvital/features/activity/data/workout_template_catalog_api.dart';
 import 'package:new_jcvital/features/activity/presentation/models/exercise_catalog_item.dart';
 import 'package:new_jcvital/features/activity/presentation/models/workout_draft_exercise.dart';
 import 'package:new_jcvital/features/activity/presentation/activity_selection_flow.dart';
@@ -75,8 +78,8 @@ void main() {
       find.text('Modelos de demonstração · não são treinos salvos'),
       findsOneWidget,
     );
-    expect(find.text('Demonstração'), findsOneWidget);
-    expect(find.text('4 exercícios · 9 séries'), findsOneWidget);
+    expect(find.text('Pernas e glúteos'), findsOneWidget);
+    expect(find.text('5 exercícios · 17 séries').first, findsOneWidget);
     await tester.tap(find.byIcon(Icons.more_horiz).first);
     await tester.pumpAndSettle();
     expect(find.text('Editar'), findsOneWidget);
@@ -434,8 +437,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Editar'));
     await tester.pumpAndSettle();
-    expect(find.text('4 EXERCÍCIOS · 9 SÉRIES'), findsOneWidget);
-    expect(find.text('Supino reto com barra'), findsOneWidget);
+    expect(find.text('5 EXERCÍCIOS · 17 SÉRIES'), findsOneWidget);
+    expect(find.text('Agachamento livre'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Modelo alterado');
     tester.testTextInput.hide();
     await tester.pumpAndSettle();
@@ -456,7 +459,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Modelo alterado'), findsNothing);
     expect(find.text('Modelo alterado (2)'), findsOneWidget);
-    expect(await LocalWorkoutStore(null).hiddenDemoIds(), contains('demo:0'));
+    expect(
+      await LocalWorkoutStore(null).hiddenDemoIds(),
+      contains('catalog-legs-glutes'),
+    );
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Abrir'));
@@ -714,7 +720,7 @@ void main() {
     await tester.pumpAndSettle();
     await tapStrengthActivity(tester, label: 'Musculação');
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.more_horiz).at(1));
+    await tester.tap(find.byIcon(Icons.more_horiz).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Duplicar'));
     await tester.pumpAndSettle();
@@ -741,6 +747,96 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pernas e glúteos (2) (2)'), findsOneWidget);
     expect(find.text('Pernas e glúteos (2)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('训练示例目录按游标加载下一页', (tester) async {
+    // 6 条种子在默认页大小下一屏取全，不会出现"加载更多"；这条路径只有在
+    // 目录条数超过一页时才有意义，所以这里换一份 13 条的目录。
+    WorkoutTemplateCatalogApi.testLoader =
+        ({
+          String? cursor,
+          required int pageSize,
+          required String locale,
+        }) async {
+          const total = 13;
+          final start = cursor == null
+              ? 0
+              : int.parse(
+                  utf8.decode(base64Url.decode(base64Url.normalize(cursor))),
+                );
+          final end = (start + pageSize).clamp(0, total);
+          return {
+            'items': [
+              for (var i = start; i < end; i++)
+                {
+                  'id': 'catalog-template-${i + 1}',
+                  'name': i == total - 1
+                      ? 'Mobilidade extra'
+                      : 'Treino ${i + 1}',
+                  'exercises': [
+                    {
+                      'id': 'agachamento',
+                      'sets': [
+                        {'amount': 10, 'weight': 20.0},
+                      ],
+                    },
+                  ],
+                },
+            ],
+            'total': total,
+            'pageSize': pageSize,
+            'nextCursor': end < total
+                ? base64Url.encode(utf8.encode('$end')).replaceAll('=', '')
+                : null,
+          };
+        };
+    await tester.runAsync(ExerciseCatalogItem.load);
+    tester.view.physicalSize = const Size(400, 804);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => openActivitySelection(context),
+              child: const Text('Abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    await tapStrengthActivity(tester, label: 'Musculação');
+    await tester.pumpAndSettle();
+
+    final list = find
+        .descendant(
+          of: find.byType(StrengthWorkoutSheet),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    // 列表是懒构建的：一页 12 条撑出视口，按钮要滚到底才创建。
+    await tester.scrollUntilVisible(
+      find.text('Carregar mais treinos'),
+      180,
+      scrollable: list,
+    );
+    expect(find.text('Carregar mais treinos'), findsOneWidget);
+    await tester.tap(find.text('Carregar mais treinos'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Mobilidade extra'),
+      180,
+      scrollable: list,
+    );
+    expect(find.text('Mobilidade extra'), findsOneWidget);
+    expect(find.text('Carregar mais treinos'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

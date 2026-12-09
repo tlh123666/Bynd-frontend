@@ -124,6 +124,11 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
       locale: Localizations.localeOf(context).toString(),
       decimalDigits: 2,
     );
+    final rawStrengthVolume = session['strengthVolumeKgReps'];
+    final strengthVolumeText = rawStrengthVolume is num &&
+            rawStrengthVolume.isFinite
+        ? '${NumberFormat.decimalPattern(Localizations.localeOf(context).toString()).format(rawStrengthVolume)} kg·rep'
+        : '—';
     final distanceText = distance == null
         ? '—'
         : '${formatter.format(distance / 1000)} km';
@@ -397,9 +402,8 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                               ],
                             ),
                             const SizedBox(height: 28),
-                            // 这一块是"力量训练做完了多少组"，顺带把这次训练的
-                            // 负荷放在旁边：设计稿的力量详情就是"Séries + Carga"，
-                            // 强度属于登记时的输入，不再在详情里重复一遍。
+                            // 区分已完成组的力量训练量与 effort × active minutes
+                            // 计算出的通用活动负荷，避免把两种"负荷"混成同一个指标。
                             if (isTraining && hasStrengthBlock) ...[
                               Text(
                                 s.activitySavedTraining,
@@ -411,9 +415,18 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                                 leftValue: count == null
                                     ? '—'
                                     : (total > 0 ? '$count/$total' : '$count'),
-                                rightLabel: s.activityDetailLoad,
-                                rightValue: session['load'] is num
+                                rightLabel: s.activityDetailStrengthVolume,
+                                rightValue: strengthVolumeText,
+                              ),
+                              const SizedBox(height: 12),
+                              _SavedMetricRow(
+                                leftLabel: s.activityDetailLoad,
+                                leftValue: session['load'] is num
                                     ? '${(session['load'] as num).round()}'
+                                    : '—',
+                                rightLabel: s.activityDetailEffortShort,
+                                rightValue: session['effort'] is num
+                                    ? '${session['effort']} / 10'
                                     : '—',
                               ),
                               if (exercises.isNotEmpty &&
@@ -882,12 +895,32 @@ class _CompletedExerciseList extends StatelessWidget {
           );
           var remaining = completed;
           final rows = <Widget>[];
+          final hasExplicitCompletion = exercises.any((exercise) {
+            final sets = exercise['sets'];
+            return sets is List &&
+                sets.any((set) => set is Map && set['completed'] == true);
+          });
           for (final exercise in exercises) {
             final sets = exercise['sets'];
             final id = exercise['id'];
-            if (sets is! List || id is! String || remaining <= 0) continue;
-            final used = math.min(remaining, sets.length);
-            remaining -= used;
+            if (sets is! List || id is! String) continue;
+            final completedIndexes = hasExplicitCompletion
+                ? [
+                    for (var index = 0; index < sets.length; index++)
+                      if (sets[index] is Map &&
+                          (sets[index] as Map)['completed'] == true)
+                        index,
+                  ]
+                : [
+                    for (
+                      var index = 0;
+                      index < math.min(remaining, sets.length);
+                      index++
+                    )
+                      index,
+                  ];
+            if (completedIndexes.isEmpty) continue;
+            if (!hasExplicitCompletion) remaining -= completedIndexes.length;
             final item = catalog[id];
             rows.add(
               Padding(
@@ -895,7 +928,7 @@ class _CompletedExerciseList extends StatelessWidget {
                 child: Text(item?.name ?? id, style: AppTypography.body),
               ),
             );
-            for (var index = 0; index < used; index++) {
+            for (final index in completedIndexes) {
               final set = sets[index];
               if (set is! Map) continue;
               final amount = set['amount'];
