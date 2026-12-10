@@ -10,6 +10,8 @@ import '../../application/atlas_scope.dart';
 import '../../data/atlas_repository.dart';
 import '../../data/models/mapa.dart';
 import '../../../diary/presentation/diary_page.dart';
+import '../../../membership/data/subscription_service.dart';
+import '../../../membership/presentation/pages/subscription_page.dart';
 import 'mapa_charts.dart';
 import 'mapa_content.dart';
 
@@ -30,7 +32,7 @@ class MapaPage extends StatefulWidget {
   State<MapaPage> createState() => _MapaPageState();
 }
 
-class _MapaPageState extends State<MapaPage> {
+class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
   static const _legacyReminderKey = 'mapa_reminder_2230';
 
   static String _reminderKeyFor(String? relationshipId) =>
@@ -49,6 +51,8 @@ class _MapaPageState extends State<MapaPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    membershipRevision.addListener(_onMembershipChanged);
     final pureDemo = widget.useDemoData;
     if (pureDemo) {
       unawaited(_loadReminder());
@@ -56,6 +60,16 @@ class _MapaPageState extends State<MapaPage> {
       _loading = widget.content == null;
       WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_load()));
     }
+  }
+
+  void _onMembershipChanged() {
+    if (widget.content != null || widget.useDemoData || !mounted) return;
+    unawaited(_load());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _onMembershipChanged();
   }
 
   AtlasRepository? get _repo {
@@ -100,6 +114,8 @@ class _MapaPageState extends State<MapaPage> {
 
   @override
   void dispose() {
+    membershipRevision.removeListener(_onMembershipChanged);
+    WidgetsBinding.instance.removeObserver(this);
     _scrollController.dispose();
     super.dispose();
   }
@@ -146,6 +162,15 @@ class _MapaPageState extends State<MapaPage> {
     );
   }
 
+  Future<void> _openSubscription() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const SubscriptionPage(),
+      ),
+    );
+    _onMembershipChanged();
+  }
+
   void _openHowItWorks(MapaCopy copy) {
     showModalBottomSheet<void>(
       context: context,
@@ -187,6 +212,12 @@ class _MapaPageState extends State<MapaPage> {
     if (data == null) {
       return _MapaStatusPage(copy: copy, loading: true, onRetry: _load);
     }
+    if (data.locked) {
+      return _MapaLockedPage(
+        copy: copy,
+        onSubscribe: () => unawaited(_openSubscription()),
+      );
+    }
     if (data.isEmpty) {
       return _MapaEmptyPage(copy: copy, onRefresh: _load);
     }
@@ -196,6 +227,9 @@ class _MapaPageState extends State<MapaPage> {
     final dockInset = media.padding.bottom > AppSizes.navBottomInset
         ? media.padding.bottom
         : AppSizes.navBottomInset;
+    // AppBottomNav 是悬浮在 Stack 上的：SafeArea 底部内边距 + 56px 胶囊。
+    // 滚动区必须额外留出这段高度，否则最后一张卡会被底部 tab 盖住。
+    const navHeight = 56.0 + AppSizes.navBottomInset;
 
     return Scaffold(
       backgroundColor: const Color(0xFF111519),
@@ -214,7 +248,12 @@ class _MapaPageState extends State<MapaPage> {
               key: const ValueKey('mapa-scroll'),
               controller: _scrollController,
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(20, topInset + 56, 20, dockInset + 24),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                topInset + 56,
+                20,
+                dockInset + navHeight + 24,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -388,6 +427,127 @@ class _MapaEmptyPage extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _MapaLockedPage extends StatelessWidget {
+  const _MapaLockedPage({
+    required this.copy,
+    required this.onSubscribe,
+  });
+
+  final MapaCopy copy;
+  final VoidCallback onSubscribe;
+
+  @override
+  Widget build(BuildContext context) {
+    final topInset = MediaQuery.of(context).padding.top < 50
+        ? 20.0
+        : MediaQuery.of(context).padding.top;
+    return Scaffold(
+      key: const Key('mapa-locked'),
+      backgroundColor: const Color(0xFF111519),
+      body: Stack(
+        children: [
+          SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(20, topInset + 76, 20, 48),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: 150,
+                  width: double.infinity,
+                  child: ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: (rect) => const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: [0, 0.68, 1],
+                      colors: [Colors.black, Colors.black, Colors.transparent],
+                    ).createShader(rect),
+                    child: Image.asset(
+                      'assets/images/reading/mapa-arco-luz.jpg',
+                      fit: BoxFit.cover,
+                      alignment: Alignment.topCenter,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 26),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0x1FE8C07A),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    copy.t('mapaLockedBadge'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFFE8C07A),
+                      letterSpacing: .6,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  copy.t('mapaLockedTitle'),
+                  style: const TextStyle(
+                    fontFamily: AppFontFamilies.urbanist,
+                    fontSize: 30,
+                    fontWeight: FontWeight.w300,
+                    color: AppColors.textPrimary,
+                    height: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  copy.t('mapaLockedBody'),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    height: 1.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 32),
+                AppButton(
+                  key: const Key('mapa-locked-cta'),
+                  label: copy.t('mapaLockedCta'),
+                  onPressed: onSubscribe,
+                ),
+                Center(
+                  child: TextButton(
+                    key: const Key('mapa-locked-later'),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    child: Text(
+                      copy.t('mapaLockedLater'),
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: _TopBar(
+              copy: copy,
+              topInset: topInset,
+              onInfo: () => Navigator.of(context).maybePop(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _TopBar extends StatelessWidget {

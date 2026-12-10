@@ -14,6 +14,11 @@ bool get _defaultSupported => !kIsWeb && (Platform.isIOS || Platform.isAndroid);
 
 typedef PurchaseSession = ({String userId, String accessToken});
 
+/// 后端权益发生「无 → 有」变化时递增。订阅页以外的页面（如 Mapa）
+/// 只在进入时读一次 `/mapa/overview`，靠这个通知在购买成功后立即刷新，
+/// 不必等用户退出 App 重进。
+final ValueNotifier<int> membershipRevision = ValueNotifier<int>(0);
+
 /// Glue between the backend membership API and the store SDK.
 ///
 /// The backend (`user_subscriptions`) is the authority for entitlements; the
@@ -59,6 +64,7 @@ class SubscriptionService {
   bool _initialized = false;
   Future<void>? _initializing;
   String? _identifiedUserId;
+  static bool _lastKnownPremium = false;
   final PurchaseSession? Function() _sessionProvider;
   Future<void> _operations = Future.value();
 
@@ -184,6 +190,7 @@ class SubscriptionService {
 
   Future<void> signOut() => _serialize(() async {
     _identifiedUserId = null;
+    _lastKnownPremium = false;
     if (!isAvailable) return;
     try {
       await gateway.reset();
@@ -216,7 +223,12 @@ class SubscriptionService {
         planKey: planKey,
         expectedAccessToken: session.accessToken,
       );
-      return _sessionProvider() == session ? result : null;
+      if (_sessionProvider() != session) return null;
+      if (result.premium != _lastKnownPremium) {
+        _lastKnownPremium = result.premium;
+        membershipRevision.value++;
+      }
+      return result;
     } catch (_) {
       return null;
     }

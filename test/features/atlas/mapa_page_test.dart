@@ -519,4 +519,42 @@ void main() {
     expect(prefs.getBool('mapa_reminder_rel_1'), isTrue);
     expect(prefs.getBool('mapa_reminder_2230'), isNull);
   });
+
+  test('fromOverview 按后端 ai.locked 标记整页锁定', () {
+    final content = MapaContent.fromOverview(
+      MapaOverview.fromJson(<String, dynamic>{
+        'ai': <String, dynamic>{'locked': true},
+      }),
+    );
+    expect(content.locked, isTrue);
+  });
+
+  testWidgets('Free 用户看到锁定提示而不是发现数据', (tester) async {
+    tallScreen(tester);
+    final locked = MapaContent.fromOverview(
+      MapaOverview.fromJson(<String, dynamic>{
+        'ai': <String, dynamic>{'locked': true},
+      }),
+    );
+    await tester.pumpWidget(wrap(locked));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('mapa-locked')), findsOneWidget);
+    expect(find.text('Seu Mapa está protegido'), findsOneWidget);
+    expect(find.text('Ver planos'), findsOneWidget);
+    expect(find.text('Suas descobertas'), findsNothing);
+  });
+
+  testWidgets('底部滚动留白避让悬浮导航栏', (tester) async {
+    tallScreen(tester);
+    await tester.pumpWidget(wrap());
+    await tester.pumpAndSettle();
+
+    final scroll = tester.widget<SingleChildScrollView>(
+      find.byKey(const Key('mapa-scroll')),
+    );
+    final bottom = scroll.padding?.resolve(TextDirection.ltr).bottom ?? 0;
+    // 导航胶囊 56 + SafeArea 最小 10 + 24 视觉间距。
+    expect(bottom, greaterThanOrEqualTo(90));
+  });
 }

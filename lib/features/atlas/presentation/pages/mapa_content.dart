@@ -40,6 +40,7 @@ class MapaContent {
     this.mindBody = const <MapaMindBodyPoint>[],
     this.daysObserved = 0,
     this.discoveries = const <MapaDiscoveryCard>[],
+    this.locked = false,
   });
 
   /// 0-10 的当日主导模式评分（原型「7 em 10」）。
@@ -75,6 +76,9 @@ class MapaContent {
   /// 后端 `focus_pattern.state` 不是 confirmed（或整个对象缺失）时为 true：
   /// Hero / Hoje à noite 照常显示，但徽章、说明行与卡片都要标 PRELIMINAR。
   final bool isPreliminary;
+
+  /// Free 用户：页面保留入口，但内容锁定，只能看到订阅提示。
+  final bool locked;
 
   /// 04/12 改版新增：14 天轨迹、观察天数与全部可展示发现。
   final List<MapaMindBodyPoint> mindBody;
@@ -260,6 +264,7 @@ class MapaContent {
       mindBody: o.mindBody,
       daysObserved: o.maturity.daysWithBynd,
       discoveries: discoveries,
+      locked: o.locked,
     );
   }
 
@@ -1214,6 +1219,34 @@ const Map<String, Map<String, String>> _strings = {
     'zh': 'Mapa 加载失败。',
   },
   'mapaRetry': {'pt': 'Tentar novamente', 'en': 'Try again', 'zh': '重试'},
+  // Free 用户的 Mapa 整页锁定提示。
+  'mapaLockedTitle': {
+    'pt': 'Seu Mapa está protegido',
+    'en': 'Your Mapa is locked',
+    'zh': '你的 Mapa 已锁定',
+  },
+  'mapaLockedBody': {
+    'pt':
+        'A BYND cruza seus dados de sono, corpo e diário para encontrar padrões. Assine o BYND ONE para ver suas descobertas.',
+    'en':
+        'BYND crosses your sleep, body and diary data to find patterns. Subscribe to BYND ONE to see your discoveries.',
+    'zh': 'BYND 会交叉你的睡眠、身体和日记数据来发现模式。订阅 BYND ONE 后即可查看。',
+  },
+  'mapaLockedBadge': {
+    'pt': 'BYND ONE',
+    'en': 'BYND ONE',
+    'zh': 'BYND ONE',
+  },
+  'mapaLockedCta': {
+    'pt': 'Ver planos',
+    'en': 'View plans',
+    'zh': '查看套餐',
+  },
+  'mapaLockedLater': {
+    'pt': 'Agora não',
+    'en': 'Not now',
+    'zh': '暂不开通',
+  },
   'whyGeneric': {
     'pt': 'Entenda esse padrão',
     'en': 'Understand this pattern',

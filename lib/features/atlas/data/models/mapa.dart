@@ -21,9 +21,14 @@ class MapaOverview {
     this.forecasts = const <MapaForecastItem>[],
     this.earlySignal,
     this.mindBody = const <MapaMindBodyPoint>[],
+    this.locked = false,
   });
 
   final String generatedAt;
+
+  /// Free 用户的整页门控标记（后端 overview.ai.locked）。
+  /// 页面仍可进入，但所有发现与轨迹保持锁定，并显示订阅提示。
+  final bool locked;
 
   /// 四个维度的当天状态标签（sleep/recovery/energy/stress）。
   /// 后端给的是状态词（如 "good" / "attention"），不是 0–100 分。
@@ -91,6 +96,7 @@ class MapaOverview {
           ? MapaEarlySignalData.fromJson(signal.cast<String, dynamic>())
           : null,
       mindBody: readObjectList(json, 'mind_body', MapaMindBodyPoint.fromJson),
+      locked: json['ai'] is Map && (json['ai'] as Map)['locked'] == true,
     );
   }
 }
