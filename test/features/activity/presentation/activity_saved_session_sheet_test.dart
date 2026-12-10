@@ -341,4 +341,39 @@ void main() {
     expect(find.text('7 / 10'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('已同步的训练显示已保存状态，不再提示仅保存在本机', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ActivitySavedSessionSheet(
+            session: {
+              'activityId': 'musculacao',
+              'activityName': 'Musculação',
+              'durationMilliseconds': 120000,
+              'syncStatus': 'uploaded',
+              'completedSets': 3,
+              'strengthVolumeKgReps': 300,
+              'workout': {
+                'exercises': [
+                  {
+                    'id': 'supino',
+                    'sets': [
+                      {'amount': 10, 'weight': 10, 'completed': true},
+                      {'amount': 10, 'weight': 10, 'completed': true},
+                      {'amount': 10, 'weight': 10, 'completed': true},
+                    ],
+                  },
+                ],
+              },
+            },
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Registro salvo.'), findsOneWidget);
+    expect(find.text('Treino salvo neste dispositivo'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }
