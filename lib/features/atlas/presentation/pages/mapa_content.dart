@@ -116,8 +116,10 @@ class MapaContent {
       String group;
       if (!r.isEstablished) {
         group = 'testing';
-      } else if (effect == null || effect.value.abs() < 3) {
-        group = 'neutral';
+      } else if (effect == null) {
+        // AI 关系没有逐条效应值：按方向归入 help，数值用吻合度 score，
+        // 不能落到 neutral（旧逻辑会把左栏渲染成空白）。
+        group = 'help';
       } else {
         group = helpful ? 'help' : 'weigh';
       }
@@ -850,6 +852,11 @@ const Map<String, Map<String, String>> _strings = {
     'pt': 'Preliminar',
     'en': 'Preliminary',
     'zh': '初步读数',
+  },
+  'discoveriesEmpty': {
+    'pt': 'A BYND ainda está reunindo dias suficientes para mostrar descobertas confirmadas.',
+    'en': 'BYND is still gathering enough days to show confirmed discoveries.',
+    'zh': 'BYND 还在积累足够的天数，暂时没有已确认的发现。',
   },
   'preliminaryTag': {'pt': 'PRELIMINAR', 'en': 'PRELIMINARY', 'zh': '初步'},
   'preliminaryNoScore': {'pt': '—', 'en': '—', 'zh': '—'},

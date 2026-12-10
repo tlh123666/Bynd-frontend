@@ -997,7 +997,9 @@ class _DiscoveriesSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = [...data.discoveries]
+    // 原型主页双向条只放已确认、有真实效应值的发现；Em teste / neutral
+    // 走下方小卡与「Ver todas」子页，不能塞进条形区（否则左栏全空）。
+    final items = [...data.discoveries.where((d) => !d.isTesting && d.group != 'neutral')]
       ..sort((a, b) => b.strength.compareTo(a.strength));
     final maxStrength = items.fold<double>(
       0,
@@ -1032,38 +1034,48 @@ class _DiscoveriesSection extends StatelessWidget {
             color: Color(0x99F4F5F7),
           ),
         ),
-        // 原型 `.dv { margin:18px 20px 0 }` + `.dv-h{margin-bottom:8px}`：
-        // 标签行与发现行共用同一条 50/50 栅格，中线两侧对称。
-        const SizedBox(height: 18),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              copy.t('labelPesa'),
-              style: const TextStyle(
-                fontSize: 11,
-                letterSpacing: 1.54,
-                color: Color(0xFFF1D98C),
-              ),
+        if (items.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 18),
+            child: Text(
+              copy.t('discoveriesEmpty'),
+              style: const TextStyle(fontSize: 13, height: 1.5, color: Color(0x99F4F5F7)),
             ),
-            Text(
-              copy.t('labelAjuda'),
-              style: const TextStyle(
-                fontSize: 11,
-                letterSpacing: 1.54,
-                color: Color(0xFF8FD6AB),
+          )
+        else ...[
+          // 原型 `.dv { margin:18px 20px 0 }` + `.dv-h{margin-bottom:8px}`：
+          // 标签行与发现行共用同一条 50/50 栅格，中线两侧对称。
+          const SizedBox(height: 18),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                copy.t('labelPesa'),
+                style: const TextStyle(
+                  fontSize: 11,
+                  letterSpacing: 1.54,
+                  color: Color(0xFFF1D98C),
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        for (final item in items)
-          _DiscoveryBar(
-            key: Key('mapa-bar-${item.id}'),
-            item: item,
-            copy: copy,
-            maxStrength: maxStrength,
+              Text(
+                copy.t('labelAjuda'),
+                style: const TextStyle(
+                  fontSize: 11,
+                  letterSpacing: 1.54,
+                  color: Color(0xFF8FD6AB),
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: 8),
+          for (final item in items)
+            _DiscoveryBar(
+              key: Key('mapa-bar-${item.id}'),
+              item: item,
+              copy: copy,
+              maxStrength: maxStrength,
+            ),
+        ],
       ],
     );
   }
