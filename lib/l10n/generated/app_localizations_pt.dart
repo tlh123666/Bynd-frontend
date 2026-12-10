@@ -7589,8 +7589,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Dados insuficientes para comparar este treino.';
 
   @override
-  String get activitySavedComparisonTitle =>
-      'Comparado com o treino anterior';
+  String get activitySavedComparisonTitle => 'Comparado com o treino anterior';
 
   @override
   String get activitySavedThisWorkout => 'Este treino';
@@ -9968,7 +9967,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get activityDetailWorkoutSynced =>
-      'Treino sincronizado com a sua conta.';
+      'Treino sincronizado com sua conta.';
 
   @override
   String get activityDetailWorkoutExists =>
@@ -16502,8 +16501,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Dados insuficientes para comparar este treino.';
 
   @override
-  String get activitySavedComparisonTitle =>
-      'Comparado com o treino anterior';
+  String get activitySavedComparisonTitle => 'Comparado com o treino anterior';
 
   @override
   String get activitySavedThisWorkout => 'Este treino';
