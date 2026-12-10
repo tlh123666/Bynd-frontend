@@ -20,6 +20,7 @@ class MapaOverview {
     this.focusPattern,
     this.forecasts = const <MapaForecastItem>[],
     this.earlySignal,
+    this.mindBody = const <MapaMindBodyPoint>[],
   });
 
   final String generatedAt;
@@ -45,6 +46,9 @@ class MapaOverview {
   final MapaFocusPattern? focusPattern;
   final List<MapaForecastItem> forecasts;
   final MapaEarlySignalData? earlySignal;
+
+  /// 04/12 改版：最近 14 天的压力 / 恢复真实日级读数。
+  final List<MapaMindBodyPoint> mindBody;
 
   factory MapaOverview.fromJson(Map<String, dynamic> json) {
     final state = json['current_state'];
@@ -86,8 +90,29 @@ class MapaOverview {
       earlySignal: signal is Map
           ? MapaEarlySignalData.fromJson(signal.cast<String, dynamic>())
           : null,
+      mindBody: readObjectList(json, 'mind_body', MapaMindBodyPoint.fromJson),
     );
   }
+}
+
+/// 一天的「Corpo e mente」读数。缺一天指标时对应值为 null，页面不补点。
+class MapaMindBodyPoint {
+  const MapaMindBodyPoint({
+    required this.date,
+    required this.mind,
+    required this.body,
+  });
+
+  final String date;
+  final double? mind;
+  final double? body;
+
+  factory MapaMindBodyPoint.fromJson(Map<String, dynamic> json) =>
+      MapaMindBodyPoint(
+        date: readString(json, 'date'),
+        mind: readNullableDouble(json, 'mind'),
+        body: readNullableDouble(json, 'body'),
+      );
 }
 
 /// 关系条目（backend `RelationshipItem`）。
