@@ -58,10 +58,11 @@ class _ActivityRouteMapState extends State<ActivityRouteMap> {
       setState(() {});
     }
     if (_ready && _following && position != null) {
-      _map.move(
-        LatLng(position.latitude, position.longitude),
-        _map.camera.zoom,
-      );
+      final target = LatLng(position.latitude, position.longitude);
+      if (const Distance().as(LengthUnit.Meter, _map.camera.center, target) >=
+          8) {
+        _map.move(target, _map.camera.zoom);
+      }
     }
   }
 
@@ -99,7 +100,7 @@ class _ActivityRouteMapState extends State<ActivityRouteMap> {
         ListenableBuilder(
           listenable: widget.location,
           builder: (context, _) => PolylineLayer(
-            polylines: widget.location.segments
+            polylines: widget.location.displaySegments
                 .where((segment) => segment.length > 1)
                 .map(
                   (segment) => Polyline(
@@ -157,10 +158,12 @@ class _ActivityRouteMapState extends State<ActivityRouteMap> {
           ),
         ),
         const Positioned(
+          left: 6,
           right: 6,
           top: 165,
           child: Text(
-            '© Esri',
+            'Powered by Esri',
+            textAlign: TextAlign.right,
             style: TextStyle(fontSize: 10, color: Colors.white70),
           ),
         ),

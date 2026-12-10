@@ -669,9 +669,7 @@ class _SpecializedActivityPage extends StatelessWidget {
                   'Wall balls',
                 ])
         : isDuathlon
-        ? (zh
-              ? ['跑步 1', '骑行', '跑步 2']
-              : ['Corrida 1', 'Ciclismo', 'Corrida 2'])
+        ? (zh ? ['跑步 1', '骑行', '跑步 2'] : ['Corrida 1', 'Ciclismo', 'Corrida 2'])
         : (zh
               ? ['游泳', '转换区 1', '骑行', '转换区 2', '跑步']
               : [
@@ -689,9 +687,22 @@ class _SpecializedActivityPage extends StatelessWidget {
     final complete = stage >= stageNames.length;
     final stageKeys = isHyrox
         ? const [
-            'run_1', 'ski_erg', 'run_2', 'sled_push', 'run_3', 'sled_pull',
-            'run_4', 'burpee_broad_jumps', 'run_5', 'row', 'run_6',
-            'farmers_carry', 'run_7', 'sandbag_lunges', 'run_8', 'wall_balls',
+            'run_1',
+            'ski_erg',
+            'run_2',
+            'sled_push',
+            'run_3',
+            'sled_pull',
+            'run_4',
+            'burpee_broad_jumps',
+            'run_5',
+            'row',
+            'run_6',
+            'farmers_carry',
+            'run_7',
+            'sandbag_lunges',
+            'run_8',
+            'wall_balls',
           ]
         : isDuathlon
         ? const ['run_1', 'bike', 'run_2']
@@ -769,9 +780,10 @@ class _SpecializedActivityPage extends StatelessWidget {
                           'stage': stage + 1,
                           'stageKey': stageKeys[stage],
                           'elapsedSeconds': elapsed.inSeconds,
-                          'durationSeconds': (elapsed.inSeconds -
-                                  _lastActivitySplitElapsed(splits))
-                              .clamp(0, elapsed.inSeconds),
+                          'durationSeconds':
+                              (elapsed.inSeconds -
+                                      _lastActivitySplitElapsed(splits))
+                                  .clamp(0, elapsed.inSeconds),
                         },
                       ];
                       _update({
@@ -843,10 +855,7 @@ class _MatchPage extends StatelessWidget {
 
   int get _segmentIndex {
     final length = structure.format == ActivityMatchFormat.rounds ? 240 : 1500;
-    return math.min(
-      structure.segmentCount - 1,
-      elapsed.inSeconds ~/ length,
-    );
+    return math.min(structure.segmentCount - 1, elapsed.inSeconds ~/ length);
   }
 
   bool get _currentSegmentMarked {

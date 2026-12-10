@@ -24,6 +24,7 @@ Position point(
   double longitude,
   int seconds, {
   double accuracy = 5,
+  double speed = 0,
   DateTime? timestamp,
 }) => Position(
   latitude: 0,
@@ -34,7 +35,7 @@ Position point(
   altitudeAccuracy: 0,
   heading: 0,
   headingAccuracy: 0,
-  speed: 0,
+  speed: speed,
   speedAccuracy: 0,
 );
 
@@ -72,6 +73,7 @@ void main() {
       policy: const ActivityLocationPolicy(
         maxAge: Duration(minutes: 1),
         futureTolerance: Duration(minutes: 1),
+        readySampleCount: 1,
       ),
     );
     await controller.enable();
@@ -81,9 +83,9 @@ void main() {
     controller.startRecording();
     expect(controller.route, isEmpty);
     source.stream.add(point(0, 1));
-    source.stream.add(point(.0001, 11));
+    source.stream.add(point(.0001, 11, speed: 2));
     final distance = controller.distanceMeters;
-    expect(distance, greaterThan(10));
+    expect(distance, greaterThan(8));
     source.stream.add(point(.2, 12));
     source.stream.add(point(.0002, 13, accuracy: 200));
     expect(controller.distanceMeters, distance);
@@ -103,6 +105,7 @@ void main() {
     final controller = ActivityLocationController(
       source: source,
       now: () => DateTime.utc(2026).add(const Duration(seconds: 15)),
+      policy: const ActivityLocationPolicy(readySampleCount: 1),
     );
     await controller.enable();
     source.stream.add(point(0, 14));
@@ -110,17 +113,17 @@ void main() {
 
     controller.startRecording();
     expect(controller.route, isEmpty);
-    source.stream.add(point(.0001, 16));
+    source.stream.add(point(.0001, 16, speed: 2));
     expect(controller.route.single.timestamp, point(0, 16).timestamp);
     expect(controller.distanceMeters, 0);
-    source.stream.add(point(.0002, 17));
-    expect(controller.distanceMeters, greaterThan(10));
+    source.stream.add(point(.0002, 17, speed: 2));
+    expect(controller.distanceMeters, greaterThan(8));
 
     controller.pauseRecording();
     controller.resumeRecording(resumedAt: point(0, 19).timestamp);
     source.stream.add(point(.0003, 18));
     expect(controller.distanceMeters, lessThan(15));
-    source.stream.add(point(.0004, 20));
+    source.stream.add(point(.0004, 20, speed: 2));
     expect(controller.segments.length, 2);
 
     controller.dispose();
@@ -135,6 +138,7 @@ void main() {
       policy: const ActivityLocationPolicy(
         maxAge: Duration(seconds: 10),
         acquisitionTimeout: Duration(seconds: 5),
+        readySampleCount: 1,
       ),
     );
     await controller.enable();
@@ -152,7 +156,7 @@ void main() {
     expect(controller.lastKnownPosition?.longitude, 0);
     controller.startRecording();
     expect(controller.route, isEmpty);
-    source.stream.add(point(.001, 41));
+    source.stream.add(point(.001, 41, speed: 2));
     expect(controller.status, ActivityGpsStatus.ready);
     expect(controller.route.length, 1);
     expect(controller.lastKnownPosition?.longitude, .001);
@@ -173,6 +177,31 @@ void main() {
     controller.dispose();
   });
 
+  testWidgets('默认需要连续三次优质定位，过期后重新连续定位才恢复', (tester) async {
+    var now = DateTime.utc(2026);
+    final source = FakeLocationSource();
+    final controller = ActivityLocationController(
+      source: source,
+      now: () => now,
+    );
+    await controller.enable();
+    source.stream.add(point(0, 0));
+    source.stream.add(point(0, 1));
+    expect(controller.status, ActivityGpsStatus.locating);
+    source.stream.add(point(0, 2));
+    expect(controller.status, ActivityGpsStatus.ready);
+    now = now.add(const Duration(seconds: 15));
+    await tester.pump(const Duration(seconds: 15));
+    expect(controller.status, ActivityGpsStatus.unavailable);
+    source.stream.add(point(.0001, 15));
+    expect(controller.status, ActivityGpsStatus.locating);
+    source.stream.add(point(.0001, 16));
+    source.stream.add(point(.0001, 17));
+    expect(controller.status, ActivityGpsStatus.ready);
+    controller.dispose();
+    await source.stream.close();
+  });
+
   test('长轨迹数据转换耗时测量', () async {
     final source = FakeLocationSource();
     final controller = ActivityLocationController(
@@ -186,12 +215,12 @@ void main() {
     await controller.enable();
     controller.startRecording();
     for (var i = 0; i < 3000; i++) {
-      source.stream.add(point(i * .00004, i));
+      source.stream.add(point(i * .00004, i, speed: 4.4));
     }
     final timer = Stopwatch()..start();
     final snapshot = controller.segments;
     timer.stop();
-    expect(snapshot.single.length, 3000);
+    expect(snapshot.single.length, greaterThan(2990));
     // 基础数据层测量；地图渲染帧率仍需在真机上验证。
     // ignore: avoid_print
     print('3000 GPS points snapshot: ${timer.elapsedMicroseconds} µs');

@@ -74,7 +74,12 @@ void main() {
       ),
     );
     await tester.pump();
-    source.stream.add(point(0, 1, timestamp: DateTime.now()));
+    final fixTime = DateTime.now();
+    for (var i = 0; i < 3; i++) {
+      source.stream.add(
+        point(0, i, timestamp: fixTime.add(Duration(milliseconds: i * 100))),
+      );
+    }
     await tester.pump();
     await tester.ensureVisible(find.text('Iniciar atividade'));
     await tester.tap(find.text('Iniciar atividade'));

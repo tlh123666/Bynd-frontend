@@ -13,7 +13,7 @@ class AppConfig {
     required this.receiveTimeout,
     required this.googleWebClientId,
     required this.googleIosClientId,
-    required this.cartoBasemapApiKey,
+    required this.esriBasemapApiKey,
     required this.cartoAndroidCertSha1,
     required this.revenueCatGoogleApiKey,
     required this.revenueCatAppleApiKey,
@@ -44,7 +44,7 @@ class AppConfig {
     ),
     'GOOGLE_WEB_CLIENT_ID': String.fromEnvironment('GOOGLE_WEB_CLIENT_ID'),
     'GOOGLE_IOS_CLIENT_ID': String.fromEnvironment('GOOGLE_IOS_CLIENT_ID'),
-    'CARTO_BASEMAP_API_KEY': String.fromEnvironment('CARTO_BASEMAP_API_KEY'),
+    'ESRI_BASEMAP_API_KEY': String.fromEnvironment('ESRI_BASEMAP_API_KEY'),
     'CARTO_ANDROID_CERT_SHA1': String.fromEnvironment(
       'CARTO_ANDROID_CERT_SHA1',
     ),
@@ -77,7 +77,7 @@ class AppConfig {
   final Duration receiveTimeout;
   final String googleWebClientId;
   final String googleIosClientId;
-  final String cartoBasemapApiKey;
+  final String esriBasemapApiKey;
   final String cartoAndroidCertSha1;
   final String revenueCatGoogleApiKey;
   final String revenueCatAppleApiKey;
@@ -161,7 +161,7 @@ class AppConfig {
       receiveTimeout: timeout('API_RECEIVE_TIMEOUT_SECONDS', 30),
       googleWebClientId: read('GOOGLE_WEB_CLIENT_ID', defaultGoogleWebClientId),
       googleIosClientId: read('GOOGLE_IOS_CLIENT_ID', defaultGoogleIosClientId),
-      cartoBasemapApiKey: read('CARTO_BASEMAP_API_KEY'),
+      esriBasemapApiKey: read('ESRI_BASEMAP_API_KEY'),
       cartoAndroidCertSha1: read('CARTO_ANDROID_CERT_SHA1'),
       revenueCatGoogleApiKey: read('REVENUECAT_GOOGLE_API_KEY'),
       revenueCatAppleApiKey: read('REVENUECAT_APPLE_API_KEY'),
