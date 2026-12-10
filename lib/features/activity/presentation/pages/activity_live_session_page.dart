@@ -67,6 +67,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
   bool _pausedInBackground = false;
   LocalWorkoutPlan? _sessionWorkout;
   int _sessionCompletedSets = 0;
+  Map<String, dynamic> _activityProgress = {};
   DateTime? _startedAt;
   DateTime? _activeSegmentStartedAt;
   final List<Map<String, Object?>> _completedTimingSegments = [];
@@ -107,6 +108,10 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
               .map(ActivityWorkoutHeartRateSample.fromJson)
               .whereType<ActivityWorkoutHeartRateSample>(),
         );
+      }
+      final savedProgress = restored['activityProgress'];
+      if (savedProgress is Map) {
+        _activityProgress = Map<String, dynamic>.from(savedProgress);
       }
       _sessionId = restored['sessionId'] is String
           ? restored['sessionId'] as String
@@ -352,6 +357,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       ),
       'effort': ?effort,
       if (_isTraining) 'completedSets': _sessionCompletedSets,
+      if (_activityProgress.isNotEmpty) 'activityProgress': _activityProgress,
       if (_isTraining)
         'workout': (_sessionWorkout ?? widget.workout)?.toJson(
           includeCompletion: true,
@@ -363,7 +369,9 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         'heartRateDeviceSerial': _heartRateDeviceSerial,
       'distanceMeters': widget.recordRoute
           ? widget.location.distanceMeters
-          : null,
+          : _activityProgress['distanceMeters'],
+      if (!widget.recordRoute && _activityProgress['distanceMeters'] is num)
+        'distanceSource': 'manual',
       'routeSegments': widget.recordRoute
           ? [
               for (final segment in widget.location.segments)
@@ -373,6 +381,12 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
                       'latitude': point.latitude,
                       'longitude': point.longitude,
                       'timestamp': point.timestamp.toUtc().toIso8601String(),
+                      if (point.accuracy.isFinite)
+                        'accuracyMeters': point.accuracy,
+                      if (point.altitude.isFinite)
+                        'altitudeMeters': point.altitude,
+                      if (point.speed.isFinite)
+                        'speedMetersPerSecond': point.speed,
                     },
                 ],
             ]
@@ -383,14 +397,20 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       _savedSnapshot = saved;
       _finished = true;
       await _sessionStore.clearActive();
-      if (mounted && AuthScope.maybeOf(context)?.userId == widget.ownerUserId) {
-        unawaited(
-          ActivityWorkoutUploadService()
-              .syncOne(widget.ownerUserId, saved)
-              .catchError((Object _) {
-                // The saved session remains in the outbox for a later retry.
-              }),
-        );
+      final ownerUserId = widget.ownerUserId;
+      if (mounted &&
+          ownerUserId != null &&
+          AuthScope.maybeOf(context)?.userId == ownerUserId) {
+        try {
+          await ActivityWorkoutUploadService().syncOne(ownerUserId, saved);
+          final persisted = await _sessionStore.load();
+          final matches = persisted.where(
+            (row) => row['sessionId'] == saved['sessionId'],
+          );
+          if (matches.length == 1) _savedSnapshot = matches.single;
+        } catch (_) {
+          // The local save is already durable; keep showing it if sync fails.
+        }
       }
     } catch (_) {
       if (_finished) return;
@@ -450,6 +470,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         activity: widget.activity,
         workout: _sessionWorkout ?? widget.workout,
         initialCompletedSets: _sessionCompletedSets,
+        initialActivityProgress: _activityProgress,
         location: widget.location,
         recordRoute: widget.recordRoute,
         elapsed: _clock.elapsed,
@@ -461,6 +482,10 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         onTrainingChanged: (workout, completed) {
           _sessionWorkout = workout;
           _sessionCompletedSets = completed;
+          unawaited(_persistActiveSession());
+        },
+        onActivityProgressChanged: (progress) {
+          _activityProgress = Map<String, dynamic>.from(progress);
           unawaited(_persistActiveSession());
         },
         onPause: () {
@@ -558,6 +583,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
           .toIso8601String(),
       'activeSegmentStartReason': _activeSegmentStartReason,
       'completedSets': _sessionCompletedSets,
+      'activityProgress': _activityProgress,
       'workout': (_sessionWorkout ?? widget.workout)?.toJson(
         includeCompletion: true,
       ),
@@ -568,7 +594,9 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         'heartRateDeviceSerial': _heartRateDeviceSerial,
       'distanceMeters': widget.recordRoute
           ? widget.location.distanceMeters
-          : null,
+          : _activityProgress['distanceMeters'],
+      if (!widget.recordRoute && _activityProgress['distanceMeters'] is num)
+        'distanceSource': 'manual',
       'routeSegments': widget.recordRoute
           ? [
               for (final segment in widget.location.segments)
@@ -578,9 +606,12 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
                       'latitude': point.latitude,
                       'longitude': point.longitude,
                       'timestamp': point.timestamp.toUtc().toIso8601String(),
-                      'accuracyMeters': point.accuracy,
-                      'altitudeMeters': point.altitude,
-                      'speedMetersPerSecond': point.speed,
+                      if (point.accuracy.isFinite)
+                        'accuracyMeters': point.accuracy,
+                      if (point.altitude.isFinite)
+                        'altitudeMeters': point.altitude,
+                      if (point.speed.isFinite)
+                        'speedMetersPerSecond': point.speed,
                     },
                 ],
             ]

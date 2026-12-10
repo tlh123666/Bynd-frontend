@@ -1915,6 +1915,12 @@ abstract class AppLocalizations {
   /// **'Treino salvo neste dispositivo.'**
   String get activityDetailWorkoutSaved;
 
+  /// No description provided for @activityDetailWorkoutSynced.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Treino sincronizado com sua conta.'**
+  String get activityDetailWorkoutSynced;
+
   /// No description provided for @activityDetailWorkoutExists.
   ///
   /// In pt_BR, this message translates to:
@@ -14291,6 +14297,30 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Dados insuficientes para comparar este treino.'**
   String get activitySavedAnalysisUnavailable;
+
+  /// No description provided for @activitySavedComparisonTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Comparado com o treino anterior'**
+  String get activitySavedComparisonTitle;
+
+  /// No description provided for @activitySavedThisWorkout.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Este treino'**
+  String get activitySavedThisWorkout;
+
+  /// No description provided for @activitySavedPreviousWorkout.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Treino anterior'**
+  String get activitySavedPreviousWorkout;
+
+  /// No description provided for @liveLoadAfterSave.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A carga desta sessão é calculada depois de salvar.'**
+  String get liveLoadAfterSave;
 
   /// No description provided for @activitySavedZonesUnavailable.
   ///

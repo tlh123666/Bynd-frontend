@@ -1049,6 +1049,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityDetailWorkoutSaved => 'Workout saved on this device.';
 
   @override
+  String get activityDetailWorkoutSynced => 'Workout synced to your account.';
+
+  @override
   String get activityDetailWorkoutExists =>
       'A workout with this name already exists.';
 
@@ -7693,6 +7696,20 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get activitySavedAnalysisUnavailable =>
       'Not enough data for a training comparison.';
+
+  @override
+  String get activitySavedComparisonTitle =>
+      'Compared with the previous workout';
+
+  @override
+  String get activitySavedThisWorkout => 'This workout';
+
+  @override
+  String get activitySavedPreviousWorkout => 'Previous workout';
+
+  @override
+  String get liveLoadAfterSave =>
+      'This session\'s load is calculated after you save it.';
 
   @override
   String get activitySavedZonesUnavailable => 'Heart rate zones unavailable';

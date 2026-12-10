@@ -91,6 +91,11 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   int effort = 6;
   int? startOverride;
   double? distanceMeters;
+  int _poolLengthMeters = 25;
+  int _poolLaps = 0;
+  int _customMatchSegmentCount = 0;
+  final Map<String, int> _manualSegmentDurations = {};
+  final Set<String> _manualSegmentDurationEntered = {};
   bool _typeChosen = false;
   bool _saving = false;
   List<String> _recentIds = [];
@@ -107,8 +112,93 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   Timer? _loadEstimateDebounce;
   int _loadEstimateSeq = 0;
 
-  bool get _canSave => !_saving;
-  bool get _hasDistance => type.hasRouteToggle;
+  bool get _canSave => !_saving && !_manualProgressInvalid;
+  bool get _hasDistance => type.supportedMetrics.contains('distance');
+  bool get _isPool => type.livePageFamily == ActivityLivePageFamily.pool;
+  bool get _isEventStages =>
+      type.livePageFamily == ActivityLivePageFamily.eventStages;
+  bool get _isMatch => type.livePageFamily == ActivityLivePageFamily.match;
+
+  List<String> get _manualStageKeys {
+    if (_isEventStages) {
+      if (type.id == 'hyrox') {
+        return const [
+          'run_1', 'ski_erg', 'run_2', 'sled_push', 'run_3', 'sled_pull',
+          'run_4', 'burpee_broad_jumps', 'run_5', 'row', 'run_6',
+          'farmers_carry', 'run_7', 'sandbag_lunges', 'run_8', 'wall_balls',
+        ];
+      }
+      if (type.id == 'duatlo') return const ['run_1', 'bike', 'run_2'];
+      return const ['swim', 'transition_1', 'bike', 'transition_2', 'run'];
+    }
+    if (!_isMatch) return const [];
+    final structure = type.matchStructure;
+    if (structure.format == ActivityMatchFormat.rounds) {
+      return [for (var i = 1; i <= structure.segmentCount; i++) 'round_$i'];
+    }
+    if (structure.format == ActivityMatchFormat.periods) {
+      final unit = structure.segmentUnit!.name;
+      return [
+        for (var i = 1; i <= structure.segmentCount; i++) '${unit}_$i',
+      ];
+    }
+    return [for (var i = 1; i <= _customMatchSegmentCount; i++) 'segment_$i'];
+  }
+
+  bool get _manualProgressHasAny => _manualSegmentDurationEntered.isNotEmpty;
+
+  bool get _manualProgressInvalid {
+    if (!_manualProgressHasAny) return false;
+    final keys = _manualStageKeys;
+    if (keys.isEmpty ||
+        !keys.every(_manualSegmentDurationEntered.contains)) {
+      return true;
+    }
+    final totalMinutes = keys.fold<int>(
+      0,
+      (sum, key) => sum + (_manualSegmentDurations[key] ?? 0),
+    );
+    return totalMinutes > duration;
+  }
+
+  Map<String, Object?>? get _manualActivityProgress {
+    if (_isPool) {
+      if (_poolLaps == 0) return null;
+      return {
+        'kind': 'pool',
+        'schemaVersion': 1,
+        'poolLengthMeters': _poolLengthMeters,
+        'laps': _poolLaps,
+        'distanceMeters': _poolLengthMeters * _poolLaps,
+      };
+    }
+    if ((!_isEventStages && !_isMatch) || !_manualProgressHasAny) return null;
+    final keys = _manualStageKeys;
+    if (_manualProgressInvalid) return null;
+    var elapsed = 0;
+    final splits = <Map<String, Object?>>[];
+    for (var index = 0; index < keys.length; index++) {
+      final seconds = (_manualSegmentDurations[keys[index]] ?? 0) * 60;
+      elapsed += seconds;
+      splits.add({
+        'stage': index + 1,
+        if (_isEventStages) 'stageKey': keys[index],
+        if (_isMatch) ...{
+          'segmentIndex': index,
+          'segmentKey': keys[index],
+        },
+        'elapsedSeconds': elapsed,
+        'durationSeconds': seconds,
+      });
+    }
+    return {
+      'kind': _isEventStages ? 'stages' : 'match',
+      'schemaVersion': 1,
+      if (_isEventStages) 'stageIndex': keys.length,
+      if (_isMatch) 'format': type.matchStructure.format.name,
+      'stageSplits': splits,
+    };
+  }
 
   @override
   void didChangeDependencies() {
@@ -256,6 +346,9 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
 
   /// 入参变化后清除旧估算，并在停顿 320ms 后请求服务端，避免拖动时频繁请求。
   void _scheduleLoadEstimate() {
+    // Invalidate an in-flight response immediately; the next debounced request
+    // may not start for another 320 ms.
+    _loadEstimateSeq++;
     _loadEstimateDebounce?.cancel();
     if (_remoteLoad != null || _remoteBand != null) {
       setState(() {
@@ -285,7 +378,12 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
         },
         expectedAccessToken: token,
       );
-      if (!mounted || sequence != _loadEstimateSeq) return;
+      if (!mounted ||
+          sequence != _loadEstimateSeq ||
+          effort != effortValue ||
+          duration != durationValue) {
+        return;
+      }
       // 服务端会回显参与计算的入参；对不上说明这是更早选择的结果，
       // 即使它是后到达的也不能画上去。
       if (data['effort'] != effortValue ||
@@ -331,6 +429,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     final elapsed = Duration(minutes: duration);
     final ownerUserId = AuthScope.maybeOf(context)?.userId;
     final activityName = activityTypeLocalizedName(type, context.l10n);
+    final activityProgress = _manualActivityProgress;
     final workout = type.usesStrengthSets && _exercises.isNotEmpty
         ? LocalWorkoutPlan(name: activityName, exercises: _exercises)
         : null;
@@ -342,10 +441,14 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
       'endedAt': startedAt.add(elapsed).toUtc().toIso8601String(),
       'durationMilliseconds': elapsed.inMilliseconds,
       'effort': effort,
-      if (_hasDistance && distanceMeters != null) ...{
+      if (_isPool && _poolLaps > 0) ...{
+        'distanceMeters': _poolLengthMeters * _poolLaps,
+        'distanceSource': 'manual',
+      } else if (_hasDistance && distanceMeters != null) ...{
         'distanceMeters': distanceMeters,
         'distanceSource': 'manual',
       },
+      if (activityProgress != null) 'activityProgress': activityProgress,
       if (workout != null) ...{
         'workout': workout.toJson(
           includeCompletion: true,
@@ -409,7 +512,14 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     if (mounted && selected != null) {
       setState(() {
         _typeChosen = true;
-        if (selected.id != type.id) distanceMeters = null;
+        if (selected.id != type.id) {
+          distanceMeters = null;
+          _poolLengthMeters = 25;
+          _poolLaps = 0;
+          _customMatchSegmentCount = 0;
+          _manualSegmentDurations.clear();
+          _manualSegmentDurationEntered.clear();
+        }
         type = selected;
       });
       if (selected.usesStrengthSets) unawaited(_loadTemplates());
@@ -504,6 +614,197 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     final date = DateTime(now.year, now.month, now.day - offset);
     final locale = Localizations.localeOf(context).toString();
     return DateFormat.MMMEd(locale).format(date);
+  }
+
+  Widget _manualActivityDetails() {
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    if (_isPool) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _label(zh ? '泳池数据（选填）' : 'Dados da piscina (opcional)'),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final meters in [25, 50])
+                ChoiceChip(
+                  label: Text('$meters m'),
+                  selected: _poolLengthMeters == meters,
+                  onSelected: (_) => setState(
+                    () => _poolLengthMeters = meters,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: Text(zh ? '完成趟数' : 'Voltas concluídas')),
+              IconButton(
+                onPressed: _poolLaps == 0
+                    ? null
+                    : () => setState(() => _poolLaps--),
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+              Text('$_poolLaps'),
+              IconButton(
+                onPressed: () => setState(() => _poolLaps++),
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+            ],
+          ),
+          Text(
+            '${zh ? '总距离' : 'Distância total'}: ${_poolLengthMeters * _poolLaps} m',
+            style: AppTypography.caption.copyWith(color: AppColors.textMuted),
+          ),
+        ],
+      );
+    }
+
+    final keys = _manualStageKeys;
+    final isContinuousMatch =
+        _isMatch && type.matchStructure.format == ActivityMatchFormat.continuous;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label(
+          zh
+              ? (_isEventStages ? '赛事阶段用时（选填）' : '比赛分段用时（选填）')
+              : (_isEventStages
+                    ? 'Duração das etapas (opcional)'
+                    : 'Duração dos segmentos (opcional)'),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          zh
+              ? '全部留空也可以。填写时请补全每段用时。'
+              : 'Opcional. Se preencher, informe todos os segmentos.',
+          style: AppTypography.caption.copyWith(color: AppColors.textMuted),
+        ),
+        if (isContinuousMatch && keys.isEmpty)
+          TextButton.icon(
+            onPressed: () => setState(() => _customMatchSegmentCount++),
+            icon: const Icon(Icons.add),
+            label: Text(zh ? '添加比赛分段' : 'Adicionar segmento'),
+          ),
+        for (var index = 0; index < keys.length; index++)
+          _manualSegmentDurationRow(keys[index], index, zh),
+        if (isContinuousMatch && keys.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() {
+                final removed = keys.last;
+                _manualSegmentDurations.remove(removed);
+                _manualSegmentDurationEntered.remove(removed);
+                _customMatchSegmentCount--;
+              }),
+              icon: const Icon(Icons.remove),
+              label: Text(zh ? '移除最后一段' : 'Remover último segmento'),
+            ),
+          ),
+        if (_manualProgressHasAny)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() {
+                _manualSegmentDurations.clear();
+                _manualSegmentDurationEntered.clear();
+              }),
+              icon: const Icon(Icons.clear),
+              label: Text(zh ? '清空所有分段用时' : 'Limpar todos os tempos'),
+            ),
+          ),
+        if (_manualProgressInvalid)
+          Text(
+            _manualSegmentDurationEntered.length < keys.length
+                ? (zh
+                      ? '请填写所有分段用时，或清空后只保存总时长。'
+                      : 'Informe todos os segmentos ou deixe todos vazios.')
+                : (zh
+                      ? '分段用时总和不能超过训练总时长。'
+                      : 'A soma dos segmentos não pode superar a duração total.'),
+            style: AppTypography.caption.copyWith(color: AppColors.error),
+          ),
+      ],
+    );
+  }
+
+  Widget _manualSegmentDurationRow(String key, int index, bool zh) {
+    final value = _manualSegmentDurations[key] ?? 0;
+    final label = _manualSegmentLabel(key, index + 1, zh);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+        IconButton(
+          onPressed: () => setState(() {
+            _manualSegmentDurationEntered.add(key);
+            _manualSegmentDurations[key] = math.max(0, value - 1);
+          }),
+          icon: const Icon(Icons.remove_circle_outline),
+        ),
+        Text('$value min'),
+        IconButton(
+          onPressed: () => setState(() {
+            _manualSegmentDurationEntered.add(key);
+            _manualSegmentDurations[key] = value + 1;
+          }),
+          icon: const Icon(Icons.add_circle_outline),
+        ),
+      ],
+    );
+  }
+
+  String _manualSegmentLabel(String key, int index, bool zh) {
+    const labels = {
+      'swim': ('游泳', 'Natação'),
+      'transition_1': ('转换区 1', 'Transição 1'),
+      'bike': ('骑行', 'Ciclismo'),
+      'transition_2': ('转换区 2', 'Transição 2'),
+      'run': ('跑步', 'Corrida'),
+      'ski_erg': ('滑雪机', 'SkiErg'),
+      'sled_push': ('雪橇推', 'Sled push'),
+      'sled_pull': ('雪橇拉', 'Sled pull'),
+      'burpee_broad_jumps': ('波比跳远', 'Burpee broad jumps'),
+      'row': ('划船机', 'Remo'),
+      'farmers_carry': ('农夫行走', 'Farmer carry'),
+      'sandbag_lunges': ('沙袋弓步', 'Sandbag lunges'),
+      'wall_balls': ('墙球', 'Wall balls'),
+    };
+    final label = labels[key];
+    if (label != null) return zh ? label.$1 : label.$2;
+    final match = RegExp(r'^(round|half|quarter|period|chukker)_(\d+)$')
+        .firstMatch(key);
+    if (match != null) {
+      final number = int.tryParse(match.group(2)!) ?? index;
+      final type = match.group(1)!;
+      if (zh) {
+        const names = {
+          'round': '回合',
+          'half': '半场',
+          'quarter': '节',
+          'period': '节',
+          'chukker': '局',
+        };
+        return '第$number${names[type]}';
+      }
+      const names = {
+        'round': 'Round',
+        'half': 'Half',
+        'quarter': 'Quarter',
+        'period': 'Period',
+        'chukker': 'Chukker',
+      };
+      return '${names[type]} $number';
+    }
+    final run = RegExp(r'^run_(\d+)$').firstMatch(key);
+    if (run != null) {
+      return zh ? '跑步 ${run.group(1)}' : 'Corrida ${run.group(1)}';
+    }
+    return zh ? '分段 $index' : 'Segmento $index';
   }
 
   Widget _strengthExercises() {
@@ -707,6 +1008,10 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
                         : '${NumberFormat.decimalPattern(Localizations.localeOf(context).toString()).format(distanceMeters! / 1000)} km',
                     chooseDistance,
                   ),
+                if (_isPool || _isEventStages || _isMatch) ...[
+                  const SizedBox(height: 25),
+                  _manualActivityDetails(),
+                ],
                 const SizedBox(height: 25),
                 _label(s.registrationEffort),
                 const SizedBox(height: 10),

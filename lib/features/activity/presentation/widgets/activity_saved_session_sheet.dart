@@ -125,8 +125,8 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
       decimalDigits: 2,
     );
     final rawStrengthVolume = session['strengthVolumeKgReps'];
-    final strengthVolumeText = rawStrengthVolume is num &&
-            rawStrengthVolume.isFinite
+    final strengthVolumeText =
+        rawStrengthVolume is num && rawStrengthVolume.isFinite
         ? '${NumberFormat.decimalPattern(Localizations.localeOf(context).toString()).format(rawStrengthVolume)} kg·rep'
         : '—';
     final distanceText = distance == null
@@ -164,6 +164,9 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
         ? '${session['maxHeartRate']} bpm'
         : '—';
     final rawZones = session['zones'];
+    final activityProgress = session['activityProgress'] is Map
+        ? Map<String, dynamic>.from(session['activityProgress'] as Map)
+        : const <String, dynamic>{};
     final zones = rawZones is List
         ? rawZones.whereType<Map>().toList(growable: false)
         : const <Map>[];
@@ -227,7 +230,8 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                                 child: Text(
                                   widget.readOnly ||
                                           !isTraining ||
-                                          session['remoteOnly'] == true
+                                          session['remoteOnly'] == true ||
+                                          session['syncStatus'] == 'uploaded'
                                       ? s.homeEntrySaved
                                       : s.activitySavedLocal,
                                   textAlign: TextAlign.center,
@@ -250,11 +254,9 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                           ),
                           const SizedBox(height: 8),
                           if (isTraining)
-                            Text(
-                              s.activitySavedAnalysisUnavailable,
-                              style: AppTypography.body.copyWith(
-                                color: AppColors.textMuted,
-                              ),
+                            _SavedTrainingComparison(
+                              session: session,
+                              userId: _ownerId,
                             ),
                           const SizedBox(height: 30),
                           _SavedMetricRow(
@@ -393,15 +395,104 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                             ),
                             const SizedBox(height: 32),
                           ] else ...[
-                            _SavedUnavailableSection(
-                              icon: Icons.history,
-                              title: s.activitySavedHalves,
-                              rows: [
-                                (s.activitySavedFirstHalf, s.liveNoSensor),
-                                (s.activitySavedSecondHalf, s.liveNoSensor),
-                              ],
-                            ),
-                            const SizedBox(height: 28),
+                            if (activityProgress['kind'] == 'pool') ...[
+                              _SavedUnavailableSection(
+                                icon: Icons.pool_outlined,
+                                title:
+                                    Localizations.localeOf(
+                                          context,
+                                        ).languageCode ==
+                                        'zh'
+                                    ? '泳池训练'
+                                    : 'Treino de piscina',
+                                rows: [
+                                  (
+                                    Localizations.localeOf(
+                                              context,
+                                            ).languageCode ==
+                                            'zh'
+                                        ? '已记录趟数'
+                                        : 'Voltas registradas',
+                                    '${activityProgress['laps'] ?? 0}',
+                                  ),
+                                  (
+                                    Localizations.localeOf(
+                                              context,
+                                            ).languageCode ==
+                                            'zh'
+                                        ? '泳池长度'
+                                        : 'Comprimento',
+                                    '${activityProgress['poolLengthMeters'] ?? 25} m',
+                                  ),
+                                  (
+                                    Localizations.localeOf(
+                                              context,
+                                            ).languageCode ==
+                                            'zh'
+                                        ? '总距离'
+                                        : 'Distância total',
+                                    '${activityProgress['distanceMeters'] ?? ((activityProgress['laps'] as num? ?? 0) * (activityProgress['poolLengthMeters'] as num? ?? 25))} m',
+                                  ),
+                                  ..._poolLapRows(
+                                    activityProgress,
+                                    Localizations.localeOf(
+                                          context,
+                                        ).languageCode ==
+                                        'zh',
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 28),
+                            ] else if (activityProgress['kind'] == 'stages' ||
+                                activityProgress['kind'] == 'match' ||
+                                activityProgress['kind'] ==
+                                    'cardioIntervals') ...[
+                              _SavedUnavailableSection(
+                                icon: Icons.flag_outlined,
+                                title: activityProgress['kind'] == 'match'
+                                    ? (Localizations.localeOf(
+                                                context,
+                                              ).languageCode ==
+                                              'zh'
+                                          ? '比赛分段'
+                                          : 'Segmentos do jogo')
+                                    : activityProgress['kind'] ==
+                                          'cardioIntervals'
+                                    ? (Localizations.localeOf(
+                                                context,
+                                              ).languageCode ==
+                                              'zh'
+                                          ? '有氧训练阶段'
+                                          : 'Intervalos de cardio')
+                                    : (Localizations.localeOf(
+                                                context,
+                                              ).languageCode ==
+                                              'zh'
+                                          ? '赛事阶段'
+                                          : 'Etapas da prova'),
+                                rows: _activityStageRows(
+                                  activityProgress,
+                                  seconds ?? 0,
+                                  Localizations.localeOf(
+                                        context,
+                                      ).languageCode ==
+                                      'zh',
+                                  segments:
+                                      activityProgress['kind'] != 'stages',
+                                ),
+                              ),
+                              const SizedBox(height: 28),
+                            ] else ...[
+                              _SavedUnavailableSection(
+                                icon: Icons.history,
+                                title: s.activitySavedHalves,
+                                rows: [
+                                  (s.activitySavedFirstHalf, s.liveNoSensor),
+                                  (s.activitySavedSecondHalf, s.liveNoSensor),
+                                ],
+                              ),
+                              const SizedBox(height: 28),
+                            ],
                             // 区分已完成组的力量训练量与 effort × active minutes
                             // 计算出的通用活动负荷，避免把两种"负荷"混成同一个指标。
                             if (isTraining && hasStrengthBlock) ...[
@@ -468,6 +559,275 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
       },
     );
   }
+}
+
+List<(String, String)> _activityStageRows(
+  Map<String, dynamic> progress,
+  int totalSeconds,
+  bool zh, {
+  bool segments = false,
+}) {
+  final raw = progress['intervals'] ?? progress['stageSplits'];
+  final splits = raw is List ? raw.whereType<Map>().toList() : <Map>[];
+  if (splits.isEmpty) {
+    return [
+      (
+        zh
+            ? (segments ? '已记录分段' : '已完成阶段')
+            : (segments ? 'Segmentos registrados' : 'Etapas concluídas'),
+        '0',
+      ),
+    ];
+  }
+  var previous = 0;
+  return [
+    for (final split in splits)
+      (() {
+        final stage = split['stage'] is num
+            ? (split['stage'] as num).toInt()
+            : split['index'] is num
+            ? (split['index'] as num).toInt()
+            : 0;
+        final at = split['elapsedSeconds'] is num
+            ? (split['elapsedSeconds'] as num).toInt()
+            : previous;
+        final duration = split['durationSeconds'] is num
+            ? (split['durationSeconds'] as num).toInt().clamp(0, totalSeconds)
+            : (at - previous).clamp(0, totalSeconds);
+        previous = at;
+        final stableKey = split['stageKey'] ?? split['segmentKey'];
+        final detail = stableKey is String
+            ? _activitySplitLabel(stableKey, stage, zh)
+            : null;
+        return (
+          '${zh ? (segments ? '分段' : '阶段') : (segments ? 'Segmento' : 'Etapa')} $stage${detail == null ? '' : ' · $detail'}',
+          '${duration ~/ 60}:${(duration % 60).toString().padLeft(2, '0')}',
+        );
+      })(),
+  ];
+}
+
+String? _activitySplitLabel(String key, int stage, bool zh) {
+  final stageNames = <String, (String, String)>{
+    'swim': ('游泳', 'Natação'),
+    'transition_1': ('转换区 1', 'Transição 1'),
+    'bike': ('骑行', 'Ciclismo'),
+    'transition_2': ('转换区 2', 'Transição 2'),
+    'run': ('跑步', 'Corrida'),
+    'ski_erg': ('滑雪机', 'SkiErg'),
+    'sled_push': ('雪橇推', 'Sled push'),
+    'sled_pull': ('雪橇拉', 'Sled pull'),
+    'burpee_broad_jumps': ('波比跳远', 'Burpee broad jumps'),
+    'row': ('划船机', 'Remo'),
+    'farmers_carry': ('农夫行走', 'Farmer carry'),
+    'sandbag_lunges': ('沙袋弓步', 'Sandbag lunges'),
+    'wall_balls': ('墙球', 'Wall balls'),
+  };
+  final stageName = stageNames[key];
+  if (stageName != null) return zh ? stageName.$1 : stageName.$2;
+  final run = RegExp(r'^run_(\d+)$').firstMatch(key);
+  if (run != null) {
+    return zh ? '跑步 ${run.group(1)}' : 'Corrida ${run.group(1)}';
+  }
+  final match = RegExp(r'^(round|half|quarter|period|chukker)_(\d+)$')
+      .firstMatch(key);
+  if (match == null) return key.startsWith('segment_') ? null : key;
+  final number = int.tryParse(match.group(2)!) ?? stage;
+  final type = match.group(1)!;
+  if (zh) {
+    final labels = {
+      'round': '回合',
+      'half': '半场',
+      'quarter': '节',
+      'period': '节',
+      'chukker': '局',
+    };
+    return '第$number${labels[type]}';
+  }
+  final labels = {
+    'round': 'Round',
+    'half': 'Half',
+    'quarter': 'Quarter',
+    'period': 'Period',
+    'chukker': 'Chukker',
+  };
+  return '${labels[type]} $number';
+}
+
+List<(String, String)> _poolLapRows(Map<String, dynamic> progress, bool zh) {
+  final raw = progress['lapSplits'];
+  if (raw is! List) return const [];
+  return [
+    for (final item in raw.whereType<Map>())
+      (() {
+        final lap = item['lap'] is num ? (item['lap'] as num).toInt() : 0;
+        final distance = item['distanceMeters'] is num
+            ? (item['distanceMeters'] as num).toInt()
+            : (progress['poolLengthMeters'] as num? ?? 25).toInt();
+        final seconds = item['durationSeconds'] is num
+            ? (item['durationSeconds'] as num).toInt().clamp(0, 24 * 60 * 60)
+            : 0;
+        return (
+          '${zh ? '第' : 'Volta '}$lap${zh ? '趟' : ''} · ${distance} m',
+          '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
+        );
+      })(),
+  ];
+}
+
+/// Compares a strength workout only with a previous session using the same
+/// ordered exercise list. Missing server metrics stay unavailable.
+class _SavedTrainingComparison extends StatelessWidget {
+  const _SavedTrainingComparison({required this.session, required this.userId});
+
+  final Map<String, dynamic> session;
+  final String? userId;
+
+  String? _routineKey(Map<String, dynamic> row) {
+    final workout = row['workout'];
+    final exercises = workout is Map ? workout['exercises'] : null;
+    if (exercises is! List || exercises.isEmpty) return null;
+    final ids = <String>[];
+    for (final exercise in exercises) {
+      if (exercise is! Map || exercise['id'] is! String) return null;
+      ids.add(exercise['id'] as String);
+    }
+    return ids.join('|');
+  }
+
+  int? _intValue(Object? value) =>
+      value is num && value.isFinite ? value.round() : null;
+
+  double? _volume(Map<String, dynamic> row) {
+    final value = row['strengthVolumeKgReps'];
+    return value is num && value.isFinite && value >= 0
+        ? value.toDouble()
+        : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.l10n;
+    final currentKey = _routineKey(session);
+    final currentVolume = _volume(session);
+    final currentSets = _intValue(session['completedSets']);
+    final currentStart = DateTime.tryParse('${session['startedAt'] ?? ''}');
+    if (currentKey == null || currentVolume == null || currentStart == null) {
+      return Text(
+        strings.activitySavedAnalysisUnavailable,
+        style: AppTypography.body.copyWith(color: AppColors.textMuted),
+      );
+    }
+
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: LocalActivitySessionStore(userId).load(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Text(
+            strings.activitySavedAnalysisUnavailable,
+            style: AppTypography.body.copyWith(color: AppColors.textMuted),
+          );
+        }
+        if (!snapshot.hasData) return const SizedBox(height: 20);
+        final currentId = session['sessionId'] ?? session['clientRequestId'];
+        final previous =
+            snapshot.data!.where((row) {
+              final id = row['sessionId'] ?? row['clientRequestId'];
+              final activityMatches =
+                  row['activityId'] == session['activityId'];
+              final endedAt = DateTime.tryParse('${row['endedAt'] ?? ''}');
+              return id != currentId &&
+                  activityMatches &&
+                  endedAt != null &&
+                  endedAt.isBefore(currentStart) &&
+                  _routineKey(row) == currentKey &&
+                  _volume(row) != null;
+            }).toList()..sort((a, b) {
+              final aDate = DateTime.tryParse('${a['endedAt'] ?? ''}')!;
+              final bDate = DateTime.tryParse('${b['endedAt'] ?? ''}')!;
+              return bDate.compareTo(aDate);
+            });
+        if (previous.isEmpty) {
+          return Text(
+            strings.activitySavedAnalysisUnavailable,
+            style: AppTypography.body.copyWith(color: AppColors.textMuted),
+          );
+        }
+
+        final prior = previous.first;
+        final priorVolume = _volume(prior)!;
+        final priorSets = _intValue(prior['completedSets']);
+        final formatter = NumberFormat.decimalPattern(
+          Localizations.localeOf(context).toString(),
+        );
+        String volumeText(double value) => '${formatter.format(value)} kg·rep';
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              strings.activitySavedComparisonTitle,
+              style: AppTypography.body.copyWith(color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 10),
+            _SavedComparisonRow(
+              label: strings.activitySavedThisWorkout,
+              value: volumeText(currentVolume),
+              detail: currentSets == null ? null : '$currentSets',
+            ),
+            _SavedComparisonRow(
+              label: strings.activitySavedPreviousWorkout,
+              value: volumeText(priorVolume),
+              detail: priorSets == null ? null : '$priorSets',
+              showDivider: false,
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _SavedComparisonRow extends StatelessWidget {
+  const _SavedComparisonRow({
+    required this.label,
+    required this.value,
+    this.detail,
+    this.showDivider = true,
+  });
+
+  final String label;
+  final String value;
+  final String? detail;
+  final bool showDivider;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    decoration: BoxDecoration(
+      border: showDivider
+          ? const Border(bottom: BorderSide(color: Colors.white12))
+          : null,
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: AppTypography.caption.copyWith(color: AppColors.textMuted),
+          ),
+        ),
+        if (detail != null) ...[
+          Text(
+            '$detail ${context.l10n.liveStrengthSets}',
+            style: AppTypography.caption.copyWith(color: AppColors.textMuted),
+          ),
+          const SizedBox(width: 12),
+        ],
+        Text(value, style: AppTypography.caption),
+      ],
+    ),
+  );
 }
 
 /// 环境光固定于内容后方，避免滚动时重复模糊前景。
