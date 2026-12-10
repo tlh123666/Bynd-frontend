@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
-import '../models/exercise_anatomy_assets.dart';
 import '../models/exercise_catalog_item.dart';
 import 'activity_frosted_sheet_header.dart';
 import 'exercise_anatomy.dart';
@@ -47,9 +46,10 @@ class ExerciseDetailSheet extends StatelessWidget {
           media.viewPadding.bottom -
           media.viewInsets.bottom,
     );
-    final legend = exercise.iconUrl.trim().isEmpty
+    final hasAnatomyImage = exercise.iconUrl.trim().isNotEmpty;
+    final legend = exercise.muscles.isEmpty
         ? null
-        : exerciseAnatomyLegends[exercise.id];
+        : exercise.muscles.join(' · ');
     final measure = switch (exercise.unit) {
       'seg' => s.exerciseDetailSeconds,
       'min' => s.exerciseDetailMinutes,
@@ -72,7 +72,7 @@ class ExerciseDetailSheet extends StatelessWidget {
                 ListView(
                   padding: EdgeInsets.fromLTRB(20, 4, 20, selected ? 30 : 90),
                   children: [
-                    if (legend != null) ...[
+                    if (hasAnatomyImage) ...[
                       Semantics(
                         label: s.exerciseDetailAnimation(exercise.name),
                         image: true,
@@ -81,31 +81,32 @@ class ExerciseDetailSheet extends StatelessWidget {
                           animate: true,
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.only(left: 8, bottom: 14),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: const BoxDecoration(
-                                color: Color(0xffff8a7a),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                legend,
-                                style: AppTypography.caption.copyWith(
-                                  fontSize: 12,
-                                  color: AppColors.textMuted,
+                      if (legend != null)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 8, bottom: 14),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xffff8a7a),
+                                  shape: BoxShape.circle,
                                 ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  legend,
+                                  style: AppTypography.caption.copyWith(
+                                    fontSize: 12,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
                     ] else ...[
                       const SizedBox(height: 24),
                       Semantics(

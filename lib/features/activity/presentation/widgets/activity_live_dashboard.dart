@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../application/activity_location_controller.dart';
+import '../../data/activity_workout_history_service.dart';
 import '../../data/local_workout_store.dart';
 import 'exercise_anatomy.dart';
 import 'exercise_selection_sheet.dart';
@@ -18,6 +19,7 @@ import '../localization/activity_gps_localizations.dart';
 import 'activity_heart_rate_chart.dart';
 import 'activity_preparation_heart_rate.dart';
 import 'activity_route_map.dart';
+import 'activity_workout_load_trend_card.dart';
 import '../format_activity_time.dart';
 
 part 'activity_live_heart_page.dart';
@@ -49,11 +51,13 @@ class ActivityLiveDashboard extends StatefulWidget {
     required this.running,
     required this.pausedInBackground,
     this.initialCompletedSets = 0,
+    this.initialActivityProgress = const {},
     this.heartRateSamples = const [],
     required this.onFinish,
     this.onClose,
     required this.onPause,
     this.onTrainingChanged,
+    this.onActivityProgressChanged,
     super.key,
   });
   final String activityName;
@@ -65,11 +69,13 @@ class ActivityLiveDashboard extends StatefulWidget {
   final bool running;
   final bool pausedInBackground;
   final int initialCompletedSets;
+  final Map<String, dynamic> initialActivityProgress;
   final List<ActivityWorkoutHeartRateSample> heartRateSamples;
   final VoidCallback onFinish;
   final VoidCallback? onClose;
   final VoidCallback onPause;
   final void Function(LocalWorkoutPlan?, int)? onTrainingChanged;
+  final ValueChanged<Map<String, Object?>>? onActivityProgressChanged;
 
   @override
   State<ActivityLiveDashboard> createState() => _ActivityLiveDashboardState();
@@ -87,6 +93,9 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
   int _strengthExercise = 0;
   int _strengthSet = 0;
   late int _completedSets = widget.initialCompletedSets;
+  late Map<String, Object?> _activityProgress = Map<String, Object?>.from(
+    widget.initialActivityProgress,
+  );
   Timer? _setTapCooldown;
   bool _setTapLocked = false;
   Duration? _restDeadline;
@@ -471,6 +480,11 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
           ? s.liveMap
           : _hasStrengthPlan || _freeStrength
           ? s.liveStrengthSets
+          : widget.activity?.livePageFamily == ActivityLivePageFamily.pool
+          ? s.activityDistance
+          : widget.activity?.livePageFamily ==
+                ActivityLivePageFamily.eventStages
+          ? s.liveGame
           : _match != null
           ? (_match!.format == ActivityMatchFormat.rounds
                 ? s.liveRounds
@@ -552,6 +566,11 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                         time: time,
                         elapsed: widget.elapsed,
                         location: widget.location,
+                        activityProgress: _activityProgress,
+                        onActivityProgressChanged: (progress) {
+                          setState(() => _activityProgress = progress);
+                          widget.onActivityProgressChanged?.call(progress);
+                        },
                       ),
                   ],
                 ),
@@ -879,4 +898,61 @@ class _MetricValue extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ActivityMetricRow extends StatelessWidget {
+  const _ActivityMetricRow({
+    required this.label,
+    required this.subtitle,
+    required this.value,
+    this.showDivider = true,
+  });
+
+  final String label;
+  final String subtitle;
+  final String value;
+  final bool showDivider;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Column(
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: AppTypography.body),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                style: AppTypography.body.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (showDivider) ...[
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: Colors.white12),
+        ],
+      ],
+    ),
+  );
 }

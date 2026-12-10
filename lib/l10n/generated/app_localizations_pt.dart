@@ -1054,6 +1054,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get activityDetailWorkoutSaved => 'Treino salvo neste dispositivo.';
 
   @override
+  String get activityDetailWorkoutSynced =>
+      'Treino sincronizado com a sua conta.';
+
+  @override
   String get activityDetailWorkoutExists =>
       'Já existe um treino com este nome.';
 
@@ -7583,6 +7587,20 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get activitySavedAnalysisUnavailable =>
       'Dados insuficientes para comparar este treino.';
+
+  @override
+  String get activitySavedComparisonTitle =>
+      'Comparado com o treino anterior';
+
+  @override
+  String get activitySavedThisWorkout => 'Este treino';
+
+  @override
+  String get activitySavedPreviousWorkout => 'Treino anterior';
+
+  @override
+  String get liveLoadAfterSave =>
+      'A carga desta sessão é calculada depois de salvar.';
 
   @override
   String get activitySavedZonesUnavailable =>
@@ -9949,6 +9967,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get activityDetailWorkoutSaved => 'Treino salvo neste dispositivo.';
 
   @override
+  String get activityDetailWorkoutSynced =>
+      'Treino sincronizado com a sua conta.';
+
+  @override
   String get activityDetailWorkoutExists =>
       'Já existe um treino com este nome.';
 
@@ -16478,6 +16500,20 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get activitySavedAnalysisUnavailable =>
       'Dados insuficientes para comparar este treino.';
+
+  @override
+  String get activitySavedComparisonTitle =>
+      'Comparado com o treino anterior';
+
+  @override
+  String get activitySavedThisWorkout => 'Este treino';
+
+  @override
+  String get activitySavedPreviousWorkout => 'Treino anterior';
+
+  @override
+  String get liveLoadAfterSave =>
+      'A carga desta sessão é calculada depois de salvar.';
 
   @override
   String get activitySavedZonesUnavailable =>

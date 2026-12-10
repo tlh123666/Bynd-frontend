@@ -52,6 +52,10 @@ class ActivityWorkoutUploadService {
       'workout': Map<String, dynamic>.from(rawWorkout),
       if (data['completedSets'] is int)
         'completedSets': data['completedSets'] as int,
+      if (data['activityProgress'] is Map)
+        'activityProgress': Map<String, dynamic>.from(
+          data['activityProgress'] as Map,
+        ),
       if (data['effort'] is int) 'effort': data['effort'] as int,
     };
     await store.update(current, next);
@@ -142,6 +146,7 @@ class ActivityWorkoutUploadService {
           expectedAccessToken: token,
           body: _editableBody(next, requestId),
         );
+        next.addAll(_serverComputedWorkoutFields(data));
         next['syncStatus'] = 'uploaded';
         next['remoteWorkoutId'] = remoteId;
         next['syncUpdatedAt'] = DateTime.now().toUtc().toIso8601String();
@@ -309,11 +314,13 @@ class ActivityWorkoutUploadService {
       'hasRoute',
       'segments',
       'effort',
+      'activityProgress',
       'completedSets',
       'workout',
     ]) {
       if (data.containsKey(key)) next[key] = data[key];
     }
+    next.addAll(_serverComputedWorkoutFields(data));
     if (data['startAt'] is String) next['startedAt'] = data['startAt'];
     if (data['endAt'] is String) next['endedAt'] = data['endAt'];
     next['syncStatus'] = 'uploaded';
@@ -423,6 +430,8 @@ class ActivityWorkoutUploadService {
           if (effort is int) 'effort': effort,
           if (completedSets is int) 'completedSets': completedSets,
           if (original['workout'] is Map) 'workout': original['workout'],
+          if (original['activityProgress'] is Map)
+            'activityProgress': original['activityProgress'],
           if (heartRateSamples.isNotEmpty) 'samples': heartRateSamples,
           if (heartRateSamples.isNotEmpty) 'deviceSerial': deviceSerial,
           'segments': segments,
@@ -431,6 +440,7 @@ class ActivityWorkoutUploadService {
       );
       final uploaded = <String, Object?>{
         ...uploading,
+        ..._serverComputedWorkoutFields(data),
         'syncStatus': 'uploaded',
         'remoteWorkoutId': data['id'],
         'syncUpdatedAt': DateTime.now().toUtc().toIso8601String(),
@@ -440,6 +450,43 @@ class ActivityWorkoutUploadService {
     } catch (error) {
       await _markFailed(store, uploading, '$error');
     }
+  }
+
+  /// Keep server-computed metrics in the local snapshot shown by history.
+  /// The local outbox remains the source for the exercise list, while derived
+  /// values such as strength volume and activity load come from the API.
+  Map<String, Object?> _serverComputedWorkoutFields(Map<String, dynamic> data) {
+    const fields = <String>[
+      'durationSeconds',
+      'elapsedSeconds',
+      'activeSeconds',
+      'pausedSeconds',
+      'timingQuality',
+      'load',
+      'calories',
+      'calorieSource',
+      'distanceMeters',
+      'distanceSource',
+      'steps',
+      'avgPaceSecondsPerKm',
+      'avgSpeedMps',
+      'elevationGainMeters',
+      'avgHeartRate',
+      'maxHeartRate',
+      'minHeartRate',
+      'hrSampleCount',
+      'hrCoveredSeconds',
+      'hrQuality',
+      'gpsQuality',
+      'dataQuality',
+      'completedSets',
+      'strengthVolumeKgReps',
+      'effort',
+    ];
+    return <String, Object?>{
+      for (final field in fields)
+        if (data.containsKey(field)) field: data[field],
+    };
   }
 
   Map<String, Object?> _editableBody(
@@ -486,6 +533,8 @@ class ActivityWorkoutUploadService {
       if (session['completedSets'] is int)
         'completedSets': session['completedSets'],
       if (session['workout'] is Map) 'workout': session['workout'],
+      if (session['activityProgress'] is Map)
+        'activityProgress': session['activityProgress'],
       if (session['heartRateSamples'] is List) 'samples': heartRateSamples,
       if (heartRateSamples.isNotEmpty) 'deviceSerial': deviceSerial,
       'segments': segments,

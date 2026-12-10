@@ -135,6 +135,76 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('完成恢复的 GPS 会话时保留路线精度、海拔和速度', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final location = ActivityLocationController();
+    addTearDown(location.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityLiveSessionPage(
+          location: location,
+          recordRoute: true,
+          activityName: 'Corrida',
+          activity: ActivityTypeCatalog.findById('corrida'),
+          initialSession: {
+            'sessionId': 'recover-gps-session',
+            'activityName': 'Corrida',
+            'startedAt': '2026-12-07T08:00:00Z',
+            'updatedAt': '2026-12-07T08:01:00Z',
+            'elapsedMilliseconds': 60000,
+            'completedSets': 0,
+            'distanceMeters': 120,
+            'segments': [
+              {
+                'index': 0,
+                'startAt': '2026-12-07T08:00:00Z',
+                'endAt': '2026-12-07T08:01:00Z',
+                'startReason': 'start',
+                'endReason': 'interruption',
+              },
+            ],
+            'routeSegments': [
+              [
+                {
+                  'latitude': -23.55,
+                  'longitude': -46.63,
+                  'timestamp': '2026-12-07T08:00:30Z',
+                  'accuracyMeters': 4.5,
+                  'altitudeMeters': 760.2,
+                  'speedMetersPerSecond': 2.4,
+                },
+              ],
+            ],
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Encerrar'));
+    await tester.pumpAndSettle();
+    final rect = tester.getRect(find.byType(ActivityEffortScale));
+    await tester.tapAt(Offset(rect.left + rect.width * .75, rect.center.dy));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Salvar treino'));
+    await tester.tap(find.text('Salvar treino'));
+    await tester.pumpAndSettle();
+    await flushPendingWork(tester);
+
+    expect(find.text('Treino salvo neste dispositivo'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    final key = prefs.getKeys().singleWhere(
+      (key) => key.startsWith('activity.sessions.v1.'),
+    );
+    final saved = (jsonDecode(prefs.getString(key)!) as List).single as Map;
+    final routeSegments = (saved['routeSegments'] as List).cast<List>();
+    final routePoint = routeSegments.single.single as Map;
+    expect(routePoint['accuracyMeters'], 4.5);
+    expect(routePoint['altitudeMeters'], 760.2);
+    expect(routePoint['speedMetersPerSecond'], 2.4);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('恢复会话时保留心率样本和来源设备并写入已完成记录', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final location = ActivityLocationController();

@@ -11,7 +11,6 @@ import '../../../device/device_test_support.dart';
 import '../../application/activity_location_controller_test.dart'
     show FakeLocationSource, point;
 
-import '../../fixtures/activity_type_catalog.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_preparation_page.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_session_overlay.dart';
 import '../../activity_type_directory_test_support.dart';

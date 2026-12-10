@@ -235,6 +235,7 @@ ActivityType _activityType(
     id: id,
     category: category,
     livePageFamily: livePageFamily,
+    matchStructure: _matchStructure(json['matchStructure']),
     hasRouteToggle: json['gpsMode'] == 'optional',
     usesStrengthSets: json['usesStrengthSets'] == true,
     launchMode: _launchMode(json['launchMode']),
@@ -284,6 +285,31 @@ ActivityLivePageFamily _livePageFamily(Object? value) {
     }
   }
   return ActivityLivePageFamily.overview;
+}
+
+ActivityMatchStructure _matchStructure(Object? value) {
+  if (value is! Map) return const ActivityMatchStructure.continuous();
+  final format = value['format'];
+  if (format == 'rounds') return const ActivityMatchStructure.rounds();
+  if (format != 'periods') return const ActivityMatchStructure.continuous();
+
+  final count = value['segmentCount'];
+  final unit = value['segmentUnit'];
+  if (count is! num || count < 2 || unit is! String) {
+    return const ActivityMatchStructure.continuous();
+  }
+  ActivityMatchSegmentUnit? segmentUnit;
+  for (final candidate in ActivityMatchSegmentUnit.values) {
+    if (candidate.name == unit) {
+      segmentUnit = candidate;
+      break;
+    }
+  }
+  if (segmentUnit == null) return const ActivityMatchStructure.continuous();
+  return ActivityMatchStructure.periods(
+    segmentCount: count.toInt(),
+    segmentUnit: segmentUnit,
+  );
 }
 
 String? _optionalString(Object? value) {

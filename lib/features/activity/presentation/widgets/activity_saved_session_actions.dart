@@ -362,7 +362,15 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
             );
           }
         }
-        if (mounted) _notice(s.activityDetailWorkoutSaved);
+        if (mounted) {
+          // Saving an account-owned template goes through the authenticated API
+          // before the local cache is updated. Guests keep a device-only copy.
+          _notice(
+            userId == null
+                ? s.activityDetailWorkoutSaved
+                : s.activityDetailWorkoutSynced,
+          );
+        }
       } catch (_) {
         if (mounted) _notice(s.workoutSaveError);
       } finally {

@@ -386,19 +386,37 @@ void main() {
     expect(find.text('Marcar para adicionar'), findsNothing);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('原型未提供人体模型时显示回退并保留添加入口', (tester) async {
+  testWidgets('接口新增动作仍显示人体模型并使用接口肌群说明', (tester) async {
     tester.view.physicalSize = const Size(400, 804);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final item = (await ExerciseCatalogItem.load()).firstWhere(
+    final catalogItem = (await ExerciseCatalogItem.load()).firstWhere(
       (item) => !exerciseAnatomyLegends.containsKey(item.id),
     );
+    final item = ExerciseCatalogItem(
+      id: catalogItem.id,
+      name: catalogItem.name,
+      iconKey: catalogItem.iconKey,
+      iconUrl: '/exercise-catalog/${catalogItem.id}/image',
+      muscles: catalogItem.muscles,
+      equipment: catalogItem.equipment,
+      group: catalogItem.group,
+      tip: catalogItem.tip,
+      level: catalogItem.level,
+      unit: catalogItem.unit,
+      bodyweight: catalogItem.bodyweight,
+    );
+    AuthTokenStore.instance.setAccessToken('test-token');
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('pt', 'BR'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
         home: Scaffold(
           body: ExerciseDetailSheet(exercise: item, selected: false),
         ),
@@ -406,9 +424,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.bySemanticsLabel('Animação não disponível para este exercício.'),
+      find.byKey(
+        ValueKey<String>('anatomy-${item.id}-still'),
+        skipOffstage: false,
+      ),
       findsOneWidget,
     );
+    expect(find.text(item.muscles.join(' · ')), findsWidgets);
     expect(find.text('Marcar para adicionar'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
