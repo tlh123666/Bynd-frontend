@@ -219,6 +219,7 @@ class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
         patternCount: data.lockedPatternCount,
         signalCount: data.lockedSignalCount,
         onSubscribe: () => unawaited(_openSubscription()),
+        onInfo: () => _openHowItWorks(copy),
       );
     }
     if (data.isEmpty) {
@@ -238,6 +239,8 @@ class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
       backgroundColor: const Color(0xFF111519),
       body: Stack(
         children: [
+          const _MapaBackdrop(),
+          const _ArcBackdrop(),
           RefreshIndicator(
             color: AppColors.action,
             backgroundColor: AppColors.surface,
@@ -251,41 +254,54 @@ class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
               key: const ValueKey('mapa-scroll'),
               controller: _scrollController,
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(
-                20,
-                topInset + 56,
-                20,
-                dockInset + navHeight + 24,
-              ),
+              // 原型 .arco 从 left:0/right:0/top:0 全幅铺底；正文与卡片
+              // 分别按 CSS 的 20px / 8px 内缩，不再给整页套 20px 外边距。
+              padding: EdgeInsets.only(bottom: dockInset + navHeight + 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _Hero(copy: copy, data: data),
-                  if (data.mindBody.isNotEmpty) ...[
-                    const SizedBox(height: 28),
-                    _BodyMindSection(copy: copy, data: data),
-                  ],
-                  if (data.discoveries.isNotEmpty) ...[
-                    const SizedBox(height: 30),
-                    _DiscoveriesSection(
-                      copy: copy,
-                      data: data,
-                      onOpenAll: () => _openAllDiscoveries(copy, data),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (data.mindBody.isNotEmpty) ...[
+                          const SizedBox(height: 28),
+                          _BodyMindSection(copy: copy, data: data),
+                        ],
+                        if (data.discoveries.isNotEmpty) ...[
+                          const SizedBox(height: 30),
+                          _DiscoveriesSection(
+                            copy: copy,
+                            data: data,
+                            onOpenAll: () => _openAllDiscoveries(copy, data),
+                          ),
+                        ],
+                      ],
                     ),
+                  ),
+                  if (data.discoveries.isNotEmpty) ...[
                     const SizedBox(height: 18),
-                    _SummaryCards(
-                      copy: copy,
-                      data: data,
-                      onOpenAll: () => _openAllDiscoveries(copy, data),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: _SummaryCards(
+                        copy: copy,
+                        data: data,
+                        onOpenAll: () => _openAllDiscoveries(copy, data),
+                      ),
                     ),
                   ],
                   const SizedBox(height: 22),
-                  _ActionRow(
-                    copy: copy,
-                    data: data,
-                    reminderSet: _reminderSet,
-                    onReminder: () => _toggleReminder(copy, data),
-                    onOpenAll: () => _openAllDiscoveries(copy, data),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: _ActionRow(
+                      copy: copy,
+                      data: data,
+                      reminderSet: _reminderSet,
+                      onReminder: () => _toggleReminder(copy, data),
+                      onOpenAll: () => _openAllDiscoveries(copy, data),
+                    ),
                   ),
                 ],
               ),
@@ -439,6 +455,7 @@ class _MapaLockedPage extends StatelessWidget {
     required this.patternCount,
     required this.signalCount,
     required this.onSubscribe,
+    required this.onInfo,
   });
 
   final MapaCopy copy;
@@ -446,6 +463,7 @@ class _MapaLockedPage extends StatelessWidget {
   final int patternCount;
   final int signalCount;
   final VoidCallback onSubscribe;
+  final VoidCallback onInfo;
 
   @override
   Widget build(BuildContext context) {
@@ -459,82 +477,71 @@ class _MapaLockedPage extends StatelessWidget {
       backgroundColor: const Color(0xFF111519),
       body: Stack(
         children: [
+          const _MapaBackdrop(),
+          const _ArcBackdrop(height: 420),
           SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(
-              20,
-              topInset + 70,
-              20,
-              dockInset + 28,
-            ),
+            // 原型的 .arco 全幅铺底，正文从 196px 开始（.mp-hero margin-top）。
+            padding: EdgeInsets.fromLTRB(0, 196, 0, dockInset + 28),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  height: 118,
-                  width: double.infinity,
-                  child: ClipRect(
-                    child: ShaderMask(
-                      blendMode: BlendMode.dstIn,
-                      shaderCallback: (rect) => const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        stops: [0, 0.5, 1],
-                        colors: [Colors.black, Colors.black, Colors.transparent],
-                      ).createShader(rect),
-                      child: Image.asset(
-                        'assets/images/reading/mapa-arco-luz.jpg',
-                        fit: BoxFit.fitWidth,
-                        alignment: const Alignment(0, -0.35),
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                Padding(
+                  // 原型正文统一 20px 内缩，弧光图由 Stack 底层全幅铺底。
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 20),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0x1FE8C07A),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          copy.t('mapaLockedBadge'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFFE8C07A),
+                            letterSpacing: .6,
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 12),
+                      Text(
+                        copy.t('mapaLockedTitle'),
+                        style: const TextStyle(
+                          fontFamily: AppFontFamilies.urbanist,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w300,
+                          color: AppColors.textPrimary,
+                          height: 1.2,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        copy.t('mapaLockedSummary', {
+                          'signals': '$signalCount',
+                          'discoveries': '$discoveryCount',
+                        }),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          height: 1.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0x1FE8C07A),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    copy.t('mapaLockedBadge'),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFFE8C07A),
-                      letterSpacing: .6,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  copy.t('mapaLockedTitle'),
-                  style: const TextStyle(
-                    fontFamily: AppFontFamilies.urbanist,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w300,
-                    color: AppColors.textPrimary,
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  copy.t('mapaLockedSummary', {
-                    'signals': '$signalCount',
-                    'discoveries': '$discoveryCount',
-                  }),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    height: 1.5,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
+                Padding(
+                  // 卡片按原型 .cartao / .duo 的 8px 边距，接近全幅。
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
                   key: const Key('mapa-locked-counts'),
                   children: [
                     Expanded(
@@ -559,9 +566,12 @@ class _MapaLockedPage extends StatelessWidget {
                     ),
                   ],
                 ),
+                ),
                 const SizedBox(height: 18),
-                Container(
-                  key: const Key('mapa-locked-hidden'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Container(
+                    key: const Key('mapa-locked-hidden'),
                   width: double.infinity,
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
                   decoration: BoxDecoration(
@@ -618,8 +628,14 @@ class _MapaLockedPage extends StatelessWidget {
                         ),
                     ],
                   ),
+                  ),
                 ),
                 const SizedBox(height: 24),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                 AppButton(
                   key: const Key('mapa-locked-cta'),
                   label: copy.t('mapaLockedCta'),
@@ -638,6 +654,9 @@ class _MapaLockedPage extends StatelessWidget {
                     ),
                   ),
                 ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -648,7 +667,7 @@ class _MapaLockedPage extends StatelessWidget {
             child: _TopBar(
               copy: copy,
               topInset: topInset,
-              onInfo: () => Navigator.of(context).maybePop(),
+              onInfo: onInfo,
             ),
           ),
         ],
@@ -695,6 +714,67 @@ class _LockedMetric extends StatelessWidget {
           ),
         ),
       ],
+    ),
+  );
+}
+
+/// 原型 CSS `.arco`：left:0/right:0/top:0、height:560、整幅背景图，
+/// 底部用 mask 渐隐。放在 Stack 最底层，内容从上往下覆盖，才不会有左右边距。
+class _ArcBackdrop extends StatelessWidget {
+  const _ArcBackdrop({this.height = 560});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    top: 0,
+    left: 0,
+    right: 0,
+    child: IgnorePointer(
+      child: SizedBox(
+        height: height,
+        child: ClipRect(
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (rect) => const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [0, 0.52, 0.76, 1],
+              colors: [
+                Colors.black,
+                Colors.black,
+                Color(0x73000000),
+                Colors.transparent,
+              ],
+            ).createShader(rect),
+            child: Image.asset(
+              'assets/images/reading/mapa-arco-luz.jpg',
+              fit: BoxFit.fitWidth,
+              alignment: Alignment.topCenter,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// 原型 `#app` 的背景渐变：#182026 → #151b20 → #111519。
+class _MapaBackdrop extends StatelessWidget {
+  const _MapaBackdrop();
+
+  @override
+  Widget build(BuildContext context) => const Positioned.fill(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF182026), Color(0xFF151B20), Color(0xFF111519)],
+          stops: [0, 0.45, 1],
+        ),
+      ),
     ),
   );
 }
@@ -767,31 +847,19 @@ class _Hero extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          height: 176,
-          width: double.infinity,
-          child: ShaderMask(
-            blendMode: BlendMode.dstIn,
-            shaderCallback: (rect) => const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              stops: [0, 0.68, 1],
-              colors: [Colors.black, Colors.black, Colors.transparent],
-            ).createShader(rect),
-            child: Image.asset(
-              'assets/images/reading/mapa-arco-luz.jpg',
-              fit: BoxFit.fitWidth,
-              alignment: const Alignment(0, -0.35),
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                copy.t('newHeroKicker', {'n': '$days'}),
+        Padding(
+          // 原型 .mp-hero{margin-top:196px;padding:0 20px}：
+          // 弧光由 Stack 底层全幅铺底，这里只负责正文的起始位置。
+          padding: const EdgeInsets.fromLTRB(20, 196, 20, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      copy.t('newHeroKicker', {'n': '$days'}),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -849,6 +917,9 @@ class _Hero extends StatelessWidget {
             style: const TextStyle(fontSize: 12.5, color: Color(0xFFE8C07A)),
           ),
         ],
+          ],
+        ),
+        ),
       ],
     );
   }

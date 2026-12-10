@@ -559,6 +559,25 @@ void main() {
     expect(find.text('Stress hurts sleep'), findsNothing);
   });
 
+  testWidgets('Free 锁页点右上角说明打开 Como funciona 而不是退出', (tester) async {
+    tallScreen(tester);
+    final locked = MapaContent.fromOverview(
+      MapaOverview.fromJson(<String, dynamic>{
+        'ai': <String, dynamic>{'locked': true},
+      }),
+    );
+    await tester.pumpWidget(wrap(locked));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('mapa-how-it-works')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Como funciona'), findsOneWidget);
+    expect(find.text('Ele descobre o que mexe no seu corpo.'), findsOneWidget);
+    // 锁页仍在 widget 树里 —— 说明弹层没有把 Mapa 页面 pop 掉。
+    expect(find.byKey(const Key('mapa-locked')), findsOneWidget);
+  });
+
   testWidgets('底部滚动留白避让悬浮导航栏', (tester) async {
     tallScreen(tester);
     await tester.pumpWidget(wrap());
@@ -567,8 +586,12 @@ void main() {
     final scroll = tester.widget<SingleChildScrollView>(
       find.byKey(const Key('mapa-scroll')),
     );
-    final bottom = scroll.padding?.resolve(TextDirection.ltr).bottom ?? 0;
+    final resolved = scroll.padding?.resolve(TextDirection.ltr);
+    final bottom = resolved?.bottom ?? 0;
     // 导航胶囊 56 + SafeArea 最小 10 + 24 视觉间距。
     expect(bottom, greaterThanOrEqualTo(90));
+    // 原型 .arco 是 left:0/right:0 全幅铺底，页面外层不能再有左右留白。
+    expect(resolved?.left ?? 0, 0);
+    expect(resolved?.right ?? 0, 0);
   });
 }
