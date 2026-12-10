@@ -629,8 +629,9 @@ String? _activitySplitLabel(String key, int stage, bool zh) {
   if (run != null) {
     return zh ? '跑步 ${run.group(1)}' : 'Corrida ${run.group(1)}';
   }
-  final match = RegExp(r'^(round|half|quarter|period|chukker)_(\d+)$')
-      .firstMatch(key);
+  final match = RegExp(
+    r'^(round|half|quarter|period|chukker)_(\d+)$',
+  ).firstMatch(key);
   if (match == null) return key.startsWith('segment_') ? null : key;
   final number = int.tryParse(match.group(2)!) ?? stage;
   final type = match.group(1)!;
@@ -1111,10 +1112,12 @@ class _SavedRouteSection extends StatelessWidget {
                     ),
                   ),
                   const Positioned(
+                    left: 6,
                     right: 6,
                     bottom: 4,
                     child: Text(
-                      '© Esri',
+                      'Powered by Esri',
+                      textAlign: TextAlign.right,
                       style: TextStyle(fontSize: 10, color: Colors.white70),
                     ),
                   ),

@@ -13,9 +13,25 @@ class ActivityMapHttpClient extends http.BaseClient {
   final http.Client _client;
   final bool _ownsClient;
   final Duration timeout;
+  // Keep a bounded copy of successful tiles across layer retries. The native
+  // flutter_map cache is disabled here because its directory setup can stall.
+  final Map<Uri, ({List<int> bytes, Map<String, String> headers})> _tileCache =
+      {};
+  static const _maxCachedTiles = 256;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final cached = _tileCache.remove(request.url);
+    if (cached != null) {
+      _tileCache[request.url] = cached;
+      return http.StreamedResponse(
+        Stream.value(cached.bytes),
+        200,
+        headers: cached.headers,
+        contentLength: cached.bytes.length,
+        request: request,
+      );
+    }
     final abort = Completer<void>();
     final upstreamAbort = request is http.Abortable
         ? request.abortTrigger
@@ -37,6 +53,14 @@ class ActivityMapHttpClient extends http.BaseClient {
       final response = await (() async {
         final response = await _client.send(forwarded);
         final bytes = await response.stream.toBytes();
+        if (response.statusCode == 200 &&
+            (response.headers['content-type'] ?? '').startsWith('image/') &&
+            _looksLikeImage(bytes)) {
+          _tileCache[request.url] = (bytes: bytes, headers: response.headers);
+          if (_tileCache.length > _maxCachedTiles) {
+            _tileCache.remove(_tileCache.keys.first);
+          }
+        }
         return http.StreamedResponse(
           Stream.value(bytes),
           response.statusCode,
@@ -57,8 +81,31 @@ class ActivityMapHttpClient extends http.BaseClient {
     }
   }
 
+  bool _looksLikeImage(List<int> bytes) {
+    if (bytes.length < 12) return false;
+    final png =
+        bytes[0] == 137 &&
+        bytes[1] == 80 &&
+        bytes[2] == 78 &&
+        bytes[3] == 71 &&
+        bytes[4] == 13 &&
+        bytes[5] == 10;
+    final jpeg = bytes[0] == 255 && bytes[1] == 216 && bytes[2] == 255;
+    final webp =
+        bytes[0] == 82 &&
+        bytes[1] == 73 &&
+        bytes[2] == 70 &&
+        bytes[3] == 70 &&
+        bytes[8] == 87 &&
+        bytes[9] == 69 &&
+        bytes[10] == 66 &&
+        bytes[11] == 80;
+    return png || jpeg || webp;
+  }
+
   @override
   void close() {
+    _tileCache.clear();
     if (_ownsClient) _client.close();
   }
 }

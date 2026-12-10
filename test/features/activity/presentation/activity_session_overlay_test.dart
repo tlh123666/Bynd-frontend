@@ -71,6 +71,8 @@ void main() {
       now: () => DateTime.utc(2026).add(const Duration(seconds: 10)),
     );
     await location.enable();
+    source.stream.add(point(0, 8));
+    source.stream.add(point(0, 9));
     source.stream.add(point(0, 10));
     await tester.pumpWidget(
       MaterialApp(

@@ -49,8 +49,9 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
   bool _routeRecordingEnabled = false;
   bool _locationTransferred = false;
   bool _disposed = false;
-  late final _location = ActivityLocationController(
+  late ActivityLocationController _location = ActivityLocationController(
     source: widget.locationSource,
+    policy: ActivityLocationPolicy.forActivityId(_activity.id),
   );
 
   @override
@@ -163,10 +164,15 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
 
     await _location.disable();
     if (!mounted) return;
+    _location.dispose();
     setState(() {
       _activity = selected;
       _workout = workout?.copy();
       _routeRecordingEnabled = selected.hasRouteToggle;
+      _location = ActivityLocationController(
+        source: widget.locationSource,
+        policy: ActivityLocationPolicy.forActivityId(selected.id),
+      );
     });
     if (_routeRecordingEnabled) unawaited(_location.enable());
   }

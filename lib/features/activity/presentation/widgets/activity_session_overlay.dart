@@ -31,7 +31,9 @@ class ActivitySessionOverlay {
     if (activity == null) throw const FormatException('Unknown activity');
     final workout = await LocalWorkoutPlan.fromJson(session['workout']);
     if (!context.mounted) return;
-    final location = ActivityLocationController();
+    final location = ActivityLocationController(
+      policy: ActivityLocationPolicy.forActivityId(activity.id),
+    );
     show(
       context,
       location: location,

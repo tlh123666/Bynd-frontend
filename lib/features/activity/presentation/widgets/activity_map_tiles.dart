@@ -1,14 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 
+import '../../../../core/config/app_config.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../data/activity_map_http_client.dart';
 
-const activityDarkMapTiles =
-    'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
-const activityFallbackMapTiles =
-    'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
+/// Esri ArcGIS Location Platform 深色底图（dark-gray）。
+/// API key 来自 [AppConfig.esriBasemapApiKey]（.env 或 --dart-define 注入）。
+String get activityDarkMapTiles =>
+    'https://static-map-tiles-api.arcgis.com/arcgis/rest/services/'
+    'static-basemap-tiles-service/v1/arcgis/dark-gray/static/tile/'
+    '{z}/{y}/{x}?token=${AppConfig.current.esriBasemapApiKey}';
 const activityMapBackground = Color(0xff171b1d);
 
 /// Shared by live and saved routes; retry replaces only the basemap layer.
@@ -26,7 +32,8 @@ class ActivityMapTiles extends StatefulWidget {
   State<ActivityMapTiles> createState() => _ActivityMapTilesState();
 }
 
-class _ActivityMapTilesState extends State<ActivityMapTiles> {
+class _ActivityMapTilesState extends State<ActivityMapTiles>
+    with WidgetsBindingObserver {
   late final _client = ActivityMapHttpClient(client: widget.httpClient);
   late final _provider = NetworkTileProvider(
     httpClient: _client,
@@ -38,20 +45,51 @@ class _ActivityMapTilesState extends State<ActivityMapTiles> {
   int _attempt = 0;
   bool _failed = false;
   bool _noticeScheduled = false;
+  Timer? _retryTimer;
+  int _automaticRetries = 0;
 
-  void _tileFailed(int attempt) {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _failed) _retry();
+  }
+
+  void _retry() {
+    _retryTimer?.cancel();
+    if (!mounted) return;
+    setState(() {
+      _attempt++;
+      _failed = false;
+      _noticeScheduled = false;
+    });
+  }
+
+  void _tileFailed(int attempt, Object error) {
     if (!mounted || attempt != _attempt || _failed || _noticeScheduled) return;
+    if (kDebugMode) debugPrint('Map tile failed: $error');
     _noticeScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || attempt != _attempt) return;
       _noticeScheduled = false;
       setState(() => _failed = true);
+      if (_automaticRetries < 3) {
+        final seconds = 8 * (1 << _automaticRetries++);
+        _retryTimer?.cancel();
+        _retryTimer = Timer(Duration(seconds: seconds), _retry);
+      }
     });
     WidgetsBinding.instance.scheduleFrame();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _retryTimer?.cancel();
     _client.close();
     super.dispose();
   }
@@ -64,11 +102,13 @@ class _ActivityMapTilesState extends State<ActivityMapTiles> {
         TileLayer(
           key: ValueKey(attempt),
           urlTemplate: activityDarkMapTiles,
-          fallbackUrl: activityFallbackMapTiles,
           tileProvider: _provider,
           userAgentPackageName: 'com.byndhealth.app',
+          errorImage: MemoryImage(TileProvider.transparentImage),
           evictErrorTileStrategy: EvictErrorTileStrategy.dispose,
-          errorTileCallback: (_, _, _) => _tileFailed(attempt),
+          errorTileCallback: (_, error, _) {
+            _tileFailed(attempt, error);
+          },
         ),
         if (_failed)
           Positioned(
@@ -95,11 +135,7 @@ class _ActivityMapTilesState extends State<ActivityMapTiles> {
                       IconButton(
                         key: const ValueKey('activity-retry-map'),
                         tooltip: context.l10n.activityRetryMap,
-                        onPressed: () => setState(() {
-                          _attempt++;
-                          _failed = false;
-                          _noticeScheduled = false;
-                        }),
+                        onPressed: _retry,
                         icon: const Icon(Icons.refresh),
                       ),
                     ],
