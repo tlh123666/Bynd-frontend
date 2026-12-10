@@ -335,6 +335,65 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+  testWidgets(
+    'chat check-in exports a PNG and sends only to the current group',
+    (tester) async {
+      phone(tester);
+      final requests = <http.Request>[];
+      final api = ApiClient(
+        baseUrl: Uri.parse('https://example.org/api/v1'),
+        tokenProvider: () async => 'token',
+        client: MockClient((r) async {
+          requests.add(r);
+          return http.Response(
+            jsonEncode({
+              'code': 200,
+              'data': {
+                'id': 'photo-message',
+                'content': '[Foto]',
+                'isMine': true,
+                'createdAt': DateTime.now().toIso8601String(),
+              },
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      addTearDown(api.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CommunityStoryComposer(
+            repository: RemoteCommunityRepository(api),
+            groups: [group('family')],
+            messageGroupId: 'family',
+            snapshot: {'steps': 6240, 'stepGoal': 8000, 'week': <dynamic>[]},
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await tester.ensureVisible(find.byKey(const Key('story-publish')));
+      await tester.tap(find.byKey(const Key('story-publish')));
+      for (var i = 0; i < 15 && requests.isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+      }
+      expect(requests, hasLength(1));
+      expect(
+        requests.single.url.path,
+        endsWith('/groups/family/messages/photo'),
+      );
+      expect(
+        requests.single.headers['content-type'],
+        contains('multipart/form-data'),
+      );
+      expect(requests.single.bodyBytes.length, greaterThan(1000));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
   const previewDir = String.fromEnvironment('BYND_PREVIEW_DIR');
   if (previewDir.isNotEmpty) {
     testWidgets('render source-aligned story previews', (tester) async {

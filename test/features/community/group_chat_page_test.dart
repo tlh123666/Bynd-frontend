@@ -105,45 +105,44 @@ void main() {
     // 固定视口，让 ListView 与底部浮层的相对位置可验证。
   });
 
-  testWidgets(
-    'chat has no more-overflow menu and reserves space above composer',
-    (tester) async {
-      tester.view.physicalSize = const Size(471, 990);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('chat shows group options and reserves space above composer', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(471, 990);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-      final m = _mock();
-      addTearDown(m.api.close);
-      await tester.pumpWidget(
-        _app(
-          GroupChatPage(
-            groupId: 'g1',
-            groupName: 'Família',
-            repository: RemoteCommunityRepository(m.api),
-            metricsSource: FakeMetricsSource(),
-          ),
+    final m = _mock();
+    addTearDown(m.api.close);
+    await tester.pumpWidget(
+      _app(
+        GroupChatPage(
+          groupId: 'g1',
+          groupName: 'Família',
+          repository: RemoteCommunityRepository(m.api),
+          metricsSource: FakeMetricsSource(),
         ),
-      );
-      await tester.pumpAndSettle();
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.more_vert_rounded), findsNothing);
-      expect(find.byKey(const ValueKey('checkin-card-title')), findsOneWidget);
-      expect(find.text('7h42'), findsOneWidget);
+    expect(find.byKey(const Key('group-chat-menu')), findsOneWidget);
+    expect(find.byKey(const ValueKey('checkin-card-title')), findsOneWidget);
+    expect(find.text('7h42'), findsOneWidget);
 
-      final list = tester.widget<ListView>(find.byType(ListView).first);
-      expect((list.padding! as EdgeInsets).bottom, greaterThanOrEqualTo(176));
-      expect(
-        m.seen.any(
-          (r) =>
-              r.url.path.endsWith('/messages/read') &&
-              (jsonDecode(r.body) as Map)['lastMessageId'] == 'm1',
-        ),
-        isTrue,
-        reason: 'read receipt must carry the last message id',
-      );
-    },
-  );
+    final list = tester.widget<ListView>(find.byType(ListView).first);
+    expect((list.padding! as EdgeInsets).bottom, greaterThanOrEqualTo(176));
+    expect(
+      m.seen.any(
+        (r) =>
+            r.url.path.endsWith('/messages/read') &&
+            (jsonDecode(r.body) as Map)['lastMessageId'] == 'm1',
+      ),
+      isTrue,
+      reason: 'read receipt must carry the last message id',
+    );
+  });
 
   testWidgets('mute button toggles message notifications via API', (
     tester,
@@ -168,11 +167,15 @@ void main() {
     await tester.pumpAndSettle();
 
     // 初始未静音：显示「静音」图标。
+    await tester.tap(find.byKey(const Key('group-chat-menu')));
+    await tester.pumpAndSettle();
     expect(find.byIcon(Icons.notifications_none), findsOneWidget);
     await tester.tap(find.byIcon(Icons.notifications_none));
     await tester.pumpAndSettle();
 
     // 切换后显示「已静音」图标，且向后端提交了 muted=true。
+    await tester.tap(find.byKey(const Key('group-chat-menu')));
+    await tester.pumpAndSettle();
     expect(find.byIcon(Icons.notifications_off_outlined), findsOneWidget);
     final patch = m.seen.firstWhere(
       (r) =>
@@ -204,6 +207,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const Key('group-attachments')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('group-checkin')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('checkin-section')), findsOneWidget);
@@ -246,6 +251,8 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('group-attachments')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('group-checkin')));
     await tester.pumpAndSettle();

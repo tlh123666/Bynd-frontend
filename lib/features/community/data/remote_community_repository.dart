@@ -23,6 +23,17 @@ class RemoteCommunityRepository {
     expectedAccessToken: expectedAccessToken,
   );
 
+  Future<Map<String, dynamic>> activityRequest(
+    String method,
+    String groupId, {
+    String suffix = '',
+    Map<String, dynamic>? body,
+  }) => _call(
+    method,
+    '${ApiEndpoints.communityGroupGoals(groupId)}$suffix',
+    body: body,
+  );
+
   // ---- 汇总 ----
 
   /// 社区 Hub：后端按能力门控返回可用分区。
@@ -251,6 +262,29 @@ class RemoteCommunityRepository {
         if (mentionedUserIds.isNotEmpty) 'mentionedUserIds': mentionedUserIds,
         if (mentionAll) 'mentionAll': true,
       },
+    );
+    return CommunityMessage.fromJson(data);
+  }
+
+  Future<CommunityMessage> sendPhotoMessage(
+    String groupId,
+    List<int> bytes, {
+    required String clientRequestId,
+    String caption = '',
+    String? replyToMessageId,
+  }) async {
+    final query = Uri(
+      queryParameters: {
+        'clientRequestId': clientRequestId,
+        'caption': caption,
+        'replyToMessageId': ?replyToMessageId,
+      },
+    ).query;
+    final data = await client.uploadFile(
+      '${ApiEndpoints.communityGroupMessages(groupId)}/photo?$query',
+      bytes: bytes,
+      filename: 'checkin.png',
+      expectedAccessToken: expectedAccessToken,
     );
     return CommunityMessage.fromJson(data);
   }
