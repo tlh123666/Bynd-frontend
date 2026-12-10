@@ -4,7 +4,6 @@ import 'package:new_jcvital/features/activity/domain/services/activity_training_
 import 'package:new_jcvital/features/activity/domain/models/activity_type.dart';
 import 'fixtures/activity_type_catalog.dart';
 import 'fixtures/activity_type_hints_pt_br.dart';
-import 'package:new_jcvital/features/activity/presentation/localization/activity_type_localizations.dart';
 import 'fixtures/activity_type_names_pt_br.dart';
 import 'fixtures/activity_type_search_aliases.dart';
 
