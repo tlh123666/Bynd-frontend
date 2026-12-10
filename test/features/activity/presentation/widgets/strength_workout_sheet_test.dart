@@ -44,6 +44,16 @@ void main() {
     await tester.tap(option);
   }
 
+  void expectSavedWorkoutCount(WidgetTester tester, String count) {
+    final heading = find.text('SEUS TREINOS');
+    expect(heading, findsOneWidget);
+    final row = find.ancestor(of: heading, matching: find.byType(Row)).first;
+    expect(
+      find.descendant(of: row, matching: find.text(count)),
+      findsOneWidget,
+    );
+  }
+
   testWidgets('运动列表退出后才打开训练磨砂叶片，无计划开始进入准备页', (tester) async {
     await tester.runAsync(ExerciseCatalogItem.load);
     tester.view.physicalSize = const Size(400, 804);
@@ -77,6 +87,8 @@ void main() {
     expect(find.byType(StrengthWorkoutSheet), findsOneWidget);
     expect(find.byType(AppFrostedModalSheet), findsOneWidget);
     expect(find.text('Começar sem plano'), findsOneWidget);
+    // The section count is saved templates only; catalog demos are examples.
+    expectSavedWorkoutCount(tester, '0');
     expect(
       find.text('Modelos de demonstração · não são treinos salvos'),
       findsOneWidget,
@@ -449,12 +461,14 @@ void main() {
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();
     expect(find.text('Modelo alterado'), findsOneWidget);
+    expectSavedWorkoutCount(tester, '1');
     expect(find.text('Demonstração'), findsNothing);
     await tester.tap(find.byIcon(Icons.more_horiz).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Duplicar'));
     await tester.pumpAndSettle();
     expect(find.text('Modelo alterado (2)'), findsOneWidget);
+    expectSavedWorkoutCount(tester, '2');
     await tester.tap(find.byIcon(Icons.more_horiz).at(1));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Apagar'));
@@ -463,6 +477,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Modelo alterado'), findsNothing);
     expect(find.text('Modelo alterado (2)'), findsOneWidget);
+    expectSavedWorkoutCount(tester, '1');
     expect(
       await LocalWorkoutStore(null).hiddenDemoIds(),
       contains('catalog-legs-glutes'),

@@ -290,6 +290,9 @@ class _StrengthWorkoutSheetState extends State<StrengthWorkoutSheet> {
       for (final plan in _demoPlans)
         if (!_hidden.contains(plan.id)) overrides[plan.id] ?? plan,
     ];
+    final savedCount =
+        local.length +
+        overrides.keys.where((id) => !_hidden.contains(id)).length;
     final hasUnsyncedPlans =
         local.any((plan) => plan.origin == WorkoutPlanOrigin.device) ||
         overrides.isNotEmpty;
@@ -320,7 +323,9 @@ class _StrengthWorkoutSheetState extends State<StrengthWorkoutSheet> {
                 ),
                 _SectionLabel(
                   label: s.yourWorkouts,
-                  count: demos.length + local.length,
+                  // The count is for saved, user-owned templates. Public demo
+                  // catalog rows vary with each device's local hide preference.
+                  count: savedCount,
                 ),
                 if (widget.loadFailed || _catalogFailed)
                   Text(
