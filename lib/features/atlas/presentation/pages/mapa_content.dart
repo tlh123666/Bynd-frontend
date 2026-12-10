@@ -1321,6 +1321,7 @@ const Map<String, Map<String, String>> _strings = {
   'verTodas': {'pt': 'Ver todas', 'en': 'See all', 'zh': '查看全部'},
   'labelPesa': {'pt': 'PESA', 'en': 'WEIGHS', 'zh': '负担'},
   'labelAjuda': {'pt': 'AJUDA', 'en': 'HELPS', 'zh': '帮助'},
+  'barOutOf': {'pt': 'em {n}', 'en': 'of {n}', 'zh': '共 {n}'},
   'statusHelpVery': {
     'pt': 'AJUDA MUITO',
     'en': 'HELPS A LOT',

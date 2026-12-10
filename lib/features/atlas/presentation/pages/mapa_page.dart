@@ -1032,25 +1032,31 @@ class _DiscoveriesSection extends StatelessWidget {
             color: Color(0x99F4F5F7),
           ),
         ),
-        const SizedBox(height: 16),
+        // 原型 `.dv { margin:18px 20px 0 }` + `.dv-h{margin-bottom:8px}`：
+        // 标签行与发现行共用同一条 50/50 栅格，中线两侧对称。
+        const SizedBox(height: 18),
         Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Expanded(
-              child: Text(
-                copy.t('labelPesa'),
-                style: const TextStyle(fontSize: 12, letterSpacing: 1, color: Color(0xFFF1D98C)),
+            Text(
+              copy.t('labelPesa'),
+              style: const TextStyle(
+                fontSize: 11,
+                letterSpacing: 1.54,
+                color: Color(0xFFF1D98C),
               ),
             ),
-            Expanded(
-              child: Text(
-                copy.t('labelAjuda'),
-                textAlign: TextAlign.right,
-                style: const TextStyle(fontSize: 12, letterSpacing: 1, color: Color(0xFF8FD6AB)),
+            Text(
+              copy.t('labelAjuda'),
+              style: const TextStyle(
+                fontSize: 11,
+                letterSpacing: 1.54,
+                color: Color(0xFF8FD6AB),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         for (final item in items)
           _DiscoveryBar(
             key: Key('mapa-bar-${item.id}'),
@@ -1091,89 +1097,146 @@ class _DiscoveryBar extends StatelessWidget {
     return strength >= 0.8 ? copy.t('statusHelpVery') : copy.t('labelAjuda');
   }
 
+  /// 原型每条见的宽度是 strength×100px（96/86/60/26），从中心轴向外延伸。
+  /// 去掉了旧的 FittedBox：它会把整行缩放，窄屏上把条形和数值一起压扁，
+  /// 这正是真机上「左侧没有内容」的根因。
   Widget _bar() {
-    final ratio = maxStrength <= 0 ? 0.0 : (item.strength / maxStrength).clamp(0.0, 1.0);
+    final width = (item.strength * 100).round().clamp(0, 200).toDouble();
+    return Container(
+      width: width,
+      height: 6,
+      decoration: BoxDecoration(
+        color: _color,
+        borderRadius: BorderRadius.circular(3),
+      ),
+    );
+  }
+
+  /// `.dv-v`：数值 13px + `<small>` 11px；帮助项是 `7 em 10`，
+  /// 负担项是 `−28 min`。原型里单位都是紧贴数值的小字。
+  Widget _value() {
+    final isHelp = item.isHelpful;
+    final main = isHelp && item.value.isEmpty ? '${item.score}' : item.value;
+    final small = isHelp ? copy.t('barOutOf', {'n': '${item.total}'}) : item.unit;
+    if (main.isEmpty && small.isEmpty) return const SizedBox.shrink();
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (!item.isHelpful && item.value.isNotEmpty) ...[
-          Text(
-            item.value,
-            style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+        if (main.isNotEmpty)
+          Flexible(
+            child: Text(
+              main,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w300,
+                color: Color(0xB8F4F5F7),
+              ),
+            ),
           ),
-          const SizedBox(width: 6),
-        ],
-        Container(
-          width: 12 + 84 * ratio,
-          height: 6,
-          decoration: BoxDecoration(
-            color: _color,
-            borderRadius: BorderRadius.circular(4),
-          ),
-        ),
-        if (item.isHelpful && item.value.isNotEmpty) ...[
-          const SizedBox(width: 6),
-          Text(
-            item.value,
-            style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+        if (small.isNotEmpty) ...[
+          const SizedBox(width: 2),
+          Flexible(
+            child: Text(
+              small,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, color: Color(0x8CF4F5F7)),
+            ),
           ),
         ],
       ],
     );
   }
 
+  /// `.dv-tx`：标题 15px / 状态 11px 大字距 / 说明 13px。
+  /// 帮助项文字靠中线右对齐（`.dv-tx.e`），负担项文字背离中线左对齐。
   Widget _text() => Column(
+    mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: item.isHelpful
-        ? CrossAxisAlignment.start
+        ? CrossAxisAlignment.end
         : CrossAxisAlignment.start,
     children: [
       Text(
         item.title,
-        style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
+        textAlign: item.isHelpful ? TextAlign.right : TextAlign.left,
+        style: const TextStyle(fontSize: 15, height: 20 / 15, color: AppColors.textPrimary),
+      ),
+      const SizedBox(height: 5),
+      Text(
+        _status,
+        textAlign: item.isHelpful ? TextAlign.right : TextAlign.left,
+        style: TextStyle(
+          fontSize: 11,
+          letterSpacing: 1.54,
+          color: _color,
+        ),
       ),
       const SizedBox(height: 3),
       Text(
-        _status,
-        style: TextStyle(fontSize: 12, color: _color),
-      ),
-      const SizedBox(height: 2),
-      Text(
         copy.t(item.metricKey.isEmpty ? 'metricRecovery' : item.metricKey),
-        style: const TextStyle(fontSize: 12, color: Color(0x99F4F5F7)),
+        textAlign: item.isHelpful ? TextAlign.right : TextAlign.left,
+        style: const TextStyle(fontSize: 13, height: 17 / 13, color: Color(0x8CF4F5F7)),
       ),
     ],
   );
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 11),
+  Widget build(BuildContext context) => ConstrainedBox(
+    // `.dv-r{min-height:76px}`：原型是「最小高度」，大字号时可继续增高。
+    constraints: const BoxConstraints(minHeight: 76),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
+        // `.dv-c{margin:0 14px}`：条形列与文字列各留 14px，中线两侧对称。
         Expanded(
-          flex: 45,
-          child: item.isHelpful
-              ? _text()
-              : FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: _bar(),
-                ),
-        ),
-        Container(
-          width: 1,
-          height: 40,
-          color: const Color(0x33FFFFFF),
-        ),
-        Expanded(
-          flex: 55,
           child: Padding(
-            padding: const EdgeInsets.only(left: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             child: item.isHelpful
-                ? FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: _bar(),
+                ? _text()
+                : Row(
+                    mainAxisSize: MainAxisSize.max,
+                    children: [
+                      _value(),
+                      const SizedBox(width: 8),
+                      // 大字号窄屏时条形可收缩，数值不被压缩。
+                      Flexible(
+                        fit: FlexFit.loose,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: _bar(),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+        // `.dv-r::after`：直径 7px、1px 半透明白环的实心圆点，不是竖线。
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: const Color(0xFF151B20),
+            border: Border.all(color: const Color(0x66FFFFFF), width: 1),
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: item.isHelpful
+                ? Row(
+                    mainAxisSize: MainAxisSize.max,
+                    children: [
+                      Flexible(
+                        fit: FlexFit.loose,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: _bar(),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(child: _value()),
+                    ],
                   )
                 : _text(),
           ),
