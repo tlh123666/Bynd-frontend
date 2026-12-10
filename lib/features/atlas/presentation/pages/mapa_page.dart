@@ -215,6 +215,9 @@ class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
     if (data.locked) {
       return _MapaLockedPage(
         copy: copy,
+        discoveryCount: data.lockedDiscoveryCount,
+        patternCount: data.lockedPatternCount,
+        signalCount: data.lockedSignalCount,
         onSubscribe: () => unawaited(_openSubscription()),
       );
     }
@@ -432,17 +435,25 @@ class _MapaEmptyPage extends StatelessWidget {
 class _MapaLockedPage extends StatelessWidget {
   const _MapaLockedPage({
     required this.copy,
+    required this.discoveryCount,
+    required this.patternCount,
+    required this.signalCount,
     required this.onSubscribe,
   });
 
   final MapaCopy copy;
+  final int discoveryCount;
+  final int patternCount;
+  final int signalCount;
   final VoidCallback onSubscribe;
 
   @override
   Widget build(BuildContext context) {
-    final topInset = MediaQuery.of(context).padding.top < 50
-        ? 20.0
-        : MediaQuery.of(context).padding.top;
+    final media = MediaQuery.of(context);
+    final topInset = media.padding.top < 50 ? 20.0 : media.padding.top;
+    final dockInset = media.padding.bottom > AppSizes.navBottomInset
+        ? media.padding.bottom
+        : AppSizes.navBottomInset;
     return Scaffold(
       key: const Key('mapa-locked'),
       backgroundColor: const Color(0xFF111519),
@@ -450,30 +461,37 @@ class _MapaLockedPage extends StatelessWidget {
         children: [
           SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(20, topInset + 76, 20, 48),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              topInset + 70,
+              20,
+              dockInset + 28,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  height: 150,
+                  height: 118,
                   width: double.infinity,
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (rect) => const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: [0, 0.68, 1],
-                      colors: [Colors.black, Colors.black, Colors.transparent],
-                    ).createShader(rect),
-                    child: Image.asset(
-                      'assets/images/reading/mapa-arco-luz.jpg',
-                      fit: BoxFit.cover,
-                      alignment: Alignment.topCenter,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  child: ClipRect(
+                    child: ShaderMask(
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: (rect) => const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: [0, 0.5, 1],
+                        colors: [Colors.black, Colors.black, Colors.transparent],
+                      ).createShader(rect),
+                      child: Image.asset(
+                        'assets/images/reading/mapa-arco-luz.jpg',
+                        fit: BoxFit.fitWidth,
+                        alignment: const Alignment(0, -0.35),
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 26),
+                const SizedBox(height: 20),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -492,27 +510,116 @@ class _MapaLockedPage extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 Text(
                   copy.t('mapaLockedTitle'),
                   style: const TextStyle(
                     fontFamily: AppFontFamilies.urbanist,
-                    fontSize: 30,
+                    fontSize: 28,
                     fontWeight: FontWeight.w300,
                     color: AppColors.textPrimary,
                     height: 1.2,
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 Text(
-                  copy.t('mapaLockedBody'),
+                  copy.t('mapaLockedSummary', {
+                    'signals': '$signalCount',
+                    'discoveries': '$discoveryCount',
+                  }),
                   style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: 14,
                     height: 1.5,
                     color: AppColors.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 20),
+                Row(
+                  key: const Key('mapa-locked-counts'),
+                  children: [
+                    Expanded(
+                      child: _LockedMetric(
+                        value: discoveryCount,
+                        label: copy.t('mapaLockedDiscoveries'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _LockedMetric(
+                        value: patternCount,
+                        label: copy.t('mapaLockedPatterns'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _LockedMetric(
+                        value: signalCount,
+                        label: copy.t('mapaLockedSignals'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Container(
+                  key: const Key('mapa-locked-hidden'),
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF191E24),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0x1FFFFFFF)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.lock_outline,
+                            size: 14,
+                            color: Color(0xFFE8C07A),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            copy.t('mapaLockedHidden'),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFFE8C07A),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      for (var i = 0; i < 3; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Row(
+                            children: [
+                              Container(
+                                height: 8,
+                                width: i == 1 ? 96.0 : 124.0,
+                                decoration: BoxDecoration(
+                                  color: const Color(0x14FFFFFF),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                              ),
+                              const Spacer(),
+                              Container(
+                                height: 8,
+                                width: i == 2 ? 34.0 : 48.0,
+                                decoration: BoxDecoration(
+                                  color: const Color(0x10FFFFFF),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
                 AppButton(
                   key: const Key('mapa-locked-cta'),
                   label: copy.t('mapaLockedCta'),
@@ -548,6 +655,48 @@ class _MapaLockedPage extends StatelessWidget {
       ),
     );
   }
+}
+
+class _LockedMetric extends StatelessWidget {
+  const _LockedMetric({required this.value, required this.label});
+
+  final int value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+    decoration: BoxDecoration(
+      color: const Color(0xFF191E24),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: const Color(0x1FFFFFFF)),
+    ),
+    child: Column(
+      children: [
+        Text(
+          '$value',
+          key: Key('mapa-locked-metric-$label'),
+          style: const TextStyle(
+            fontFamily: AppFontFamilies.urbanist,
+            fontSize: 22,
+            fontWeight: FontWeight.w500,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          style: const TextStyle(
+            fontSize: 10,
+            height: 1.2,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _TopBar extends StatelessWidget {
@@ -631,8 +780,8 @@ class _Hero extends StatelessWidget {
             ).createShader(rect),
             child: Image.asset(
               'assets/images/reading/mapa-arco-luz.jpg',
-              fit: BoxFit.cover,
-              alignment: Alignment.topCenter,
+              fit: BoxFit.fitWidth,
+              alignment: const Alignment(0, -0.35),
               errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
           ),

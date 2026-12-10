@@ -533,7 +533,15 @@ void main() {
     tallScreen(tester);
     final locked = MapaContent.fromOverview(
       MapaOverview.fromJson(<String, dynamic>{
-        'ai': <String, dynamic>{'locked': true},
+        'ai': <String, dynamic>{
+          'locked': true,
+          'discovery_count': 4,
+          'relationship_count': 5,
+          'observed_signal_count': 7,
+          'teasers': [
+            {'title': 'Stress hurts sleep'},
+          ],
+        },
       }),
     );
     await tester.pumpWidget(wrap(locked));
@@ -541,8 +549,14 @@ void main() {
 
     expect(find.byKey(const Key('mapa-locked')), findsOneWidget);
     expect(find.text('Seu Mapa está protegido'), findsOneWidget);
+    expect(find.textContaining('7 sinais'), findsOneWidget);
+    expect(find.textContaining('4 descobertas'), findsOneWidget);
+    expect(find.byKey(const Key('mapa-locked-counts')), findsOneWidget);
+    expect(find.byKey(const Key('mapa-locked-hidden')), findsOneWidget);
     expect(find.text('Ver planos'), findsOneWidget);
     expect(find.text('Suas descobertas'), findsNothing);
+    // 后端 teasers 是示例文案，不能在免费用户的锁页当成真实发现展示。
+    expect(find.text('Stress hurts sleep'), findsNothing);
   });
 
   testWidgets('底部滚动留白避让悬浮导航栏', (tester) async {

@@ -22,6 +22,9 @@ class MapaOverview {
     this.earlySignal,
     this.mindBody = const <MapaMindBodyPoint>[],
     this.locked = false,
+    this.lockedDiscoveryCount = 0,
+    this.lockedRelationshipCount = 0,
+    this.lockedSignalCount = 0,
   });
 
   final String generatedAt;
@@ -29,6 +32,11 @@ class MapaOverview {
   /// Free 用户的整页门控标记（后端 overview.ai.locked）。
   /// 页面仍可进入，但所有发现与轨迹保持锁定，并显示订阅提示。
   final bool locked;
+
+  /// Free 态可公开的真实规模：来自后端确定性引擎，不含 AI 文案或明细。
+  final int lockedDiscoveryCount;
+  final int lockedRelationshipCount;
+  final int lockedSignalCount;
 
   /// 四个维度的当天状态标签（sleep/recovery/energy/stress）。
   /// 后端给的是状态词（如 "good" / "attention"），不是 0–100 分。
@@ -62,6 +70,7 @@ class MapaOverview {
     final summaries = json['daily_summaries'];
     final focus = json['focus_pattern'];
     final signal = json['early_signal'];
+    final ai = json['ai'] is Map ? (json['ai'] as Map).cast<String, dynamic>() : null;
     return MapaOverview(
       generatedAt: readString(json, 'generated_at'),
       currentState: state is Map
@@ -96,7 +105,10 @@ class MapaOverview {
           ? MapaEarlySignalData.fromJson(signal.cast<String, dynamic>())
           : null,
       mindBody: readObjectList(json, 'mind_body', MapaMindBodyPoint.fromJson),
-      locked: json['ai'] is Map && (json['ai'] as Map)['locked'] == true,
+      locked: ai?['locked'] == true,
+      lockedDiscoveryCount: readInt(ai ?? const <String, dynamic>{}, 'discovery_count'),
+      lockedRelationshipCount: readInt(ai ?? const <String, dynamic>{}, 'relationship_count'),
+      lockedSignalCount: readInt(ai ?? const <String, dynamic>{}, 'observed_signal_count'),
     );
   }
 }

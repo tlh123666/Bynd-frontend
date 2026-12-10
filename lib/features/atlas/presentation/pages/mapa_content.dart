@@ -41,6 +41,9 @@ class MapaContent {
     this.daysObserved = 0,
     this.discoveries = const <MapaDiscoveryCard>[],
     this.locked = false,
+    this.lockedDiscoveryCount = 0,
+    this.lockedPatternCount = 0,
+    this.lockedSignalCount = 0,
   });
 
   /// 0-10 的当日主导模式评分（原型「7 em 10」）。
@@ -77,8 +80,11 @@ class MapaContent {
   /// Hero / Hoje à noite 照常显示，但徽章、说明行与卡片都要标 PRELIMINAR。
   final bool isPreliminary;
 
-  /// Free 用户：页面保留入口，但内容锁定，只能看到订阅提示。
+  /// Free 用户：页面保留入口，但内容锁定，只能看到订阅提示与真实规模数字。
   final bool locked;
+  final int lockedDiscoveryCount;
+  final int lockedPatternCount;
+  final int lockedSignalCount;
 
   /// 04/12 改版新增：14 天轨迹、观察天数与全部可展示发现。
   final List<MapaMindBodyPoint> mindBody;
@@ -265,6 +271,9 @@ class MapaContent {
       daysObserved: o.maturity.daysWithBynd,
       discoveries: discoveries,
       locked: o.locked,
+      lockedDiscoveryCount: o.lockedDiscoveryCount,
+      lockedPatternCount: o.lockedRelationshipCount,
+      lockedSignalCount: o.lockedSignalCount,
     );
   }
 
@@ -1246,6 +1255,31 @@ const Map<String, Map<String, String>> _strings = {
     'pt': 'Agora não',
     'en': 'Not now',
     'zh': '暂不开通',
+  },
+  'mapaLockedSummary': {
+    'pt': 'A BYND já cruzou {signals} sinais e encontrou {discoveries} descobertas. Veja quantas, mas não quais.',
+    'en': 'BYND has crossed {signals} signals and found {discoveries} discoveries. See how many, not which ones.',
+    'zh': 'BYND 已交叉 {signals} 条信号，发现 {discoveries} 条结果。这里只显示数量，不显示内容。',
+  },
+  'mapaLockedDiscoveries': {
+    'pt': 'descobertas',
+    'en': 'discoveries',
+    'zh': '条发现',
+  },
+  'mapaLockedPatterns': {
+    'pt': 'padrões',
+    'en': 'patterns',
+    'zh': '个模式',
+  },
+  'mapaLockedSignals': {
+    'pt': 'sinais observados',
+    'en': 'signals seen',
+    'zh': '条信号',
+  },
+  'mapaLockedHidden': {
+    'pt': 'Detalhes bloqueados',
+    'en': 'Locked details',
+    'zh': '明细已锁定',
   },
   'whyGeneric': {
     'pt': 'Entenda esse padrão',
