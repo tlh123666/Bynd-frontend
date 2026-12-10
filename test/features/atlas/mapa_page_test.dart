@@ -18,6 +18,11 @@ void main() {
     locale: const Locale('pt', 'BR'),
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
+    // 弧光有无限循环动画，测试里关掉动态效果才能 pumpAndSettle。
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: true),
+      child: child!,
+    ),
     home: MapaPage(content: content ?? MapaDemoContent.instance),
   );
 
@@ -593,5 +598,24 @@ void main() {
     // 原型 .arco 是 left:0/right:0 全幅铺底，页面外层不能再有左右留白。
     expect(resolved?.left ?? 0, 0);
     expect(resolved?.right ?? 0, 0);
+  });
+
+  testWidgets('滚动到标题后启用毛玻璃，弧光随内容一起滚动', (tester) async {
+    tallScreen(tester);
+    await tester.pumpWidget(wrap());
+    await tester.pumpAndSettle();
+
+    final scroll = tester.widget<SingleChildScrollView>(
+      find.byKey(const Key('mapa-scroll')),
+    );
+    // 弧光图放进滚动区的 Stack 里，而不是钉在页面上。
+    expect(scroll.child, isA<Stack>());
+    expect(find.byKey(const Key('mapa-header-blur')), findsNothing);
+
+    await tester.drag(find.byKey(const Key('mapa-scroll')), const Offset(0, -160));
+    await tester.pumpAndSettle();
+    expect(scroll.controller!.offset, greaterThan(0));
+
+    expect(find.byKey(const Key('mapa-header-blur')), findsOneWidget);
   });
 }

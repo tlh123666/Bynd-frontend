@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -48,9 +49,20 @@ class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
 
   final ScrollController _scrollController = ScrollController();
 
+  /// 原型 `.cab.vidro`：滚到标题被内容顶住时，标题栏变成毛玻璃背景。
+  bool _headerGlass = false;
+
+  void _onScroll() {
+    final glass = _scrollController.offset >= 8;
+    if (glass != _headerGlass && mounted) {
+      setState(() => _headerGlass = glass);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addObserver(this);
     membershipRevision.addListener(_onMembershipChanged);
     final pureDemo = widget.useDemoData;
@@ -116,6 +128,7 @@ class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
   void dispose() {
     membershipRevision.removeListener(_onMembershipChanged);
     WidgetsBinding.instance.removeObserver(this);
+    _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     super.dispose();
   }
@@ -240,7 +253,6 @@ class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
       body: Stack(
         children: [
           const _MapaBackdrop(),
-          const _ArcBackdrop(),
           RefreshIndicator(
             color: AppColors.action,
             backgroundColor: AppColors.surface,
@@ -257,10 +269,14 @@ class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
               // 原型 .arco 从 left:0/right:0/top:0 全幅铺底；正文与卡片
               // 分别按 CSS 的 20px / 8px 内缩，不再给整页套 20px 外边距。
               padding: EdgeInsets.only(bottom: dockInset + navHeight + 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              child: Stack(
                 children: [
-                  _Hero(copy: copy, data: data),
+                  // 弧光图放进滚动内容，才会像原型那样随页面一起上滑。
+                  const _ArcBackdrop(),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _Hero(copy: copy, data: data),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Column(
@@ -303,6 +319,8 @@ class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
                       onOpenAll: () => _openAllDiscoveries(copy, data),
                     ),
                   ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -314,6 +332,7 @@ class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
             child: _TopBar(
               copy: copy,
               topInset: topInset,
+              glass: _headerGlass,
               onInfo: () => _openHowItWorks(copy),
             ),
           ),
@@ -478,15 +497,18 @@ class _MapaLockedPage extends StatelessWidget {
       body: Stack(
         children: [
           const _MapaBackdrop(),
-          const _ArcBackdrop(height: 420),
           SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            // 原型的 .arco 全幅铺底，正文从 196px 开始（.mp-hero margin-top）。
-            padding: EdgeInsets.fromLTRB(0, 196, 0, dockInset + 28),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: EdgeInsets.only(bottom: dockInset + 28),
+            child: Stack(
               children: [
-                Padding(
+                const _ArcBackdrop(height: 420),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 正文起点对齐原型 .mp-hero{margin-top:196px}。
+                    const SizedBox(height: 196),
+                    Padding(
                   // 原型正文统一 20px 内缩，弧光图由 Stack 底层全幅铺底。
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Column(
@@ -659,6 +681,8 @@ class _MapaLockedPage extends StatelessWidget {
                 ),
               ],
             ),
+                ],
+              ),
           ),
           Positioned(
             top: 0,
@@ -719,45 +743,153 @@ class _LockedMetric extends StatelessWidget {
 }
 
 /// 原型 CSS `.arco`：left:0/right:0/top:0、height:560、整幅背景图，
-/// 底部用 mask 渐隐。放在 Stack 最底层，内容从上往下覆盖，才不会有左右边距。
-class _ArcBackdrop extends StatelessWidget {
+/// 底部用 mask 渐隐；`.a-base/.a-luz/.a-halo` 三个 keyframes 分别是
+/// 上浮淡入、扫光与呼吸。放在滚动内容里的 Stack 底层，图片会随页面滚走。
+class _ArcBackdrop extends StatefulWidget {
   const _ArcBackdrop({this.height = 560});
 
   final double height;
 
   @override
-  Widget build(BuildContext context) => Positioned(
+  State<_ArcBackdrop> createState() => _ArcBackdropState();
+}
+
+class _ArcBackdropState extends State<_ArcBackdrop>
+    with TickerProviderStateMixin {
+  late final AnimationController _entry = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
+  late final CurvedAnimation _entryCurve = CurvedAnimation(
+    parent: _entry,
+    curve: Curves.easeOutCubic,
+  );
+  late final AnimationController _breathe = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 5),
+  );
+  late final AnimationController _sweep = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 7),
+  );
+  bool _started = false;
+
+  @override
+  void dispose() {
+    _entry.dispose();
+    _breathe.dispose();
+    _sweep.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_started) {
+      _started = true;
+      // 测试/减少动态效果时直接停在终态，避免无限循环动画让 pumpAndSettle 卡住。
+      if (MediaQuery.of(context).disableAnimations) {
+        _entry.value = 1;
+      } else {
+        _entry.forward();
+        _breathe.repeat(reverse: true);
+        _sweep.repeat();
+      }
+    }
+    return Positioned(
     top: 0,
     left: 0,
     right: 0,
     child: IgnorePointer(
-      child: SizedBox(
-        height: height,
-        child: ClipRect(
-          child: ShaderMask(
-            blendMode: BlendMode.dstIn,
-            shaderCallback: (rect) => const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              stops: [0, 0.52, 0.76, 1],
-              colors: [
-                Colors.black,
-                Colors.black,
-                Color(0x73000000),
-                Colors.transparent,
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_entry, _breathe, _sweep]),
+        builder: (context, _) {
+          final t = _entryCurve.value;
+          return SizedBox(
+            height: widget.height,
+            child: Stack(
+              children: [
+                Transform.scale(
+                  scale: 0.97 + 0.03 * t,
+                  alignment: Alignment.topCenter,
+                  child: Transform.translate(
+                    offset: Offset(0, 46 * (1 - t)),
+                    child: Opacity(
+                      opacity: t,
+                      child: ClipRect(
+                      child: ShaderMask(
+                        blendMode: BlendMode.dstIn,
+                        shaderCallback: (rect) => const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: [0, 0.52, 0.76, 1],
+                          colors: [
+                            Colors.black,
+                            Colors.black,
+                            Color(0x73000000),
+                            Colors.transparent,
+                          ],
+                        ).createShader(rect),
+                        child: Image.asset(
+                          'assets/images/reading/mapa-arco-luz.jpg',
+                          fit: BoxFit.fitWidth,
+                          alignment: Alignment.topCenter,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                ),
+                // .a-halo：弧线中心的呼吸光晕。
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 16,
+                  height: 170,
+                  child: Opacity(
+                    opacity: 0.25 + 0.3 * _breathe.value,
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: Alignment(0, 0.55),
+                          radius: 0.85,
+                          colors: [Color(0x66FF9A5A), Colors.transparent],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                // .a-luz：一条从左向右扫过的亮带。Positioned 必须是 Stack
+                // 的直接子节点，所以这里用 Positioned.fill 包住 LayoutBuilder。
+                Positioned.fill(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => Align(
+                      alignment: Alignment(-1 + 2 * _sweep.value, 0),
+                      child: const SizedBox(
+                        width: 240,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                Colors.transparent,
+                                Color(0x14FFFFFF),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ],
-            ).createShader(rect),
-            child: Image.asset(
-              'assets/images/reading/mapa-arco-luz.jpg',
-              fit: BoxFit.fitWidth,
-              alignment: Alignment.topCenter,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
-          ),
-        ),
+          );
+        },
       ),
     ),
   );
+  }
 }
 
 /// 原型 `#app` 的背景渐变：#182026 → #151b20 → #111519。
@@ -780,41 +912,71 @@ class _MapaBackdrop extends StatelessWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.copy, required this.topInset, required this.onInfo});
+  const _TopBar({
+    required this.copy,
+    required this.topInset,
+    required this.onInfo,
+    this.glass = false,
+  });
 
   final MapaCopy copy;
   final double topInset;
   final VoidCallback onInfo;
+  final bool glass;
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: topInset + 56,
-    padding: EdgeInsets.only(top: topInset),
-    child: Stack(
-      alignment: Alignment.center,
-      children: [
-        Text(
-          copy.t('pageTitle'),
-          style: const TextStyle(
-            fontFamily: AppFontFamilies.urbanist,
-            fontSize: 17,
-            fontWeight: FontWeight.w500,
-            color: AppColors.textPrimary,
-          ),
+  Widget build(BuildContext context) {
+    final bar = SizedBox(
+      height: topInset + 64,
+      child: Padding(
+        // 标题行整体下移 8px，和真机截图对齐；原型 .cab-r 距右边 8px。
+        padding: EdgeInsets.only(top: topInset + 8),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Text(
+              copy.t('pageTitle'),
+              style: const TextStyle(
+                fontFamily: AppFontFamilies.urbanist,
+                fontSize: 17,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            Positioned(
+              right: 8,
+              child: IconButton(
+                key: const Key('mapa-how-it-works'),
+                onPressed: onInfo,
+                icon: const Icon(Icons.info_outline, size: 21),
+                color: AppColors.textSecondary,
+                tooltip: copy.t('comoFunciona'),
+              ),
+            ),
+          ],
         ),
-        Positioned(
-          right: 16,
-          child: IconButton(
-            key: const Key('mapa-how-it-works'),
-            onPressed: onInfo,
-            icon: const Icon(Icons.info_outline, size: 21),
-            color: AppColors.textSecondary,
-            tooltip: copy.t('comoFunciona'),
+      ),
+    );
+    if (!glass) return bar;
+    // 原型 `.cab.vidro`：滚动后背景渐变 + backdrop-filter: blur(14px)。
+    return ClipRect(
+      child: BackdropFilter(
+        key: const Key('mapa-header-blur'),
+        filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xB8111519), Color(0x66111519), Color(0x00111519)],
+              stops: [0, 0.6, 1],
+            ),
           ),
+          child: bar,
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 // ── 1. Hero ─────────────────────────────────────────────────────────────────
