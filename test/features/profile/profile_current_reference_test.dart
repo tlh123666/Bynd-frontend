@@ -155,6 +155,10 @@ void main() {
   testWidgets('inline method preserves the other cycle settings', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(375, 812);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     Map<String, dynamic>? saved;
     final stored = await cache('test.new-profile-method');
     final client = api((request) async {
@@ -162,12 +166,26 @@ void main() {
       return ok(saved!);
     });
     addTearDown(client.close);
-    await tester.pumpWidget(app(ProfilePage(api: client, cache: stored)));
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const Key('capture'),
+        child: app(ProfilePage(api: client, cache: stored)),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Método'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Método'));
     await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('profile-choice-group-0')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('profile-choice-group-3')),
+      findsOneWidget,
+    );
+    await capture(tester, 'profile-method-grouped');
     await tester.ensureVisible(find.text('Minipílula'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Minipílula'));

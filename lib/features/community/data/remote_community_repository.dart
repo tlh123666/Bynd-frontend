@@ -23,6 +23,17 @@ class RemoteCommunityRepository {
     expectedAccessToken: expectedAccessToken,
   );
 
+  Future<Map<String, dynamic>> activityRequest(
+    String method,
+    String groupId, {
+    String suffix = '',
+    Map<String, dynamic>? body,
+  }) => _call(
+    method,
+    '${ApiEndpoints.communityGroupGoals(groupId)}$suffix',
+    body: body,
+  );
+
   // ---- 汇总 ----
 
   /// 社区 Hub：后端按能力门控返回可用分区。

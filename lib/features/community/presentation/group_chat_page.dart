@@ -20,6 +20,7 @@ import 'checkin_sheet.dart';
 import 'community_avatar.dart';
 import 'community_story_capture.dart';
 import 'group_photo_message.dart';
+import 'group_activities_page.dart';
 import 'community_checkin_copy.dart';
 import 'community_style.dart';
 import 'community_summary_copy.dart';
@@ -665,7 +666,15 @@ class _GroupChatPageState extends State<GroupChatPage>
                           ),
                         ),
                         Text(
-                          context.l10n.communityMemberCount(_members.length),
+                          _members.isEmpty
+                              ? context.l10n.communityMemberCount(0)
+                              : _members
+                                    .map(
+                                      (m) => m.isMe
+                                          ? text('você', 'you', '你')
+                                          : m.displayName,
+                                    )
+                                    .join(', '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -681,18 +690,70 @@ class _GroupChatPageState extends State<GroupChatPage>
               ),
             ),
           ),
-          IconButton(
-            tooltip: _muted
-                ? context.l10n.communityChatUnmute
-                : context.l10n.communityChatMute,
-            onPressed: _togglingMute ? null : _toggleMuted,
-            icon: Icon(
-              _muted
-                  ? Icons.notifications_off_outlined
-                  : Icons.notifications_none,
-              size: 21,
-              color: _muted ? CommunityStyle.text50 : CommunityStyle.textBright,
+          PopupMenuButton<String>(
+            key: const Key('group-chat-menu'),
+            tooltip: text('Opções do grupo', 'Group options', '群聊选项'),
+            color: const Color(0xFF252B31),
+            icon: const Icon(
+              Icons.more_horiz,
+              color: CommunityStyle.text72,
+              size: 24,
             ),
+            onSelected: (value) {
+              if (value == 'activities') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => GroupActivitiesPage(
+                      repository: _repo,
+                      groupId: widget.groupId,
+                      groupName: widget.groupName,
+                    ),
+                  ),
+                );
+              } else if (value == 'mute') {
+                _toggleMuted();
+              } else {
+                _openGroupDetails();
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'activities',
+                child: Text(
+                  text('Atividades do grupo', 'Group activities', '小组活动'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'details',
+                child: Text(text('Dados do grupo', 'Group details', '群聊资料')),
+              ),
+              PopupMenuItem(
+                value: 'mute',
+                enabled: !_togglingMute,
+                child: Row(
+                  children: [
+                    Icon(
+                      _muted
+                          ? Icons.notifications_off_outlined
+                          : Icons.notifications_none,
+                      size: 18,
+                      color: CommunityStyle.text72,
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        _muted
+                            ? context.l10n.communityChatUnmute
+                            : context.l10n.communityChatMute,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -706,14 +767,21 @@ class _GroupChatPageState extends State<GroupChatPage>
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: _openGroupSummary,
+          onTap: goal.aggregation.isEmpty
+              ? _openGroupSummary
+              : () => GroupActivitiesPage.openDetail(
+                  context,
+                  repository: _repo,
+                  groupId: widget.groupId,
+                  goalId: goal.id,
+                ),
           borderRadius: BorderRadius.circular(16),
           // `.cmm-fixo` = var(--vidro) rgba(20,24,30,.34) 的玻璃卡片。
           // 模糊已由外层那块统一玻璃提供，这里不再嵌套 BackdropFilter：
           // 否则会重复模糊，卡片和顶部玻璃会显得是两种材质。
           child: Container(
-            height: 52,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            height: 62,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
               color: CommunityStyle.chatGlass,
               borderRadius: BorderRadius.circular(16),
@@ -722,7 +790,7 @@ class _GroupChatPageState extends State<GroupChatPage>
             child: Row(
               children: [
                 const Icon(
-                  Icons.track_changes_rounded,
+                  Icons.emoji_events_outlined,
                   color: CommunityStyle.text72,
                   size: 20,
                 ),
@@ -779,7 +847,7 @@ class _GroupChatPageState extends State<GroupChatPage>
 
   // 浮层占位：状态栏高度 + 标题栏 58 + 目标条（52 高 + 12 外边距）。
   double get _contentTopInset =>
-      MediaQuery.paddingOf(context).top + (_goals.isNotEmpty ? 122 : 66);
+      MediaQuery.paddingOf(context).top + (_goals.isNotEmpty ? 132 : 66);
 
   /// 输入框实测约 136px（外 22+14、内 11+10、文本行 24、间隔 12、按钮 38），
   /// 再加安全区与 24px 呼吸位 —— 最后一条消息不再被输入框压住。
@@ -1448,75 +1516,80 @@ class _GroupChatPageState extends State<GroupChatPage>
           saturation: 1.5,
           borderRadius: BorderRadius.circular(26),
           blurSigma: 14,
-          tintColor: CommunityStyle.glass,
-          child: _recording || _pendingAudio != null
-              ? _voiceComposer()
-              : Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 14, 10, 10),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextField(
-                        key: const Key('group-message-draft'),
-                        controller: _draft,
-                        focusNode: _draftFocus,
-                        minLines: 1,
-                        maxLines: 4,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => _send(),
-                        style: const TextStyle(
-                          color: CommunityStyle.textBright,
-                          fontFamily: 'Urbanist',
-                          fontSize: 16,
-                        ),
-                        decoration: InputDecoration(
-                          isDense: true,
-                          hintText: context.l10n.communitySendHint,
-                          hintStyle: const TextStyle(
-                            color: CommunityStyle.text50,
+          tintColor: CommunityStyle.chatField,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: CommunityStyle.chatFieldGradient,
+            ),
+            child: _recording || _pendingAudio != null
+                ? _voiceComposer()
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 14, 10, 10),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextField(
+                          key: const Key('group-message-draft'),
+                          controller: _draft,
+                          focusNode: _draftFocus,
+                          minLines: 1,
+                          maxLines: 4,
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: (_) => _send(),
+                          style: const TextStyle(
+                            color: CommunityStyle.textBright,
                             fontFamily: 'Urbanist',
                             fontSize: 16,
                           ),
-                          border: InputBorder.none,
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: context.l10n.communitySendHint,
+                            hintStyle: const TextStyle(
+                              color: CommunityStyle.text50,
+                              fontFamily: 'Urbanist',
+                              fontSize: 16,
+                            ),
+                            border: InputBorder.none,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          _ComposerAction(
-                            key: const Key('group-attachments'),
-                            tooltip: text('Anexar', 'Attach', '附件'),
-                            icon: Icons.attach_file_rounded,
-                            onPressed: _attachments,
-                          ),
-                          _ComposerAction(
-                            key: const Key('group-photo-camera'),
-                            tooltip: text('Tirar foto', 'Take photo', '拍照打卡'),
-                            icon: Icons.photo_camera_outlined,
-                            onPressed: _openPhotoCamera,
-                          ),
-                          const Spacer(),
-                          _ComposerAction(
-                            tooltip: _draft.text.trim().isNotEmpty
-                                ? text('Enviar', 'Send message', '发送消息')
-                                : text('Falar', 'Voice message', '语音消息'),
-                            icon: _draft.text.trim().isNotEmpty
-                                ? Icons.arrow_upward_rounded
-                                : Icons.mic_none_rounded,
-                            filled: true,
-                            loading:
-                                _sending ||
-                                _startingRecording ||
-                                _finishingRecording,
-                            onPressed: _draft.text.trim().isNotEmpty
-                                ? _send
-                                : _startRecording,
-                          ),
-                        ],
-                      ),
-                    ],
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            _ComposerAction(
+                              key: const Key('group-attachments'),
+                              tooltip: text('Anexar', 'Attach', '附件'),
+                              icon: Icons.attach_file_rounded,
+                              onPressed: _attachments,
+                            ),
+                            _ComposerAction(
+                              key: const Key('group-photo-camera'),
+                              tooltip: text('Tirar foto', 'Take photo', '拍照打卡'),
+                              icon: Icons.photo_camera_outlined,
+                              onPressed: _openPhotoCamera,
+                            ),
+                            const Spacer(),
+                            _ComposerAction(
+                              tooltip: _draft.text.trim().isNotEmpty
+                                  ? text('Enviar', 'Send message', '发送消息')
+                                  : text('Falar', 'Voice message', '语音消息'),
+                              icon: _draft.text.trim().isNotEmpty
+                                  ? Icons.arrow_upward_rounded
+                                  : Icons.mic_none_rounded,
+                              filled: true,
+                              loading:
+                                  _sending ||
+                                  _startingRecording ||
+                                  _finishingRecording,
+                              onPressed: _draft.text.trim().isNotEmpty
+                                  ? _send
+                                  : _startRecording,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+          ),
         ),
       ],
     ),
@@ -2512,7 +2585,9 @@ class _MessageRow extends StatelessWidget {
     );
     final bubble = Container(
       constraints: BoxConstraints(
-        maxWidth: MediaQuery.sizeOf(context).width * 0.76,
+        maxWidth:
+            MediaQuery.sizeOf(context).width *
+            (card != null || message.photoUrl != null ? .80 : .76),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
@@ -2790,21 +2865,21 @@ class _ComposerAction extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: filled ? CommunityStyle.textBright : const Color(0x0AFFFFFF),
+        color: filled ? CommunityStyle.textBright : Colors.transparent,
         shape: const CircleBorder(),
         child: InkResponse(
           onTap: loading ? null : onPressed,
           radius: 22,
           child: SizedBox(
-            width: filled ? 38 : 34,
-            height: filled ? 38 : 34,
+            width: filled ? 38 : 38,
+            height: 38,
             child: loading
                 ? const Center(
                     child: AppLoadingIndicator(size: 18, showLabel: false),
                   )
                 : Icon(
                     icon,
-                    size: 18,
+                    size: 21,
                     color: filled
                         ? const Color(0xFF14181D)
                         : CommunityStyle.text72,

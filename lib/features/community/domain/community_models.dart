@@ -435,6 +435,7 @@ class CommunityRankingEntry {
 class CommunityGoal {
   const CommunityGoal({
     this.endsAt,
+    this.aggregation = '',
     required this.id,
     required this.groupId,
     required this.title,
@@ -451,6 +452,7 @@ class CommunityGoal {
   });
 
   factory CommunityGoal.fromJson(Map<String, dynamic> json) => CommunityGoal(
+    aggregation: json['aggregation'] as String? ?? '',
     endsAt: DateTime.tryParse(json['endsAt'] as String? ?? ''),
     id: json['id'] as String,
     groupId: json['groupId'] as String? ?? '',
@@ -458,7 +460,9 @@ class CommunityGoal {
     category: json['category'] as String? ?? '',
     metric: json['metric'] as String? ?? '',
     targetValue: (json['targetValue'] as num?)?.toDouble() ?? 0,
-    unit: json['unit'] as String? ?? '',
+    unit: (json['scoreUnit'] as String?)?.isNotEmpty == true
+        ? json['scoreUnit'] as String
+        : json['unit'] as String? ?? '',
     status: json['status'] as String? ?? '',
     myCurrentValue: (json['myCurrentValue'] as num?)?.toDouble() ?? 0,
     myProgressPercent: (json['myProgressPercent'] as num?)?.toDouble() ?? 0,
@@ -468,6 +472,7 @@ class CommunityGoal {
   );
 
   final DateTime? endsAt;
+  final String aggregation;
   final String id;
   final String groupId;
   final String title;

@@ -16,9 +16,8 @@ abstract final class CommunityStyle {
   static const Color skyBright = Color(0xFF9CC4FF); // 聊天 Atlas 渐变里的天蓝
   static const Color surface2 = Color(0xFF22272E); // --surface-2
   static const Color bubbleMine = Color(0xFF2B3442); // .gc-msg.eu .gc-bal（旧页）
-  // `.cmm-bal` = rgba(255,255,255,.065)：线上聊天气泡几乎融进背景，
-  // 不是 #1c1f24 那种明显的深灰实心块。
-  static const Color bubbleOther = Color(0x11F4F5F7);
+  // Received messages use a distinct charcoal surface on the darker chat canvas.
+  static const Color bubbleOther = Color(0xFF24292F);
   static const Color stroke = Color(0x14FFFFFF); // rgba(255,255,255,.08)
   static const Color strokeStrong = Color(0x24FFFFFF); // rgba(255,255,255,.14)
   static const Color onImage = Color(0xB3FFFFFF); // 封面上的次级白
@@ -69,29 +68,17 @@ abstract final class CommunityStyle {
     ],
   );
 
-  // ---- 聊天页 `GrupoChat.jsx`（page.sn.ax…cmm2.cmm-chat）----
-  // 以线上原型截图逐行取色为准（不是 CSS 推测）：屏幕从最顶部（含
-  // 状态栏）到内容区是一条**平滑、上深下亮**的灰渐变：
-  //   (20,21,23) → (26,28,30) → (34,37,40) → (42,45,50)
-  // 没有分界线、没有跳变，中段绝不能掉回近黑。之前按 --fundo-brasa
-  // 做「顶部亮光 + 底部 #111519」方向是反的，整页才会发黑。
-  static const Color chatBase = Color(0xFF2A2D32);
-  // 顶部必须**快速**升到接近平台色：状态栏填充层复用这条渐变（整屏
-  // shader），标题栏的 blur 又会跨过状态栏边界向上采样。若前段上升太慢
-  // （旧版 0.10/0.22 才到 #222528），blur 会把下方更亮的像素带上来，
-  // 在 y = padding.top 处补出一道 +4 色阶的亮带；同时整页会偏暗。
-  // 现在 0.045 屏高就到 (31,34,38)、0.12 到 (40,43,48)，实测曲线与
-  // 源码 (20,21,23) → (26,28,30) → (34,37,40) → (42,45,50) 对齐。
+  // Chat reference: charcoal header fading gently into a dark blue-gray canvas.
+  static const Color chatBase = Color(0xFF151A1E);
   static const LinearGradient chatBaseGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    stops: [0, 0.045, 0.12, 0.38, 1],
+    stops: [0, .24, .65, 1],
     colors: [
-      Color(0xFF141518),
-      Color(0xFF1F2226),
-      Color(0xFF282B30),
-      Color(0xFF2A2D32),
-      Color(0xFF2A2D32),
+      Color(0xFF15191C),
+      Color(0xFF181E23),
+      Color(0xFF171D21),
+      Color(0xFF14191D),
     ],
   );
   static const Color chatDoodle = Color(0x0AF4F5F7); // 约 4% 白的线稿
@@ -103,21 +90,20 @@ abstract final class CommunityStyle {
 
   // `.cmm2 { --vidro: rgba(20,24,30,.34) }`，用于目标条 `.cmm-fixo`；
   // 模糊由顶层统一玻璃提供，卡片只保留这层略深的玻璃色与 1px 边。
-  static const Color chatGlass = Color(0x5714181E);
+  static const Color chatGlass = Color(0xED282D32);
   static const Color chatGlassEdge = Color(0x1AFFFFFF); // inset 0 1px 0 / .1
 
-  // 输入框卡片 `.cmt-cx`：比源码 .55 更透（要求增加透明度），靠
-  // blur(24px) + 1px 白边界定形状，消息能从后面被看到。
-  static const Color chatField = Color(0x59282C34); // ~.35
-  static const Color chatFieldEdge = Color(0x1FFFFFFF);
-
-  // `.cmm-comp` 底部渐隐。背景提亮后这层深色不能再压太实，否则底部
-  // 又会出现一条暗带；末端 ~.42，滚动内容仍能从玻璃卡片后面掠过。
+  static const Color chatField = Color(0xF222272D);
+  static const Color chatFieldEdge = Color(0x24FFFFFF);
+  static const LinearGradient chatFieldGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xE6252A30), Color(0xC2181E23), Color(0xE6252A30)],
+  );
   static const LinearGradient composerFade = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    stops: [0, 0.38, 1],
-    colors: [Color(0x000F1318), Color(0x330F1318), Color(0x570F1318)],
+    colors: [Color(0x0014191D), Color(0xCC14191D)],
   );
 
   // ---- 形状 ----
