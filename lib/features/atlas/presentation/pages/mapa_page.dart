@@ -55,6 +55,10 @@ class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
   bool _loadFailed = false;
   AtlasRepository? _repository;
 
+  /// 进行中的一次总览读取，以及读取期间是否又有刷新请求排队的标记。
+  Future<void>? _inFlight;
+  bool _reloadQueued = false;
+
   final ScrollController _scrollController = ScrollController();
 
   /// 原型 `.cab.vidro`：滚到标题被内容顶住时，标题栏变成毛玻璃背景。
@@ -83,13 +87,43 @@ class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
   }
 
   void _onMembershipChanged() {
-    if (widget.content != null || widget.useDemoData || !mounted) return;
+    if (widget.useDemoData || !mounted) return;
     unawaited(_load());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _onMembershipChanged();
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    // 回到前台时权益可能已在别处生效（待处理的购买、另一台设备付款）。
+    // 已经解锁的页面不必再向商店核对。
+    final current = _remote ?? widget.content;
+    if (current != null && !current.locked) return;
+    unawaited(_refreshAfterMembership());
+  }
+
+  /// 先让后端向商店核对一次权益，再重读总览。
+  ///
+  /// [purchaseRevisionBefore] 是打开订阅页之前的购买计数：计数变了说明用户
+  /// 刚刚确实付了款，而商店侧偶尔晚几秒才把权益标成生效，所以仍锁定时
+  /// 隔几秒再核对，最多三次；没发起过付费就只核对一次。
+  Future<void> _refreshAfterMembership({int? purchaseRevisionBefore}) async {
+    if (widget.useDemoData || !mounted) return;
+    final attempts = purchaseRevisionBefore == null
+        ? 1
+        : 3;
+    for (var attempt = 0; attempt < attempts && mounted; attempt++) {
+      await SubscriptionService.instance.syncBackend();
+      if (!mounted) return;
+      await _load();
+      final data = _remote;
+      final purchased =
+          purchaseRevisionBefore != null &&
+          membershipPurchaseRevision != purchaseRevisionBefore;
+      if (!purchased || data == null || !data.locked) return;
+      if (attempt < attempts - 1) {
+        await Future<void>.delayed(const Duration(seconds: 3));
+      }
+    }
   }
 
   AtlasRepository? get _repo {
@@ -102,7 +136,26 @@ class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
     return _repository;
   }
 
-  Future<void> _load() async {
+  /// 合并并发刷新：购买成功的通知与「从订阅页返回」常常同时触发，
+  /// 进行中的那次读完后如有新请求再补读一次，保证最终显示的是最新一帧。
+  Future<void> _load() {
+    final running = _inFlight;
+    if (running != null) {
+      _reloadQueued = true;
+      return running;
+    }
+    final run = _loadOnce().whenComplete(() {
+      _inFlight = null;
+      if (_reloadQueued && mounted) {
+        _reloadQueued = false;
+        unawaited(_load());
+      }
+    });
+    _inFlight = run;
+    return run;
+  }
+
+  Future<void> _loadOnce() async {
     final repository = _repo;
     if (repository == null) {
       if (mounted) {
@@ -184,12 +237,15 @@ class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
   }
 
   Future<void> _openSubscription() async {
+    final purchaseRevision = membershipPurchaseRevision;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => const SubscriptionPage(),
       ),
     );
-    _onMembershipChanged();
+    // widget.content 只是入口卡带进来的首帧快照，不能当成「不再刷新」的依据：
+    // 否则从入口卡进入的用户付款后，本页会一直停在购买前的锁定画面。
+    await _refreshAfterMembership(purchaseRevisionBefore: purchaseRevision);
   }
 
   void _openHowItWorks(MapaCopy copy) {
@@ -2919,7 +2975,38 @@ class MapaEntryCard extends StatefulWidget {
 
 class _MapaEntryCardState extends State<MapaEntryCard> {
   MapaContent? _remote;
+  AtlasRepository? _repository;
   bool _requested = false;
+
+  @override
+  void initState() {
+    super.initState();
+    membershipRevision.addListener(_onMembershipChanged);
+  }
+
+  @override
+  void dispose() {
+    membershipRevision.removeListener(_onMembershipChanged);
+    super.dispose();
+  }
+
+  void _onMembershipChanged() {
+    final repository = _repository;
+    if (!mounted || widget.content != null || widget.useDemoData) return;
+    if (repository == null) return;
+    unawaited(_fetch(repository));
+  }
+
+  Future<void> _fetch(AtlasRepository repository) async {
+    try {
+      final overview = await repository.fetchMapaOverview();
+      if (mounted) {
+        setState(() => _remote = MapaContent.fromOverview(overview));
+      }
+    } catch (_) {
+      // 入口卡保留上一帧内容，下次进入页面时再读。
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -2932,14 +3019,8 @@ class _MapaEntryCardState extends State<MapaEntryCard> {
       return;
     }
     _requested = true;
-    repository
-        .fetchMapaOverview()
-        .then((overview) {
-          if (mounted) {
-            setState(() => _remote = MapaContent.fromOverview(overview));
-          }
-        })
-        .catchError((Object _) {});
+    _repository = repository;
+    unawaited(_fetch(repository));
   }
 
   @override

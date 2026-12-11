@@ -19,6 +19,14 @@ typedef PurchaseSession = ({String userId, String accessToken});
 /// 不必等用户退出 App 重进。
 final ValueNotifier<int> membershipRevision = ValueNotifier<int>(0);
 
+/// 每完成一次「未取消」的购买或恢复购买就递增。
+///
+/// 商店扣款成功后，RevenueCat 侧偶尔晚几秒才把权益标成生效，购买后紧接着的
+/// 那次后端同步可能仍判为 Free。订阅页以外的页面（如 Mapa）用它判断
+/// 「刚才确实发起过付费」，再决定要不要补核对几次，而不是把「仍锁定」当成
+/// 用户没买。
+int membershipPurchaseRevision = 0;
+
 /// Glue between the backend membership API and the store SDK.
 ///
 /// The backend (`user_subscriptions`) is the authority for entitlements; the
@@ -283,6 +291,7 @@ class SubscriptionService {
       return const PurchaseOutcome.failed('Account changed.');
     }
     if (outcome.cancelled) return outcome;
+    membershipPurchaseRevision++;
 
     // Always nudge the backend after a charge, even when the SDK reported a
     // failure: StoreKit can succeed while RevenueCat's cache is still stale.
@@ -321,6 +330,7 @@ class SubscriptionService {
         return const PurchaseOutcome.failed('Account changed.');
       }
       if (!outcome.cancelled) {
+        membershipPurchaseRevision++;
         final backend = await syncBackend(expectedSession: session);
         if (_sessionProvider() != session) {
           return const PurchaseOutcome.failed('Account changed.');

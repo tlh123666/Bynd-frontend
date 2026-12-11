@@ -285,9 +285,30 @@ void main() {
         supported: true,
       );
       await service.initialize();
+      final before = membershipPurchaseRevision;
       final outcome = await service.purchase(yearly);
       expect(outcome.cancelled, isTrue);
       expect(repository.syncedPlanKeys, isEmpty);
+      expect(membershipPurchaseRevision, before);
+    });
+
+    test('a charge that is still pending still counts as a purchase attempt',
+        () async {
+      final gateway = FakePurchasesGateway()
+        ..purchaseResult = const PurchaseOutcome.pending();
+      final service = SubscriptionService(
+        sessionProvider: testPurchaseSession,
+        config: testAppConfig(),
+        repository: FakeMembershipRepository(),
+        gateway: gateway,
+        isIOS: true,
+        supported: true,
+      );
+      await service.initialize();
+      final before = membershipPurchaseRevision;
+      final outcome = await service.purchase(yearly);
+      expect(outcome.pending, isTrue);
+      expect(membershipPurchaseRevision, before + 1);
     });
   });
 

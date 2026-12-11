@@ -1,10 +1,18 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:new_jcvital/core/network/api_client.dart';
+import 'package:new_jcvital/features/atlas/application/atlas_scope.dart';
+import 'package:new_jcvital/features/atlas/data/atlas_repository.dart';
 import 'package:new_jcvital/features/atlas/data/models/mapa.dart';
 import 'package:new_jcvital/features/atlas/presentation/pages/mapa_content.dart';
 import 'package:new_jcvital/features/atlas/presentation/pages/mapa_page.dart';
+import 'package:new_jcvital/features/membership/data/subscription_service.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 
 void main() {
@@ -14,7 +22,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  Widget wrap([MapaContent? content]) => MaterialApp(
+  Widget wrap([MapaContent? content, AtlasRepository? repository]) => MaterialApp(
     locale: const Locale('pt', 'BR'),
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -23,7 +31,12 @@ void main() {
       data: MediaQuery.of(context).copyWith(disableAnimations: true),
       child: child!,
     ),
-    home: MapaPage(content: content ?? MapaDemoContent.instance),
+    home: repository == null
+        ? MapaPage(content: content ?? MapaDemoContent.instance)
+        : AtlasScope(
+            repository: repository,
+            child: MapaPage(content: content ?? MapaDemoContent.instance),
+          ),
   );
 
   void tallScreen(WidgetTester tester) {
@@ -562,6 +575,50 @@ void main() {
     expect(find.text('Suas descobertas'), findsNothing);
     // 后端 teasers 是示例文案，不能在免费用户的锁页当成真实发现展示。
     expect(find.text('Stress hurts sleep'), findsNothing);
+  });
+
+  testWidgets('从入口卡带入锁定快照时，权益变化后仍会重新读取并解锁', (
+    tester,
+  ) async {
+    tallScreen(tester);
+    var unlocked = false;
+    var requests = 0;
+    final repository = AtlasRepository(
+      ApiClient(
+        baseUrl: Uri.parse('https://example.org/api/v1'),
+        tokenProvider: () async => 'test-token',
+        client: MockClient((request) async {
+          requests++;
+          return http.Response(
+            jsonEncode({
+              'code': 200,
+              'data': {
+                'ai': <String, dynamic>{'locked': !unlocked},
+              },
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      ),
+    );
+    final locked = MapaContent.fromOverview(
+      MapaOverview.fromJson(<String, dynamic>{
+        'ai': <String, dynamic>{'locked': true},
+      }),
+    );
+    await tester.pumpWidget(wrap(locked, repository));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('mapa-locked')), findsOneWidget);
+
+    // 购买成功：后端权益翻转为 premium 并发出通知。
+    unlocked = true;
+    membershipRevision.value++;
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('mapa-locked')), findsNothing);
+    expect(find.text('O Mapa ainda está aprendendo'), findsOneWidget);
+    expect(requests, 2);
   });
 
   testWidgets('Free 锁页点右上角说明打开 Como funciona 而不是退出', (tester) async {
