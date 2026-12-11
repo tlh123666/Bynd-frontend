@@ -40,6 +40,13 @@ Map<String, List<Map<String, dynamic>>> heartVitalsFromHistory(
     if (hrv != null && hrv > 0 && hrv <= 500) {
       put('hrv', at, value: hrv, unit: 'ms');
     }
+    // The band reports stress alongside each HRV sample. Forward it as a
+    // timestamped fact so the server can build a daily mean for MAPA's
+    // Corpo e mente curve; cached top-level values are still ignored.
+    final stress = integer(r['stress']);
+    if (stress != null && stress > 0 && stress <= 100) {
+      put('stress', at, value: stress, unit: 'score');
+    }
     final high = integer(r['highBP'] ?? r['highPressure']),
         low = integer(r['lowBP'] ?? r['lowPressure']);
     if (high != null &&

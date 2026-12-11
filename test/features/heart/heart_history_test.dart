@@ -34,6 +34,35 @@ void main() {
       },
     ]);
   });
+  test('timestamped band stress readings become daily vital samples', () {
+    final grouped = heartVitalsFromHistory({
+      'metrics': {'stress': 48},
+      'hrv': [
+        {
+          'date': '2026.11.13 22:00:00',
+          'hrv': '52',
+          'stress': '37',
+        },
+        {
+          'date': '2026.11.14 08:00:00',
+          'hrv': '58',
+          'stress': 0,
+        },
+      ],
+    });
+    expect(grouped.keys, ['2026-11-13', '2026-11-14']);
+    final stress = grouped['2026-11-13']!.firstWhere(
+      (r) => r['metricType'] == 'stress',
+    );
+    expect(stress['metricType'], 'stress');
+    expect(stress['value'], 37);
+    expect(stress['statDate'], '2026-11-13');
+    expect(stress['clientReadingId'], startsWith('stress@'));
+    expect(
+      grouped['2026-11-14']!.where((r) => r['metricType'] == 'stress'),
+      isEmpty,
+    );
+  });
   test(
     'invalid sensor slots leave timestamp gaps; duplicate histories remain idempotent',
     () {
