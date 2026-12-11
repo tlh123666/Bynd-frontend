@@ -618,4 +618,52 @@ void main() {
 
     expect(find.byKey(const Key('mapa-header-blur')), findsOneWidget);
   });
+
+  testWidgets('正文起点按屏幕高度约 30% 下移，不再压到弧光上', (tester) async {
+    tallScreen(tester);
+    await tester.pumpWidget(wrap());
+    await tester.pumpAndSettle();
+
+    // 原型 kicker 在屏幕高度约 38%，标题栏 sticky 占 50px，
+    // 故正文起点 = 30%h；800 高的屏上约 240px。
+    final padding = tester.widget<Padding>(
+      find.byKey(const Key('mapa-hero-copy')),
+    );
+    final top = padding.padding.resolve(TextDirection.ltr).top;
+    expect(top, greaterThanOrEqualTo(210));
+    expect(top, lessThanOrEqualTo(300));
+  });
+
+  testWidgets('锁页 Column 全宽拉伸，右侧不露底层阴影带', (tester) async {
+    tallScreen(tester);
+    final locked = MapaContent.fromOverview(
+      MapaOverview.fromJson(<String, dynamic>{
+        'ai': <String, dynamic>{'locked': true},
+      }),
+    );
+    await tester.pumpWidget(wrap(locked));
+    await tester.pumpAndSettle();
+
+    final column = tester.widget<Column>(
+      find.byKey(const Key('mapa-locked-body')),
+    );
+    expect(column.crossAxisAlignment, CrossAxisAlignment.stretch);
+  });
+
+  testWidgets('弧光扫光是提亮图 + 移动遮罩，不是白色竖条', (tester) async {
+    tallScreen(tester);
+    await tester.pumpWidget(wrap());
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('mapa-arc-sweep')), findsOneWidget);
+    // 扫光层用 ColorFiltered 提亮原图再叠回，而不是白色 DecoratedBox。
+    final sweep = find.byKey(const Key('mapa-arc-sweep'));
+    expect(
+      find.descendant(
+        of: sweep,
+        matching: find.byWidgetPredicate((w) => w is ColorFiltered),
+      ),
+      findsOneWidget,
+    );
+  });
 }

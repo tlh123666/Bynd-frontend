@@ -16,6 +16,14 @@ import '../../../membership/presentation/pages/subscription_page.dart';
 import 'mapa_charts.dart';
 import 'mapa_content.dart';
 
+/// 原型 `.cab` sticky 占 50px + `.mp-hero{margin-top:196px}`，
+/// kicker 落在屏幕高度约 38%（参考稿 y=335/852）。标题栏在本 App 里是
+/// Stack 覆盖层、不占文档流，所以这里把 246px 补回正文起点。
+double _heroTop(BuildContext context) {
+  final h = MediaQuery.of(context).size.height;
+  return (h * 0.30).clamp(210.0, 300.0).toDouble();
+}
+
 /// Mapa 页面 · 04/12 参考稿 1:1 对齐版。
 ///
 /// 结构：弧光 Hero → Corpo e mente 14 天轨迹 → Suas descobertas 双向条形图
@@ -502,12 +510,15 @@ class _MapaLockedPage extends StatelessWidget {
             padding: EdgeInsets.only(bottom: dockInset + 28),
             child: Stack(
               children: [
-                const _ArcBackdrop(height: 420),
+                // 原型 .arco 高 560、全幅铺底；不能用 420，否则弧线被截断。
+                const _ArcBackdrop(),
+                // 必须 stretch：start 会让 Column 收缩到内容宽度，
+                // 右侧露出的就是底层渐变，看起来像一条阴影带。
                 Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  key: const Key('mapa-locked-body'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // 正文起点对齐原型 .mp-hero{margin-top:196px}。
-                    const SizedBox(height: 196),
+                    SizedBox(height: _heroTop(context)),
                     Padding(
                   // 原型正文统一 20px 内缩，弧光图由 Stack 底层全幅铺底。
                   padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -746,9 +757,10 @@ class _LockedMetric extends StatelessWidget {
 /// 底部用 mask 渐隐；`.a-base/.a-luz/.a-halo` 三个 keyframes 分别是
 /// 上浮淡入、扫光与呼吸。放在滚动内容里的 Stack 底层，图片会随页面滚走。
 class _ArcBackdrop extends StatefulWidget {
-  const _ArcBackdrop({this.height = 560});
+  const _ArcBackdrop();
 
-  final double height;
+  /// 原型 `.arco{height:560px}`，全幅铺底。
+  static const double arcHeight = 560;
 
   @override
   State<_ArcBackdrop> createState() => _ArcBackdropState();
@@ -805,7 +817,7 @@ class _ArcBackdropState extends State<_ArcBackdrop>
         builder: (context, _) {
           final t = _entryCurve.value;
           return SizedBox(
-            height: widget.height,
+            height: _ArcBackdrop.arcHeight,
             child: Stack(
               children: [
                 Transform.scale(
@@ -859,27 +871,53 @@ class _ArcBackdropState extends State<_ArcBackdrop>
                     ),
                   ),
                 ),
-                // .a-luz：一条从左向右扫过的亮带。Positioned 必须是 Stack
-                // 的直接子节点，所以这里用 Positioned.fill 包住 LayoutBuilder。
+                // .a-luz：原型是把弧光图复制一层，filter 提亮后叠回原图，
+                // 再用 300% 宽的横向渐变遮罩从右向左扫，亮条会沿着弧线走，
+                // 而不是一条竖直白光。mask 的 stops 对应
+                // linear-gradient(90deg,transparent 35%,#000 50%,transparent 65%)。
                 Positioned.fill(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) => Align(
-                      alignment: Alignment(-1 + 2 * _sweep.value, 0),
-                      child: const SizedBox(
-                        width: 240,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                Colors.transparent,
-                                Color(0x14FFFFFF),
-                                Colors.transparent,
-                              ],
-                            ),
-                          ),
+                  child: KeyedSubtree(
+                    key: const Key('mapa-arc-sweep'),
+                    child: Opacity(
+                    opacity: 0.75,
+                    child: ShaderMask(
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: (rect) {
+                        // mask-size:300% + mask-position:100%→0，
+                        // 亮条（遮罩 50% 处）随之从屏幕左侧扫到右侧。
+                        final w = rect.width;
+                        final left = rect.left - 2 * w + 2 * w * _sweep.value;
+                        return LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.topRight,
+                          stops: const [0, 0.35, 0.5, 0.65, 1],
+                          colors: const [
+                            Colors.transparent,
+                            Colors.transparent,
+                            Colors.black,
+                            Colors.transparent,
+                            Colors.transparent,
+                          ],
+                        ).createShader(
+                          Rect.fromLTWH(left, rect.top, 3 * w, rect.height),
+                        );
+                      },
+                      child: ColorFiltered(
+                        colorFilter: const ColorFilter.matrix(<double>[
+                          1.9, 0, 0, 0, 0, //
+                          0, 1.9, 0, 0, 0, //
+                          0, 0, 1.9, 0, 0, //
+                          0, 0, 0, 1, 0, //
+                        ]),
+                        child: Image.asset(
+                          'assets/images/reading/mapa-arco-luz.jpg',
+                          fit: BoxFit.fitWidth,
+                          alignment: Alignment.topCenter,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
                         ),
                       ),
                     ),
+                  ),
                   ),
                 ),
               ],
@@ -927,10 +965,10 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bar = SizedBox(
-      height: topInset + 64,
+      // 原型 .cab{height:calc(var(--sa) + 50px);padding-top:calc(var(--sa) + 15px)}。
+      height: topInset + 58,
       child: Padding(
-        // 标题行整体下移 8px，和真机截图对齐；原型 .cab-r 距右边 8px。
-        padding: EdgeInsets.only(top: topInset + 8),
+        padding: EdgeInsets.only(top: topInset + 18),
         child: Stack(
           alignment: Alignment.center,
           children: [
@@ -1010,9 +1048,11 @@ class _Hero extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          // 原型 .mp-hero{margin-top:196px;padding:0 20px}：
-          // 弧光由 Stack 底层全幅铺底，这里只负责正文的起始位置。
-          padding: const EdgeInsets.fromLTRB(20, 196, 20, 0),
+          key: const Key('mapa-hero-copy'),
+          // 原型正文 kicker 落在屏幕高度约 38%（参考稿 y=335/852），
+          // 标题栏 sticky 占 50px，故内容起点 = 50 + 196 = 246 + 安全区。
+          // 用屏幕高度比例定位，避免不同机型上正文压到弧光上。
+          padding: EdgeInsets.fromLTRB(20, _heroTop(context), 20, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
