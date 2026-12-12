@@ -19,9 +19,16 @@ import '../widgets/activity_workout_load_trend_card.dart';
 import '../widgets/activity_type_icon.dart';
 
 class ActivityHistoryPage extends StatefulWidget {
-  const ActivityHistoryPage({this.historyService, super.key});
+  const ActivityHistoryPage({
+    this.historyService,
+    this.initialWorkoutId,
+    this.initialWorkout,
+    super.key,
+  });
 
   final ActivityWorkoutHistoryService? historyService;
+  final String? initialWorkoutId;
+  final ActivityWorkoutSummary? initialWorkout;
 
   @override
   State<ActivityHistoryPage> createState() => _ActivityHistoryPageState();
@@ -47,6 +54,7 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
   ActivityWorkoutLoadTrend? _loadTrend;
 
   bool _initialized = false;
+  bool _initialWorkoutOpened = false;
 
   @override
   void didChangeDependencies() {
@@ -110,7 +118,30 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
       }
       _loading = false;
     });
+    _openInitialWorkoutIfRequested();
     unawaited(_loadLoadTrend(generation, ownerId));
+  }
+
+  void _openInitialWorkoutIfRequested() {
+    final id = widget.initialWorkoutId;
+    if (id == null || id.isEmpty || _initialWorkoutOpened) return;
+    final entry =
+        _entries.where((entry) {
+          return entry.remote?.id == id ||
+              entry.local?['sessionId'] == id ||
+              entry.local?['remoteWorkoutId'] == id;
+        }).firstOrNull ??
+        (widget.initialWorkout?.id == id
+            ? _HistoryEntry.remote(
+                widget.initialWorkout!,
+                _local.where((row) => row['remoteWorkoutId'] == id).firstOrNull,
+              )
+            : null);
+    if (entry == null) return;
+    _initialWorkoutOpened = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _openEntry(entry);
+    });
   }
 
   Future<void> _loadLoadTrend(int generation, String? ownerId) async {

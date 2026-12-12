@@ -1182,6 +1182,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityMetricWithinNormal => 'within normal range';
 
   @override
+  String activityGoalProgress(int percent) {
+    return '$percent% of goal';
+  }
+
+  @override
+  String activityGoalRemaining(String value) {
+    return '$value remaining';
+  }
+
+  @override
+  String get activityGoalReached => 'Goal reached';
+
+  @override
+  String get activityMetricDetailHealth => 'Health data synced for this day.';
+
+  @override
+  String get activityMetricDetailMissing =>
+      'No reliable source is available for this metric yet.';
+
+  @override
+  String get activityLoadBelowRange => 'BELOW USUAL RANGE';
+
+  @override
+  String get activityLoadAboveRange => 'ABOVE USUAL RANGE';
+
+  @override
+  String get activityLoadNoBaseline => 'BASELINE NOT READY';
+
+  @override
   String get activityMetricNormalCalories => 'normal 256–383 kcal';
 
   @override

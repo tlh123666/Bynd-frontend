@@ -214,13 +214,17 @@ class ActivityWorkoutHistoryService {
   Future<Map<String, dynamic>> fetchDetail(String id) =>
       _client.request('GET', ApiEndpoints.workout(id));
 
-  Future<ActivityWorkoutLoadTrend> fetchLoadTrend({int days = 7}) async {
+  Future<ActivityWorkoutLoadTrend> fetchLoadTrend({
+    int days = 7,
+    DateTime? endDate,
+  }) async {
     final data = await _client.request(
       'GET',
       ApiEndpoints.workoutLoadTrend,
       queryParameters: {
         'days': '$days',
         'timezone': localIanaTimezone(DateTime.now()),
+        if (endDate != null) 'endDate': _date(endDate),
       },
     );
     return ActivityWorkoutLoadTrend.fromJson(data);

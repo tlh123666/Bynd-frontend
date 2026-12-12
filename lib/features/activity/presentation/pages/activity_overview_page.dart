@@ -10,11 +10,14 @@ import '../../../diary/presentation/diary_page.dart';
 import '../../../../shared/widgets/day_calendar.dart';
 import '../../../../shared/widgets/day_strip.dart';
 import '../../../../l10n/app_localizations_context.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../activity_selection_flow.dart';
 import '../../data/activity_workout_history_service.dart';
+import '../../data/activity_daily_health_service.dart';
 import '../../data/local_activity_session_store.dart';
 import '../../data/activity_type_directory_service.dart';
 import '../../domain/services/activity_training_scope.dart';
+import '../../domain/models/activity_type.dart';
 import '../localization/activity_type_localizations.dart';
 import '../widgets/activity_type_icon.dart';
 import 'activity_history_page.dart';
@@ -30,14 +33,13 @@ class ActivityOverviewPage extends StatefulWidget {
 
 class _ActivityOverviewPageState extends State<ActivityOverviewPage> {
   final GlobalKey _moreButtonKey = GlobalKey();
+  final GlobalKey<_DailySummaryState> _summaryKey = GlobalKey();
   final ScrollController _scrollController = ScrollController();
   bool _quickActionsOpen = false;
   Rect? _quickActionOrigin;
   int _selectedDay = 0;
-  int _summaryRevision = 0;
-
   void _refreshSummary() {
-    if (mounted) setState(() => _summaryRevision++);
+    _summaryKey.currentState?.refresh();
   }
 
   @override
@@ -64,7 +66,7 @@ class _ActivityOverviewPageState extends State<ActivityOverviewPage> {
       children: [
         Scaffold(
           extendBody: true,
-          backgroundColor: const Color(0xFF100F0F),
+          backgroundColor: const Color(0xFF14191E),
           body: Stack(
             fit: StackFit.expand,
             children: [
@@ -74,9 +76,9 @@ class _ActivityOverviewPageState extends State<ActivityOverviewPage> {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Color(0xFF2A1C16),
-                      Color(0xFF17110F),
-                      Color(0xFF0D0B0A),
+                      Color(0xFF1C2832),
+                      Color(0xFF171E24),
+                      Color(0xFF14191E),
                     ],
                     stops: [0, .45, 1],
                   ),
@@ -112,23 +114,33 @@ class _ActivityOverviewPageState extends State<ActivityOverviewPage> {
                   clipBehavior: Clip.none,
                   children: [
                     Positioned.fill(
-                      child: SingleChildScrollView(
-                        controller: _scrollController,
-                        // 正文从固定头部下方开始，但滚动视口覆盖头部，内容可从头部后方经过。
-                        padding: const EdgeInsets.fromLTRB(
-                          24,
-                          headerContentHeight + 74,
-                          24,
-                          128,
-                        ),
-                        child: _DailySummary(
-                          key: ValueKey((_selectedDay, _summaryRevision)),
-                          initialDay: _selectedDay,
-                          onStart: () => openActivitySelection(context),
-                          onRegister: () => ActivityRegistrationSheet.show(
-                            context,
+                      child: RefreshIndicator(
+                        displacement: headerContentHeight + 24,
+                        onRefresh: () =>
+                            _summaryKey.currentState?.refresh() ??
+                            Future<void>.value(),
+                        child: SingleChildScrollView(
+                          controller: _scrollController,
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          // 正文从固定头部下方开始，但滚动视口覆盖头部，内容可从头部后方经过。
+                          padding: const EdgeInsets.fromLTRB(
+                            24,
+                            headerContentHeight + 74,
+                            24,
+                            128,
+                          ),
+                          child: _DailySummary(
+                            key: _summaryKey,
                             initialDay: _selectedDay,
-                            onSaved: _refreshSummary,
+                            onStart: () async {
+                              await openActivitySelection(context);
+                              _refreshSummary();
+                            },
+                            onRegister: () => ActivityRegistrationSheet.show(
+                              context,
+                              initialDay: _selectedDay,
+                              onSaved: _refreshSummary,
+                            ),
                           ),
                         ),
                       ),
@@ -151,10 +163,12 @@ class _ActivityOverviewPageState extends State<ActivityOverviewPage> {
                         children: [
                           _ActivityHeader(
                             onBack: () => Navigator.of(context).maybePop(),
+                            onHistoryReturn: _refreshSummary,
                           ),
                           DayStrip(
                             day: _selectedDay,
-                            tone: DayStripTone.ember,
+                            tone: DayStripTone.neutral,
+                            showCalendarIcon: true,
                             onDayChanged: (day) {
                               setState(() => _selectedDay = day);
                             },
@@ -233,7 +247,7 @@ class _ActivityHeroBackground extends StatelessWidget {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [Colors.black, Colors.black, Colors.transparent],
-        stops: [0, .66, 1],
+        stops: [0, .58, 1],
       ).createShader(bounds),
       child: Stack(
         fit: StackFit.expand,
@@ -245,11 +259,11 @@ class _ActivityHeroBackground extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Color(0x591A1614),
-                  Color(0x1A1A1614),
-                  Color(0x401A1614),
-                  Color(0xBF1A1614),
-                  Color(0x001A1614),
+                  Color(0x66141B22),
+                  Color(0x22141B22),
+                  Color(0x55141B22),
+                  Color(0xD914191E),
+                  Color(0x0014191E),
                 ],
                 stops: [0, .20, .55, .82, 1],
               ),
@@ -310,9 +324,10 @@ class _ActivityScrollFrostedHeader extends StatelessWidget {
 }
 
 class _ActivityHeader extends StatelessWidget {
-  const _ActivityHeader({required this.onBack});
+  const _ActivityHeader({required this.onBack, required this.onHistoryReturn});
 
   final VoidCallback onBack;
+  final VoidCallback onHistoryReturn;
 
   @override
   Widget build(BuildContext context) {
@@ -336,7 +351,8 @@ class _ActivityHeader extends StatelessWidget {
                 builder: (_) => const ActivityHistoryPage(),
               ),
             );
-            if (!context.mounted || destination == null) return;
+            if (!context.mounted) return;
+            onHistoryReturn();
             // 将历史页的首页选择交给活动页处理，保持原有返回链路。
             if (destination == 0) Navigator.of(context).pop(destination);
           },
@@ -365,23 +381,39 @@ class _DailySummary extends StatefulWidget {
 
 class _DailySummaryState extends State<_DailySummary> {
   final _history = ActivityWorkoutHistoryService();
+  final _dailyHealth = ActivityDailyHealthService();
   late Future<_OverviewData> _data;
   String? _ownerId;
   String? _locale;
   bool _initialized = false;
 
+  Future<void> refresh() async {
+    final next = _load(_ownerId, _locale ?? context.l10n.localeName);
+    setState(() => _data = next);
+    await next;
+  }
+
+  @override
+  void dispose() {
+    _dailyHealth.dispose();
+    super.dispose();
+  }
+
   Future<_OverviewData> _load(String? ownerId, String locale) async {
-    final selected = DateTime.now().subtract(Duration(days: widget.initialDay));
-    final dayStart = DateTime(selected.year, selected.month, selected.day);
+    final now = DateTime.now();
+    final dayStart = DateTime(now.year, now.month, now.day - widget.initialDay);
     final results = await Future.wait<Object?>(
       [
         _history.fetchPage(startDate: dayStart, endDate: dayStart),
-        _history.fetchRecentActivities(locale: locale),
         LocalActivitySessionStore(ownerId).load(),
+        // The backend already exposes the same scored daily load and
+        // personal baseline used by the activity history screen.
+        _history.fetchLoadTrend(days: 30, endDate: dayStart),
         // Warm the shared directory so operator renames and isTraining edits
         // reach the counters below on the first frame, not after the picker
         // has been opened once.
         ActivityDirectoryStore.instance.ensureLoaded(locale: locale),
+        _dailyHealth.load(dayStart),
       ].map((future) async {
         try {
           return await future;
@@ -393,11 +425,8 @@ class _DailySummaryState extends State<_DailySummary> {
     final page = results[0] is ActivityWorkoutHistoryPage
         ? results[0] as ActivityWorkoutHistoryPage
         : null;
-    final recent = results[1] is List<ActivityRecentWorkoutType>
-        ? results[1] as List<ActivityRecentWorkoutType>
-        : const <ActivityRecentWorkoutType>[];
-    final sessions = results[2] is List<Map<String, dynamic>>
-        ? results[2] as List<Map<String, dynamic>>
+    final sessions = results[1] is List<Map<String, dynamic>>
+        ? results[1] as List<Map<String, dynamic>>
         : const <Map<String, dynamic>>[];
     final remoteIds = page?.items.map((item) => item.id).toSet() ?? <String>{};
     final localRows = sessions.where((session) {
@@ -416,14 +445,22 @@ class _DailySummaryState extends State<_DailySummary> {
     return _OverviewData(
       workouts: page?.items ?? const [],
       localSessions: localRows,
-      recentActivityTypes: recent,
       historyError: results[0] is! ActivityWorkoutHistoryPage
           ? results[0]
           : null,
-      recentError: results[1] is List<ActivityRecentWorkoutType>
+      localError: results[1] is List<Map<String, dynamic>> ? null : results[1],
+      loadTrend: results[2] is ActivityWorkoutLoadTrend
+          ? results[2] as ActivityWorkoutLoadTrend
+          : null,
+      loadTrendError: results[2] is ActivityWorkoutLoadTrend
           ? null
-          : results[1],
-      localError: results[2] is List<Map<String, dynamic>> ? null : results[2],
+          : results[2],
+      activityTypes: results[3] is ActivityTypeDirectoryData
+          ? (results[3] as ActivityTypeDirectoryData).types
+          : ActivityDirectoryStore.instance.types,
+      dailyHealth: results[4] is ActivityDailyHealthMetrics
+          ? results[4] as ActivityDailyHealthMetrics
+          : const ActivityDailyHealthMetrics(),
     );
   }
 
@@ -446,6 +483,22 @@ class _DailySummaryState extends State<_DailySummary> {
     if (oldWidget.initialDay != widget.initialDay) {
       _data = _load(_ownerId, _locale ?? context.l10n.localeName);
     }
+  }
+
+  Future<void> _openHistoryEntry(_OverviewEntry entry) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ActivityHistoryPage(
+          initialWorkoutId:
+              entry.remote?.id ??
+              entry.local?['remoteWorkoutId'] as String? ??
+              entry.local?['sessionId'] as String?,
+          initialWorkout: entry.remote,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _data = _load(_ownerId, _locale ?? context.l10n.localeName));
   }
 
   @override
@@ -485,6 +538,24 @@ class _DailySummaryState extends State<_DailySummary> {
                           1000,
                 ))) ~/
             60;
+        final now = DateTime.now();
+        final selectedDate = DateTime(
+          now.year,
+          now.month,
+          now.day - widget.initialDay,
+        );
+        final selectedDateKey =
+            '${selectedDate.year.toString().padLeft(4, '0')}-'
+            '${selectedDate.month.toString().padLeft(2, '0')}-'
+            '${selectedDate.day.toString().padLeft(2, '0')}';
+        ActivityWorkoutLoadDay? selectedLoad;
+        for (final day
+            in data?.loadTrend?.items ?? const <ActivityWorkoutLoadDay>[]) {
+          if (day.date == selectedDateKey) {
+            selectedLoad = day;
+            break;
+          }
+        }
         final entries = <_OverviewEntry>[
           ...?data?.workouts.map((item) => _OverviewEntry.remote(item)),
           ...?data?.localSessions.map((item) => _OverviewEntry.local(item)),
@@ -492,37 +563,28 @@ class _DailySummaryState extends State<_DailySummary> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('$count', style: AppTypography.hero.copyWith(fontSize: 68)),
-            const SizedBox(height: 3),
-            Text(
-              strings.workoutHistorySessions,
-              style: AppTypography.kicker.copyWith(
-                color: AppColors.sage,
-                fontSize: 12,
-                letterSpacing: 1.3,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              strings.workoutHistoryTotalActiveMinutes(minutes),
-              style: AppTypography.homeTitle.copyWith(
-                fontSize: 34,
-                fontWeight: FontWeight.w400,
-                height: 1.12,
-              ),
+            _WorkoutLoadHero(
+              load: selectedLoad != null && selectedLoad.scoredSessions > 0
+                  ? selectedLoad.load
+                  : null,
+              normalLow: data?.loadTrend?.normalLow,
+              normalHigh: data?.loadTrend?.normalHigh,
+              hasScoredSessions: (selectedLoad?.scoredSessions ?? 0) > 0,
+              loadFailed: data?.loadTrendError != null,
             ),
             const SizedBox(height: 8),
             if (snapshot.connectionState == ConnectionState.waiting)
               const LinearProgressIndicator(minHeight: 2)
             else if (data?.historyError != null ||
                 data?.localError != null ||
-                data?.recentError != null)
+                data?.loadTrendError != null ||
+                data?.dailyHealth.summaryError != null ||
+                data?.dailyHealth.preferencesError != null)
               Row(
                 children: [
                   Expanded(
                     child: Text(
-                      strings.workoutHistoryLoadError,
+                      strings.vitalityLoadingFailed,
                       style: AppTypography.caption.copyWith(
                         color: AppColors.textMuted,
                       ),
@@ -563,24 +625,44 @@ class _DailySummaryState extends State<_DailySummary> {
               // These cards follow the training scope: recovery/daily activities
               // are excluded, so the title must say "training" rather than imply
               // every activity of the day.
-              strings.trainingDayNumbers,
+              strings.dayInNumbers,
               icon: Icons.bolt_outlined,
             ),
-            _RealActivityMetrics(
-              workouts: trainingWorkouts,
-              local: trainingLocal,
-            ),
+            _RealActivityMetrics(metrics: data?.dailyHealth),
             const SizedBox(height: 36),
             _OverviewSectionTitle(
               strings.modalities,
               icon: Icons.apps_outlined,
               actionLabel: strings.viewAll,
-              onAction: () => openActivitySelection(context),
+              onAction: () async {
+                await openActivitySelection(context);
+                if (!mounted) return;
+                setState(
+                  () => _data = _load(
+                    _ownerId,
+                    _locale ?? context.l10n.localeName,
+                  ),
+                );
+              },
             ),
-            _RecentActivityTypes(types: data?.recentActivityTypes ?? const []),
+            _RecentActivityTypes(
+              types: data?.activityTypes ?? const [],
+              onSelect: (type) async {
+                await openActivityType(context, type);
+                if (!mounted) return;
+                setState(
+                  () => _data = _load(
+                    _ownerId,
+                    _locale ?? context.l10n.localeName,
+                  ),
+                );
+              },
+            ),
             const SizedBox(height: 36),
             _OverviewSectionTitle(
-              strings.activities,
+              widget.initialDay == 0
+                  ? strings.todayActivities
+                  : '${strings.activities} · ${selectedDate.day}/${selectedDate.month}',
               icon: Icons.history,
               trailingLabel: strings.workoutHistoryTotalActiveMinutes(minutes),
             ),
@@ -592,7 +674,14 @@ class _DailySummaryState extends State<_DailySummary> {
                 ),
               )
             else
-              for (final entry in entries) _OverviewActivityRow(entry: entry),
+              for (var index = 0; index < entries.length; index++) ...[
+                _OverviewActivityRow(
+                  entry: entries[index],
+                  onTap: () => _openHistoryEntry(entries[index]),
+                ),
+                if (index < entries.length - 1)
+                  const Divider(height: 1, color: Color(0x2639434B)),
+              ],
           ],
         );
       },
@@ -604,17 +693,118 @@ class _OverviewData {
   const _OverviewData({
     required this.workouts,
     required this.localSessions,
-    required this.recentActivityTypes,
+    this.loadTrend,
+    this.activityTypes = const [],
+    this.dailyHealth = const ActivityDailyHealthMetrics(),
+    this.loadTrendError,
     this.historyError,
-    this.recentError,
     this.localError,
   });
   final List<ActivityWorkoutSummary> workouts;
   final List<Map<String, dynamic>> localSessions;
-  final List<ActivityRecentWorkoutType> recentActivityTypes;
+  final ActivityWorkoutLoadTrend? loadTrend;
+  final List<ActivityType> activityTypes;
+  final ActivityDailyHealthMetrics dailyHealth;
+  final Object? loadTrendError;
   final Object? historyError;
-  final Object? recentError;
   final Object? localError;
+}
+
+class _WorkoutLoadHero extends StatelessWidget {
+  const _WorkoutLoadHero({
+    required this.load,
+    required this.normalLow,
+    required this.normalHigh,
+    required this.hasScoredSessions,
+    required this.loadFailed,
+  });
+
+  final int? load;
+  final int? normalLow;
+  final int? normalHigh;
+  final bool hasScoredSessions;
+  final bool loadFailed;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.l10n;
+    final low = normalLow;
+    final high = normalHigh;
+    final hasBaseline = low != null && high != null;
+    final inRange =
+        load != null &&
+        low != null &&
+        high != null &&
+        load! >= low &&
+        load! <= high;
+    final status = loadFailed
+        ? strings.workoutLoadTrendUnavailable
+        : !hasScoredSessions
+        ? strings.workoutLoadTrendUnavailable
+        : !hasBaseline
+        ? strings.activityLoadNoBaseline
+        : inRange
+        ? strings.workoutLoadTrendNormal
+        : (load! < normalLow!
+              ? strings.activityLoadBelowRange
+              : strings.activityLoadAboveRange);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                load?.toString() ?? '—',
+                style: AppTypography.hero.copyWith(fontSize: 68),
+              ),
+              const SizedBox(width: 12),
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text(
+                    status.toUpperCase(),
+                    style: AppTypography.kicker.copyWith(
+                      color: inRange ? AppColors.sage : AppColors.textSecondary,
+                      fontSize: 11,
+                      letterSpacing: 1.1,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            strings.workoutLoadTrendTitle,
+            style: AppTypography.homeTitle.copyWith(
+              fontSize: 32,
+              fontWeight: FontWeight.w400,
+              height: 1.12,
+            ),
+          ),
+          const SizedBox(height: 9),
+          Text(
+            loadFailed
+                ? strings.vitalityLoadingFailed
+                : !hasScoredSessions
+                ? strings.workoutLoadTrendUnscored
+                : hasBaseline
+                ? '${strings.workoutLoadTrendMethod} · $normalLow–$normalHigh'
+                : '${strings.workoutLoadTrendMethod}. ${strings.workoutLoadTrendBaselineBuilding}',
+            style: AppTypography.homeBody.copyWith(
+              fontSize: 15,
+              color: AppColors.textSecondary,
+              height: 1.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _OverviewEntry {
@@ -628,170 +818,365 @@ class _OverviewEntry {
       DateTime.fromMillisecondsSinceEpoch(0);
   String get activityId =>
       remote?.activityId ?? '${local?['activityId'] ?? ''}';
+  int? get averageHeartRate =>
+      remote?.averageHeartRate ?? (local?['avgHeartRate'] as num?)?.round();
+  int? get load => remote?.load ?? (local?['load'] as num?)?.round();
   int get seconds =>
       remote?.activeSeconds ??
       ((local?['durationMilliseconds'] as num?)?.toInt() ?? 0) ~/ 1000;
 }
 
 class _RealActivityMetrics extends StatelessWidget {
-  const _RealActivityMetrics({required this.workouts, required this.local});
-  final List<ActivityWorkoutSummary> workouts;
-  final List<Map<String, dynamic>> local;
+  const _RealActivityMetrics({required this.metrics});
+  final ActivityDailyHealthMetrics? metrics;
+
   @override
   Widget build(BuildContext context) {
-    final distance =
-        workouts.fold<int>(0, (sum, item) => sum + (item.distanceMeters ?? 0)) +
-        local.fold<int>(
-          0,
-          (sum, item) => sum + ((item['distanceMeters'] as num?)?.round() ?? 0),
+    final m = metrics;
+    final l = context.l10n;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = (constraints.maxWidth - 10) / 2;
+        return Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            _RealMetricCard(
+              width: width,
+              icon: Icons.local_fire_department_outlined,
+              label: l.activityMetricActiveCalories,
+              value: _number(m?.activeCalories, l.localeName),
+              unit: m?.activeCalories == null ? '' : 'kcal',
+              detail: m?.activeCalories == null
+                  ? l.activityMetricDetailMissing
+                  : l.activityMetricDetailHealth,
+            ),
+            _RealMetricCard(
+              width: width,
+              icon: Icons.bolt_outlined,
+              label: l.activityMetricActiveMinutes,
+              value: _number(m?.activeMinutes, l.localeName),
+              unit: m?.activeMinutes == null ? '' : 'min',
+              progress: _goalProgress(m?.activeMinutes, m?.activeMinutesGoal),
+              supporting: _goalRemaining(
+                l,
+                m?.activeMinutes,
+                m?.activeMinutesGoal,
+              ),
+              detail: m?.activeMinutes == null
+                  ? l.activityMetricDetailMissing
+                  : l.activityMetricDetailHealth,
+            ),
+            _RealMetricCard(
+              width: width,
+              icon: Icons.directions_walk_outlined,
+              label: l.activityMetricSteps,
+              value: _number(m?.steps, l.localeName),
+              unit: m?.steps == null ? '' : l.stepsUnit,
+              progress: _goalProgress(m?.steps, m?.stepGoal),
+              supporting: _goalRemaining(l, m?.steps, m?.stepGoal),
+              detail: m?.steps == null
+                  ? l.activityMetricDetailMissing
+                  : l.activityMetricDetailHealth,
+            ),
+            _RealMetricCard(
+              width: width,
+              icon: Icons.event_seat_outlined,
+              label: l.activityMetricRestingTime,
+              value: '—',
+              unit: '',
+              supporting: l.activityMetricDetailMissing,
+              detail: l.activityMetricDetailMissing,
+            ),
+          ],
         );
-    final calories = workouts.fold<int>(
-      0,
-      (sum, item) => sum + (item.calories ?? 0),
+      },
     );
-    final hasCalories = workouts.any((item) => item.calories != null);
-    final hasDistance = distance > 0;
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        _RealMetricCard(
-          icon: Icons.timer_outlined,
-          label: context.l10n.workoutHistoryActiveTime,
-          value:
-              '${(workouts.fold<int>(0, (sum, item) => sum + item.activeSeconds) + local.fold<int>(0, (sum, item) => sum + ((item['durationMilliseconds'] as num?)?.toInt() ?? 0) ~/ 1000)) ~/ 60}',
-          unit: 'min',
-        ),
-        _RealMetricCard(
-          icon: Icons.fitness_center,
-          label: context.l10n.workoutHistorySessions,
-          value: '${workouts.length + local.length}',
-          unit: '',
-        ),
-        _RealMetricCard(
-          icon: Icons.local_fire_department_outlined,
-          label: context.l10n.activityMetricActiveCalories,
-          value: hasCalories ? '$calories' : '—',
-          unit: hasCalories ? 'kcal' : '',
-        ),
-        _RealMetricCard(
-          icon: Icons.route_outlined,
-          label: context.l10n.workoutHistoryDistance,
-          value: hasDistance ? (distance / 1000).toStringAsFixed(1) : '—',
-          unit: hasDistance ? 'km' : '',
-        ),
-      ],
-    );
+  }
+
+  static int? _goalProgress(int? value, int? goal) =>
+      value == null || goal == null || goal <= 0
+      ? null
+      : ((value * 100) / goal).round().clamp(0, 999);
+
+  static String? _goalRemaining(AppLocalizations l, int? value, int? goal) {
+    if (value == null || goal == null || goal <= 0) return null;
+    final remaining = (goal - value).clamp(0, goal);
+    return remaining == 0
+        ? l.activityGoalReached
+        : l.activityGoalRemaining(_number(remaining, l.localeName));
+  }
+
+  static String _number(int? value, String locale) {
+    if (value == null) return '—';
+    final separator = locale.startsWith('en') ? ',' : '.';
+    final digits = '$value';
+    final buffer = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(separator);
+      buffer.write(digits[i]);
+    }
+    return buffer.toString();
   }
 }
 
 class _RealMetricCard extends StatelessWidget {
   const _RealMetricCard({
+    required this.width,
     required this.icon,
     required this.label,
     required this.value,
     required this.unit,
+    this.progress,
+    this.supporting,
+    required this.detail,
   });
+  final double width;
   final IconData icon;
   final String label;
   final String value;
   final String unit;
+  final int? progress;
+  final String? supporting;
+  final String detail;
+
   @override
-  Widget build(BuildContext context) => Container(
-    width: (MediaQuery.sizeOf(context).width - 54) / 2,
-    height: 112,
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: const Color(0xFF1F1B19),
-      borderRadius: BorderRadius.circular(18),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: '$label, $value ${unit.isEmpty ? '' : unit}',
+    child: InkWell(
+      borderRadius: BorderRadius.circular(22),
+      onTap: () => showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: const Color(0xFF20272D),
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: AppTypography.homeTitle),
+                const SizedBox(height: 12),
+                Text.rich(
+                  TextSpan(
+                    text: value,
+                    style: AppTypography.hero.copyWith(fontSize: 42),
+                    children: [
+                      if (unit.isNotEmpty)
+                        TextSpan(
+                          text: ' $unit',
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(detail, style: AppTypography.homeBody),
+              ],
+            ),
+          ),
+        ),
+      ),
+      child: Container(
+        width: width,
+        height: 156,
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1E2428),
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 16, color: AppColors.textSecondary),
-            const SizedBox(width: 7),
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.caption.copyWith(
-                  color: AppColors.textSecondary,
+            Row(
+              children: [
+                Icon(icon, size: 17, color: AppColors.textSecondary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                Icon(Icons.chevron_right, size: 18, color: AppColors.textMuted),
+              ],
+            ),
+            const Spacer(),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text.rich(
+                TextSpan(
+                  text: value,
+                  style: AppTypography.signalValue.copyWith(fontSize: 30),
+                  children: [
+                    if (unit.isNotEmpty)
+                      TextSpan(
+                        text: ' $unit',
+                        style: AppTypography.caption.copyWith(
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
+            const SizedBox(height: 5),
+            if (progress != null)
+              Text(
+                context.l10n.activityGoalProgress(progress!),
+                style: AppTypography.kicker.copyWith(
+                  color: progress! >= 100
+                      ? AppColors.sage
+                      : AppColors.signalAttention,
+                  fontSize: 10,
+                ),
+              )
+            else if (supporting != null)
+              Text(
+                supporting!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.caption.copyWith(
+                  color: AppColors.textMuted,
+                ),
+              ),
+            if (supporting != null && progress != null)
+              Text(
+                supporting!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.caption.copyWith(
+                  color: AppColors.textMuted,
+                ),
+              ),
           ],
         ),
-        const Spacer(),
-        Text.rich(
-          TextSpan(
-            text: value,
-            style: AppTypography.signalValue.copyWith(fontSize: 30),
-            children: [
-              if (unit.isNotEmpty)
-                TextSpan(
-                  text: ' $unit',
-                  style: AppTypography.caption.copyWith(
-                    color: AppColors.textMuted,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
+      ),
     ),
   );
 }
 
 class _RecentActivityTypes extends StatelessWidget {
-  const _RecentActivityTypes({required this.types});
-  final List<ActivityRecentWorkoutType> types;
+  const _RecentActivityTypes({required this.types, required this.onSelect});
+  final List<ActivityType> types;
+  final ValueChanged<ActivityType> onSelect;
+
   @override
   Widget build(BuildContext context) {
-    if (types.isEmpty) {
+    final featured = _featured(types);
+    if (featured.isEmpty) {
       return Text(
-        context.l10n.workoutHistoryEmpty,
+        context.l10n.recentModalitiesUnavailable,
         style: AppTypography.caption.copyWith(color: AppColors.textMuted),
       );
     }
-    return SizedBox(
-      height: 112,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: types.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 6),
-        itemBuilder: (context, index) {
-          final type = types[index];
-          return Container(
-            width: 118,
-            padding: const EdgeInsets.fromLTRB(16, 14, 12, 13),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1F1B19),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Icon(
-                  _activityIconForKey(type.iconKey),
-                  size: 20,
-                  color: AppColors.textSecondary,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < featured.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(22),
+              onTap: () => onSelect(featured[i]),
+              child: Container(
+                height: 142,
+                padding: const EdgeInsets.fromLTRB(14, 15, 10, 14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1E2428),
+                  borderRadius: BorderRadius.circular(22),
                 ),
-                Text(
-                  type.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.label,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    ActivityTypeIcon(
+                      type: featured[i],
+                      fallback: _activityIconForKey(featured[i].iconKey ?? ''),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          activityTypeLocalizedName(featured[i], context.l10n),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.label,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          _description(featured[i], context.l10n),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          );
-        },
-      ),
+          ),
+        ],
+      ],
     );
+  }
+
+  List<ActivityType> _featured(List<ActivityType> all) {
+    if (all.isEmpty) return const [];
+    final strength =
+        all.where((t) => t.id == 'musculacao').firstOrNull ??
+        all
+            .where(
+              (t) =>
+                  t.usesStrengthSets || t.category == ActivityCategory.strength,
+            )
+            .firstOrNull;
+    final run =
+        all.where((t) => t.id == 'corrida').firstOrNull ??
+        all
+            .where((t) => _matches(t, const ['run', 'corrida', 'jog']))
+            .firstOrNull;
+    final walk =
+        all.where((t) => t.id == 'caminhada').firstOrNull ??
+        all.where((t) => _matches(t, const ['walk', 'caminh'])).firstOrNull;
+    final result = <ActivityType>[];
+    for (final type in [strength, run, walk, ...all]) {
+      if (type != null && !result.any((item) => item.id == type.id)) {
+        result.add(type);
+      }
+      if (result.length == 3) break;
+    }
+    return result;
+  }
+
+  bool _matches(ActivityType type, List<String> terms) {
+    final text =
+        '${type.id} ${type.displayName ?? ''} ${type.searchAliases.join(' ')}'
+            .toLowerCase();
+    return terms.any(text.contains);
+  }
+
+  String _description(ActivityType type, AppLocalizations strings) {
+    if (type.usesStrengthSets || type.category == ActivityCategory.strength) {
+      return strings.activityDemoSetsAndWeight;
+    }
+    if (type.hasRouteToggle ||
+        type.livePageFamily == ActivityLivePageFamily.map) {
+      return strings.activityDemoWithGps;
+    }
+    return type.description ?? activityTypeLocalizedName(type, strings);
   }
 
   IconData _activityIconForKey(String key) => switch (key) {
@@ -819,8 +1204,9 @@ class _RecentActivityTypes extends StatelessWidget {
 }
 
 class _OverviewActivityRow extends StatelessWidget {
-  const _OverviewActivityRow({required this.entry});
+  const _OverviewActivityRow({required this.entry, required this.onTap});
   final _OverviewEntry entry;
+  final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
     final type = resolveActivityType(entry.activityId);
@@ -830,15 +1216,67 @@ class _OverviewActivityRow extends StatelessWidget {
         ? entry.activityId
         : activityTypeLocalizedName(type, context.l10n);
     final date = entry.startedAt.toLocal();
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: type == null
-          ? const Icon(Icons.fitness_center)
-          : ActivityTypeIcon(type: type, fallback: Icons.fitness_center),
-      title: Text(title, style: AppTypography.label),
-      subtitle: Text(
-        '${date.month}/${date.day} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')} · ${entry.seconds ~/ 60} min',
-        style: AppTypography.caption.copyWith(color: AppColors.textMuted),
+    final averageHeartRate = entry.averageHeartRate;
+    final load = entry.load;
+    final secondary = [
+      '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}',
+      '${entry.seconds ~/ 60} min',
+      if (averageHeartRate != null) '$averageHeartRate bpm',
+    ].join('  ·  ');
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 34,
+              child: type == null
+                  ? const Icon(
+                      Icons.fitness_center,
+                      color: AppColors.textSecondary,
+                    )
+                  : ActivityTypeIcon(
+                      type: type,
+                      fallback: Icons.fitness_center,
+                    ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.label,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    secondary,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (load != null) ...[
+              const SizedBox(width: 8),
+              Text('$load', style: AppTypography.label),
+              const SizedBox(width: 4),
+              Text(
+                context.l10n.activityLoadUnit,
+                style: AppTypography.caption.copyWith(
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

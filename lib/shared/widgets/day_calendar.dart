@@ -61,10 +61,10 @@ class _DayCalendarOverlayState extends State<_DayCalendarOverlay>
   bool _isClosing = false;
 
   DateTime get _firstAvailableDay =>
-      _today.subtract(Duration(days: widget.daysCount - 1));
+      DateTime(_today.year, _today.month, _today.day - widget.daysCount + 1);
 
   DateTime _monthForDay(int day) {
-    final selected = _today.subtract(Duration(days: day));
+    final selected = DateTime(_today.year, _today.month, _today.day - day);
     return DateTime(selected.year, selected.month);
   }
 
@@ -315,7 +315,11 @@ class _CalendarContent extends StatelessWidget {
           'day-calendar-date-${DateTime.utc(today.year, today.month, today.day).difference(DateTime.utc(date.year, date.month, date.day)).inDays}',
         ),
         month: month,
-        selectedDate: today.subtract(Duration(days: selectedDay)),
+        selectedDate: DateTime(
+          today.year,
+          today.month,
+          today.day - selectedDay,
+        ),
         onPreviousMonth: canGoBack ? onPreviousMonth : null,
         onNextMonth: canGoForward ? onNextMonth : null,
         isEnabled: (date) =>

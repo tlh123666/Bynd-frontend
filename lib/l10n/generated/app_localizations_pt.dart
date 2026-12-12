@@ -1190,6 +1190,36 @@ class AppLocalizationsPt extends AppLocalizations {
   String get activityMetricWithinNormal => 'dentro do normal';
 
   @override
+  String activityGoalProgress(int percent) {
+    return '$percent% da meta';
+  }
+
+  @override
+  String activityGoalRemaining(String value) {
+    return 'faltam $value';
+  }
+
+  @override
+  String get activityGoalReached => 'Meta cumprida';
+
+  @override
+  String get activityMetricDetailHealth =>
+      'Dados de saúde sincronizados para este dia.';
+
+  @override
+  String get activityMetricDetailMissing =>
+      'Ainda não há uma fonte confiável disponível para este indicador.';
+
+  @override
+  String get activityLoadBelowRange => 'ABAIXO DA FAIXA HABITUAL';
+
+  @override
+  String get activityLoadAboveRange => 'ACIMA DA FAIXA HABITUAL';
+
+  @override
+  String get activityLoadNoBaseline => 'FAIXA PESSOAL INDISPONÍVEL';
+
+  @override
   String get activityMetricNormalCalories => 'normal 256–383 kcal';
 
   @override
@@ -10100,6 +10130,36 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get activityMetricWithinNormal => 'dentro do normal';
+
+  @override
+  String activityGoalProgress(int percent) {
+    return '$percent% da meta';
+  }
+
+  @override
+  String activityGoalRemaining(String value) {
+    return 'faltam $value';
+  }
+
+  @override
+  String get activityGoalReached => 'Meta cumprida';
+
+  @override
+  String get activityMetricDetailHealth =>
+      'Dados de saúde sincronizados para este dia.';
+
+  @override
+  String get activityMetricDetailMissing =>
+      'Ainda não há uma fonte confiável disponível para este indicador.';
+
+  @override
+  String get activityLoadBelowRange => 'ABAIXO DA FAIXA HABITUAL';
+
+  @override
+  String get activityLoadAboveRange => 'ACIMA DA FAIXA HABITUAL';
+
+  @override
+  String get activityLoadNoBaseline => 'FAIXA PESSOAL INDISPONÍVEL';
 
   @override
   String get activityMetricNormalCalories => 'normal 256–383 kcal';

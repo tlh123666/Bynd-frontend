@@ -2161,6 +2161,54 @@ abstract class AppLocalizations {
   /// **'dentro do normal'**
   String get activityMetricWithinNormal;
 
+  /// No description provided for @activityGoalProgress.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{percent}% da meta'**
+  String activityGoalProgress(int percent);
+
+  /// No description provided for @activityGoalRemaining.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'faltam {value}'**
+  String activityGoalRemaining(String value);
+
+  /// No description provided for @activityGoalReached.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Meta cumprida'**
+  String get activityGoalReached;
+
+  /// No description provided for @activityMetricDetailHealth.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Dados de saúde sincronizados para este dia.'**
+  String get activityMetricDetailHealth;
+
+  /// No description provided for @activityMetricDetailMissing.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ainda não há uma fonte confiável disponível para este indicador.'**
+  String get activityMetricDetailMissing;
+
+  /// No description provided for @activityLoadBelowRange.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'ABAIXO DA FAIXA HABITUAL'**
+  String get activityLoadBelowRange;
+
+  /// No description provided for @activityLoadAboveRange.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'ACIMA DA FAIXA HABITUAL'**
+  String get activityLoadAboveRange;
+
+  /// No description provided for @activityLoadNoBaseline.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'FAIXA PESSOAL INDISPONÍVEL'**
+  String get activityLoadNoBaseline;
+
   /// No description provided for @activityMetricNormalCalories.
   ///
   /// In pt_BR, this message translates to:
