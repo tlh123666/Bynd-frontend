@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../../../design_system/design_system.dart';
+import '../../../../design_system/tokens/app_home_style.dart';
 import '../../../../core/auth/auth_scope.dart';
 import '../../../diary/presentation/diary_page.dart';
 import '../../../../shared/widgets/day_calendar.dart';
@@ -622,9 +623,6 @@ class _DailySummaryState extends State<_DailySummary> {
             ),
             const SizedBox(height: 36),
             _OverviewSectionTitle(
-              // These cards follow the training scope: recovery/daily activities
-              // are excluded, so the title must say "training" rather than imply
-              // every activity of the day.
               strings.dayInNumbers,
               icon: Icons.bolt_outlined,
             ),
@@ -836,59 +834,78 @@ class _RealActivityMetrics extends StatelessWidget {
     final l = context.l10n;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = (constraints.maxWidth - 10) / 2;
-        return Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            _RealMetricCard(
-              width: width,
-              icon: Icons.local_fire_department_outlined,
-              label: l.activityMetricActiveCalories,
-              value: _number(m?.activeCalories, l.localeName),
-              unit: m?.activeCalories == null ? '' : 'kcal',
-              detail: m?.activeCalories == null
-                  ? l.activityMetricDetailMissing
-                  : l.activityMetricDetailHealth,
+        // The reference keeps four daily activity metrics in a 2 × 2 grid.
+        // Its cards sit 6 px from the screen edge; the heading keeps the
+        // page's regular 24 px inset.
+        final gridWidth = constraints.maxWidth + 36;
+        final width = (gridWidth - 6) / 2;
+        return SizedBox(
+          height: 290,
+          child: OverflowBox(
+            alignment: Alignment.center,
+            minWidth: gridWidth,
+            maxWidth: gridWidth,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _RealMetricCard(
+                  key: const ValueKey('activity-metric-active-calories'),
+                  width: width,
+                  icon: Icons.local_fire_department_outlined,
+                  label: l.activityMetricActiveCalories,
+                  value: _number(m?.activeCalories, l.localeName),
+                  unit: m?.activeCalories == null ? '' : 'kcal',
+                  detail: m?.activeCalories == null
+                      ? l.activityMetricDetailMissing
+                      : l.activityMetricDetailHealth,
+                ),
+                _RealMetricCard(
+                  key: const ValueKey('activity-metric-active-minutes'),
+                  width: width,
+                  icon: Icons.bolt_outlined,
+                  label: l.activityMetricActiveMinutes,
+                  value: _number(m?.activeMinutes, l.localeName),
+                  unit: m?.activeMinutes == null ? '' : 'min',
+                  progress: _goalProgress(
+                    m?.activeMinutes,
+                    m?.activeMinutesGoal,
+                  ),
+                  supporting: _goalRemaining(
+                    l,
+                    m?.activeMinutes,
+                    m?.activeMinutesGoal,
+                  ),
+                  detail: m?.activeMinutes == null
+                      ? l.activityMetricDetailMissing
+                      : l.activityMetricDetailHealth,
+                ),
+                _RealMetricCard(
+                  key: const ValueKey('activity-metric-steps'),
+                  width: width,
+                  icon: Icons.directions_walk_outlined,
+                  label: l.activityMetricSteps,
+                  value: _number(m?.steps, l.localeName),
+                  unit: m?.steps == null ? '' : l.stepsUnit,
+                  progress: _goalProgress(m?.steps, m?.stepGoal),
+                  supporting: _goalRemaining(l, m?.steps, m?.stepGoal),
+                  detail: m?.steps == null
+                      ? l.activityMetricDetailMissing
+                      : l.activityMetricDetailHealth,
+                ),
+                _RealMetricCard(
+                  key: const ValueKey('activity-metric-resting-time'),
+                  width: width,
+                  icon: Icons.event_seat_outlined,
+                  label: l.activityMetricRestingTime,
+                  value: '—',
+                  unit: '',
+                  supporting: l.activityMetricDetailMissing,
+                  detail: l.activityMetricDetailMissing,
+                ),
+              ],
             ),
-            _RealMetricCard(
-              width: width,
-              icon: Icons.bolt_outlined,
-              label: l.activityMetricActiveMinutes,
-              value: _number(m?.activeMinutes, l.localeName),
-              unit: m?.activeMinutes == null ? '' : 'min',
-              progress: _goalProgress(m?.activeMinutes, m?.activeMinutesGoal),
-              supporting: _goalRemaining(
-                l,
-                m?.activeMinutes,
-                m?.activeMinutesGoal,
-              ),
-              detail: m?.activeMinutes == null
-                  ? l.activityMetricDetailMissing
-                  : l.activityMetricDetailHealth,
-            ),
-            _RealMetricCard(
-              width: width,
-              icon: Icons.directions_walk_outlined,
-              label: l.activityMetricSteps,
-              value: _number(m?.steps, l.localeName),
-              unit: m?.steps == null ? '' : l.stepsUnit,
-              progress: _goalProgress(m?.steps, m?.stepGoal),
-              supporting: _goalRemaining(l, m?.steps, m?.stepGoal),
-              detail: m?.steps == null
-                  ? l.activityMetricDetailMissing
-                  : l.activityMetricDetailHealth,
-            ),
-            _RealMetricCard(
-              width: width,
-              icon: Icons.event_seat_outlined,
-              label: l.activityMetricRestingTime,
-              value: '—',
-              unit: '',
-              supporting: l.activityMetricDetailMissing,
-              detail: l.activityMetricDetailMissing,
-            ),
-          ],
+          ),
         );
       },
     );
@@ -930,6 +947,7 @@ class _RealMetricCard extends StatelessWidget {
     this.progress,
     this.supporting,
     required this.detail,
+    super.key,
   });
   final double width;
   final IconData icon;
@@ -945,7 +963,7 @@ class _RealMetricCard extends StatelessWidget {
     button: true,
     label: '$label, $value ${unit.isEmpty ? '' : unit}',
     child: InkWell(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(AppHomeStyle.radius),
       onTap: () => showModalBottomSheet<void>(
         context: context,
         backgroundColor: const Color(0xFF20272D),
@@ -983,11 +1001,11 @@ class _RealMetricCard extends StatelessWidget {
       ),
       child: Container(
         width: width,
-        height: 156,
+        height: 142,
         padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
-          color: const Color(0xFF1E2428),
-          borderRadius: BorderRadius.circular(22),
+          color: AppHomeStyle.panel,
+          borderRadius: BorderRadius.circular(AppHomeStyle.radius),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1001,9 +1019,7 @@ class _RealMetricCard extends StatelessWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTypography.caption.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
+                    style: AppHomeStyle.label,
                   ),
                 ),
                 Icon(Icons.chevron_right, size: 18, color: AppColors.textMuted),
@@ -1016,7 +1032,7 @@ class _RealMetricCard extends StatelessWidget {
               child: Text.rich(
                 TextSpan(
                   text: value,
-                  style: AppTypography.signalValue.copyWith(fontSize: 30),
+                  style: AppHomeStyle.title.copyWith(fontSize: 30, height: 1),
                   children: [
                     if (unit.isNotEmpty)
                       TextSpan(
@@ -1033,11 +1049,10 @@ class _RealMetricCard extends StatelessWidget {
             if (progress != null)
               Text(
                 context.l10n.activityGoalProgress(progress!),
-                style: AppTypography.kicker.copyWith(
+                style: AppHomeStyle.kicker.copyWith(
                   color: progress! >= 100
                       ? AppColors.sage
                       : AppColors.signalAttention,
-                  fontSize: 10,
                 ),
               )
             else if (supporting != null)
@@ -1045,18 +1060,14 @@ class _RealMetricCard extends StatelessWidget {
                 supporting!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.caption.copyWith(
-                  color: AppColors.textMuted,
-                ),
+                style: AppHomeStyle.label.copyWith(color: AppColors.textMuted),
               ),
             if (supporting != null && progress != null)
               Text(
                 supporting!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.caption.copyWith(
-                  color: AppColors.textMuted,
-                ),
+                style: AppHomeStyle.label.copyWith(color: AppColors.textMuted),
               ),
           ],
         ),
@@ -1079,57 +1090,77 @@ class _RecentActivityTypes extends StatelessWidget {
         style: AppTypography.caption.copyWith(color: AppColors.textMuted),
       );
     }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < featured.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(22),
-              onTap: () => onSelect(featured[i]),
-              child: Container(
-                height: 142,
-                padding: const EdgeInsets.fromLTRB(14, 15, 10, 14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1E2428),
-                  borderRadius: BorderRadius.circular(22),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    ActivityTypeIcon(
-                      type: featured[i],
-                      fallback: _activityIconForKey(featured[i].iconKey ?? ''),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          activityTypeLocalizedName(featured[i], context.l10n),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.label,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // The section title follows the page inset; the modality cards sit
+        // closer to the viewport edge in the design.
+        final rowWidth = constraints.maxWidth + 36;
+        return SizedBox(
+          height: 112,
+          child: OverflowBox(
+            alignment: Alignment.center,
+            minWidth: rowWidth,
+            maxWidth: rowWidth,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < featured.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: () => onSelect(featured[i]),
+                      child: Container(
+                        height: 112,
+                        padding: const EdgeInsets.fromLTRB(16, 20, 12, 12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1E2428),
+                          borderRadius: BorderRadius.circular(18),
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          _description(featured[i], context.l10n),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.caption.copyWith(
-                            color: AppColors.textMuted,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            ActivityTypeIcon(
+                              type: featured[i],
+                              fallback: _activityIconForKey(
+                                featured[i].iconKey ?? '',
+                              ),
+                            ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  activityTypeLocalizedName(
+                                    featured[i],
+                                    context.l10n,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.label,
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  _description(featured[i], context.l10n),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.caption.copyWith(
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                ],
+              ],
             ),
           ),
-        ],
-      ],
+        );
+      },
     );
   }
 

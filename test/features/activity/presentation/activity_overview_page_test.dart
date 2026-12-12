@@ -177,4 +177,38 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('运动页按设计展示四项每日活动指标', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const MaterialApp(home: ActivityOverviewPage()));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('O dia em números'), findsOneWidget);
+    expect(find.text('Seus sinais'), findsNothing);
+    for (final name in [
+      'active-calories',
+      'active-minutes',
+      'steps',
+      'resting-time',
+    ]) {
+      expect(find.byKey(ValueKey('activity-metric-$name')), findsOneWidget);
+    }
+    final calories = find.byKey(
+      const ValueKey('activity-metric-active-calories'),
+    );
+    final minutes = find.byKey(
+      const ValueKey('activity-metric-active-minutes'),
+    );
+    final steps = find.byKey(const ValueKey('activity-metric-steps'));
+    final rest = find.byKey(const ValueKey('activity-metric-resting-time'));
+    expect(tester.getTopLeft(calories).dy, tester.getTopLeft(minutes).dy);
+    expect(tester.getTopLeft(steps).dy, tester.getTopLeft(rest).dy);
+    expect(tester.getTopLeft(steps).dy - tester.getBottomLeft(calories).dy, 6);
+    expect(tester.getSize(calories).height, 142);
+    expect(tester.takeException(), isNull);
+  });
 }
