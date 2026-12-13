@@ -3,6 +3,7 @@ import '../../../../shared/navigation/app_tab_navigation.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../design_system/tokens/app_home_style.dart';
@@ -16,6 +17,7 @@ import '../activity_selection_flow.dart';
 import '../../data/activity_workout_history_service.dart';
 import '../../data/activity_daily_health_service.dart';
 import '../../data/activity_calories_service.dart';
+import '../../data/activity_sedentary_service.dart';
 import '../../data/local_activity_session_store.dart';
 import '../../data/activity_type_directory_service.dart';
 import '../../domain/services/activity_training_scope.dart';
@@ -24,6 +26,9 @@ import '../localization/activity_type_localizations.dart';
 import '../widgets/activity_type_icon.dart';
 import 'activity_history_page.dart';
 import 'activity_calories_detail_page.dart';
+import 'activity_minutes_detail_page.dart';
+import 'activity_steps_detail_page.dart';
+import 'activity_sedentary_detail_page.dart';
 import '../widgets/activity_registration_sheet.dart';
 
 /// 活动总览页：对应网页原型的 `exercicio` 页面。
@@ -386,6 +391,7 @@ class _DailySummaryState extends State<_DailySummary> {
   final _history = ActivityWorkoutHistoryService();
   final _dailyHealth = ActivityDailyHealthService();
   final _calories = ActivityCaloriesService();
+  final _sedentary = ActivitySedentaryService();
   late Future<_OverviewData> _data;
   String? _ownerId;
   String? _locale;
@@ -403,6 +409,7 @@ class _DailySummaryState extends State<_DailySummary> {
   void dispose() {
     _dailyHealth.dispose();
     _calories.dispose();
+    _sedentary.dispose();
     super.dispose();
   }
 
@@ -422,6 +429,7 @@ class _DailySummaryState extends State<_DailySummary> {
         ActivityDirectoryStore.instance.ensureLoaded(locale: locale),
         _dailyHealth.load(dayStart),
         _calories.fetchBaseline(dayStart),
+        _sedentary.load(dayStart),
       ].map((future) async {
         try {
           return await future;
@@ -472,6 +480,9 @@ class _DailySummaryState extends State<_DailySummary> {
       calorieBaseline: results[5] is (int?, int?)
           ? results[5] as (int?, int?)
           : (null, null),
+      sedentary: results[6] is ActivitySedentaryData
+          ? results[6] as ActivitySedentaryData
+          : const ActivitySedentaryData(dataStatus: 'error'),
     );
   }
 
@@ -641,6 +652,7 @@ class _DailySummaryState extends State<_DailySummary> {
             _RealActivityMetrics(
               metrics: data?.dailyHealth,
               baseline: data?.calorieBaseline ?? (null, null),
+              sedentary: data?.sedentary,
               day: widget.initialDay,
               onReturn: () {
                 final next = _load(
@@ -714,6 +726,7 @@ class _OverviewData {
     this.activityTypes = const [],
     this.dailyHealth = const ActivityDailyHealthMetrics(),
     this.calorieBaseline = (null, null),
+    this.sedentary,
     this.loadTrendError,
     this.historyError,
     this.localError,
@@ -724,6 +737,7 @@ class _OverviewData {
   final List<ActivityType> activityTypes;
   final ActivityDailyHealthMetrics dailyHealth;
   final (int?, int?) calorieBaseline;
+  final ActivitySedentaryData? sedentary;
   final Object? loadTrendError;
   final Object? historyError;
   final Object? localError;
@@ -849,11 +863,13 @@ class _RealActivityMetrics extends StatelessWidget {
   const _RealActivityMetrics({
     required this.metrics,
     required this.baseline,
+    required this.sedentary,
     required this.day,
     required this.onReturn,
   });
   final ActivityDailyHealthMetrics? metrics;
   final (int?, int?) baseline;
+  final ActivitySedentaryData? sedentary;
   final int day;
   final VoidCallback onReturn;
 
@@ -932,14 +948,28 @@ class _RealActivityMetrics extends StatelessWidget {
                     m?.activeMinutes,
                     m?.activeMinutesGoal,
                   ),
-                  supporting: _goalRemaining(
-                    l,
-                    m?.activeMinutes,
-                    m?.activeMinutesGoal,
-                  ),
+                  supporting:
+                      m?.activeMinutes == null ||
+                          m?.activeMinutesGoal == null ||
+                          m!.activeMinutesGoal! <= 0
+                      ? null
+                      : m.activeMinutes! >= m.activeMinutesGoal!
+                      ? l.activityGoalReached
+                      : l.activityMinutesRemaining(
+                          m.activeMinutesGoal! - m.activeMinutes!,
+                        ),
                   detail: m?.activeMinutes == null
                       ? l.activityMetricDetailMissing
                       : l.activityMetricDetailHealth,
+                  onTap: () async {
+                    await Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            ActivityMinutesDetailPage(initialDay: day),
+                      ),
+                    );
+                    if (context.mounted) onReturn();
+                  },
                 ),
                 _RealMetricCard(
                   key: const ValueKey('activity-metric-steps'),
@@ -947,22 +977,58 @@ class _RealActivityMetrics extends StatelessWidget {
                   icon: Icons.directions_walk_outlined,
                   label: l.activityMetricSteps,
                   value: _number(m?.steps, l.localeName),
-                  unit: m?.steps == null ? '' : l.stepsUnit,
+                  unit: '',
                   progress: _goalProgress(m?.steps, m?.stepGoal),
                   supporting: _goalRemaining(l, m?.steps, m?.stepGoal),
                   detail: m?.steps == null
                       ? l.activityMetricDetailMissing
                       : l.activityMetricDetailHealth,
+                  onTap: () async {
+                    await Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            ActivityStepsDetailPage(initialDay: day),
+                      ),
+                    );
+                    if (context.mounted) onReturn();
+                  },
                 ),
                 _RealMetricCard(
                   key: const ValueKey('activity-metric-resting-time'),
                   width: width,
                   icon: Icons.event_seat_outlined,
                   label: l.activityMetricRestingTime,
-                  value: '—',
+                  value: sedentary?.totalMinutes == null
+                      ? '—'
+                      : formatSedentaryMinutes(sedentary!.totalMinutes),
                   unit: '',
-                  supporting: l.activityMetricDetailMissing,
-                  detail: l.activityMetricDetailMissing,
+                  status: switch (sedentary?.evaluatedStatus) {
+                    'stable' => l.activitySedentaryStable,
+                    'below' => l.activitySedentaryBelow,
+                    'above' => l.activitySedentaryAbove,
+                    _ => null,
+                  },
+                  statusColor: AppColors.signalAttention,
+                  supporting:
+                      sedentary?.normalMin != null &&
+                          sedentary?.normalMax != null
+                      ? l.activitySedentaryNormalRange(
+                          formatSedentaryMinutes(sedentary!.normalMin),
+                          formatSedentaryMinutes(sedentary!.normalMax),
+                        )
+                      : sedentary?.totalMinutes == null
+                      ? l.activityMetricDetailMissing
+                      : null,
+                  detail: l.activitySedentaryNoSource,
+                  onTap: () async {
+                    await Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            ActivitySedentaryDetailPage(initialDay: day),
+                      ),
+                    );
+                    if (context.mounted) onReturn();
+                  },
                 ),
               ],
             ),
@@ -987,14 +1053,7 @@ class _RealActivityMetrics extends StatelessWidget {
 
   static String _number(int? value, String locale) {
     if (value == null) return '—';
-    final separator = locale.startsWith('en') ? ',' : '.';
-    final digits = '$value';
-    final buffer = StringBuffer();
-    for (var i = 0; i < digits.length; i++) {
-      if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(separator);
-      buffer.write(digits[i]);
-    }
-    return buffer.toString();
+    return NumberFormat.decimalPattern(locale).format(value);
   }
 }
 

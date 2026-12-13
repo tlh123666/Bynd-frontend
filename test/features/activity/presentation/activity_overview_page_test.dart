@@ -6,10 +6,90 @@ import 'package:new_jcvital/design_system/tokens/app_colors.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_overview_page.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_history_page.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_calories_detail_page.dart';
+import 'package:new_jcvital/features/activity/presentation/pages/activity_minutes_detail_page.dart';
+import 'package:new_jcvital/features/activity/presentation/pages/activity_steps_detail_page.dart';
+import 'package:new_jcvital/features/activity/presentation/pages/activity_sedentary_detail_page.dart';
 import 'package:new_jcvital/design_system/components/app_page_header.dart';
 import 'package:new_jcvital/design_system/components/app_icon.dart';
 
 void main() {
+  testWidgets('resting time card opens a full page instead of a sheet', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 804);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(const MaterialApp(home: ActivityOverviewPage()));
+    await tester.pump(const Duration(milliseconds: 100));
+    final card = find.byKey(const ValueKey('activity-metric-resting-time'));
+    await tester.ensureVisible(card);
+    await tester.pump();
+    await tester.tap(find.text('Tempo parado'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(ActivitySedentaryDetailPage), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets(
+    'steps card opens its full detail and preserves overview scroll',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 804);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(const MaterialApp(home: ActivityOverviewPage()));
+      await tester.pump(const Duration(milliseconds: 100));
+      final card = find.byKey(const ValueKey('activity-metric-steps'));
+      await tester.ensureVisible(card);
+      await tester.pump();
+      final top = tester.getTopLeft(card).dy;
+      await tester.tap(find.text('Passos').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(ActivityStepsDetailPage), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      Navigator.of(tester.element(find.byType(ActivityStepsDetailPage))).pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.getTopLeft(card).dy, top);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('activity minute card opens its own page and preserves scroll', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 804);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const MaterialApp(home: ActivityOverviewPage()));
+    await tester.pump(const Duration(milliseconds: 100));
+    final card = find.byKey(const ValueKey('activity-metric-active-minutes'));
+    await tester.ensureVisible(card);
+    await tester.pump();
+    await tester.drag(
+      find.byType(SingleChildScrollView).first,
+      const Offset(0, 180),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    final top = tester.getTopLeft(card).dy;
+    await tester.tap(find.text('Minutos ativos'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byType(ActivityMinutesDetailPage), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    Navigator.of(tester.element(find.byType(ActivityMinutesDetailPage))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.getTopLeft(card).dy, top);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('activity calorie card opens a full page even without readings', (
     tester,
   ) async {

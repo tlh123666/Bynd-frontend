@@ -2221,11 +2221,219 @@ abstract class AppLocalizations {
   /// **'{minutes} min no total'**
   String activityCaloriesTotalMinutes(int minutes);
 
+  /// No description provided for @activityMinutesAnalysisGoal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{percent}% da meta de {goal} min; faltam {remaining} min. Até agora foram {total} minutos ativos.'**
+  String activityMinutesAnalysisGoal(
+    int percent,
+    int goal,
+    int remaining,
+    int total,
+  );
+
+  /// No description provided for @activityMinutesAnalysisReached.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Você atingiu a meta diária de {goal} min com {total} minutos ativos.'**
+  String activityMinutesAnalysisReached(int goal, int total);
+
+  /// No description provided for @activityMinutesAnalysisNoGoal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Você registrou {total} minutos ativos. Defina uma meta diária para acompanhar o progresso.'**
+  String activityMinutesAnalysisNoGoal(int total);
+
+  /// No description provided for @activityMinutesGeneralAdvice.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Como orientação geral, procure acumular 150 minutos de atividade moderada por semana. A atividade intensa pode contar em dobro para essa recomendação semanal.'**
+  String get activityMinutesGeneralAdvice;
+
+  /// No description provided for @activityMinutesChartMissing.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ainda não há leituras acumuladas com horário para este dia.'**
+  String get activityMinutesChartMissing;
+
+  /// No description provided for @activityMinutesChartPartial.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A linha mostra leituras confirmadas de um dispositivo; pode não corresponder ao total diário.'**
+  String get activityMinutesChartPartial;
+
+  /// No description provided for @activityMinutesIntensity.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Intensidade'**
+  String get activityMinutesIntensity;
+
+  /// No description provided for @activityMinutesVigorous.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Intenso'**
+  String get activityMinutesVigorous;
+
+  /// No description provided for @activityMinutesVigorousHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'corrida, tiros, subida'**
+  String get activityMinutesVigorousHint;
+
+  /// No description provided for @activityMinutesModerate.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Moderado'**
+  String get activityMinutesModerate;
+
+  /// No description provided for @activityMinutesModerateHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'treino em ritmo de conversa'**
+  String get activityMinutesModerateHint;
+
+  /// No description provided for @activityMinutesLight.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Leve'**
+  String get activityMinutesLight;
+
+  /// No description provided for @activityMinutesLightHint.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'andar, tarefas da casa'**
+  String get activityMinutesLightHint;
+
+  /// No description provided for @activityMinutesIntensityMissing.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ainda não há leituras de intensidade classificadas com segurança neste dia.'**
+  String get activityMinutesIntensityMissing;
+
+  /// No description provided for @activityMinutesIntensityPartial.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Apenas sessões classificadas explicitamente aparecem aqui. O restante do dia não foi classificado.'**
+  String get activityMinutesIntensityPartial;
+
+  /// No description provided for @activityMinutesNoGoal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Meta diária indisponível'**
+  String get activityMinutesNoGoal;
+
+  /// No description provided for @activityMinutesNoSyncedData.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ainda não há minutos ativos sincronizados para este dia.'**
+  String get activityMinutesNoSyncedData;
+
+  /// No description provided for @activityMinutesAccessRequired.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Entre na conta e permita o acesso aos dados de saúde para ver os minutos ativos.'**
+  String get activityMinutesAccessRequired;
+
+  /// No description provided for @activityMinutesRemaining.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'faltam {minutes} min'**
+  String activityMinutesRemaining(int minutes);
+
   /// No description provided for @activityMetricActiveMinutes.
   ///
   /// In pt_BR, this message translates to:
   /// **'Minutos ativos'**
   String get activityMetricActiveMinutes;
+
+  /// No description provided for @activityStepsAnalysisGoal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{percent}% da meta de {goal} passos: faltam {remaining}. Até agora você deu {total} passos.'**
+  String activityStepsAnalysisGoal(
+    int percent,
+    String goal,
+    String remaining,
+    String total,
+  );
+
+  /// No description provided for @activityStepsAnalysisReached.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Você atingiu a meta de {goal} passos com {total} passos.'**
+  String activityStepsAnalysisReached(String goal, String total);
+
+  /// No description provided for @activityStepsAnalysisNoGoal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Você deu {total} passos. A meta diária está indisponível.'**
+  String activityStepsAnalysisNoGoal(String total);
+
+  /// No description provided for @activityStepsComparedAbove.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{change}% acima da sua média para este horário (faixa habitual de {low} a {high}).'**
+  String activityStepsComparedAbove(int change, String low, String high);
+
+  /// No description provided for @activityStepsComparedBelow.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{change}% abaixo da sua média para este horário (faixa habitual de {low} a {high}).'**
+  String activityStepsComparedBelow(int change, String low, String high);
+
+  /// No description provided for @activityStepsComparedEqual.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Perto da sua média para este horário (faixa habitual de {low} a {high}).'**
+  String activityStepsComparedEqual(String low, String high);
+
+  /// No description provided for @activityStepsAnalysisAdvice.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O gráfico usa intervalos confirmados de um dispositivo sincronizado. Passos fora desses intervalos não podem ser atribuídos a um horário.'**
+  String get activityStepsAnalysisAdvice;
+
+  /// No description provided for @activityStepsAccessRequired.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Entre na conta e sincronize seus dados de saúde para ver os passos.'**
+  String get activityStepsAccessRequired;
+
+  /// No description provided for @activityStepsWebNoData.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ainda não há passos sincronizados para este dia. O navegador não lê a pulseira diretamente; conecte-a e sincronize no aplicativo.'**
+  String get activityStepsWebNoData;
+
+  /// No description provided for @activityStepsNoSyncedData.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ainda não há passos sincronizados para este dia.'**
+  String get activityStepsNoSyncedData;
+
+  /// No description provided for @activityStepsNoGoal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Meta diária de passos indisponível'**
+  String get activityStepsNoGoal;
+
+  /// No description provided for @activityStepsChartMissing.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ainda não há uma série temporal completa para este dia.'**
+  String get activityStepsChartMissing;
+
+  /// No description provided for @activityStepsChartIncomplete.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Os intervalos disponíveis não correspondem ao total diário; não é possível exibir um gráfico confiável.'**
+  String get activityStepsChartIncomplete;
+
+  /// No description provided for @activityStepsUntilHere.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'passos até aqui'**
+  String get activityStepsUntilHere;
 
   /// No description provided for @activityMetricSteps.
   ///
@@ -2238,6 +2446,90 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Tempo parado'**
   String get activityMetricRestingTime;
+
+  /// No description provided for @activitySedentaryUnit.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'parado'**
+  String get activitySedentaryUnit;
+
+  /// No description provided for @activitySedentaryStable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'ESTÁVEL'**
+  String get activitySedentaryStable;
+
+  /// No description provided for @activitySedentaryBelow.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'ABAIXO DO HABITUAL'**
+  String get activitySedentaryBelow;
+
+  /// No description provided for @activitySedentaryAbove.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'ACIMA DO HABITUAL'**
+  String get activitySedentaryAbove;
+
+  /// No description provided for @activitySedentaryPeriods.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Períodos parados'**
+  String get activitySedentaryPeriods;
+
+  /// No description provided for @activitySedentaryPeriodsTotal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{value} no total'**
+  String activitySedentaryPeriodsTotal(String value);
+
+  /// No description provided for @activitySedentaryLong.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'longo'**
+  String get activitySedentaryLong;
+
+  /// No description provided for @activitySedentaryEndedAt.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'atividade retomada às {time}'**
+  String activitySedentaryEndedAt(String time);
+
+  /// No description provided for @activitySedentaryChartMissing.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sem dados confiáveis por intervalo para este dia.'**
+  String get activitySedentaryChartMissing;
+
+  /// No description provided for @activitySedentaryPeriodsMissing.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhum período parado confirmado para este dia.'**
+  String get activitySedentaryPeriodsMissing;
+
+  /// No description provided for @activitySedentaryNoSource.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ainda não há uma fonte de estados de atividade confiável. Passos, sono e treinos não permitem calcular o tempo parado.'**
+  String get activitySedentaryNoSource;
+
+  /// No description provided for @activitySedentaryAnalysis.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tempo parado confirmado: {value}. O sono não conta. A faixa habitual é {low}–{high}. Pausas curtas ajudam a interromper períodos longos.'**
+  String activitySedentaryAnalysis(String value, String low, String high);
+
+  /// No description provided for @activitySedentaryAnalysisNoRange.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tempo parado confirmado: {value}. Ainda não há dias comparáveis suficientes para uma faixa habitual. Pausas curtas ajudam a interromper períodos longos.'**
+  String activitySedentaryAnalysisNoRange(String value);
+
+  /// No description provided for @activitySedentaryNormalRange.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'normal {low}–{high}'**
+  String activitySedentaryNormalRange(String low, String high);
 
   /// No description provided for @activityMetricAbove25.
   ///
