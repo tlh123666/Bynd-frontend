@@ -13,7 +13,8 @@ import '../../../../l10n/app_localizations_context.dart';
 import '../activity_selection_flow.dart';
 import '../../data/activity_workout_history_service.dart';
 import '../../data/local_activity_session_store.dart';
-import '../../domain/models/activity_type_catalog.dart';
+import '../../data/activity_type_directory_service.dart';
+import '../../domain/services/activity_training_scope.dart';
 import '../localization/activity_type_localizations.dart';
 import '../widgets/activity_type_icon.dart';
 import 'activity_history_page.dart';
@@ -377,6 +378,10 @@ class _DailySummaryState extends State<_DailySummary> {
         _history.fetchPage(startDate: dayStart, endDate: dayStart),
         _history.fetchRecentActivities(locale: locale),
         LocalActivitySessionStore(ownerId).load(),
+        // Warm the shared directory so operator renames and isTraining edits
+        // reach the counters below on the first frame, not after the picker
+        // has been opened once.
+        ActivityDirectoryStore.instance.ensureLoaded(locale: locale),
       ].map((future) async {
         try {
           return await future;
@@ -452,23 +457,33 @@ class _DailySummaryState extends State<_DailySummary> {
         final data = snapshot.connectionState == ConnectionState.waiting
             ? null
             : snapshot.data;
-        final count =
-            (data?.workouts.length ?? 0) + (data?.localSessions.length ?? 0);
+        // Training counters exclude recovery and daily activities; the
+        // activity list below still shows every recorded session.
+        final trainingWorkouts =
+            data?.workouts
+                .where(
+                  (item) => ActivityTrainingScope.isTrainingId(item.activityId),
+                )
+                .toList() ??
+            const <ActivityWorkoutSummary>[];
+        final trainingLocal =
+            data?.localSessions
+                .where(ActivityTrainingScope.isTrainingSession)
+                .toList() ??
+            const <Map<String, dynamic>>[];
+        final count = trainingWorkouts.length + trainingLocal.length;
         final minutes =
-            ((data?.workouts.fold<int>(
-                      0,
-                      (sum, item) => sum + item.activeSeconds,
-                    ) ??
-                    0) +
-                (data?.localSessions.fold<int>(
-                      0,
-                      (sum, item) =>
-                          sum +
-                          ((item['durationMilliseconds'] as num?)?.toInt() ??
-                                  0) ~/
-                              1000,
-                    ) ??
-                    0)) ~/
+            ((trainingWorkouts.fold<int>(
+                  0,
+                  (sum, item) => sum + item.activeSeconds,
+                )) +
+                (trainingLocal.fold<int>(
+                  0,
+                  (sum, item) =>
+                      sum +
+                      ((item['durationMilliseconds'] as num?)?.toInt() ?? 0) ~/
+                          1000,
+                ))) ~/
             60;
         final entries = <_OverviewEntry>[
           ...?data?.workouts.map((item) => _OverviewEntry.remote(item)),
@@ -526,7 +541,12 @@ class _DailySummaryState extends State<_DailySummary> {
               )
             else if (count == 0)
               Text(
-                strings.workoutHistoryEmpty,
+                // A day with only recovery/daily activities is not "no records":
+                // the list below still shows them, so explain the zero training
+                // count instead of contradicting the visible rows.
+                entries.isEmpty
+                    ? strings.workoutHistoryEmpty
+                    : strings.workoutHistoryNoTraining,
                 style: AppTypography.homeBody.copyWith(
                   fontSize: 15,
                   color: AppColors.textSecondary,
@@ -540,12 +560,15 @@ class _DailySummaryState extends State<_DailySummary> {
             ),
             const SizedBox(height: 36),
             _OverviewSectionTitle(
-              strings.dayInNumbers,
+              // These cards follow the training scope: recovery/daily activities
+              // are excluded, so the title must say "training" rather than imply
+              // every activity of the day.
+              strings.trainingDayNumbers,
               icon: Icons.bolt_outlined,
             ),
             _RealActivityMetrics(
-              workouts: data?.workouts ?? const [],
-              local: data?.localSessions ?? const [],
+              workouts: trainingWorkouts,
+              local: trainingLocal,
             ),
             const SizedBox(height: 36),
             _OverviewSectionTitle(
@@ -800,7 +823,7 @@ class _OverviewActivityRow extends StatelessWidget {
   final _OverviewEntry entry;
   @override
   Widget build(BuildContext context) {
-    final type = ActivityTypeCatalog.findById(entry.activityId);
+    final type = resolveActivityType(entry.activityId);
     final title = entry.local?['activityName'] is String
         ? entry.local!['activityName'] as String
         : type == null

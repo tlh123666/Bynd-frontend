@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../application/activity_location_controller.dart';
+import '../../data/activity_workout_history_service.dart';
 import '../../data/local_workout_store.dart';
 import 'exercise_anatomy.dart';
 import 'exercise_selection_sheet.dart';
@@ -18,6 +19,7 @@ import '../localization/activity_gps_localizations.dart';
 import 'activity_heart_rate_chart.dart';
 import 'activity_preparation_heart_rate.dart';
 import 'activity_route_map.dart';
+import 'activity_workout_load_trend_card.dart';
 import '../format_activity_time.dart';
 
 part 'activity_live_heart_page.dart';
@@ -49,11 +51,13 @@ class ActivityLiveDashboard extends StatefulWidget {
     required this.running,
     required this.pausedInBackground,
     this.initialCompletedSets = 0,
+    this.initialActivityProgress = const {},
     this.heartRateSamples = const [],
     required this.onFinish,
     this.onClose,
     required this.onPause,
     this.onTrainingChanged,
+    this.onActivityProgressChanged,
     super.key,
   });
   final String activityName;
@@ -65,11 +69,13 @@ class ActivityLiveDashboard extends StatefulWidget {
   final bool running;
   final bool pausedInBackground;
   final int initialCompletedSets;
+  final Map<String, dynamic> initialActivityProgress;
   final List<ActivityWorkoutHeartRateSample> heartRateSamples;
   final VoidCallback onFinish;
   final VoidCallback? onClose;
   final VoidCallback onPause;
   final void Function(LocalWorkoutPlan?, int)? onTrainingChanged;
+  final ValueChanged<Map<String, Object?>>? onActivityProgressChanged;
 
   @override
   State<ActivityLiveDashboard> createState() => _ActivityLiveDashboardState();
@@ -80,13 +86,16 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
   late LocalWorkoutPlan? _liveWorkout = widget.workout?.copy();
   // 自由训练追加动作后仍属于自由训练，不能以当前计划是否为空判断。
   late final bool _startedAsFreeStrength =
-      widget.activity?.id == 'musculacao' && widget.workout == null;
+      widget.activity?.usesStrengthSets == true && widget.workout == null;
   int _page = 0;
   final GlobalKey _runningFooterKey = GlobalKey();
   double _runningFooterHeight = 200;
   int _strengthExercise = 0;
   int _strengthSet = 0;
   late int _completedSets = widget.initialCompletedSets;
+  late Map<String, Object?> _activityProgress = Map<String, Object?>.from(
+    widget.initialActivityProgress,
+  );
   Timer? _setTapCooldown;
   bool _setTapLocked = false;
   Duration? _restDeadline;
@@ -138,6 +147,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
       final item = plan.exercises[_strengthExercise];
       _restSetNumber = _strengthSet + 1;
       _restSetTotal = item.sets.length;
+      item.sets[_strengthSet].completed = true;
       final restSeconds = item.exercise.unit == 'reps' ? 90 : 45;
       _completedSets++;
       _strengthSet++;
@@ -189,7 +199,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
   }
 
   bool get _freeStrength =>
-      widget.activity?.id == 'musculacao' &&
+      widget.activity?.usesStrengthSets == true &&
       (!_hasStrengthPlan ||
           (_startedAsFreeStrength &&
               _strengthExercise >= _liveWorkout!.exercises.length));
@@ -206,31 +216,29 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
           ...?previous?.exercises,
           for (final exercise in selected) WorkoutDraftExercise(exercise),
         ],
+        origin: previous?.origin ?? WorkoutPlanOrigin.device,
       );
     });
     widget.onTrainingChanged?.call(_liveWorkout?.copy(), _completedSets);
   }
 
-  static const _roundActivities = {
-    'muay-thai',
-    'mma',
-    'karate',
-    'taekwondo',
-    'judo',
-    'boxe',
-    'kickboxing',
-    'jiu-jitsu',
-    'luta-olimpica',
-    'artes-marciais',
-    'box-fitness',
-  };
+  /// 比赛类活动的赛制由活动目录给出；不在 match 家族里的活动没有第三屏比赛页。
+  ActivityMatchStructure? get _match {
+    final activity = widget.activity;
+    if (activity == null) return null;
+    final family = activity.resolveLivePageFamily(
+      routeRecordingEnabled: widget.recordRoute,
+    );
+    if (family != ActivityLivePageFamily.match) return null;
+    return activity.matchStructure;
+  }
+
   bool get _map =>
       widget.activity?.resolveLivePageFamily(
             routeRecordingEnabled: widget.recordRoute,
           ) ==
           ActivityLivePageFamily.map &&
       widget.recordRoute;
-  bool get _rounds => _roundActivities.contains(widget.activity?.id);
 
   @override
   void dispose() {
@@ -472,8 +480,15 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
           ? s.liveMap
           : _hasStrengthPlan || _freeStrength
           ? s.liveStrengthSets
-          : _rounds
-          ? s.liveRounds
+          : widget.activity?.livePageFamily == ActivityLivePageFamily.pool
+          ? s.activityDistance
+          : widget.activity?.livePageFamily ==
+                ActivityLivePageFamily.eventStages
+          ? s.liveGame
+          : _match != null
+          ? (_match!.format == ActivityMatchFormat.rounds
+                ? s.liveRounds
+                : s.liveGame)
           : s.liveOverview,
     ];
     return Scaffold(
@@ -546,11 +561,16 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                       _ThirdPage(
                         activity: widget.activity,
                         name: widget.activityName,
-                        rounds: _rounds,
+                        match: _match,
                         showMap: _map,
                         time: time,
                         elapsed: widget.elapsed,
                         location: widget.location,
+                        activityProgress: _activityProgress,
+                        onActivityProgressChanged: (progress) {
+                          setState(() => _activityProgress = progress);
+                          widget.onActivityProgressChanged?.call(progress);
+                        },
                       ),
                   ],
                 ),
@@ -878,4 +898,61 @@ class _MetricValue extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ActivityMetricRow extends StatelessWidget {
+  const _ActivityMetricRow({
+    required this.label,
+    required this.subtitle,
+    required this.value,
+    this.showDivider = true,
+  });
+
+  final String label;
+  final String subtitle;
+  final String value;
+  final bool showDivider;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Column(
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: AppTypography.body),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                style: AppTypography.body.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (showDivider) ...[
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: Colors.white12),
+        ],
+      ],
+    ),
+  );
 }

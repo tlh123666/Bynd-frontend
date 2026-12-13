@@ -219,6 +219,141 @@ void main() {
     );
   }
   testWidgets(
+    'drawer-only cache loads cycle details and retries failed settings on reopen',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(375, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final cache = AccountCache(
+        'test.profile.partial-cache',
+        accountId: 'alice',
+      );
+      await cache.merge({
+        'profile': {'fullName': 'Alice', 'biologicalSex': 'female'},
+      });
+      var failCycle = true;
+      var cycleReads = 0;
+      final api = ApiClient(
+        baseUrl: Uri.parse('https://example.org/api/v1'),
+        tokenProvider: () async => 'token',
+        client: MockClient((r) async {
+          if (r.url.path.endsWith('/profile')) {
+            return http.Response(
+              jsonEncode({
+                'code': 0,
+                'data': {'fullName': 'Alice', 'biologicalSex': 'female'},
+              }),
+              200,
+            );
+          }
+          if (r.url.path.endsWith('/measurements')) {
+            return http.Response(
+              jsonEncode({
+                'code': 0,
+                'data': {
+                  'items': [
+                    {'weightKg': 62, 'recordedAt': '2026-12-01T00:00:00Z'},
+                  ],
+                },
+              }),
+              200,
+            );
+          }
+          cycleReads++;
+          if (failCycle) return http.Response('', 503);
+          return http.Response(
+            jsonEncode({
+              'code': 0,
+              'data': {
+                'trackingEnabled': true,
+                'typicalCycleDays': 22,
+                'contraceptiveMethod': 'copper_iud',
+              },
+            }),
+            200,
+          );
+        }),
+      );
+      addTearDown(api.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ProfilePage(api: api, cache: cache),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Saúde da mulher'), findsOneWidget);
+      expect(cache.peek?['cycleSettingsLoaded'], isFalse);
+      expect(cycleReads, 1);
+      await tester.pumpWidget(const SizedBox());
+      failCycle = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ProfilePage(api: api, cache: cache),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(cycleReads, 2);
+      expect(find.text('Duração do ciclo'), findsOneWidget);
+      expect(find.text('22 dias'), findsOneWidget);
+      expect(find.text('DIU de cobre'), findsOneWidget);
+      expect(cache.peek?['cycleSettingsLoaded'], isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'failed measurements preserve the cached weight date and male profiles hide cycle',
+    (tester) async {
+      final cache = AccountCache(
+        'test.profile.measurement-failure',
+        accountId: 'bob',
+      );
+      await cache.merge({
+        'profile': {'fullName': 'Bob', 'biologicalSex': 'male'},
+        'measurements': {
+          'weightKg': 62,
+          'weightRecordedAt': '2026-12-01T00:00:00Z',
+        },
+        'cycleSettings': {'trackingEnabled': true},
+      });
+      final api = ApiClient(
+        baseUrl: Uri.parse('https://example.org/api/v1'),
+        tokenProvider: () async => 'token',
+        client: MockClient((r) async {
+          if (r.url.path.endsWith('/measurements')) {
+            return http.Response('', 503);
+          }
+          return http.Response(
+            jsonEncode({
+              'code': 0,
+              'data': r.url.path.endsWith('/profile')
+                  ? {'fullName': 'Bob', 'biologicalSex': 'male'}
+                  : {'trackingEnabled': true},
+            }),
+            200,
+          );
+        }),
+      );
+      addTearDown(api.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ProfilePage(api: api, cache: cache),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final refresh = tester.widget<ElasticRefreshContainer>(
+        find.byType(ElasticRefreshContainer),
+      );
+      final pending = refresh.controller!.refresh();
+      await tester.pumpAndSettle();
+      await pending;
+      expect(find.text('Saúde da mulher'), findsNothing);
+      expect(
+        (cache.peek?['measurements'] as Map)['weightRecordedAt'],
+        '2026-12-01T00:00:00Z',
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
     'uncached profile waits for complete layout before showing female section',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(375, 844));

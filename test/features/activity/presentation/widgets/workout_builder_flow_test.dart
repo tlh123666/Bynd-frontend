@@ -14,8 +14,11 @@ import 'package:new_jcvital/features/activity/presentation/widgets/workout_build
 import 'package:new_jcvital/features/activity/presentation/models/exercise_catalog_item.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 
+import '../../exercise_catalog_test_support.dart';
+
 void main() {
   setUp(() {
+    installExerciseCatalogTestItems();
     SharedPreferences.setMockInitialValues({});
   });
 

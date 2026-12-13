@@ -14,16 +14,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('failed primary tiles load from the same global basemap mirror', (
-    tester,
-  ) async {
+  testWidgets('failed Esri tiles surface a retry notice', (tester) async {
     final hosts = <String>[];
     final client = MockClient((request) async {
       hosts.add(request.url.host);
-      if (request.url.host == 'services.arcgisonline.com') {
-        return http.Response('', 403);
-      }
-      return http.Response.bytes(TileProvider.transparentImage, 200);
+      return http.Response('', 403);
     });
     await tester.pumpWidget(
       MaterialApp(
@@ -39,11 +34,12 @@ void main() {
       ),
     );
     await settleTiles(tester);
+    expect(hosts, isNotEmpty);
     expect(
-      hosts,
-      containsAll(['services.arcgisonline.com', 'server.arcgisonline.com']),
+      hosts.every((host) => host == 'static-map-tiles-api.arcgis.com'),
+      isTrue,
     );
-    expect(find.byKey(const ValueKey('activity-retry-map')), findsNothing);
+    expect(find.byKey(const ValueKey('activity-retry-map')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     client.close();

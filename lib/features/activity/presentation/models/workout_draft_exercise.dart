@@ -14,7 +14,11 @@ class WorkoutDraftExercise {
   WorkoutDraftExercise.withSets(this.exercise, List<WorkoutDraftSet> values)
     : sets = [
         for (final value in values)
-          WorkoutDraftSet(amount: value.amount, weight: value.weight),
+          WorkoutDraftSet(
+            amount: value.amount,
+            weight: value.weight,
+            completed: value.completed,
+          ),
       ];
 
   WorkoutDraftExercise copy() => WorkoutDraftExercise.withSets(exercise, sets);
@@ -33,6 +37,7 @@ class WorkoutDraftExercise {
                         set.weight != 0
                     ? set.weight
                     : 10),
+          completed: set.completed,
         ),
     ]);
   }
@@ -47,7 +52,12 @@ class WorkoutDraftExercise {
 }
 
 class WorkoutDraftSet {
-  WorkoutDraftSet({required this.amount, required this.weight});
+  WorkoutDraftSet({
+    required this.amount,
+    required this.weight,
+    this.completed = false,
+  });
   int amount;
   double weight;
+  bool completed;
 }

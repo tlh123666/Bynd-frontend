@@ -107,11 +107,23 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
       if (kDebugMode) {
         debugPrint('[Activity directory] load failed: $error');
       }
+      // A failed refresh keeps the last persisted server snapshot so the picker
+      // still works offline instead of showing an empty list. An expired
+      // session is different: it needs the login prompt, not stale options.
+      // The error state is published first so the loading spinner stops before
+      // the (async) local cache read; the snapshot replaces it when found.
+      final sessionExpired =
+          error is ApiException && error.code == 'authentication_required';
       setState(() {
         _isLoadingDirectory = false;
-        _directorySessionExpired =
-            error is ApiException && error.code == 'authentication_required';
+        _directorySessionExpired = sessionExpired;
       });
+      if (sessionExpired) return;
+      final cached = await ActivityDirectoryStore.instance.cachedFor(locale);
+      if (!mounted || _requestedLocale != locale) return;
+      if (cached != null && cached.types.isNotEmpty) {
+        setState(() => _directory = cached);
+      }
     }
   }
 

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -13,15 +14,18 @@ import 'exercise_detail_sheet.dart';
 class ExerciseSelectionSheet extends StatefulWidget {
   const ExerciseSelectionSheet({
     this.initialIds = const {},
+    this.initialItems = const [],
     this.replaceMode = false,
     super.key,
   });
   final Set<String> initialIds;
+  final List<ExerciseCatalogItem> initialItems;
   final bool replaceMode;
 
   static Future<List<ExerciseCatalogItem>?> show(
     BuildContext context, {
     Set<String> initialIds = const {},
+    List<ExerciseCatalogItem> initialItems = const [],
     bool replaceMode = false,
   }) => AppFrostedModalSheet.show<List<ExerciseCatalogItem>>(
     context,
@@ -32,6 +36,7 @@ class ExerciseSelectionSheet extends StatefulWidget {
     waitForExit: true,
     builder: (_) => ExerciseSelectionSheet(
       initialIds: initialIds,
+      initialItems: initialItems,
       replaceMode: replaceMode,
     ),
   );
@@ -41,36 +46,102 @@ class ExerciseSelectionSheet extends StatefulWidget {
 }
 
 class _ExerciseSelectionSheetState extends State<ExerciseSelectionSheet> {
-  late Future<List<ExerciseCatalogItem>> _catalog = ExerciseCatalogItem.load();
   late final Set<String> _selected = {...widget.initialIds};
+  final ScrollController _listController = ScrollController();
+  final List<ExerciseCatalogItem> _items = [];
+  final Map<String, ExerciseCatalogItem> _itemsById = {};
+  List<String> _groups = const [];
+  String? _nextCursor;
+  int _total = 0;
+  int _generation = 0;
+  bool _loading = true;
+  Object? _error;
+  Timer? _searchDebounce;
   String _query = '';
   String? _group;
 
-  String _normalize(String input) {
-    const replacements = {
-      'á': 'a',
-      'à': 'a',
-      'â': 'a',
-      'ã': 'a',
-      'é': 'e',
-      'ê': 'e',
-      'í': 'i',
-      'ó': 'o',
-      'ô': 'o',
-      'õ': 'o',
-      'ú': 'u',
-      'ü': 'u',
-      'ç': 'c',
-    };
-    var value = input.trim().toLowerCase();
-    for (final e in replacements.entries) {
-      value = value.replaceAll(e.key, e.value);
+  @override
+  void initState() {
+    super.initState();
+    for (final item in widget.initialItems) {
+      _itemsById[item.id] = item;
     }
-    return value;
+    unawaited(_loadPage(reset: true));
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: _buildContent);
+  void dispose() {
+    _searchDebounce?.cancel();
+    _listController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadPage({bool reset = false}) async {
+    if (!reset && (_loading || _nextCursor == null)) return;
+    final generation = reset ? ++_generation : _generation;
+    final cursor = reset ? null : _nextCursor;
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+        if (reset) {
+          _items.clear();
+          _nextCursor = null;
+          _total = 0;
+        }
+      });
+      if (reset && _listController.hasClients) _listController.jumpTo(0);
+    }
+    try {
+      final page = await ExerciseCatalogItem.loadPage(
+        cursor: cursor,
+        group: _group,
+        query: _query,
+      );
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        final visibleIds = _items.map((item) => item.id).toSet();
+        for (final item in page.items) {
+          if (visibleIds.add(item.id)) _items.add(item);
+          _itemsById[item.id] = item;
+        }
+        _groups = page.groups;
+        _total = page.total;
+        _nextCursor = page.nextCursor;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
+    }
+  }
+
+  void _changeGroup(String? group) {
+    if (_group == group) return;
+    setState(() => _group = group);
+    unawaited(_loadPage(reset: true));
+  }
+
+  void _changeQuery(String query) {
+    setState(() => _query = query);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(
+      const Duration(milliseconds: 250),
+      () => unawaited(_loadPage(reset: true)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    return _buildContent(
+      context,
+      BoxConstraints(maxWidth: size.width, maxHeight: size.height),
+    );
+  }
 
   Widget _buildContent(BuildContext context, BoxConstraints constraints) {
     final s = context.l10n;
@@ -87,204 +158,206 @@ class _ExerciseSelectionSheetState extends State<ExerciseSelectionSheet> {
                 : s.exerciseSelectorTitle,
           ),
           Expanded(
-            child: FutureBuilder<List<ExerciseCatalogItem>>(
-              future: _catalog,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(s.exerciseLoadError),
-                        TextButton(
-                          onPressed: () => setState(
-                            () => _catalog = ExerciseCatalogItem.load(),
-                          ),
-                          child: Text(s.exerciseRetry),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-                if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                final items = snapshot.data!;
-                final groups = items.map((e) => e.group).toSet().toList();
-                final query = _normalize(_query);
-                final filtered = items
-                    .where(
-                      (e) =>
-                          (_group == null || e.group == _group) &&
-                          _normalize(
-                            '${e.name} ${e.equipment} ${e.muscles.join(' ')}',
-                          ).contains(query),
-                    )
-                    .toList();
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                      child: TextField(
-                        onChanged: (v) => setState(() => _query = v),
-                        style: AppTypography.body,
-                        decoration: InputDecoration(
-                          hintText: s.exerciseSearch,
-                          hintStyle: AppTypography.body.copyWith(
-                            color: AppColors.textHalf,
-                            fontSize: 15,
-                          ),
-                          prefixIcon: const Icon(
-                            Icons.search,
-                            size: 20,
-                            color: AppColors.textSecondary,
-                          ),
-                          filled: true,
-                          fillColor: const Color(0x12ffffff),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: BorderSide.none,
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            vertical: 12,
-                          ),
-                        ),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: TextField(
+                    onChanged: _changeQuery,
+                    style: AppTypography.body,
+                    decoration: InputDecoration(
+                      hintText: s.exerciseSearch,
+                      hintStyle: AppTypography.body.copyWith(
+                        color: AppColors.textHalf,
+                        fontSize: 15,
                       ),
-                    ),
-                    SizedBox(
-                      height: 42,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        children: [
-                          _chip(
-                            s.exerciseAll,
-                            _group == null,
-                            () => setState(() => _group = null),
-                          ),
-                          for (final group in groups)
-                            _chip(
-                              group,
-                              _group == group,
-                              () => setState(() => _group = group),
-                            ),
-                        ],
+                      prefixIcon: const Icon(
+                        Icons.search,
+                        size: 20,
+                        color: AppColors.textSecondary,
                       ),
+                      filled: true,
+                      fillColor: const Color(0x12ffffff),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
                     ),
-                    Expanded(
-                      child: Stack(
-                        children: [
-                          ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 110),
-                            itemCount: filtered.length + 1,
-                            itemBuilder: (context, index) {
-                              if (index == 0) {
-                                return Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    4,
-                                    0,
-                                    4,
-                                    10,
+                  ),
+                ),
+                SizedBox(
+                  height: 42,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    children: [
+                      _chip(
+                        s.exerciseAll,
+                        _group == null,
+                        () => _changeGroup(null),
+                      ),
+                      for (final group in _groups)
+                        _chip(
+                          group,
+                          _group == group,
+                          () => _changeGroup(group),
+                        ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Stack(
+                    children: [
+                      NotificationListener<ScrollNotification>(
+                        onNotification: (notification) {
+                          if (notification.metrics.pixels >=
+                              notification.metrics.maxScrollExtent - 240) {
+                            unawaited(_loadPage());
+                          }
+                          return false;
+                        },
+                        child: ListView.builder(
+                          key: ValueKey('exercise-list-$_generation'),
+                          controller: _listController,
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 110),
+                          itemCount: _items.isEmpty
+                              ? 2
+                              : _items.length +
+                                    1 +
+                                    (_loading || _error != null ? 1 : 0),
+                          itemBuilder: (context, index) {
+                            if (index == 0) {
+                              return Padding(
+                                padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+                                child: Text(
+                                  _items.isEmpty && !_loading && _error == null
+                                      ? s.exerciseEmpty
+                                      : s.exerciseCount(_total),
+                                  style: AppTypography.caption.copyWith(
+                                    color: AppColors.textMuted,
+                                    fontSize: 13,
                                   ),
-                                  child: Text(
-                                    filtered.isEmpty
-                                        ? s.exerciseEmpty
-                                        : s.exerciseCount(filtered.length),
-                                    style: AppTypography.caption.copyWith(
-                                      color: AppColors.textMuted,
-                                      fontSize: 13,
-                                    ),
+                                ),
+                              );
+                            }
+                            if (_items.isEmpty) {
+                              if (_error != null) {
+                                return Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(s.exerciseLoadError),
+                                      TextButton(
+                                        onPressed: () =>
+                                            unawaited(_loadPage(reset: true)),
+                                        child: Text(s.exerciseRetry),
+                                      ),
+                                    ],
                                   ),
                                 );
                               }
-                              final item = filtered[index - 1];
-                              final selected = _selected.contains(item.id);
-                              return _ExerciseRow(
-                                item: item,
-                                selected: selected,
-                                replaceMode: widget.replaceMode,
-                                onDetails: () async {
-                                  // 从搜索进入详情时先收起键盘，避免遮挡动作示意。
-                                  FocusManager.instance.primaryFocus?.unfocus();
-                                  final marked = await ExerciseDetailSheet.show(
-                                    context,
-                                    item,
-                                    selected: _selected.contains(item.id),
-                                  );
-                                  if (!context.mounted || !marked) return;
-                                  setState(() => _selected.add(item.id));
-                                },
-                                onTap: () {
-                                  if (widget.replaceMode) {
-                                    Navigator.pop(context, [item]);
-                                    return;
-                                  }
-                                  setState(() {
-                                    if (selected) {
-                                      _selected.remove(item.id);
-                                    } else {
-                                      _selected.add(item.id);
-                                    }
-                                  });
-                                },
+                              if (!_loading) return const SizedBox.shrink();
+                              return const Padding(
+                                padding: EdgeInsets.all(24),
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
                               );
-                            },
-                          ),
-                          if (!widget.replaceMode)
-                            Positioned(
-                              left: 16,
-                              right: 16,
-                              bottom: 16,
-                              child: Center(
-                                child: SizedBox(
-                                  width: 272,
-                                  height: 48,
-                                  child: FilledButton(
-                                    // 允许清空之前的选择；全新草稿仍须先选择动作。
-                                    onPressed:
-                                        _selected.isEmpty &&
-                                            widget.initialIds.isEmpty
-                                        ? null
-                                        : () => Navigator.pop(
-                                            context,
-                                            // 按用户选择顺序加入训练，与原型一致。
-                                            _selected
-                                                .map(
-                                                  (id) => items
-                                                      .where((e) => e.id == id)
-                                                      .firstOrNull,
-                                                )
-                                                .whereType<
-                                                  ExerciseCatalogItem
-                                                >()
-                                                .toList(growable: false),
-                                          ),
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: const Color(0xfff4f5f7),
-                                      foregroundColor: const Color(0xff121418),
-                                      disabledBackgroundColor: const Color(
-                                        0xff1b1e23,
+                            }
+                            if (index > _items.length) {
+                              return Center(
+                                child: _loading
+                                    ? const Padding(
+                                        padding: EdgeInsets.all(16),
+                                        child: CircularProgressIndicator(),
+                                      )
+                                    : TextButton(
+                                        onPressed: () => unawaited(_loadPage()),
+                                        child: Text(s.exerciseRetry),
                                       ),
-                                      disabledForegroundColor:
-                                          AppColors.textMuted,
-                                    ),
-                                    child: Text(
-                                      _selected.isEmpty
-                                          ? (widget.initialIds.isEmpty
-                                                ? s.exerciseMark
-                                                : s.exerciseConfirmEmpty)
-                                          : s.exerciseAdd(_selected.length),
-                                    ),
+                              );
+                            }
+                            final item = _items[index - 1];
+                            final selected = _selected.contains(item.id);
+                            return _ExerciseRow(
+                              item: item,
+                              selected: selected,
+                              replaceMode: widget.replaceMode,
+                              onDetails: () async {
+                                // 从搜索进入详情时先收起键盘，避免遮挡动作示意。
+                                FocusManager.instance.primaryFocus?.unfocus();
+                                final marked = await ExerciseDetailSheet.show(
+                                  context,
+                                  item,
+                                  selected: _selected.contains(item.id),
+                                );
+                                if (!context.mounted || !marked) return;
+                                setState(() => _selected.add(item.id));
+                              },
+                              onTap: () {
+                                if (widget.replaceMode) {
+                                  Navigator.pop(context, [item]);
+                                  return;
+                                }
+                                setState(() {
+                                  if (selected) {
+                                    _selected.remove(item.id);
+                                  } else {
+                                    _selected.add(item.id);
+                                  }
+                                });
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                      if (!widget.replaceMode)
+                        Positioned(
+                          left: 16,
+                          right: 16,
+                          bottom: 16,
+                          child: Center(
+                            child: SizedBox(
+                              width: 272,
+                              height: 48,
+                              child: FilledButton(
+                                // 允许清空之前的选择；全新草稿仍须先选择动作。
+                                onPressed:
+                                    _selected.isEmpty &&
+                                        widget.initialIds.isEmpty
+                                    ? null
+                                    : () => Navigator.pop(
+                                        context,
+                                        // 按用户选择顺序加入训练，与原型一致。
+                                        _selected
+                                            .map((id) => _itemsById[id])
+                                            .whereType<ExerciseCatalogItem>()
+                                            .toList(growable: false),
+                                      ),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xfff4f5f7),
+                                  foregroundColor: const Color(0xff121418),
+                                  disabledBackgroundColor: const Color(
+                                    0xff1b1e23,
                                   ),
+                                  disabledForegroundColor: AppColors.textMuted,
+                                ),
+                                child: Text(
+                                  _selected.isEmpty
+                                      ? (widget.initialIds.isEmpty
+                                            ? s.exerciseMark
+                                            : s.exerciseConfirmEmpty)
+                                      : s.exerciseAdd(_selected.length),
                                 ),
                               ),
                             ),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              },
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ],

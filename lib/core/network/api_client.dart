@@ -181,8 +181,12 @@ class ApiClient {
     required List<int> bytes,
     required String filename,
     String fieldName = 'file',
+    String? expectedAccessToken,
   }) async {
     final token = await tokenProvider();
+    if (expectedAccessToken != null && token != expectedAccessToken) {
+      throw const ApiException('Account changed', code: 'account_changed');
+    }
     if (token == null || token.isEmpty) {
       throw const ApiException(
         'Entre na sua conta para continuar.',

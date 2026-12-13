@@ -5,7 +5,7 @@ import 'package:new_jcvital/design_system/design_system.dart';
 import 'package:new_jcvital/l10n/app_locale_controller.dart';
 import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 import 'package:new_jcvital/main.dart';
-import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
+import 'package:new_jcvital/features/activity/data/activity_type_directory_service.dart';
 import 'package:new_jcvital/features/activity/domain/models/activity_type.dart';
 import 'package:new_jcvital/features/activity/presentation/localization/activity_type_localizations.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_selection_sheet.dart';
@@ -35,15 +35,17 @@ void main() {
     controller.dispose();
   });
 
-  test('所有活动目录 ID 都有英文展示名称且不改动稳定 ID', () {
-    expect(activityEnglishNamesCoverCatalog, isTrue);
-    final running = ActivityTypeCatalog.findById('corrida')!;
+  test('活动名称来自服务端目录，分类名称继续使用界面本地化', () async {
+    final directory = await ActivityDirectoryStore.instance.ensureLoaded(
+      locale: 'en',
+    );
+    final running = directory!.types.firstWhere((type) => type.id == 'corrida');
     expect(
       activityTypeLocalizedName(
         running,
         lookupAppLocalizations(const Locale('en')),
       ),
-      'Running',
+      running.displayName,
     );
     expect(running.id, 'corrida');
     expect(
@@ -82,8 +84,11 @@ void main() {
     );
     await tester.tap(find.text('Ajustes'));
     await tester.pumpAndSettle();
+    // 新设置页内容很长，用页面自带搜索过滤出语言项再断言。
+    await tester.enterText(find.byType(TextField).first, 'Idioma');
+    await tester.pumpAndSettle();
     expect(find.byIcon(Icons.language), findsOneWidget);
-    await tester.tap(find.text('Idioma'));
+    await tester.tap(find.byIcon(Icons.language));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
     final scrimOpacity = tester
@@ -111,9 +116,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pumpAndSettle();
 
-    // 切换后整棵应用树改为英文：设置页标题与语言卡片文案跟着变。
+    // 切换后整棵应用树改为英文：设置页标题跟着变，语言行可用英文搜索到。
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Language'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'Language');
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.language), findsOneWidget);
     expect(
       (await SharedPreferences.getInstance()).getString('bynd_locale'),
       'en',

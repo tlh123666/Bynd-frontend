@@ -13,6 +13,7 @@ Future<void> _open(
   WidgetTester tester,
   AppQuickAction action, {
   DemoDiaryRepository? diary,
+  DateTime Function()? breathingClock,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -32,6 +33,7 @@ Future<void> _open(
               action,
               demo: true,
               diaryRepository: diary,
+              breathingClock: breathingClock,
             ),
             child: const Text('Abrir'),
           ),
@@ -84,10 +86,13 @@ void main() {
   testWidgets(
     'pauses breathing and stores elapsed time without sensor values',
     (tester) async {
-      await _open(tester, AppQuickAction.breathe);
+      final start = DateTime.utc(2026, 12, 8, 10, 0, 0);
+      var now = start;
+      await _open(tester, AppQuickAction.breathe, breathingClock: () => now);
       expect(find.text('Como você está agora?'), findsOneWidget);
       await tester.tap(find.text('Equilíbrio do dia'));
       await tester.pump();
+      now = start.add(const Duration(seconds: 2));
       await tester.pump(const Duration(seconds: 2));
       await tester.tap(find.text('Pausar'));
       await tester.pumpAndSettle();

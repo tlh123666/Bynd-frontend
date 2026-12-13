@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_jcvital/design_system/components/app_bottom_nav.dart';
 import 'package:new_jcvital/design_system/components/app_bottom_action_visibility.dart';
 import 'package:new_jcvital/features/activity/application/activity_location_controller.dart';
-import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
+import '../fixtures/activity_type_catalog.dart';
 import 'package:new_jcvital/features/activity/presentation/format_activity_time.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_preparation_page.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_live_dashboard.dart';
@@ -71,6 +71,8 @@ void main() {
       now: () => DateTime.utc(2026).add(const Duration(seconds: 10)),
     );
     await location.enable();
+    source.stream.add(point(0, 8));
+    source.stream.add(point(0, 9));
     source.stream.add(point(0, 10));
     await tester.pumpWidget(
       MaterialApp(
@@ -105,6 +107,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 900));
     }
     await tester.pump(const Duration(milliseconds: 750));
+    // 会话开始前的定位不算路线；倒计时结束后到达的新点才是轨迹起点。
+    source.stream.add(point(.0001, 11));
+    await tester.pump();
     expect(location.route.length, 1);
     await tester.tap(find.byTooltip('Fechar preparação').last);
     await tester.pump();

@@ -148,6 +148,9 @@ Future<void> showProfileChoiceSheet(
   context,
   waitForExit: true,
   constrainContentHeight: true,
+  showHandle: false,
+  topInset: MediaQuery.paddingOf(context).top + 64,
+  surfaceTint: const Color(0xF211151B),
   builder: (_) => _ChoicesSheet(
     title: title,
     selected: selected,
@@ -198,28 +201,43 @@ class _ChoicesSheetState extends State<_ChoicesSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: _SheetTitle(title: widget.title, saving: _saving),
-      ),
-      Flexible(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-          child: Column(
-            children: [
-              for (var i = 0; i < widget.choices.length; i++) ...[
-                if (widget.choices[i].group != null &&
-                    (i == 0 ||
-                        widget.choices[i].group != widget.choices[i - 1].group))
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
+  Widget build(BuildContext context) {
+    final groups = <List<ProfileChoice>>[];
+    for (final choice in widget.choices) {
+      if (groups.isEmpty || groups.last.first.group != choice.group) {
+        groups.add(<ProfileChoice>[]);
+      }
+      groups.last.add(choice);
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(height: 8),
+        Container(
+          width: 38,
+          height: 5,
+          decoration: BoxDecoration(
+            color: const Color(0xFF606367),
+            borderRadius: BorderRadius.circular(4),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: _SheetTitle(title: widget.title, saving: _saving),
+        ),
+        Flexible(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var g = 0; g < groups.length; g++) ...[
+                  if (groups[g].first.group != null)
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(16, g == 0 ? 8 : 18, 16, 8),
                       child: Text(
-                        widget.choices[i].group!,
+                        groups[g].first.group!,
                         style: const TextStyle(
                           fontFamily: AppFontFamilies.urbanist,
                           color: AppColors.textHalf,
@@ -227,49 +245,101 @@ class _ChoicesSheetState extends State<_ChoicesSheet> {
                         ),
                       ),
                     ),
-                  ),
-                Material(
-                  color: const Color(0x0FFFFFFF),
-                  borderRadius: BorderRadius.circular(14),
-                  child: ListTile(
-                    enabled: !_saving,
-                    title: Text(
-                      widget.choices[i].label,
-                      style: const TextStyle(
-                        fontFamily: AppFontFamilies.urbanist,
-                        fontSize: 15,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    subtitle: widget.choices[i].caption == null
-                        ? null
-                        : Text(
-                            widget.choices[i].caption!,
-                            style: const TextStyle(
-                              fontFamily: AppFontFamilies.urbanist,
-                              fontSize: 13,
-                              color: AppColors.textHalf,
+                  Material(
+                    key: ValueKey('profile-choice-group-$g'),
+                    color: const Color(0xED252A30),
+                    borderRadius: BorderRadius.circular(20),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < groups[g].length; i++) ...[
+                          if (i > 0)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 16),
+                              child: Divider(
+                                height: 1,
+                                thickness: .5,
+                                color: Color(0x24FFFFFF),
+                              ),
+                            ),
+                          InkWell(
+                            key: ValueKey(
+                              'profile-choice-${groups[g][i].value}',
+                            ),
+                            onTap: _saving
+                                ? null
+                                : () => _choose(groups[g][i].value),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 52),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 14,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            groups[g][i].label,
+                                            style: const TextStyle(
+                                              fontFamily:
+                                                  AppFontFamilies.urbanist,
+                                              fontSize: 15,
+                                              height: 1.3,
+                                              color: AppColors.textPrimary,
+                                            ),
+                                          ),
+                                          if (groups[g][i].caption != null)
+                                            Text(
+                                              groups[g][i].caption!,
+                                              style: const TextStyle(
+                                                fontFamily:
+                                                    AppFontFamilies.urbanist,
+                                                fontSize: 13,
+                                                color: AppColors.textHalf,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    SizedBox(
+                                      width: 18,
+                                      child:
+                                          groups[g][i].value == widget.selected
+                                          ? const ProfileReferenceGlyph('check')
+                                          : null,
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
-                    trailing: widget.choices[i].value == widget.selected
-                        ? const SizedBox(
-                            width: 20,
-                            child: ProfileReferenceGlyph('check'),
-                          )
-                        : null,
-                    onTap: () => _choose(widget.choices[i].value),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 1),
+                ],
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: AppNotice(
+                      kind: AppNoticeKind.error,
+                      message: _error!,
+                    ),
+                  ),
               ],
-              if (_error != null)
-                AppNotice(kind: AppNoticeKind.error, message: _error!),
-            ],
+            ),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class _SheetTitle extends StatelessWidget {

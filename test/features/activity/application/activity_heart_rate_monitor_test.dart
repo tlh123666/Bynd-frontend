@@ -76,6 +76,32 @@ void main() {
 
     expect(gateway.startCount, 2);
   });
+
+  test('重复收到测量完成事件只保存一次样本', () async {
+    final measuredAt = DateTime.utc(2026, 12, 7, 8, 30);
+    final gateway = _FakeHeartBandGateway((events) {
+      events
+        ..add({'event': 'ecg_metrics', 'heartRate': 138})
+        ..add({'event': 'ecg_completed'})
+        ..add({'event': 'ecg_completed'});
+    });
+    var saveCount = 0;
+    final monitor = ActivityHeartRateMonitor(
+      gateway: gateway,
+      device: _connectedDevice,
+      clock: () => measuredAt,
+      onSample: (_) async {
+        saveCount++;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      },
+    );
+    addTearDown(monitor.dispose);
+
+    await monitor.start();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(saveCount, 1);
+  });
 }
 
 const _connectedDevice = DeviceSnapshot(

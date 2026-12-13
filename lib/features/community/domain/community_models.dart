@@ -107,6 +107,12 @@ class CommunityMessage {
     required this.isRecalled,
     required this.canRecall,
     required this.mentionsMe,
+    this.photoUrl,
+    this.audioUrl,
+    this.audioDurationMs = 0,
+    this.replyToId,
+    this.likeCount = 0,
+    this.likedByMe = false,
     this.replyToContent = '',
     this.replyToAuthor = '',
     this.mentionedUserIds = const [],
@@ -129,7 +135,19 @@ class CommunityMessage {
       isRecalled: json['isRecalled'] as bool? ?? false,
       canRecall: json['canRecall'] as bool? ?? false,
       mentionsMe: json['mentionsMe'] as bool? ?? false,
-      replyToContent: replyTo is Map ? replyTo['content'] as String? ?? '' : '',
+      photoUrl: json['photoUrl'] as String?,
+      audioUrl: json['audioUrl'] as String?,
+      audioDurationMs: (json['audioDurationMs'] as num?)?.toInt() ?? 0,
+      replyToId: replyTo is Map ? replyTo['id'] as String? : null,
+      likeCount: (json['likeCount'] as num?)?.toInt() ?? 0,
+      likedByMe: json['likedByMe'] == true,
+      replyToContent: replyTo is Map
+          ? (replyTo['isRecalled'] == true
+                ? 'Mensagem apagada'
+                : (replyTo['content'] as String? ?? '').isEmpty
+                ? 'Mensagem indisponível'
+                : replyTo['content'] as String)
+          : '',
       replyToAuthor: replyTo is Map
           ? replyTo['authorDisplayName'] as String? ?? ''
           : '',
@@ -151,6 +169,12 @@ class CommunityMessage {
   final bool mentionsMe;
 
   /// `GroupMessageData.replyTo`（引用消息）与 @ 字段，旧版响应可缺省。
+  final String? photoUrl;
+  final String? audioUrl;
+  final int audioDurationMs;
+  final String? replyToId;
+  final int likeCount;
+  final bool likedByMe;
   final String replyToContent;
   final String replyToAuthor;
   final List<String> mentionedUserIds;
@@ -411,6 +435,7 @@ class CommunityRankingEntry {
 class CommunityGoal {
   const CommunityGoal({
     this.endsAt,
+    this.aggregation = '',
     required this.id,
     required this.groupId,
     required this.title,
@@ -427,6 +452,7 @@ class CommunityGoal {
   });
 
   factory CommunityGoal.fromJson(Map<String, dynamic> json) => CommunityGoal(
+    aggregation: json['aggregation'] as String? ?? '',
     endsAt: DateTime.tryParse(json['endsAt'] as String? ?? ''),
     id: json['id'] as String,
     groupId: json['groupId'] as String? ?? '',
@@ -434,7 +460,9 @@ class CommunityGoal {
     category: json['category'] as String? ?? '',
     metric: json['metric'] as String? ?? '',
     targetValue: (json['targetValue'] as num?)?.toDouble() ?? 0,
-    unit: json['unit'] as String? ?? '',
+    unit: (json['scoreUnit'] as String?)?.isNotEmpty == true
+        ? json['scoreUnit'] as String
+        : json['unit'] as String? ?? '',
     status: json['status'] as String? ?? '',
     myCurrentValue: (json['myCurrentValue'] as num?)?.toDouble() ?? 0,
     myProgressPercent: (json['myProgressPercent'] as num?)?.toDouble() ?? 0,
@@ -444,6 +472,7 @@ class CommunityGoal {
   );
 
   final DateTime? endsAt;
+  final String aggregation;
   final String id;
   final String groupId;
   final String title;

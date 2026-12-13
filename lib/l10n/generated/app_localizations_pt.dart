@@ -583,7 +583,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get workoutLocalNote =>
-      'Salvo apenas neste dispositivo · não sincronizado';
+      'Alguns treinos estão guardados apenas neste dispositivo · não sincronizados';
 
   @override
   String get workoutDefaultsNote => 'Valores iniciais de exemplo';
@@ -712,29 +712,11 @@ class AppLocalizationsPt extends AppLocalizations {
       'Modelos de demonstração · não são treinos salvos';
 
   @override
+  String get workoutLoadMore => 'Carregar mais treinos';
+
+  @override
   String get strengthDemoUnavailable =>
       'Os modelos e o editor ainda não estão conectados.';
-
-  @override
-  String get strengthDemoName1 => 'Demonstração';
-
-  @override
-  String get strengthDemoName2 => 'Pernas e glúteos';
-
-  @override
-  String get strengthDemoName3 => 'Superiores';
-
-  @override
-  String get strengthDemoName4 => 'Corpo todo';
-
-  @override
-  String get strengthDemoName5 => 'Pernas';
-
-  @override
-  String get strengthDemoName6 => 'Superiores e core';
-
-  @override
-  String get strengthDemoName7 => 'Treino leve · mobilidade';
 
   @override
   String strengthExerciseCount(int exercises, int sets) {
@@ -758,6 +740,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get activityDetailEffortPeaks => 'Picos de esforço';
+
+  @override
+  String get activityDetailLoad => 'Carga da atividade';
+
+  @override
+  String get activityDetailStrengthVolume => 'Volume de carga';
+
+  @override
+  String get activityDetailEffortShort => 'Esforço';
 
   @override
   String get registrationTitle => 'Registrar atividade';
@@ -1063,6 +1054,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get activityDetailWorkoutSaved => 'Treino salvo neste dispositivo.';
 
   @override
+  String get activityDetailWorkoutSynced =>
+      'Treino sincronizado com a sua conta.';
+
+  @override
   String get activityDetailWorkoutExists =>
       'Já existe um treino com este nome.';
 
@@ -1236,6 +1231,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get activityDemoLoadLabel => 'carga';
 
   @override
+  String get activityLoadUnit => 'carga';
+
+  @override
   String get activityDemoLabel =>
       'Dados ilustrativos de demonstração · não sincronizados';
 
@@ -1247,6 +1245,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get dayInNumbers => 'O dia em números';
+
+  @override
+  String get trainingDayNumbers => 'Seu treino em números';
 
   @override
   String get dailyMetricsUnavailable =>
@@ -1448,6 +1449,42 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get weatherNotIntegrated =>
       'Localização e serviço meteorológico não integrados';
+
+  @override
+  String get preparationWeatherLabel => 'Clima local';
+
+  @override
+  String get preparationWeatherFetch => 'Obter clima local';
+
+  @override
+  String get preparationWeatherLoading => 'Consultando o clima local…';
+
+  @override
+  String get preparationWeatherPermission =>
+      'Permita o acesso à localização para consultar o clima.';
+
+  @override
+  String get preparationWeatherRetry => 'Tentar novamente';
+
+  @override
+  String get preparationWeatherAttribution => 'Fonte: WeatherAPI.com';
+
+  @override
+  String get preparationWeatherInfo => 'Informações sobre o clima';
+
+  @override
+  String get preparationWeatherDisclaimer =>
+      'As informações meteorológicas exibidas aqui são apenas para fins gerais. As condições atuais e previsões são probabilísticas e podem não ser precisas para sua localização ou horário. Não use esses dados como única base para decisões de segurança ou emergências. Consulte os serviços meteorológicos oficiais quando a precisão for importante.';
+
+  @override
+  String preparationWeatherFeelsLike(int temperature) {
+    return 'Sensação de $temperature°C';
+  }
+
+  @override
+  String preparationWeatherHumidity(int humidity) {
+    return 'Umidade $humidity%';
+  }
 
   @override
   String get suggestedLoadUnavailable => 'Carga sugerida indisponível';
@@ -7552,6 +7589,19 @@ class AppLocalizationsPt extends AppLocalizations {
       'Dados insuficientes para comparar este treino.';
 
   @override
+  String get activitySavedComparisonTitle => 'Comparado com o treino anterior';
+
+  @override
+  String get activitySavedThisWorkout => 'Este treino';
+
+  @override
+  String get activitySavedPreviousWorkout => 'Treino anterior';
+
+  @override
+  String get liveLoadAfterSave =>
+      'A carga desta sessão é calculada depois de salvar.';
+
+  @override
   String get activitySavedZonesUnavailable =>
       'Zonas de frequência cardíaca indisponíveis';
 
@@ -7599,6 +7649,30 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get activitySavedElevationGain => 'Ganho de elevação';
+
+  @override
+  String get workoutLoadTrendTitle => 'Carga dos treinos';
+
+  @override
+  String get workoutLoadTrendMethod => 'Esforço × minutos ativos';
+
+  @override
+  String get workoutLoadTrendNormal => 'Sua faixa habitual';
+
+  @override
+  String get workoutLoadTrendBaselineBuilding =>
+      'Sua faixa pessoal aparece após 14 dias confiáveis.';
+
+  @override
+  String get workoutLoadTrendMoreRatedDays =>
+      'Avalie pelo menos 7 dias de treino no período-base para formar sua faixa pessoal.';
+
+  @override
+  String get workoutLoadTrendUnavailable => 'Tendência de carga indisponível.';
+
+  @override
+  String get workoutLoadTrendUnscored =>
+      'Treinos sem avaliação de esforço não entram no cálculo.';
 
   @override
   String get activitySavedCadence => 'Cadência';
@@ -7897,6 +7971,87 @@ class AppLocalizationsPt extends AppLocalizations {
   String get liveRemaining => 'Falta';
 
   @override
+  String get liveGame => 'Jogo';
+
+  @override
+  String get liveMatchTime => 'Tempo de jogo';
+
+  @override
+  String get liveMatchInPlay => 'em jogo';
+
+  @override
+  String liveMatchSegmentOf(String label, int total) {
+    return '$label de $total';
+  }
+
+  @override
+  String liveMatchSegmentLength(String unit, int minutes) {
+    return '$unit de ~$minutes min';
+  }
+
+  @override
+  String liveMatchNextBlock(String time) {
+    return 'próximos 10 min em $time';
+  }
+
+  @override
+  String liveMatchSegmentTitle(String index, String unit) {
+    String _temp0 = intl.Intl.selectLogic(index, {
+      '1': 'Primeiro $unit',
+      '2': 'Segundo $unit',
+      '3': 'Terceiro $unit',
+      '4': 'Quarto $unit',
+      '5': 'Quinto $unit',
+      'other': '$indexº $unit',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String liveMatchUnitsHalf(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'tempos',
+      one: 'tempo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String liveMatchUnitsQuarter(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'quartos',
+      one: 'quarto',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String liveMatchUnitsPeriod(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'períodos',
+      one: 'período',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String liveMatchUnitsChukker(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'chukkers',
+      one: 'chukker',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get liveExerciseUnavailable =>
       'Registro dos exercícios ainda indisponível';
 
@@ -8012,6 +8167,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get workoutHistoryEmpty =>
       'Nenhum treino foi registrado neste período.';
+
+  @override
+  String get workoutHistoryNoTraining =>
+      'Nenhum treino registrado hoje. Atividades de recuperação e cotidianas ainda aparecem abaixo.';
 
   @override
   String get workoutHistoryLoadError =>
@@ -9336,7 +9495,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get workoutLocalNote =>
-      'Salvo apenas neste dispositivo · não sincronizado';
+      'Alguns treinos estão salvos apenas neste dispositivo · não sincronizados';
 
   @override
   String get workoutDefaultsNote => 'Valores iniciais de exemplo';
@@ -9465,29 +9624,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Modelos de demonstração · não são treinos salvos';
 
   @override
+  String get workoutLoadMore => 'Carregar mais treinos';
+
+  @override
   String get strengthDemoUnavailable =>
       'Os modelos e o editor ainda não estão conectados.';
-
-  @override
-  String get strengthDemoName1 => 'Demonstração';
-
-  @override
-  String get strengthDemoName2 => 'Pernas e glúteos';
-
-  @override
-  String get strengthDemoName3 => 'Superiores';
-
-  @override
-  String get strengthDemoName4 => 'Corpo todo';
-
-  @override
-  String get strengthDemoName5 => 'Pernas';
-
-  @override
-  String get strengthDemoName6 => 'Superiores e core';
-
-  @override
-  String get strengthDemoName7 => 'Treino leve · mobilidade';
 
   @override
   String strengthExerciseCount(int exercises, int sets) {
@@ -9511,6 +9652,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get activityDetailEffortPeaks => 'Picos de esforço';
+
+  @override
+  String get activityDetailLoad => 'Carga da atividade';
+
+  @override
+  String get activityDetailStrengthVolume => 'Volume de carga';
+
+  @override
+  String get activityDetailEffortShort => 'Esforço';
 
   @override
   String get registrationTitle => 'Registrar atividade';
@@ -9816,6 +9966,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get activityDetailWorkoutSaved => 'Treino salvo neste dispositivo.';
 
   @override
+  String get activityDetailWorkoutSynced =>
+      'Treino sincronizado com sua conta.';
+
+  @override
   String get activityDetailWorkoutExists =>
       'Já existe um treino com este nome.';
 
@@ -9989,6 +10143,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get activityDemoLoadLabel => 'carga';
 
   @override
+  String get activityLoadUnit => 'carga';
+
+  @override
   String get activityDemoLabel =>
       'Dados ilustrativos de demonstração · não sincronizados';
 
@@ -10000,6 +10157,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get dayInNumbers => 'O dia em números';
+
+  @override
+  String get trainingDayNumbers => 'Seu treino em números';
 
   @override
   String get dailyMetricsUnavailable =>
@@ -10201,6 +10361,42 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get weatherNotIntegrated =>
       'Localização e serviço meteorológico não integrados';
+
+  @override
+  String get preparationWeatherLabel => 'Clima local';
+
+  @override
+  String get preparationWeatherFetch => 'Obter clima local';
+
+  @override
+  String get preparationWeatherLoading => 'Consultando o clima local…';
+
+  @override
+  String get preparationWeatherPermission =>
+      'Permita o acesso à localização para consultar o clima.';
+
+  @override
+  String get preparationWeatherRetry => 'Tentar novamente';
+
+  @override
+  String get preparationWeatherAttribution => 'Fonte: WeatherAPI.com';
+
+  @override
+  String get preparationWeatherInfo => 'Informações sobre o clima';
+
+  @override
+  String get preparationWeatherDisclaimer =>
+      'As informações meteorológicas exibidas aqui são apenas para fins gerais. As condições atuais e previsões são probabilísticas e podem não ser precisas para sua localização ou horário. Não use esses dados como única base para decisões de segurança ou emergências. Consulte os serviços meteorológicos oficiais quando a precisão for importante.';
+
+  @override
+  String preparationWeatherFeelsLike(int temperature) {
+    return 'Sensação de $temperature°C';
+  }
+
+  @override
+  String preparationWeatherHumidity(int humidity) {
+    return 'Umidade $humidity%';
+  }
 
   @override
   String get suggestedLoadUnavailable => 'Carga sugerida indisponível';
@@ -16305,6 +16501,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Dados insuficientes para comparar este treino.';
 
   @override
+  String get activitySavedComparisonTitle => 'Comparado com o treino anterior';
+
+  @override
+  String get activitySavedThisWorkout => 'Este treino';
+
+  @override
+  String get activitySavedPreviousWorkout => 'Treino anterior';
+
+  @override
+  String get liveLoadAfterSave =>
+      'A carga desta sessão é calculada depois de salvar.';
+
+  @override
   String get activitySavedZonesUnavailable =>
       'Zonas de frequência cardíaca indisponíveis';
 
@@ -16352,6 +16561,30 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get activitySavedElevationGain => 'Ganho de elevação';
+
+  @override
+  String get workoutLoadTrendTitle => 'Carga dos treinos';
+
+  @override
+  String get workoutLoadTrendMethod => 'Esforço × minutos ativos';
+
+  @override
+  String get workoutLoadTrendNormal => 'Sua faixa habitual';
+
+  @override
+  String get workoutLoadTrendBaselineBuilding =>
+      'Sua faixa pessoal aparece após 14 dias confiáveis.';
+
+  @override
+  String get workoutLoadTrendMoreRatedDays =>
+      'Avalie pelo menos 7 dias de treino no período-base para formar sua faixa pessoal.';
+
+  @override
+  String get workoutLoadTrendUnavailable => 'Tendência de carga indisponível.';
+
+  @override
+  String get workoutLoadTrendUnscored =>
+      'Treinos sem avaliação de esforço não entram no cálculo.';
 
   @override
   String get activitySavedCadence => 'Cadência';
@@ -16650,6 +16883,87 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get liveRemaining => 'Falta';
 
   @override
+  String get liveGame => 'Jogo';
+
+  @override
+  String get liveMatchTime => 'Tempo de jogo';
+
+  @override
+  String get liveMatchInPlay => 'em jogo';
+
+  @override
+  String liveMatchSegmentOf(String label, int total) {
+    return '$label de $total';
+  }
+
+  @override
+  String liveMatchSegmentLength(String unit, int minutes) {
+    return '$unit de ~$minutes min';
+  }
+
+  @override
+  String liveMatchNextBlock(String time) {
+    return 'próximos 10 min em $time';
+  }
+
+  @override
+  String liveMatchSegmentTitle(String index, String unit) {
+    String _temp0 = intl.Intl.selectLogic(index, {
+      '1': 'Primeiro $unit',
+      '2': 'Segundo $unit',
+      '3': 'Terceiro $unit',
+      '4': 'Quarto $unit',
+      '5': 'Quinto $unit',
+      'other': '$indexº $unit',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String liveMatchUnitsHalf(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'tempos',
+      one: 'tempo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String liveMatchUnitsQuarter(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'quartos',
+      one: 'quarto',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String liveMatchUnitsPeriod(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'períodos',
+      one: 'período',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String liveMatchUnitsChukker(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'chukkers',
+      one: 'chukker',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get liveExerciseUnavailable =>
       'Registro dos exercícios ainda indisponível';
 
@@ -16765,6 +17079,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get workoutHistoryEmpty =>
       'Nenhum treino foi registrado neste período.';
+
+  @override
+  String get workoutHistoryNoTraining =>
+      'Nenhum treino registrado hoje. Atividades de recuperação e cotidianas ainda aparecem abaixo.';
 
   @override
   String get workoutHistoryLoadError =>

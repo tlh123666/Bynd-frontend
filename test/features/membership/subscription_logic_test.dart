@@ -217,6 +217,23 @@ void main() {
       },
     );
 
+    test('notifies Mapa when backend entitlement flips to premium', () async {
+      final service = SubscriptionService(
+        sessionProvider: testPurchaseSession,
+        config: testAppConfig(),
+        repository: FakeMembershipRepository()
+          ..backend = (premium: true, planKey: 'premium_monthly'),
+        gateway: FakePurchasesGateway(),
+        isIOS: true,
+        supported: true,
+      );
+      await service.signOut(); // reset the shared last-known entitlement
+      final before = membershipRevision.value;
+      final result = await service.syncBackend();
+      expect(result?.premium, isTrue);
+      expect(membershipRevision.value, before + 1);
+    });
+
     test('syncs the backend with the declared plan after a charge', () async {
       final repository = FakeMembershipRepository()
         ..backend = (premium: true, planKey: 'premium_yearly');
@@ -268,9 +285,30 @@ void main() {
         supported: true,
       );
       await service.initialize();
+      final before = membershipPurchaseRevision;
       final outcome = await service.purchase(yearly);
       expect(outcome.cancelled, isTrue);
       expect(repository.syncedPlanKeys, isEmpty);
+      expect(membershipPurchaseRevision, before);
+    });
+
+    test('a charge that is still pending still counts as a purchase attempt',
+        () async {
+      final gateway = FakePurchasesGateway()
+        ..purchaseResult = const PurchaseOutcome.pending();
+      final service = SubscriptionService(
+        sessionProvider: testPurchaseSession,
+        config: testAppConfig(),
+        repository: FakeMembershipRepository(),
+        gateway: gateway,
+        isIOS: true,
+        supported: true,
+      );
+      await service.initialize();
+      final before = membershipPurchaseRevision;
+      final outcome = await service.purchase(yearly);
+      expect(outcome.pending, isTrue);
+      expect(membershipPurchaseRevision, before + 1);
     });
   });
 

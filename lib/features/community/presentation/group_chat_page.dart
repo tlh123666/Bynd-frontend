@@ -6,15 +6,21 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/auth/auth_session.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/app_localizations_context.dart';
 import '../data/checkin_card.dart';
+import '../data/group_audio_capture.dart';
+import 'group_audio_message.dart';
 import '../data/checkin_metrics_source.dart';
 import '../data/group_metric_consent.dart';
 import '../data/remote_community_repository.dart';
 import '../domain/community_models.dart';
 import 'checkin_sheet.dart';
 import 'community_avatar.dart';
+import 'community_story_capture.dart';
+import 'group_photo_message.dart';
+import 'group_activities_page.dart';
 import 'community_checkin_copy.dart';
 import 'community_style.dart';
 import 'community_summary_copy.dart';
@@ -23,8 +29,7 @@ import 'team_metric_consent_sheet.dart';
 
 /// 群聊页面，视觉逐屏对齐对方的 `GrupoChat.jsx`：固定群资料头、
 /// 目标玻璃条、日期分组气泡和双层玻璃输入框。
-/// 后端只提供文本消息；健康卡片用可读文本编码进 `content`，
-/// 由本页解析渲染，不伪造图片、音频消息。
+/// 文字、语音和照片消息由后端持久化；健康卡片保持可读文本兼容。
 ///
 /// **零游戏化**：`Ver ranking` / 记分板 / 名次已按客户书面口径移除，
 /// 目标条与群资料面板改为「Resumo do time」+「O que o time vê」。
@@ -35,6 +40,7 @@ class GroupChatPage extends StatefulWidget {
     this.groupAvatarUrl,
     this.repository,
     this.metricsSource,
+    this.audioCapture,
     this.consentStore,
     super.key,
   });
@@ -46,6 +52,7 @@ class GroupChatPage extends StatefulWidget {
 
   /// 可注入以便测试；默认读取真实每日健康汇总。
   final CheckinMetricsSource? metricsSource;
+  final GroupAudioCapture? audioCapture;
 
   /// 可注入以便测试；默认把逐指标偏好保存在本机。
   final GroupMetricConsentStore? consentStore;
@@ -54,9 +61,14 @@ class GroupChatPage extends StatefulWidget {
   State<GroupChatPage> createState() => _GroupChatPageState();
 }
 
-class _GroupChatPageState extends State<GroupChatPage> {
+class _GroupChatPageState extends State<GroupChatPage>
+    with WidgetsBindingObserver {
   late final RemoteCommunityRepository _repo =
-      widget.repository ?? RemoteCommunityRepository(ApiClient.configured());
+      widget.repository ??
+      RemoteCommunityRepository(
+        ApiClient.configured(),
+        expectedAccessToken: AuthSession.instance.accessToken,
+      );
   late final CheckinMetricsSource _metricsSource =
       widget.metricsSource ??
       RemoteCheckinMetricsSource(ApiClient.configured());
@@ -64,6 +76,25 @@ class _GroupChatPageState extends State<GroupChatPage> {
   final ScrollController _scroll = ScrollController();
   final FocusNode _draftFocus = FocusNode();
 
+  GroupAudioCapture? _audioCapture;
+  GroupAudioCapture get _audio =>
+      _audioCapture ??= widget.audioCapture ?? DeviceGroupAudioCapture();
+  bool _recording = false,
+      _startingRecording = false,
+      _finishingRecording = false;
+  int _recordedSeconds = 0;
+  Timer? _recordingTimer;
+  RecordedGroupAudio? _pendingAudio;
+  String? _pendingAudioRequestId;
+  CommunityMessage? _replyingTo;
+  final Map<String, String> _mentioned = {};
+  final Map<String, Map<String, dynamic>> _likes = {};
+  final Set<String> _liking = {};
+  final Map<String, GlobalKey> _messageKeys = {};
+  bool _mentionAll = false, _membersFailed = false;
+  Timer? _pollTimer;
+  bool _polling = false;
+  int _messageRevision = 0;
   bool _loading = true;
   bool _sending = false;
   bool _awayFromBottom = false;
@@ -83,11 +114,19 @@ class _GroupChatPageState extends State<GroupChatPage> {
     super.initState();
     _groupAvatarUrl = widget.groupAvatarUrl;
     _scroll.addListener(_onScroll);
+    _draft.addListener(_draftChanged);
+    WidgetsBinding.instance.addObserver(this);
+    _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) => _poll());
     _reload();
   }
 
   @override
   void dispose() {
+    _pollTimer?.cancel();
+    _recordingTimer?.cancel();
+    unawaited(_audioCapture?.dispose().catchError((_) {}));
+    WidgetsBinding.instance.removeObserver(this);
+    _draft.removeListener(_draftChanged);
     _draft.dispose();
     _draftFocus.dispose();
     _scroll
@@ -112,7 +151,16 @@ class _GroupChatPageState extends State<GroupChatPage> {
     try {
       final results = await Future.wait<Object>([
         _repo.listMessages(widget.groupId),
-        _repo.groupMembers(widget.groupId),
+        _repo
+            .groupMembers(widget.groupId)
+            .then((members) {
+              _membersFailed = false;
+              return members;
+            })
+            .catchError((_) {
+              _membersFailed = true;
+              return <CommunityMember>[];
+            }),
         _repo.groupGoals(widget.groupId).catchError((_) => <CommunityGoal>[]),
         _repo.groupDetail(widget.groupId),
       ]);
@@ -132,10 +180,9 @@ class _GroupChatPageState extends State<GroupChatPage> {
       });
       if (messages.isNotEmpty) {
         unawaited(
-          _repo.markMessagesRead(
-            widget.groupId,
-            lastMessageId: messages.last.id,
-          ),
+          _repo
+              .markMessagesRead(widget.groupId, lastMessageId: messages.last.id)
+              .catchError((_) {}),
         );
       }
       _jumpToBottom();
@@ -164,31 +211,206 @@ class _GroupChatPageState extends State<GroupChatPage> {
     });
   }
 
+  void _draftChanged() {
+    if (mounted) setState(() {});
+  }
+
+  String text(String pt, String en, String zh) =>
+      switch (Localizations.localeOf(context).languageCode) {
+        'en' => en,
+        'zh' => zh,
+        _ => pt,
+      };
+  RegExpMatch? get _mentionMatch {
+    final caret = _draft.selection.isValid
+        ? _draft.selection.baseOffset
+        : _draft.text.length;
+    if (caret < 0 || caret > _draft.text.length) return null;
+    return RegExp(
+      r'(^|\s)@([^\s@]*)$',
+    ).firstMatch(_draft.text.substring(0, caret));
+  }
+
+  List<CommunityMember> get _mentionMembers {
+    final match = _mentionMatch;
+    if (match == null) return const [];
+    final query = match.group(2)!.toLowerCase();
+    return _members
+        .where((m) => !m.isMe && m.displayName.toLowerCase().contains(query))
+        .toList();
+  }
+
+  void _selectMention(CommunityMember? member) {
+    final match = _mentionMatch;
+    if (match == null) return;
+    final caret = _draft.selection.isValid
+        ? _draft.selection.baseOffset
+        : _draft.text.length;
+    final start = match.start + match.group(1)!.length;
+    final inserted = '@${member?.displayName ?? 'Todos'} ';
+    if (member == null) {
+      _mentionAll = true;
+    } else {
+      _mentioned[member.userId] = member.displayName;
+    }
+    _draft.value = TextEditingValue(
+      text: _draft.text.replaceRange(start, caret, inserted),
+      selection: TextSelection.collapsed(offset: start + inserted.length),
+    );
+    _draftFocus.requestFocus();
+  }
+
+  bool _containsMention(String content, String name) => RegExp(
+    '(^|\\s)@${RegExp.escape(name)}(?=\\s|[.,!?]|\$)',
+  ).hasMatch(content);
+  void _reply(CommunityMessage message) {
+    if (message.isRecalled) return;
+    setState(() => _replyingTo = message);
+    _draftFocus.requestFocus();
+  }
+
   Future<void> _send() async {
-    final text = _draft.text.trim();
-    if (text.isEmpty || _sending) return;
+    final content = _draft.text.trim();
+    if (content.isEmpty || _sending) return;
+    final reply = _replyingTo;
+    final mentions = _mentioned.entries
+        .where((m) => _containsMention(content, m.value))
+        .map((m) => m.key)
+        .toList();
+    final all = _mentionAll && _containsMention(content, 'Todos');
     setState(() => _sending = true);
-    _draft.clear();
     try {
-      await _sendContent(text, restoreOnError: text);
+      final sent = await _sendContent(
+        content,
+        replyToId: reply?.id,
+        mentions: mentions,
+        mentionAll: all,
+      );
+      if (sent && mounted) {
+        if (_draft.text.trim() == content) {
+          _draft.clear();
+          _mentioned.clear();
+          _mentionAll = false;
+        }
+        if (_replyingTo?.id == reply?.id) setState(() => _replyingTo = null);
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
   }
 
-  /// 文本与卡片共用一条发送链路，卡片正文也是合法的 `content`。
-  Future<void> _sendContent(String text, {String? restoreOnError}) async {
+  Future<bool> _sendContent(
+    String content, {
+    String? replyToId,
+    List<String> mentions = const [],
+    bool mentionAll = false,
+  }) async {
     try {
-      final message = await _repo.sendMessage(widget.groupId, text);
-      if (!mounted) return;
-      setState(() => _messages = [..._messages, message]);
+      final message = await _repo.sendMessage(
+        widget.groupId,
+        content,
+        replyToMessageId: replyToId,
+        mentionedUserIds: mentions,
+        mentionAll: mentionAll,
+      );
+      if (!mounted) return false;
+      _messageRevision++;
+      setState(
+        () => _messages = [
+          ..._messages.where((m) => m.id != message.id),
+          message,
+        ],
+      );
       _jumpToBottom(smooth: true);
+      return true;
     } catch (error) {
-      if (!mounted) return;
-      if (restoreOnError != null) _draft.text = restoreOnError;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
+      if (mounted) AppNotice.error(context, error.toString());
+      return false;
+    }
+  }
+
+  Future<void> _like(CommunityMessage message) async {
+    if (message.isRecalled || !_liking.add(message.id)) return;
+    final liked =
+        _likes[message.id]?['likedByMe'] as bool? ?? message.likedByMe;
+    setState(() {});
+    try {
+      final result = await _repo.setMessageLike(
+        widget.groupId,
+        message.id,
+        !liked,
+      );
+      if (mounted) {
+        setState(() {
+          _likes[message.id] = result;
+          _messageRevision++;
+        });
+      }
+    } catch (error) {
+      if (mounted) AppNotice.error(context, error.toString());
+    } finally {
+      _liking.remove(message.id);
+      if (mounted) setState(() {});
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _pollTimer?.cancel();
+    if (state != AppLifecycleState.resumed && _recording) {
+      unawaited(_finishRecording(send: false));
+    }
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_poll());
+      _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) => _poll());
+    }
+  }
+
+  Future<void> _poll() async {
+    if (_polling ||
+        _loading ||
+        _sending ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    _polling = true;
+    final revision = _messageRevision;
+    try {
+      final messages = await _repo.listMessages(widget.groupId);
+      if (!mounted || revision != _messageRevision) return;
+      final follow = !_awayFromBottom;
+      final latest = messages.isEmpty ? null : messages.last.id;
+      final previous = _messages.isEmpty ? null : _messages.last.id;
+      setState(() {
+        _messages = messages;
+        _likes.removeWhere((key, _) => !_liking.contains(key));
+      });
+      if (latest != null && latest != previous) {
+        unawaited(
+          _repo
+              .markMessagesRead(widget.groupId, lastMessageId: latest)
+              .catchError((_) {}),
+        );
+        if (follow) _jumpToBottom();
+      }
+    } catch (_) {
+      /* Keep the visible chat when offline. */
+    } finally {
+      _polling = false;
+    }
+  }
+
+  Future<void> _retryMembers() async {
+    try {
+      final members = await _repo.groupMembers(widget.groupId);
+      if (mounted) {
+        setState(() {
+          _members = members;
+          _membersFailed = false;
+        });
+      }
+    } catch (error) {
+      if (mounted) AppNotice.error(context, error.toString());
     }
   }
 
@@ -215,9 +437,7 @@ class _GroupChatPageState extends State<GroupChatPage> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _muted = !next);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
+      AppNotice.error(context, error.toString());
     } finally {
       if (mounted) setState(() => _togglingMute = false);
     }
@@ -286,9 +506,7 @@ class _GroupChatPageState extends State<GroupChatPage> {
       setState(() => _groupAvatarUrl = avatarUrl);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
+      AppNotice.error(context, error.toString());
     } finally {
       if (mounted) setState(() => _uploadingAvatar = false);
     }
@@ -307,15 +525,11 @@ class _GroupChatPageState extends State<GroupChatPage> {
     try {
       await _repo.inviteMember(widget.groupId, email);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.communityInviteSuccess)),
-      );
+      AppNotice.success(context, context.l10n.communityInviteSuccess);
       await _reload();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
+      AppNotice.error(context, error.toString());
     }
   }
 
@@ -452,7 +666,15 @@ class _GroupChatPageState extends State<GroupChatPage> {
                           ),
                         ),
                         Text(
-                          context.l10n.communityMemberCount(_members.length),
+                          _members.isEmpty
+                              ? context.l10n.communityMemberCount(0)
+                              : _members
+                                    .map(
+                                      (m) => m.isMe
+                                          ? text('você', 'you', '你')
+                                          : m.displayName,
+                                    )
+                                    .join(', '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -468,16 +690,70 @@ class _GroupChatPageState extends State<GroupChatPage> {
               ),
             ),
           ),
-          IconButton(
-            tooltip: _muted
-                ? context.l10n.communityChatUnmute
-                : context.l10n.communityChatMute,
-            onPressed: _togglingMute ? null : _toggleMuted,
-            icon: Icon(
-              _muted ? Icons.notifications_off_outlined : Icons.notifications_none,
-              size: 21,
-              color: _muted ? CommunityStyle.text50 : CommunityStyle.textBright,
+          PopupMenuButton<String>(
+            key: const Key('group-chat-menu'),
+            tooltip: text('Opções do grupo', 'Group options', '群聊选项'),
+            color: const Color(0xFF252B31),
+            icon: const Icon(
+              Icons.more_horiz,
+              color: CommunityStyle.text72,
+              size: 24,
             ),
+            onSelected: (value) {
+              if (value == 'activities') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => GroupActivitiesPage(
+                      repository: _repo,
+                      groupId: widget.groupId,
+                      groupName: widget.groupName,
+                    ),
+                  ),
+                );
+              } else if (value == 'mute') {
+                _toggleMuted();
+              } else {
+                _openGroupDetails();
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'activities',
+                child: Text(
+                  text('Atividades do grupo', 'Group activities', '小组活动'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'details',
+                child: Text(text('Dados do grupo', 'Group details', '群聊资料')),
+              ),
+              PopupMenuItem(
+                value: 'mute',
+                enabled: !_togglingMute,
+                child: Row(
+                  children: [
+                    Icon(
+                      _muted
+                          ? Icons.notifications_off_outlined
+                          : Icons.notifications_none,
+                      size: 18,
+                      color: CommunityStyle.text72,
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        _muted
+                            ? context.l10n.communityChatUnmute
+                            : context.l10n.communityChatMute,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -491,14 +767,21 @@ class _GroupChatPageState extends State<GroupChatPage> {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: _openGroupSummary,
+          onTap: goal.aggregation.isEmpty
+              ? _openGroupSummary
+              : () => GroupActivitiesPage.openDetail(
+                  context,
+                  repository: _repo,
+                  groupId: widget.groupId,
+                  goalId: goal.id,
+                ),
           borderRadius: BorderRadius.circular(16),
           // `.cmm-fixo` = var(--vidro) rgba(20,24,30,.34) 的玻璃卡片。
           // 模糊已由外层那块统一玻璃提供，这里不再嵌套 BackdropFilter：
           // 否则会重复模糊，卡片和顶部玻璃会显得是两种材质。
           child: Container(
-            height: 52,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            height: 62,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
               color: CommunityStyle.chatGlass,
               borderRadius: BorderRadius.circular(16),
@@ -507,7 +790,7 @@ class _GroupChatPageState extends State<GroupChatPage> {
             child: Row(
               children: [
                 const Icon(
-                  Icons.track_changes_rounded,
+                  Icons.emoji_events_outlined,
                   color: CommunityStyle.text72,
                   size: 20,
                 ),
@@ -564,11 +847,15 @@ class _GroupChatPageState extends State<GroupChatPage> {
 
   // 浮层占位：状态栏高度 + 标题栏 58 + 目标条（52 高 + 12 外边距）。
   double get _contentTopInset =>
-      MediaQuery.paddingOf(context).top + (_goals.isNotEmpty ? 122 : 66);
+      MediaQuery.paddingOf(context).top + (_goals.isNotEmpty ? 132 : 66);
 
   /// 输入框实测约 136px（外 22+14、内 11+10、文本行 24、间隔 12、按钮 38），
   /// 再加安全区与 24px 呼吸位 —— 最后一条消息不再被输入框压住。
-  double get _contentBottomInset => 176 + MediaQuery.paddingOf(context).bottom;
+  double get _contentBottomInset =>
+      176 +
+      MediaQuery.paddingOf(context).bottom +
+      (_replyingTo != null ? 64 : 0) +
+      (_mentionMatch != null ? 160 : 0);
 
   Widget _conversation() {
     if (_loading) return const Center(child: AppLoadingIndicator());
@@ -647,10 +934,22 @@ class _GroupChatPageState extends State<GroupChatPage> {
             children: [
               if (showDay) _DatePill(label: _dayLabel(message.createdAt)),
               _MessageRow(
+                key: _messageKeys.putIfAbsent(message.id, () => GlobalKey()),
                 message: message,
                 startsCluster: startsCluster,
                 endsCluster: endsCluster,
                 onLongPress: () => _messageActions(message),
+                onReply: () => _reply(message),
+                onLike: _liking.contains(message.id)
+                    ? null
+                    : () => _like(message),
+                likeCount:
+                    (_likes[message.id]?['likeCount'] as num?)?.toInt() ??
+                    message.likeCount,
+                likedByMe:
+                    _likes[message.id]?['likedByMe'] as bool? ??
+                    message.likedByMe,
+                onQuote: () => _jumpToMessage(message.replyToId),
               ),
             ],
           );
@@ -676,14 +975,30 @@ class _GroupChatPageState extends State<GroupChatPage> {
 
   /// 长按自己的消息可撤回 / 删除，接上后端 `recall` 与 `DELETE` 两个端点。
   Future<void> _messageActions(CommunityMessage message) async {
-    if (!message.isMine || message.isRecalled) return;
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: CommunityStyle.sheet,
+    if (message.isRecalled) return;
+    final action = await AppFrostedModalSheet.show<String>(
+      context,
+      waitForExit: true,
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            ListTile(
+              leading: const Icon(Icons.reply_rounded),
+              title: Text(text('Responder', 'Reply', '回复')),
+              onTap: () => Navigator.pop(sheetContext, 'reply'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.copy_outlined),
+              title: Text(text('Copiar', 'Copy', '复制')),
+              onTap: () => Navigator.pop(sheetContext, 'copy'),
+            ),
+            if (!message.isMine)
+              ListTile(
+                leading: const Icon(Icons.favorite_border),
+                title: Text(text('Dar força', 'Like', '点赞')),
+                onTap: () => Navigator.pop(sheetContext, 'like'),
+              ),
             if (message.canRecall)
               ListTile(
                 leading: const Icon(
@@ -696,22 +1011,35 @@ class _GroupChatPageState extends State<GroupChatPage> {
                 ),
                 onTap: () => Navigator.of(sheetContext).pop('recall'),
               ),
-            ListTile(
-              leading: const Icon(
-                Icons.delete_outline_rounded,
-                color: CommunityStyle.text72,
+            if (message.isMine)
+              ListTile(
+                leading: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: CommunityStyle.text72,
+                ),
+                title: const Text(
+                  'Apagar',
+                  style: TextStyle(color: CommunityStyle.textBright),
+                ),
+                onTap: () => Navigator.of(sheetContext).pop('delete'),
               ),
-              title: const Text(
-                'Apagar',
-                style: TextStyle(color: CommunityStyle.textBright),
-              ),
-              onTap: () => Navigator.of(sheetContext).pop('delete'),
-            ),
           ],
         ),
       ),
     );
     if (action == null || !mounted) return;
+    if (action == 'reply') {
+      _reply(message);
+      return;
+    }
+    if (action == 'like') {
+      await _like(message);
+      return;
+    }
+    if (action == 'copy') {
+      await Clipboard.setData(ClipboardData(text: message.content));
+      return;
+    }
     try {
       if (action == 'recall') {
         await _repo.recallMessage(widget.groupId, message.id);
@@ -721,103 +1049,551 @@ class _GroupChatPageState extends State<GroupChatPage> {
       if (mounted) await _reload();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
+      AppNotice.error(context, error.toString());
     }
   }
 
-  Widget _composer() {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        12,
-        22,
-        12,
-        14 + MediaQuery.paddingOf(context).bottom,
-      ),
-      // `.cmm-comp`：linear-gradient(rgba(15,19,24,0),
-      // rgba(15,19,24,.94) 38%)。滚动到最底的消息在这层里淡出，
-      // 而不是被一条突兀的硬边切掉。
-      decoration: const BoxDecoration(gradient: CommunityStyle.composerFade),
-      // 线上生效的是 `.cmm-comp .cmt-cx`（不是旧的 `.in`）：
-      // rgba(40,44,52,.55) + blur(24px) saturate(1.5) + 1px 白边。
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(26),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(14, 11, 10, 10),
-            decoration: BoxDecoration(
-              color: CommunityStyle.chatField,
-              borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: CommunityStyle.chatFieldEdge),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x4D000000),
-                  blurRadius: 30,
-                  offset: Offset(0, 10),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: _draft,
-                  focusNode: _draftFocus,
-                  minLines: 1,
-                  maxLines: 4,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _send(),
-                  style: const TextStyle(
-                    color: CommunityStyle.textBright,
-                    fontFamily: 'Urbanist',
-                    fontSize: 16,
-                  ),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: context.l10n.communitySendHint,
-                    hintStyle: const TextStyle(
-                      color: CommunityStyle.text50,
-                      fontFamily: 'Urbanist',
-                      fontSize: 16,
-                    ),
-                    border: InputBorder.none,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    _ComposerAction(
-                      tooltip: 'Check-in card',
-                      icon: Icons.add_rounded,
-                      onPressed: _openCheckin,
-                    ),
-                    const Spacer(),
-                    ValueListenableBuilder<TextEditingValue>(
-                      valueListenable: _draft,
-                      builder: (context, value, _) {
-                        final hasText = value.text.trim().isNotEmpty;
-                        return _ComposerAction(
-                          tooltip: hasText ? 'Send message' : 'Voice message',
-                          icon: hasText
-                              ? Icons.arrow_upward_rounded
-                              : Icons.mic_none_rounded,
-                          filled: true,
-                          onPressed: hasText ? _send : _draftFocus.requestFocus,
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ],
+  Future<void> _jumpToMessage(String? id) async {
+    if (id == null || !_scroll.hasClients) return;
+    final target = _messages.indexWhere((m) => m.id == id);
+    if (target < 0) {
+      AppNotice.error(
+        context,
+        text(
+          'A mensagem não está nas mensagens carregadas.',
+          'The original message is outside the loaded history.',
+          '原消息不在当前已加载的记录中。',
+        ),
+      );
+      return;
+    }
+    double low = 0, high = _scroll.position.maxScrollExtent;
+    for (var i = 0; i < 10 && mounted; i++) {
+      final targetContext = _messageKeys[id]?.currentContext;
+      if (targetContext != null && targetContext.mounted) {
+        await Scrollable.ensureVisible(
+          targetContext,
+          alignment: .35,
+          duration: const Duration(milliseconds: 220),
+        );
+        return;
+      }
+      _scroll.jumpTo((low + high) / 2);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      final visible = _messages
+          .asMap()
+          .entries
+          .where((e) => _messageKeys[e.value.id]?.currentContext != null)
+          .map((e) => e.key)
+          .toList();
+      if (visible.isEmpty) return;
+      if (target < visible.first) {
+        high = _scroll.offset;
+      } else if (target > visible.last) {
+        low = _scroll.offset;
+      }
+    }
+  }
+
+  Future<void> _startRecording() async {
+    if (_startingRecording || _recording || _sending || _finishingRecording) {
+      return;
+    }
+    _draftFocus.unfocus();
+    setState(() => _startingRecording = true);
+    try {
+      await _audio.start();
+      if (!mounted) {
+        await _audio.cancel();
+        return;
+      }
+      setState(() {
+        _recording = true;
+        _recordedSeconds = 0;
+      });
+      _recordingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        setState(() => _recordedSeconds++);
+        if (_recordedSeconds >= 120) unawaited(_finishRecording(send: false));
+      });
+    } catch (error) {
+      if (mounted) {
+        AppNotice.error(
+          context,
+          text(
+            'Não foi possível gravar. Verifique a permissão do microfone.',
+            'Could not record. Check microphone permission.',
+            '无法录音，请检查麦克风权限。',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _startingRecording = false);
+    }
+  }
+
+  Future<void> _finishRecording({bool send = true}) async {
+    if (!_recording) return;
+    _recordingTimer?.cancel();
+    setState(() {
+      _recording = false;
+      _finishingRecording = true;
+    });
+    try {
+      final audio = await _audio.stop();
+      if (!mounted) return;
+      if (audio == null || audio.durationMs < 500) {
+        AppNotice.error(
+          context,
+          text(
+            'Grave por pelo menos meio segundo.',
+            'Record for at least half a second.',
+            '请录制至少半秒。',
+          ),
+        );
+        return;
+      }
+      setState(() {
+        _pendingAudio = audio;
+        _pendingAudioRequestId = DateTime.now().microsecondsSinceEpoch
+            .toRadixString(36);
+      });
+      if (send) await _sendAudio();
+    } catch (error) {
+      if (mounted) AppNotice.error(context, error.toString());
+    } finally {
+      if (mounted) setState(() => _finishingRecording = false);
+    }
+  }
+
+  Future<void> _discardAudio() async {
+    _recordingTimer?.cancel();
+    setState(() {
+      _recording = false;
+      _pendingAudio = null;
+    });
+    try {
+      await _audio.cancel();
+    } catch (error) {
+      if (mounted) AppNotice.error(context, error.toString());
+    }
+  }
+
+  Future<void> _sendAudio() async {
+    final audio = _pendingAudio;
+    if (audio == null || _sending) return;
+    final reply = _replyingTo;
+    setState(() => _sending = true);
+    try {
+      final message = await _repo.sendAudioMessage(
+        widget.groupId,
+        audio.bytes,
+        audio.durationMs,
+        replyToMessageId: reply?.id,
+        clientRequestId: _pendingAudioRequestId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _messages = [..._messages, message];
+        _messageRevision++;
+        _pendingAudio = null;
+        if (_replyingTo?.id == reply?.id) _replyingTo = null;
+      });
+      _jumpToBottom(smooth: true);
+    } catch (error) {
+      if (mounted) AppNotice.error(context, error.toString());
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Widget _voiceComposer() => Padding(
+    padding: const EdgeInsets.all(10),
+    child: Row(
+      children: [
+        if (_recording)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 8),
+            child: Icon(Icons.circle, color: Color(0xFFEF9A98), size: 10),
+          ),
+        Text(
+          _recording
+              ? '${_recordedSeconds ~/ 60}:${(_recordedSeconds % 60).toString().padLeft(2, '0')}'
+              : '${((_pendingAudio?.durationMs ?? 0) / 1000).round()}s',
+          style: const TextStyle(
+            fontFamily: 'Urbanist',
+            fontSize: 17,
+            color: CommunityStyle.textBright,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            _recording
+                ? text('Gravando', 'Recording', '正在录音')
+                : text('Áudio pronto', 'Audio ready', '录音已就绪'),
+            style: const TextStyle(
+              fontFamily: 'Urbanist',
+              color: CommunityStyle.text50,
             ),
           ),
+        ),
+        IconButton(
+          tooltip: text('Descartar áudio', 'Discard audio', '丢弃录音'),
+          onPressed: _sending ? null : _discardAudio,
+          icon: const Icon(Icons.delete_outline, size: 20),
+        ),
+        IconButton(
+          tooltip: text('Enviar áudio', 'Send audio', '发送语音'),
+          onPressed: _sending
+              ? null
+              : () => _recording ? _finishRecording() : _sendAudio(),
+          icon: _sending
+              ? const AppLoadingIndicator(size: 18, showLabel: false)
+              : const Icon(Icons.arrow_upward_rounded, size: 20),
+        ),
+      ],
+    ),
+  );
+
+  CommunityGroup get _photoGroup => CommunityGroup.fromJson({
+    'id': widget.groupId,
+    'name': widget.groupName,
+    'avatarUrl': _groupAvatarUrl,
+    'membershipState': 'joined',
+  });
+  Future<void> _openPhotoCamera() async {
+    _draftFocus.unfocus();
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CommunityStoryCapture(
+          repository: _repo,
+          groups: [_photoGroup],
+          messageGroupId: widget.groupId,
+          replyToMessageId: _replyingTo?.id,
+        ),
+      ),
+    );
+    if (mounted && result == true) {
+      setState(() => _replyingTo = null);
+      await _reload();
+    }
+  }
+
+  Future<void> _pickChatPhoto() async {
+    try {
+      final file = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1920,
+        maxHeight: 2560,
+        imageQuality: 88,
+        requestFullMetadata: false,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      Map<String, dynamic> snapshot = {};
+      try {
+        snapshot = await _repo.storyContext();
+      } catch (_) {}
+      if (!mounted) return;
+      final result = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CommunityStoryComposer(
+            repository: _repo,
+            groups: [_photoGroup],
+            messageGroupId: widget.groupId,
+            replyToMessageId: _replyingTo?.id,
+            snapshot: snapshot,
+            photoBytes: bytes,
+          ),
+        ),
+      );
+      if (mounted && result == true) {
+        setState(() => _replyingTo = null);
+        await _reload();
+      }
+    } catch (error) {
+      if (mounted) AppNotice.error(context, error.toString());
+    }
+  }
+
+  Future<void> _attachments() async {
+    _draftFocus.unfocus();
+    final action = await AppFrostedModalSheet.show<String>(
+      context,
+      waitForExit: true,
+      builder: (c) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            key: const Key('group-photo-gallery'),
+            leading: const Icon(Icons.photo_outlined),
+            title: Text(text('Foto da galeria', 'Photo library', '相册照片')),
+            onTap: () => Navigator.pop(c, 'photo'),
+          ),
+          ListTile(
+            key: const Key('group-checkin'),
+            leading: const Icon(Icons.check_circle_outline),
+            title: Text(text('Cartão de check-in', 'Check-in card', '打卡数据卡片')),
+            onTap: () => Navigator.pop(c, 'checkin'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'photo') {
+      await _pickChatPhoto();
+    } else if (action == 'checkin') {
+      await _openCheckin();
+    }
+  }
+
+  Widget _mentionPanel() {
+    final members = _mentionMembers;
+    final all =
+        _canEditGroup &&
+        'todos'.startsWith((_mentionMatch?.group(2) ?? '').toLowerCase());
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: AppFrostedSurface(
+        fit: StackFit.loose,
+        saturation: 1.1,
+        tintColor: const Color(0xF21E252B),
+        blurSigma: 18,
+        borderRadius: BorderRadius.circular(20),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * .24,
+          ),
+          child: _membersFailed
+              ? TextButton(
+                  onPressed: _retryMembers,
+                  child: Text(
+                    text('Recarregar membros', 'Reload members', '重新加载成员'),
+                  ),
+                )
+              : members.isEmpty && !all
+              ? Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Text(
+                    text(
+                      'Nenhum membro encontrado',
+                      'No members found',
+                      '未找到匹配成员',
+                    ),
+                  ),
+                )
+              : ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  children: [
+                    if (all)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.groups_outlined),
+                        title: const Text(
+                          'Todos',
+                          style: TextStyle(
+                            fontFamily: 'Urbanist',
+                            fontSize: 15,
+                          ),
+                        ),
+                        onTap: () => _selectMention(null),
+                      ),
+                    for (final member in members)
+                      InkWell(
+                        key: ValueKey('mention-${member.userId}'),
+                        onTap: () => _selectMention(member),
+                        child: Container(
+                          height: 52,
+                          decoration: const BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(color: Color(0x0FFFFFFF)),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              CommunityAvatar(
+                                name: member.displayName,
+                                avatarUrl: member.avatarUrl,
+                                size: 32,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  member.displayName,
+                                  style: const TextStyle(
+                                    fontFamily: 'Urbanist',
+                                    color: CommunityStyle.textBright,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
         ),
       ),
     );
   }
+
+  Widget _replyPreview() => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: AppFrostedSurface(
+      fit: StackFit.loose,
+      saturation: 1.5,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        key: const Key('group-reply-preview'),
+        padding: const EdgeInsets.only(left: 12, top: 5, bottom: 5, right: 6),
+        decoration: const BoxDecoration(
+          border: Border(
+            left: BorderSide(width: 2, color: CommunityStyle.text50),
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _replyingTo!.authorDisplayName,
+                    style: const TextStyle(
+                      fontFamily: 'Urbanist',
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: CommunityStyle.textBright,
+                    ),
+                  ),
+                  Text(
+                    _replyingTo!.content,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Urbanist',
+                      fontSize: 13,
+                      color: CommunityStyle.text72,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: text('Não responder', 'Cancel reply', '取消回复'),
+              onPressed: () => setState(() => _replyingTo = null),
+              icon: const Icon(Icons.close_rounded, size: 18),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  Widget _composer() => Container(
+    width: double.infinity,
+    padding: EdgeInsets.fromLTRB(
+      12,
+      22,
+      12,
+      14 + MediaQuery.paddingOf(context).bottom,
+    ),
+    decoration: const BoxDecoration(gradient: CommunityStyle.composerFade),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_mentionMatch != null) _mentionPanel(),
+        if (_replyingTo != null) _replyPreview(),
+        AppFrostedSurface(
+          fit: StackFit.loose,
+          saturation: 1.5,
+          borderRadius: BorderRadius.circular(26),
+          blurSigma: 14,
+          tintColor: CommunityStyle.chatField,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: CommunityStyle.chatFieldGradient,
+            ),
+            child: _recording || _pendingAudio != null
+                ? _voiceComposer()
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 14, 10, 10),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextField(
+                          key: const Key('group-message-draft'),
+                          controller: _draft,
+                          focusNode: _draftFocus,
+                          minLines: 1,
+                          maxLines: 4,
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: (_) => _send(),
+                          style: const TextStyle(
+                            color: CommunityStyle.textBright,
+                            fontFamily: 'Urbanist',
+                            fontSize: 16,
+                          ),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: context.l10n.communitySendHint,
+                            hintStyle: const TextStyle(
+                              color: CommunityStyle.text50,
+                              fontFamily: 'Urbanist',
+                              fontSize: 16,
+                            ),
+                            border: InputBorder.none,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            _ComposerAction(
+                              key: const Key('group-attachments'),
+                              tooltip: text('Anexar', 'Attach', '附件'),
+                              icon: Icons.attach_file_rounded,
+                              onPressed: _attachments,
+                            ),
+                            _ComposerAction(
+                              key: const Key('group-photo-camera'),
+                              tooltip: text('Tirar foto', 'Take photo', '拍照打卡'),
+                              icon: Icons.photo_camera_outlined,
+                              onPressed: _openPhotoCamera,
+                            ),
+                            const Spacer(),
+                            _ComposerAction(
+                              tooltip: _draft.text.trim().isNotEmpty
+                                  ? text('Enviar', 'Send message', '发送消息')
+                                  : text('Falar', 'Voice message', '语音消息'),
+                              icon: _draft.text.trim().isNotEmpty
+                                  ? Icons.arrow_upward_rounded
+                                  : Icons.mic_none_rounded,
+                              filled: true,
+                              loading:
+                                  _sending ||
+                                  _startingRecording ||
+                                  _finishingRecording,
+                              onPressed: _draft.text.trim().isNotEmpty
+                                  ? _send
+                                  : _startRecording,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _scrollButton() {
     return Material(
@@ -1776,13 +2552,22 @@ class _MessageRow extends StatelessWidget {
     required this.message,
     required this.startsCluster,
     required this.endsCluster,
+    super.key,
     this.onLongPress,
+    this.onReply,
+    this.onLike,
+    this.onQuote,
+    this.likeCount = 0,
+    this.likedByMe = false,
   });
 
   final CommunityMessage message;
   final bool startsCluster;
   final bool endsCluster;
   final VoidCallback? onLongPress;
+  final VoidCallback? onReply, onLike, onQuote;
+  final int likeCount;
+  final bool likedByMe;
 
   @override
   Widget build(BuildContext context) {
@@ -1800,11 +2585,17 @@ class _MessageRow extends StatelessWidget {
     );
     final bubble = Container(
       constraints: BoxConstraints(
-        maxWidth: MediaQuery.sizeOf(context).width * 0.76,
+        maxWidth:
+            MediaQuery.sizeOf(context).width *
+            (card != null || message.photoUrl != null ? .80 : .76),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: mine ? const Color(0x26FFFFFF) : CommunityStyle.bubbleOther,
+        color: mine && card == null && message.audioUrl == null
+            ? const Color(0xFFF0F2F4)
+            : mine
+            ? const Color(0x26FFFFFF)
+            : CommunityStyle.bubbleOther,
         borderRadius: radius,
       ),
       child: Column(
@@ -1824,21 +2615,24 @@ class _MessageRow extends StatelessWidget {
               ),
             ),
           if (message.replyToContent.isNotEmpty)
-            Container(
-              margin: const EdgeInsets.only(bottom: 6),
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-              decoration: BoxDecoration(
-                color: const Color(0x0FFFFFFF),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                '${message.replyToAuthor} · ${message.replyToContent}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: CommunityStyle.text50,
-                  fontFamily: 'Urbanist',
-                  fontSize: 12,
+            GestureDetector(
+              onTap: onQuote,
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+                decoration: BoxDecoration(
+                  color: const Color(0x0FFFFFFF),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '${message.replyToAuthor} · ${message.replyToContent}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: CommunityStyle.text50,
+                    fontFamily: 'Urbanist',
+                    fontSize: 12,
+                  ),
                 ),
               ),
             ),
@@ -1852,16 +2646,60 @@ class _MessageRow extends StatelessWidget {
                 height: 1.32,
               ),
             )
+          else if (message.audioUrl != null)
+            GroupAudioMessage(
+              url: message.audioUrl!,
+              durationMs: message.audioDurationMs,
+            )
+          else if (message.photoUrl != null)
+            GroupPhotoMessage(
+              url: message.photoUrl!,
+              caption: message.content.replaceFirst(
+                RegExp(r'^\[Foto\]\s*'),
+                '',
+              ),
+              mine: mine,
+            )
           else if (card != null)
             _CheckinCard(card: card)
           else
             Text(
               message.content,
-              style: const TextStyle(
-                color: CommunityStyle.textBright,
+              style: TextStyle(
+                color: mine
+                    ? const Color(0xFF1D242A)
+                    : CommunityStyle.textBright,
                 fontFamily: 'Urbanist',
                 fontSize: 15,
                 height: 1.32,
+              ),
+            ),
+          if (!message.isRecalled &&
+              (card != null || message.photoUrl != null || likeCount > 0))
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: ValueKey('message-like-${message.id}'),
+                onPressed: onLike,
+                style: TextButton.styleFrom(
+                  foregroundColor: likedByMe
+                      ? const Color(0xFFEF9A98)
+                      : CommunityStyle.text72,
+                  minimumSize: const Size(44, 32),
+                  backgroundColor: CommunityStyle.glass,
+                  shape: const StadiumBorder(),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                icon: Icon(
+                  likedByMe
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
+                  size: 17,
+                ),
+                label: Text(
+                  likeCount > 0 ? '$likeCount' : 'Dar força',
+                  style: const TextStyle(fontFamily: 'Urbanist', fontSize: 12),
+                ),
               ),
             ),
           Align(
@@ -1870,8 +2708,10 @@ class _MessageRow extends StatelessWidget {
               padding: const EdgeInsets.only(top: 3),
               child: Text(
                 time,
-                style: const TextStyle(
-                  color: CommunityStyle.text50,
+                style: TextStyle(
+                  color: mine && card == null && message.audioUrl == null
+                      ? const Color(0x801D242A)
+                      : CommunityStyle.text50,
                   fontFamily: 'Urbanist',
                   fontSize: 10.5,
                 ),
@@ -1893,9 +2733,9 @@ class _MessageRow extends StatelessWidget {
             SizedBox(
               width: 28,
               child: endsCluster
-                  ? _ChatAvatar(
+                  ? CommunityAvatar(
                       name: message.authorDisplayName,
-                      identity: message.authorUserId,
+                      avatarUrl: message.authorAvatarUrl,
                       size: 28,
                     )
                   : null,
@@ -1903,7 +2743,21 @@ class _MessageRow extends StatelessWidget {
             const SizedBox(width: 8),
           ],
           Flexible(
-            child: GestureDetector(onLongPress: onLongPress, child: bubble),
+            child: Dismissible(
+              key: ValueKey('reply-swipe-${message.id}'),
+              direction: message.isRecalled
+                  ? DismissDirection.none
+                  : DismissDirection.startToEnd,
+              confirmDismiss: (_) async {
+                onReply?.call();
+                return false;
+              },
+              background: const Align(
+                alignment: Alignment.centerLeft,
+                child: Icon(Icons.reply_rounded, color: CommunityStyle.text72),
+              ),
+              child: GestureDetector(onLongPress: onLongPress, child: bubble),
+            ),
           ),
         ],
       ),
@@ -1992,66 +2846,44 @@ class _CheckinCard extends StatelessWidget {
   }
 }
 
-class _ChatAvatar extends StatelessWidget {
-  const _ChatAvatar({required this.name, required this.size, this.identity});
-  final String name;
-  final String? identity;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final initial = name.isNotEmpty ? name.characters.first.toUpperCase() : '?';
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: CommunityStyle.avatarColor(identity ?? name),
-      ),
-      child: Text(
-        initial,
-        style: TextStyle(
-          color: const Color(0xFF1C2026),
-          fontFamily: 'Urbanist',
-          fontSize: size * 0.38,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
 class _ComposerAction extends StatelessWidget {
   const _ComposerAction({
     required this.tooltip,
     required this.icon,
     required this.onPressed,
     this.filled = false,
+    this.loading = false,
+    super.key,
   });
   final String tooltip;
   final IconData icon;
   final VoidCallback onPressed;
-  final bool filled;
+  final bool filled, loading;
 
   @override
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: filled ? CommunityStyle.textBright : const Color(0x0AFFFFFF),
+        color: filled ? CommunityStyle.textBright : Colors.transparent,
         shape: const CircleBorder(),
         child: InkResponse(
-          onTap: onPressed,
+          onTap: loading ? null : onPressed,
           radius: 22,
           child: SizedBox(
-            width: filled ? 38 : 34,
-            height: filled ? 38 : 34,
-            child: Icon(
-              icon,
-              size: 18,
-              color: filled ? const Color(0xFF14181D) : CommunityStyle.text72,
-            ),
+            width: filled ? 38 : 38,
+            height: 38,
+            child: loading
+                ? const Center(
+                    child: AppLoadingIndicator(size: 18, showLabel: false),
+                  )
+                : Icon(
+                    icon,
+                    size: 21,
+                    color: filled
+                        ? const Color(0xFF14181D)
+                        : CommunityStyle.text72,
+                  ),
           ),
         ),
       ),

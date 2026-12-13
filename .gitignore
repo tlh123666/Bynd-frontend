@@ -58,3 +58,6 @@ app.*.map.json
 **/android/.gradle/
 *.salive
 **/service-account*.json
+
+# Generated GPS validation artifacts (rewritten by the replay/performance tests)
+docs/activity/*.json

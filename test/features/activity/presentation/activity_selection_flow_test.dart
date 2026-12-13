@@ -16,8 +16,11 @@ import 'package:new_jcvital/features/home/home_sky_background.dart';
 import 'package:new_jcvital/features/profile/account_settings_page.dart';
 import '../activity_type_directory_test_support.dart';
 
+import '../exercise_catalog_test_support.dart';
+
 void main() {
   setUp(() {
+    installExerciseCatalogTestItems();
     SharedPreferences.setMockInitialValues({});
     installActivityTypeDirectoryTestLoader();
   });
@@ -243,7 +246,7 @@ void main() {
     expect(find.byType(StrengthWorkoutSheet), findsOneWidget);
 
     expect(find.text('SEUS TREINOS'), findsOneWidget);
-    expect(find.text('Demonstração'), findsOneWidget);
+    expect(find.text('Pernas e glúteos'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Modelos de demonstração · não são treinos salvos'),
       120,

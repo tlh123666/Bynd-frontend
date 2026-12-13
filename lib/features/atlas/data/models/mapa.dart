@@ -20,9 +20,23 @@ class MapaOverview {
     this.focusPattern,
     this.forecasts = const <MapaForecastItem>[],
     this.earlySignal,
+    this.mindBody = const <MapaMindBodyPoint>[],
+    this.locked = false,
+    this.lockedDiscoveryCount = 0,
+    this.lockedRelationshipCount = 0,
+    this.lockedSignalCount = 0,
   });
 
   final String generatedAt;
+
+  /// Free 用户的整页门控标记（后端 overview.ai.locked）。
+  /// 页面仍可进入，但所有发现与轨迹保持锁定，并显示订阅提示。
+  final bool locked;
+
+  /// Free 态可公开的真实规模：来自后端确定性引擎，不含 AI 文案或明细。
+  final int lockedDiscoveryCount;
+  final int lockedRelationshipCount;
+  final int lockedSignalCount;
 
   /// 四个维度的当天状态标签（sleep/recovery/energy/stress）。
   /// 后端给的是状态词（如 "good" / "attention"），不是 0–100 分。
@@ -46,6 +60,9 @@ class MapaOverview {
   final List<MapaForecastItem> forecasts;
   final MapaEarlySignalData? earlySignal;
 
+  /// 04/12 改版：最近 14 天的压力 / 恢复真实日级读数。
+  final List<MapaMindBodyPoint> mindBody;
+
   factory MapaOverview.fromJson(Map<String, dynamic> json) {
     final state = json['current_state'];
     final discovery = json['latest_discovery'];
@@ -53,6 +70,7 @@ class MapaOverview {
     final summaries = json['daily_summaries'];
     final focus = json['focus_pattern'];
     final signal = json['early_signal'];
+    final ai = json['ai'] is Map ? (json['ai'] as Map).cast<String, dynamic>() : null;
     return MapaOverview(
       generatedAt: readString(json, 'generated_at'),
       currentState: state is Map
@@ -86,8 +104,33 @@ class MapaOverview {
       earlySignal: signal is Map
           ? MapaEarlySignalData.fromJson(signal.cast<String, dynamic>())
           : null,
+      mindBody: readObjectList(json, 'mind_body', MapaMindBodyPoint.fromJson),
+      locked: ai?['locked'] == true,
+      lockedDiscoveryCount: readInt(ai ?? const <String, dynamic>{}, 'discovery_count'),
+      lockedRelationshipCount: readInt(ai ?? const <String, dynamic>{}, 'relationship_count'),
+      lockedSignalCount: readInt(ai ?? const <String, dynamic>{}, 'observed_signal_count'),
     );
   }
+}
+
+/// 一天的「Corpo e mente」读数。缺一天指标时对应值为 null，页面不补点。
+class MapaMindBodyPoint {
+  const MapaMindBodyPoint({
+    required this.date,
+    required this.mind,
+    required this.body,
+  });
+
+  final String date;
+  final double? mind;
+  final double? body;
+
+  factory MapaMindBodyPoint.fromJson(Map<String, dynamic> json) =>
+      MapaMindBodyPoint(
+        date: readString(json, 'date'),
+        mind: readNullableDouble(json, 'mind'),
+        body: readNullableDouble(json, 'body'),
+      );
 }
 
 /// 关系条目（backend `RelationshipItem`）。

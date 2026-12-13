@@ -22,6 +22,7 @@ import '../widgets/activity_preparation_controls.dart';
 import '../widgets/activity_preparation_heart_rate.dart';
 import '../widgets/activity_type_icon.dart';
 import '../widgets/strength_workout_sheet.dart';
+import 'breathing_page.dart';
 
 /// 活动准备页：共享运动配置，并按需启用定位预览。
 class ActivityPreparationPage extends StatefulWidget {
@@ -48,8 +49,9 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
   bool _routeRecordingEnabled = false;
   bool _locationTransferred = false;
   bool _disposed = false;
-  late final _location = ActivityLocationController(
+  late ActivityLocationController _location = ActivityLocationController(
     source: widget.locationSource,
+    policy: ActivityLocationPolicy.forActivityId(_activity.id),
   );
 
   @override
@@ -144,8 +146,17 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
     );
     if (!mounted || selected == null) return;
 
+    // 呼吸训练有独立页面。在准备页里换活动时同样要按目录能力分流，
+    // 否则换到呼吸类活动会落在通用准备页，记录也不会算成呼吸训练。
+    if (selected.launchMode == ActivityLaunchMode.breathing) {
+      await _location.disable();
+      if (!mounted) return;
+      await BreathingPage.show(context, activity: selected);
+      return;
+    }
+
     LocalWorkoutPlan? workout;
-    if (selected.id == 'musculacao') {
+    if (selected.usesStrengthSets) {
       final start = await StrengthWorkoutSheet.show(context, selected);
       if (!mounted || start == null) return;
       workout = start.plan;
@@ -153,10 +164,15 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
 
     await _location.disable();
     if (!mounted) return;
+    _location.dispose();
     setState(() {
       _activity = selected;
       _workout = workout?.copy();
       _routeRecordingEnabled = selected.hasRouteToggle;
+      _location = ActivityLocationController(
+        source: widget.locationSource,
+        policy: ActivityLocationPolicy.forActivityId(selected.id),
+      );
     });
     if (_routeRecordingEnabled) unawaited(_location.enable());
   }
@@ -165,7 +181,7 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
   Widget build(BuildContext context) {
     final strings = context.l10n;
     final activityName = activityTypeLocalizedName(_activity, strings);
-    // 没有实际地图时显示静态示例心率；路线预览开启时保留地图区域。
+    // 没有实际地图时显示心率缺数状态；路线预览开启时保留地图区域。
     final showHeartRate = !(_activity.hasRouteToggle && _routeRecordingEnabled);
     final deviceController = DeviceScope.maybeOf(context);
     final device = deviceController?.device;
@@ -176,9 +192,7 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
       children: [
         Expanded(
           child: showHeartRate
-              ? ActivityPreparationHeartRate(
-                  demo: deviceController?.isDemo == true,
-                )
+              ? const ActivityPreparationHeartRate()
               : const SizedBox(),
         ),
         Padding(

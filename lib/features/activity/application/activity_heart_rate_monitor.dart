@@ -131,6 +131,10 @@ class ActivityHeartRateMonitor {
           _pendingMeasuredAt = _clock().toUtc();
         }
       case 'ecg_completed':
+        // Ignore duplicate completion events while the sample is being saved.
+        // Some band SDKs can emit the terminal event more than once.
+        if (!_capturing) return;
+        _capturing = false;
         final bpm = _pendingBpm;
         final measuredAt = _pendingMeasuredAt;
         if (bpm != null && measuredAt != null) {

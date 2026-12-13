@@ -20,16 +20,6 @@ String? readNullableString(Map<String, dynamic> json, String key) {
   return value?.toString();
 }
 
-/// 缺失或为空时返回 [fallback]。
-String readNonEmptyString(
-  Map<String, dynamic> json,
-  String key, {
-  required String fallback,
-}) {
-  final value = readNullableString(json, key);
-  return value ?? fallback;
-}
-
 int readInt(Map<String, dynamic> json, String key, {int fallback = 0}) {
   final value = json[key];
   if (value is int) return value;

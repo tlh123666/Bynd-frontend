@@ -559,13 +559,14 @@ static NSString *BYNDWallTime(NSString *value) {
                 case BYNDBandHistory: [self startHistory]; return;
                 case BYNDBandPPG: [self startPPG]; return;
                 case BYNDBandSpO2: [self startSpO2]; return;
-                case BYNDBandRestart:
+                case BYNDBandRestart: {
                     [self after:8 block:^{
                         [self detachBand];
                         [self fail:@"operation_timeout" message:@"The band did not acknowledge the restart."];
                     }];
                     [self send:[[BleSDK_V8 sharedManager] MCUReset]];
                     return;
+                }
                 default: return;
             }
         }

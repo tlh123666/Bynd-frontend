@@ -6,7 +6,7 @@ import '../../../core/config/app_config.dart';
 import '../../../design_system/components/app_reference_page.dart';
 import '../../../design_system/design_system.dart';
 import '../../../l10n/app_localizations_context.dart';
-import '../../activity/domain/models/activity_type_catalog.dart';
+import '../../activity/data/activity_type_directory_service.dart';
 import '../../activity/presentation/localization/activity_type_localizations.dart';
 import '../../diary/presentation/diary_page.dart';
 import '../../diary/presentation/diary_quick_meal_sheet.dart';
@@ -257,7 +257,7 @@ String nutrientLabel(BuildContext context, Nutrient nutrient) {
 
 String _activityLabel(BuildContext context, String? id) {
   final l = context.l10n;
-  final activity = id == null ? null : ActivityTypeCatalog.findById(id);
+  final activity = resolveActivityType(id);
   if (activity != null) return activityTypeLocalizedName(activity, l);
   return switch (id) {
     'corrida' || 'run' || 'running' => l.metRun,

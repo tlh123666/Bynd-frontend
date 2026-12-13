@@ -1062,7 +1062,7 @@ abstract class AppLocalizations {
   /// No description provided for @workoutLocalNote.
   ///
   /// In pt_BR, this message translates to:
-  /// **'Salvo apenas neste dispositivo · não sincronizado'**
+  /// **'Alguns treinos estão salvos apenas neste dispositivo · não sincronizados'**
   String get workoutLocalNote;
 
   /// No description provided for @workoutDefaultsNote.
@@ -1299,53 +1299,17 @@ abstract class AppLocalizations {
   /// **'Modelos de demonstração · não são treinos salvos'**
   String get strengthDemoNote;
 
+  /// No description provided for @workoutLoadMore.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carregar mais treinos'**
+  String get workoutLoadMore;
+
   /// No description provided for @strengthDemoUnavailable.
   ///
   /// In pt_BR, this message translates to:
   /// **'Os modelos e o editor ainda não estão conectados.'**
   String get strengthDemoUnavailable;
-
-  /// No description provided for @strengthDemoName1.
-  ///
-  /// In pt_BR, this message translates to:
-  /// **'Demonstração'**
-  String get strengthDemoName1;
-
-  /// No description provided for @strengthDemoName2.
-  ///
-  /// In pt_BR, this message translates to:
-  /// **'Pernas e glúteos'**
-  String get strengthDemoName2;
-
-  /// No description provided for @strengthDemoName3.
-  ///
-  /// In pt_BR, this message translates to:
-  /// **'Superiores'**
-  String get strengthDemoName3;
-
-  /// No description provided for @strengthDemoName4.
-  ///
-  /// In pt_BR, this message translates to:
-  /// **'Corpo todo'**
-  String get strengthDemoName4;
-
-  /// No description provided for @strengthDemoName5.
-  ///
-  /// In pt_BR, this message translates to:
-  /// **'Pernas'**
-  String get strengthDemoName5;
-
-  /// No description provided for @strengthDemoName6.
-  ///
-  /// In pt_BR, this message translates to:
-  /// **'Superiores e core'**
-  String get strengthDemoName6;
-
-  /// No description provided for @strengthDemoName7.
-  ///
-  /// In pt_BR, this message translates to:
-  /// **'Treino leve · mobilidade'**
-  String get strengthDemoName7;
 
   /// No description provided for @strengthExerciseCount.
   ///
@@ -1382,6 +1346,24 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Picos de esforço'**
   String get activityDetailEffortPeaks;
+
+  /// No description provided for @activityDetailLoad.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carga da atividade'**
+  String get activityDetailLoad;
+
+  /// No description provided for @activityDetailStrengthVolume.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Volume de carga'**
+  String get activityDetailStrengthVolume;
+
+  /// No description provided for @activityDetailEffortShort.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Esforço'**
+  String get activityDetailEffortShort;
 
   /// No description provided for @registrationTitle.
   ///
@@ -1933,6 +1915,12 @@ abstract class AppLocalizations {
   /// **'Treino salvo neste dispositivo.'**
   String get activityDetailWorkoutSaved;
 
+  /// No description provided for @activityDetailWorkoutSynced.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Treino sincronizado com sua conta.'**
+  String get activityDetailWorkoutSynced;
+
   /// No description provided for @activityDetailWorkoutExists.
   ///
   /// In pt_BR, this message translates to:
@@ -2239,6 +2227,12 @@ abstract class AppLocalizations {
   /// **'carga'**
   String get activityDemoLoadLabel;
 
+  /// No description provided for @activityLoadUnit.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'carga'**
+  String get activityLoadUnit;
+
   /// No description provided for @activityDemoLabel.
   ///
   /// In pt_BR, this message translates to:
@@ -2262,6 +2256,12 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'O dia em números'**
   String get dayInNumbers;
+
+  /// No description provided for @trainingDayNumbers.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seu treino em números'**
+  String get trainingDayNumbers;
 
   /// No description provided for @dailyMetricsUnavailable.
   ///
@@ -2640,6 +2640,66 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Localização e serviço meteorológico não integrados'**
   String get weatherNotIntegrated;
+
+  /// No description provided for @preparationWeatherLabel.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Clima local'**
+  String get preparationWeatherLabel;
+
+  /// No description provided for @preparationWeatherFetch.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Obter clima local'**
+  String get preparationWeatherFetch;
+
+  /// No description provided for @preparationWeatherLoading.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Consultando o clima local…'**
+  String get preparationWeatherLoading;
+
+  /// No description provided for @preparationWeatherPermission.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Permita o acesso à localização para consultar o clima.'**
+  String get preparationWeatherPermission;
+
+  /// No description provided for @preparationWeatherRetry.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tentar novamente'**
+  String get preparationWeatherRetry;
+
+  /// No description provided for @preparationWeatherAttribution.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Fonte: WeatherAPI.com'**
+  String get preparationWeatherAttribution;
+
+  /// No description provided for @preparationWeatherInfo.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Informações sobre o clima'**
+  String get preparationWeatherInfo;
+
+  /// No description provided for @preparationWeatherDisclaimer.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'As informações meteorológicas exibidas aqui são apenas para fins gerais. As condições atuais e previsões são probabilísticas e podem não ser precisas para sua localização ou horário. Não use esses dados como única base para decisões de segurança ou emergências. Consulte os serviços meteorológicos oficiais quando a precisão for importante.'**
+  String get preparationWeatherDisclaimer;
+
+  /// No description provided for @preparationWeatherFeelsLike.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sensação de {temperature}°C'**
+  String preparationWeatherFeelsLike(int temperature);
+
+  /// No description provided for @preparationWeatherHumidity.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Umidade {humidity}%'**
+  String preparationWeatherHumidity(int humidity);
 
   /// No description provided for @suggestedLoadUnavailable.
   ///
@@ -14238,6 +14298,30 @@ abstract class AppLocalizations {
   /// **'Dados insuficientes para comparar este treino.'**
   String get activitySavedAnalysisUnavailable;
 
+  /// No description provided for @activitySavedComparisonTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Comparado com o treino anterior'**
+  String get activitySavedComparisonTitle;
+
+  /// No description provided for @activitySavedThisWorkout.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Este treino'**
+  String get activitySavedThisWorkout;
+
+  /// No description provided for @activitySavedPreviousWorkout.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Treino anterior'**
+  String get activitySavedPreviousWorkout;
+
+  /// No description provided for @liveLoadAfterSave.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A carga desta sessão é calculada depois de salvar.'**
+  String get liveLoadAfterSave;
+
   /// No description provided for @activitySavedZonesUnavailable.
   ///
   /// In pt_BR, this message translates to:
@@ -14327,6 +14411,48 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Ganho de elevação'**
   String get activitySavedElevationGain;
+
+  /// No description provided for @workoutLoadTrendTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carga dos treinos'**
+  String get workoutLoadTrendTitle;
+
+  /// No description provided for @workoutLoadTrendMethod.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Esforço × minutos ativos'**
+  String get workoutLoadTrendMethod;
+
+  /// No description provided for @workoutLoadTrendNormal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sua faixa habitual'**
+  String get workoutLoadTrendNormal;
+
+  /// No description provided for @workoutLoadTrendBaselineBuilding.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sua faixa pessoal aparece após 14 dias confiáveis.'**
+  String get workoutLoadTrendBaselineBuilding;
+
+  /// No description provided for @workoutLoadTrendMoreRatedDays.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Avalie pelo menos 7 dias de treino no período-base para formar sua faixa pessoal.'**
+  String get workoutLoadTrendMoreRatedDays;
+
+  /// No description provided for @workoutLoadTrendUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tendência de carga indisponível.'**
+  String get workoutLoadTrendUnavailable;
+
+  /// No description provided for @workoutLoadTrendUnscored.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Treinos sem avaliação de esforço não entram no cálculo.'**
+  String get workoutLoadTrendUnscored;
 
   /// No description provided for @activitySavedCadence.
   ///
@@ -14862,6 +14988,72 @@ abstract class AppLocalizations {
   /// **'Falta'**
   String get liveRemaining;
 
+  /// No description provided for @liveGame.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Jogo'**
+  String get liveGame;
+
+  /// No description provided for @liveMatchTime.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tempo de jogo'**
+  String get liveMatchTime;
+
+  /// No description provided for @liveMatchInPlay.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'em jogo'**
+  String get liveMatchInPlay;
+
+  /// No description provided for @liveMatchSegmentOf.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{label} de {total}'**
+  String liveMatchSegmentOf(String label, int total);
+
+  /// No description provided for @liveMatchSegmentLength.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{unit} de ~{minutes} min'**
+  String liveMatchSegmentLength(String unit, int minutes);
+
+  /// No description provided for @liveMatchNextBlock.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'próximos 10 min em {time}'**
+  String liveMatchNextBlock(String time);
+
+  /// No description provided for @liveMatchSegmentTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{index, select, 1{Primeiro {unit}} 2{Segundo {unit}} 3{Terceiro {unit}} 4{Quarto {unit}} 5{Quinto {unit}} other{{index}º {unit}}}'**
+  String liveMatchSegmentTitle(String index, String unit);
+
+  /// No description provided for @liveMatchUnitsHalf.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{count, plural, =1{tempo} other{tempos}}'**
+  String liveMatchUnitsHalf(int count);
+
+  /// No description provided for @liveMatchUnitsQuarter.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{count, plural, =1{quarto} other{quartos}}'**
+  String liveMatchUnitsQuarter(int count);
+
+  /// No description provided for @liveMatchUnitsPeriod.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{count, plural, =1{período} other{períodos}}'**
+  String liveMatchUnitsPeriod(int count);
+
+  /// No description provided for @liveMatchUnitsChukker.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{count, plural, =1{chukker} other{chukkers}}'**
+  String liveMatchUnitsChukker(int count);
+
   /// No description provided for @liveExerciseUnavailable.
   ///
   /// In pt_BR, this message translates to:
@@ -15059,6 +15251,12 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Nenhum treino foi registrado neste período.'**
   String get workoutHistoryEmpty;
+
+  /// No description provided for @workoutHistoryNoTraining.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Nenhum treino registrado hoje. Atividades de recuperação e cotidianas ainda aparecem abaixo.'**
+  String get workoutHistoryNoTraining;
 
   /// No description provided for @workoutHistoryLoadError.
   ///

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
+import '../fixtures/activity_type_catalog.dart';
 import 'package:new_jcvital/features/activity/presentation/models/activity_edit_draft.dart';
 
 void main() {

@@ -5,14 +5,18 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/auth/auth_scope.dart';
+import '../../../../core/auth/auth_session.dart';
+import '../../../../core/network/api_client.dart';
+import '../../../../core/network/api_endpoints.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../../../shared/widgets/day_calendar.dart';
 import '../../data/local_activity_session_store.dart';
+import '../../data/activity_workout_history_service.dart';
 import '../../data/activity_workout_upload_service.dart';
 import '../../data/local_workout_store.dart';
 import '../../domain/models/activity_type.dart';
-import '../../domain/models/activity_type_catalog.dart';
+import '../../data/activity_type_directory_service.dart';
 import '../localization/activity_type_localizations.dart';
 import '../models/workout_draft_exercise.dart';
 import 'activity_edit_wheel_picker.dart';
@@ -25,14 +29,32 @@ import 'exercise_selection_sheet.dart';
 import 'workout_exercise_row.dart';
 
 class ActivityRegistrationSheet extends StatefulWidget {
-  const ActivityRegistrationSheet({required this.initialDay, super.key});
+  const ActivityRegistrationSheet({
+    required this.initialDay,
+    required this.initialType,
+    this.historyService,
+    super.key,
+  });
   final int initialDay;
+  final ActivityType initialType;
+
+  /// 「最近使用」的数据来源。默认走配置好的网络客户端；测试注入假实现。
+  final ActivityWorkoutHistoryService? historyService;
 
   static Future<void> show(
     BuildContext context, {
     int initialDay = 0,
     VoidCallback? onSaved,
+    ActivityWorkoutHistoryService? historyService,
   }) async {
+    final directory = await ActivityDirectoryStore.instance.ensureLoaded(
+      locale: context.l10n.localeName,
+    );
+    if (!context.mounted) return;
+    if (directory == null || directory.types.isEmpty) {
+      AppNotice.error(context, context.l10n.authNetworkError);
+      return;
+    }
     final ownerId = AuthScope.maybeOf(context)?.userId;
     final session = await AppFrostedModalSheet.show<Map<String, Object?>>(
       context,
@@ -43,7 +65,11 @@ class ActivityRegistrationSheet extends StatefulWidget {
       barrierDismissible: true,
       waitForExit: true,
       barrierColor: AppColors.contentSheetVeil,
-      builder: (_) => ActivityRegistrationSheet(initialDay: initialDay),
+      builder: (_) => ActivityRegistrationSheet(
+        initialDay: initialDay,
+        initialType: directory.types.first,
+        historyService: historyService,
+      ),
     );
     if (context.mounted &&
         session != null &&
@@ -60,13 +86,16 @@ class ActivityRegistrationSheet extends StatefulWidget {
 
 class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   late int day = widget.initialDay.clamp(0, 29);
-  ActivityType type = ActivityTypeCatalog.findById('corrida')!;
+  late ActivityType type = widget.initialType;
   int duration = 45;
   int effort = 6;
   int? startOverride;
   double? distanceMeters;
-  bool _durationConfirmed = false;
-  bool _effortConfirmed = false;
+  int _poolLengthMeters = 25;
+  int _poolLaps = 0;
+  int _customMatchSegmentCount = 0;
+  final Map<String, int> _manualSegmentDurations = {};
+  final Set<String> _manualSegmentDurationEntered = {};
   bool _typeChosen = false;
   bool _saving = false;
   List<String> _recentIds = [];
@@ -77,9 +106,99 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   String? _ownerId;
   bool _initialized = false;
 
-  bool get _canSave =>
-      !invalid && !_saving && _durationConfirmed && _effortConfirmed;
-  bool get _hasDistance => type.hasRouteToggle;
+  // 服务端返回的权威估算；尚未返回或接口不可用时退回本地同公式。
+  int? _remoteLoad;
+  String? _remoteBand;
+  Timer? _loadEstimateDebounce;
+  int _loadEstimateSeq = 0;
+
+  bool get _canSave => !_saving && !_manualProgressInvalid;
+  bool get _hasDistance => type.supportedMetrics.contains('distance');
+  bool get _isPool => type.livePageFamily == ActivityLivePageFamily.pool;
+  bool get _isEventStages =>
+      type.livePageFamily == ActivityLivePageFamily.eventStages;
+  bool get _isMatch => type.livePageFamily == ActivityLivePageFamily.match;
+
+  List<String> get _manualStageKeys {
+    if (_isEventStages) {
+      if (type.id == 'hyrox') {
+        return const [
+          'run_1', 'ski_erg', 'run_2', 'sled_push', 'run_3', 'sled_pull',
+          'run_4', 'burpee_broad_jumps', 'run_5', 'row', 'run_6',
+          'farmers_carry', 'run_7', 'sandbag_lunges', 'run_8', 'wall_balls',
+        ];
+      }
+      if (type.id == 'duatlo') return const ['run_1', 'bike', 'run_2'];
+      return const ['swim', 'transition_1', 'bike', 'transition_2', 'run'];
+    }
+    if (!_isMatch) return const [];
+    final structure = type.matchStructure;
+    if (structure.format == ActivityMatchFormat.rounds) {
+      return [for (var i = 1; i <= structure.segmentCount; i++) 'round_$i'];
+    }
+    if (structure.format == ActivityMatchFormat.periods) {
+      final unit = structure.segmentUnit!.name;
+      return [
+        for (var i = 1; i <= structure.segmentCount; i++) '${unit}_$i',
+      ];
+    }
+    return [for (var i = 1; i <= _customMatchSegmentCount; i++) 'segment_$i'];
+  }
+
+  bool get _manualProgressHasAny => _manualSegmentDurationEntered.isNotEmpty;
+
+  bool get _manualProgressInvalid {
+    if (!_manualProgressHasAny) return false;
+    final keys = _manualStageKeys;
+    if (keys.isEmpty ||
+        !keys.every(_manualSegmentDurationEntered.contains)) {
+      return true;
+    }
+    final totalMinutes = keys.fold<int>(
+      0,
+      (sum, key) => sum + (_manualSegmentDurations[key] ?? 0),
+    );
+    return totalMinutes > duration;
+  }
+
+  Map<String, Object?>? get _manualActivityProgress {
+    if (_isPool) {
+      if (_poolLaps == 0) return null;
+      return {
+        'kind': 'pool',
+        'schemaVersion': 1,
+        'poolLengthMeters': _poolLengthMeters,
+        'laps': _poolLaps,
+        'distanceMeters': _poolLengthMeters * _poolLaps,
+      };
+    }
+    if ((!_isEventStages && !_isMatch) || !_manualProgressHasAny) return null;
+    final keys = _manualStageKeys;
+    if (_manualProgressInvalid) return null;
+    var elapsed = 0;
+    final splits = <Map<String, Object?>>[];
+    for (var index = 0; index < keys.length; index++) {
+      final seconds = (_manualSegmentDurations[keys[index]] ?? 0) * 60;
+      elapsed += seconds;
+      splits.add({
+        'stage': index + 1,
+        if (_isEventStages) 'stageKey': keys[index],
+        if (_isMatch) ...{
+          'segmentIndex': index,
+          'segmentKey': keys[index],
+        },
+        'elapsedSeconds': elapsed,
+        'durationSeconds': seconds,
+      });
+    }
+    return {
+      'kind': _isEventStages ? 'stages' : 'match',
+      'schemaVersion': 1,
+      if (_isEventStages) 'stageIndex': keys.length,
+      if (_isMatch) 'format': type.matchStructure.format.name,
+      'stageSplits': splits,
+    };
+  }
 
   @override
   void didChangeDependencies() {
@@ -91,27 +210,81 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     _templates = [];
     _templatesRequested = false;
     unawaited(_loadRecent(ownerId));
+    // 面板打开时先用本地估算占位，再补一次服务端权威值。
+    _scheduleLoadEstimate();
   }
 
+  /// 「最近使用」最多列出的条数。
+  ///
+  /// 传 4 是因为选择页把它排成一行快捷入口，再多会挤成两行、把目录推下去。
+  static const _recentLimit = 4;
+
+  late final _history =
+      widget.historyService ?? ActivityWorkoutHistoryService();
+
+  /// 加载「最近使用」的运动类型 id。
+  ///
+  /// 两条来源都要，缺一条就会有明显的空档：
+  /// - **服务端**（`GET /me/workouts/recent-activities`）按该类型最近一次训练的
+  ///   开始时间倒序，覆盖换设备、重装后本地空库的情况；
+  /// - **本地**覆盖刚保存但还没同步成功的那几条，它们此刻在服务端还不存在。
+  ///
+  /// 所以顺序是「先本地立刻出结果 → 服务端回来再合并覆盖」，而不是等网络：
+  /// 断网时这个区块不该整块消失。
   Future<void> _loadRecent(String? ownerId) async {
+    final locale = context.l10n.localeName;
+    final localIds = await _localRecentIds(ownerId);
+    if (!mounted || ownerId != _ownerId) return;
+    if (localIds.isNotEmpty) {
+      setState(() => _recentIds = localIds.take(_recentLimit).toList());
+    }
+
+    var ids = localIds;
+    try {
+      final remote = await _history.fetchRecentActivities(
+        limit: _recentLimit,
+        locale: locale,
+      );
+      final remoteIds = remote.map((item) => item.activityId).toList();
+      ids = <String>[
+        ...remoteIds,
+        ...localIds.where((id) => !remoteIds.contains(id)),
+      ].take(_recentLimit).toList(growable: false);
+    } catch (_) {
+      // 接口不可用时保留本地结果，不清空最近区块、也不弹错。
+    }
+    if (!mounted || ownerId != _ownerId) return;
+    setState(() {
+      _recentIds = ids.take(_recentLimit).toList(growable: false);
+      // 用户已经自己选过类型就不再改，避免网络回来时把选择顶掉。
+      if (!_typeChosen && _recentIds.isNotEmpty) {
+        type = resolveActivityType(_recentIds.first) ?? type;
+      }
+    });
+    if (type.usesStrengthSets) unawaited(_loadTemplates());
+  }
+
+  /// 本地记录里的类型，按最近一次训练时间倒序去重。
+  ///
+  /// 不能直接用存储顺序：补录一条昨天的手动活动会 insert 到列表头部（存储按
+  /// 写入时间），但它的开始时间更早，不该顶掉今天真正练过的类型。
+  Future<List<String>> _localRecentIds(String? ownerId) async {
     try {
       final rows = await LocalActivitySessionStore(ownerId).load();
-      if (!mounted || ownerId != _ownerId) return;
-      final ids = rows
+      final sorted = [...rows]
+        ..sort((a, b) {
+          final left = DateTime.tryParse('${a['startedAt'] ?? ''}');
+          final right = DateTime.tryParse('${b['startedAt'] ?? ''}');
+          if (left == null || right == null) return 0;
+          return right.compareTo(left);
+        });
+      return sorted
           .map((row) => row['activityId'])
           .whereType<String>()
-          .toSet();
-      setState(() {
-        _recentIds = ids.take(4).toList();
-        if (!_typeChosen && ids.isNotEmpty) {
-          type = ActivityTypeCatalog.findById(ids.first) ?? type;
-        }
-      });
+          .toSet()
+          .toList(growable: false);
     } catch (_) {
-      // History is optional when starting a new record.
-    }
-    if (mounted && ownerId == _ownerId && type.usesStrengthSets) {
-      unawaited(_loadTemplates());
+      return const [];
     }
   }
 
@@ -124,7 +297,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
       if (!mounted || ownerId != _ownerId) return;
       setState(
         () => _templates = templates
-            .where((plan) => !plan.id.startsWith('demo:'))
+            .where((plan) => plan.origin != WorkoutPlanOrigin.catalog)
             .toList(),
       );
     } catch (_) {
@@ -132,8 +305,119 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     }
   }
 
+  /// 本地兜底：与后端 sRPE 同一个公式（RPE × 分钟）。
+  ///
+  /// 「断网也能登记」是这个面板的设计前提，所以服务端值缺失时必须仍有数字可
+  /// 显示；服务端一旦返回就以它为权威——公式将来要接心率/体重，客户端只是近似。
+  int get _localLoad => effort * duration;
+
+  /// 本地档位，档界与后端 `workoutLoadBand` 一致。
+  ///
+  /// 档位只看 effort、不看负荷值：6 分钟和 90 分钟都该显示「MODERADA」。
+  String get _localBand {
+    if (effort <= 2) return 'very_light';
+    if (effort <= 4) return 'light';
+    if (effort <= 6) return 'moderate';
+    if (effort <= 8) return 'strong';
+    return 'maximum';
+  }
+
+  /// 服务端权威值优先，缺失时退回本地估算。
+  String get _displayedLoad => '${_remoteLoad ?? _localLoad}';
+
+  /// 负荷带：同样优先服务端下发的枚举，保证与其它端同一档位。
+  ///
+  /// 档位只下枚举不下载文案——文案要跟客户端语言走，服务端不该维护一份翻译表。
+  String _bandLabel(String band) {
+    final s = context.l10n;
+    switch (band) {
+      case 'very_light':
+        return s.registrationVeryLight;
+      case 'light':
+        return s.registrationLight;
+      case 'strong':
+        return s.registrationStrong;
+      case 'maximum':
+        return s.registrationMaximum;
+      default:
+        return s.registrationModerate;
+    }
+  }
+
+  /// 入参变化后清除旧估算，并在停顿 320ms 后请求服务端，避免拖动时频繁请求。
+  void _scheduleLoadEstimate() {
+    // Invalidate an in-flight response immediately; the next debounced request
+    // may not start for another 320 ms.
+    _loadEstimateSeq++;
+    _loadEstimateDebounce?.cancel();
+    if (_remoteLoad != null || _remoteBand != null) {
+      setState(() {
+        _remoteLoad = null;
+        _remoteBand = null;
+      });
+    }
+    _loadEstimateDebounce = Timer(
+      const Duration(milliseconds: 320),
+      _refreshLoadEstimate,
+    );
+  }
+
+  Future<void> _refreshLoadEstimate() async {
+    final token = AuthSession.instance.accessToken;
+    if (token == null || token.isEmpty) return;
+    final sequence = ++_loadEstimateSeq;
+    final effortValue = effort;
+    final durationValue = duration;
+    try {
+      final data = await ApiClient.configured().request(
+        'GET',
+        ApiEndpoints.workoutLoadEstimate,
+        queryParameters: {
+          'effort': '$effortValue',
+          'durationMinutes': '$durationValue',
+        },
+        expectedAccessToken: token,
+      );
+      if (!mounted ||
+          sequence != _loadEstimateSeq ||
+          effort != effortValue ||
+          duration != durationValue) {
+        return;
+      }
+      // 服务端会回显参与计算的入参；对不上说明这是更早选择的结果，
+      // 即使它是后到达的也不能画上去。
+      if (data['effort'] != effortValue ||
+          data['durationMinutes'] != durationValue) {
+        return;
+      }
+      final remoteLoad = data['load'];
+      final remoteBand = data['band'];
+      if (remoteLoad is! int && remoteBand is! String) return;
+      setState(() {
+        if (remoteLoad is int) _remoteLoad = remoteLoad;
+        if (remoteBand is String) _remoteBand = remoteBand;
+      });
+    } catch (_) {
+      // 估算只是辅助信息：接口不可用时保留本地兜底值，不阻断保存。
+    }
+  }
+
+  @override
+  void dispose() {
+    _loadEstimateDebounce?.cancel();
+    super.dispose();
+  }
+
   Future<void> _save() async {
-    if (!_canSave) return;
+    if (_saving) return;
+    if (invalid) {
+      AppNotice.show(
+        context,
+        kind: AppNoticeKind.warning,
+        message: context.l10n.registrationInvalid,
+      );
+      return;
+    }
     final now = DateTime.now();
     final startedAt = DateTime(
       now.year,
@@ -145,6 +429,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     final elapsed = Duration(minutes: duration);
     final ownerUserId = AuthScope.maybeOf(context)?.userId;
     final activityName = activityTypeLocalizedName(type, context.l10n);
+    final activityProgress = _manualActivityProgress;
     final workout = type.usesStrengthSets && _exercises.isNotEmpty
         ? LocalWorkoutPlan(name: activityName, exercises: _exercises)
         : null;
@@ -156,12 +441,19 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
       'endedAt': startedAt.add(elapsed).toUtc().toIso8601String(),
       'durationMilliseconds': elapsed.inMilliseconds,
       'effort': effort,
-      if (_hasDistance && distanceMeters != null) ...{
+      if (_isPool && _poolLaps > 0) ...{
+        'distanceMeters': _poolLengthMeters * _poolLaps,
+        'distanceSource': 'manual',
+      } else if (_hasDistance && distanceMeters != null) ...{
         'distanceMeters': distanceMeters,
         'distanceSource': 'manual',
       },
+      if (activityProgress != null) 'activityProgress': activityProgress,
       if (workout != null) ...{
-        'workout': workout.toJson(),
+        'workout': workout.toJson(
+          includeCompletion: true,
+          completeAllSets: true,
+        ),
         'completedSets': workout.setCount,
       },
     };
@@ -193,8 +485,6 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     }
   }
 
-  // 原型公式仅用于演示，不表示已接入设备数据或经过验证的健康算法。
-  int get load => (100 * (1 - math.exp(-effort * duration / 360))).round();
   int get start {
     if (startOverride case final value?) return value;
     if (day != 0) return 7 * 60 + 15;
@@ -222,7 +512,14 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     if (mounted && selected != null) {
       setState(() {
         _typeChosen = true;
-        if (selected.id != type.id) distanceMeters = null;
+        if (selected.id != type.id) {
+          distanceMeters = null;
+          _poolLengthMeters = 25;
+          _poolLaps = 0;
+          _customMatchSegmentCount = 0;
+          _manualSegmentDurations.clear();
+          _manualSegmentDurationEntered.clear();
+        }
         type = selected;
       });
       if (selected.usesStrengthSets) unawaited(_loadTemplates());
@@ -263,8 +560,8 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     if (!mounted || result == null) return;
     setState(() {
       duration = math.max(5, result[0] * 60 + result[1]);
-      _durationConfirmed = true;
     });
+    _scheduleLoadEstimate();
   }
 
   Future<void> chooseDistance() async {
@@ -317,6 +614,197 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     final date = DateTime(now.year, now.month, now.day - offset);
     final locale = Localizations.localeOf(context).toString();
     return DateFormat.MMMEd(locale).format(date);
+  }
+
+  Widget _manualActivityDetails() {
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    if (_isPool) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _label(zh ? '泳池数据（选填）' : 'Dados da piscina (opcional)'),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final meters in [25, 50])
+                ChoiceChip(
+                  label: Text('$meters m'),
+                  selected: _poolLengthMeters == meters,
+                  onSelected: (_) => setState(
+                    () => _poolLengthMeters = meters,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: Text(zh ? '完成趟数' : 'Voltas concluídas')),
+              IconButton(
+                onPressed: _poolLaps == 0
+                    ? null
+                    : () => setState(() => _poolLaps--),
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+              Text('$_poolLaps'),
+              IconButton(
+                onPressed: () => setState(() => _poolLaps++),
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+            ],
+          ),
+          Text(
+            '${zh ? '总距离' : 'Distância total'}: ${_poolLengthMeters * _poolLaps} m',
+            style: AppTypography.caption.copyWith(color: AppColors.textMuted),
+          ),
+        ],
+      );
+    }
+
+    final keys = _manualStageKeys;
+    final isContinuousMatch =
+        _isMatch && type.matchStructure.format == ActivityMatchFormat.continuous;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label(
+          zh
+              ? (_isEventStages ? '赛事阶段用时（选填）' : '比赛分段用时（选填）')
+              : (_isEventStages
+                    ? 'Duração das etapas (opcional)'
+                    : 'Duração dos segmentos (opcional)'),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          zh
+              ? '全部留空也可以。填写时请补全每段用时。'
+              : 'Opcional. Se preencher, informe todos os segmentos.',
+          style: AppTypography.caption.copyWith(color: AppColors.textMuted),
+        ),
+        if (isContinuousMatch && keys.isEmpty)
+          TextButton.icon(
+            onPressed: () => setState(() => _customMatchSegmentCount++),
+            icon: const Icon(Icons.add),
+            label: Text(zh ? '添加比赛分段' : 'Adicionar segmento'),
+          ),
+        for (var index = 0; index < keys.length; index++)
+          _manualSegmentDurationRow(keys[index], index, zh),
+        if (isContinuousMatch && keys.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() {
+                final removed = keys.last;
+                _manualSegmentDurations.remove(removed);
+                _manualSegmentDurationEntered.remove(removed);
+                _customMatchSegmentCount--;
+              }),
+              icon: const Icon(Icons.remove),
+              label: Text(zh ? '移除最后一段' : 'Remover último segmento'),
+            ),
+          ),
+        if (_manualProgressHasAny)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() {
+                _manualSegmentDurations.clear();
+                _manualSegmentDurationEntered.clear();
+              }),
+              icon: const Icon(Icons.clear),
+              label: Text(zh ? '清空所有分段用时' : 'Limpar todos os tempos'),
+            ),
+          ),
+        if (_manualProgressInvalid)
+          Text(
+            _manualSegmentDurationEntered.length < keys.length
+                ? (zh
+                      ? '请填写所有分段用时，或清空后只保存总时长。'
+                      : 'Informe todos os segmentos ou deixe todos vazios.')
+                : (zh
+                      ? '分段用时总和不能超过训练总时长。'
+                      : 'A soma dos segmentos não pode superar a duração total.'),
+            style: AppTypography.caption.copyWith(color: AppColors.error),
+          ),
+      ],
+    );
+  }
+
+  Widget _manualSegmentDurationRow(String key, int index, bool zh) {
+    final value = _manualSegmentDurations[key] ?? 0;
+    final label = _manualSegmentLabel(key, index + 1, zh);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+        IconButton(
+          onPressed: () => setState(() {
+            _manualSegmentDurationEntered.add(key);
+            _manualSegmentDurations[key] = math.max(0, value - 1);
+          }),
+          icon: const Icon(Icons.remove_circle_outline),
+        ),
+        Text('$value min'),
+        IconButton(
+          onPressed: () => setState(() {
+            _manualSegmentDurationEntered.add(key);
+            _manualSegmentDurations[key] = value + 1;
+          }),
+          icon: const Icon(Icons.add_circle_outline),
+        ),
+      ],
+    );
+  }
+
+  String _manualSegmentLabel(String key, int index, bool zh) {
+    const labels = {
+      'swim': ('游泳', 'Natação'),
+      'transition_1': ('转换区 1', 'Transição 1'),
+      'bike': ('骑行', 'Ciclismo'),
+      'transition_2': ('转换区 2', 'Transição 2'),
+      'run': ('跑步', 'Corrida'),
+      'ski_erg': ('滑雪机', 'SkiErg'),
+      'sled_push': ('雪橇推', 'Sled push'),
+      'sled_pull': ('雪橇拉', 'Sled pull'),
+      'burpee_broad_jumps': ('波比跳远', 'Burpee broad jumps'),
+      'row': ('划船机', 'Remo'),
+      'farmers_carry': ('农夫行走', 'Farmer carry'),
+      'sandbag_lunges': ('沙袋弓步', 'Sandbag lunges'),
+      'wall_balls': ('墙球', 'Wall balls'),
+    };
+    final label = labels[key];
+    if (label != null) return zh ? label.$1 : label.$2;
+    final match = RegExp(r'^(round|half|quarter|period|chukker)_(\d+)$')
+        .firstMatch(key);
+    if (match != null) {
+      final number = int.tryParse(match.group(2)!) ?? index;
+      final type = match.group(1)!;
+      if (zh) {
+        const names = {
+          'round': '回合',
+          'half': '半场',
+          'quarter': '节',
+          'period': '节',
+          'chukker': '局',
+        };
+        return '第$number${names[type]}';
+      }
+      const names = {
+        'round': 'Round',
+        'half': 'Half',
+        'quarter': 'Quarter',
+        'period': 'Period',
+        'chukker': 'Chukker',
+      };
+      return '${names[type]} $number';
+    }
+    final run = RegExp(r'^run_(\d+)$').firstMatch(key);
+    if (run != null) {
+      return zh ? '跑步 ${run.group(1)}' : 'Corrida ${run.group(1)}';
+    }
+    return zh ? '分段 $index' : 'Segmento $index';
   }
 
   Widget _strengthExercises() {
@@ -403,7 +891,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      '$load',
+                      _displayedLoad,
                       style: AppTypography.title.copyWith(
                         fontSize: 48,
                         height: 1,
@@ -423,6 +911,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
                 const SizedBox(height: 44),
                 _label(s.registrationModality),
                 InkWell(
+                  key: const Key('registration-modality'),
                   onTap: chooseType,
                   child: Container(
                     height: 72,
@@ -519,17 +1008,10 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
                         : '${NumberFormat.decimalPattern(Localizations.localeOf(context).toString()).format(distanceMeters! / 1000)} km',
                     chooseDistance,
                   ),
-                if (invalid)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                      s.registrationInvalid,
-                      style: const TextStyle(
-                        color: Color(0xffffa69c),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
+                if (_isPool || _isEventStages || _isMatch) ...[
+                  const SizedBox(height: 25),
+                  _manualActivityDetails(),
+                ],
                 const SizedBox(height: 25),
                 _label(s.registrationEffort),
                 const SizedBox(height: 10),
@@ -544,16 +1026,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
                       ),
                     ),
                     Text(
-                      (effort <= 2
-                              ? s.registrationVeryLight
-                              : effort <= 4
-                              ? s.registrationLight
-                              : effort <= 6
-                              ? s.registrationModerate
-                              : effort <= 8
-                              ? s.registrationStrong
-                              : s.registrationMaximum)
-                          .toUpperCase(),
+                      _bandLabel(_remoteBand ?? _localBand).toUpperCase(),
                       style: AppTypography.caption.copyWith(
                         color: ActivityEffortScale.colors[effort - 1],
                         letterSpacing: 1.2,
@@ -593,6 +1066,8 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
               child: AppButton(
                 label: s.registrationSave,
                 loading: _saving,
+                disabledBackgroundColor: const Color(0xfff4f5f7),
+                disabledForegroundColor: const Color(0xff121418),
                 onPressed: _canSave ? _save : null,
               ),
             ),
@@ -692,9 +1167,11 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     value: effort,
     uniformColor: true,
     scaleHeight: 72,
-    onChanged: (value) => setState(() {
-      effort = value;
-      _effortConfirmed = true;
-    }),
+    onChanged: (value) {
+      setState(() {
+        effort = value;
+      });
+      _scheduleLoadEstimate();
+    },
   );
 }

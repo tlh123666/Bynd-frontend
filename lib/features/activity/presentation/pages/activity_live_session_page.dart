@@ -23,7 +23,7 @@ import '../widgets/activity_countdown_view.dart';
 import '../../domain/models/activity_type.dart';
 import '../../domain/models/activity_workout_heart_rate_sample.dart';
 
-/// 倒计时完成后开始本地会话；目前没有服务端保存接口。
+/// Records a live activity and queues it for upload after local persistence.
 class ActivityLiveSessionPage extends StatefulWidget {
   const ActivityLiveSessionPage({
     required this.location,
@@ -67,6 +67,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
   bool _pausedInBackground = false;
   LocalWorkoutPlan? _sessionWorkout;
   int _sessionCompletedSets = 0;
+  Map<String, dynamic> _activityProgress = {};
   DateTime? _startedAt;
   DateTime? _activeSegmentStartedAt;
   final List<Map<String, Object?>> _completedTimingSegments = [];
@@ -81,6 +82,11 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
   late final LocalActivitySessionStore _sessionStore =
       LocalActivitySessionStore(widget.ownerUserId);
   late String _sessionId;
+
+  bool get _isTraining {
+    final restored = widget.initialSession?['isTraining'];
+    return restored is bool ? restored : widget.activity?.isTraining ?? true;
+  }
 
   @override
   void initState() {
@@ -102,6 +108,10 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
               .map(ActivityWorkoutHeartRateSample.fromJson)
               .whereType<ActivityWorkoutHeartRateSample>(),
         );
+      }
+      final savedProgress = restored['activityProgress'];
+      if (savedProgress is Map) {
+        _activityProgress = Map<String, dynamic>.from(savedProgress);
       }
       _sessionId = restored['sessionId'] is String
           ? restored['sessionId'] as String
@@ -308,117 +318,118 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       await _leaveSession();
       return;
     }
-    // 恢复及日常活动仍沿用现有结束确认，训练才展示主观努力刻度。
-    final confirmed = widget.activity?.isTraining == false
-        ? await showDialog<bool>(
-            context: context,
-            builder: (dialogContext) => AlertDialog(
-              title: Text(context.l10n.activityDiscardTitle),
-              content: Text(context.l10n.activityDiscardMessage),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: Text(context.l10n.activityCancel),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, true),
-                  child: Text(context.l10n.activityConfirm),
-                ),
-              ],
-            ),
-          )
-        : await ActivityEndSessionSheet.show(
-            context,
-            onSave: (effort) async {
-              // 保存快照时冻结计时与轨迹，避免保存后的数据继续变化。
-              final wasRunning = _running;
-              if (wasRunning) {
-                _clock.pause();
-                _closeTimingSegment(DateTime.now(), 'finish');
-                widget.location.pauseRecording();
-                setState(() => _running = false);
-              }
-              await _stopHeartRateMonitor();
-              final snapshot = <String, Object?>{
-                'sessionId': _sessionId,
-                'activityId': widget.activity?.id,
-                'activityName': widget.activityName,
-                'startedAt': _startedAt?.toUtc().toIso8601String(),
-                'endedAt': DateTime.now().toUtc().toIso8601String(),
-                'durationMilliseconds': _clock.elapsed.inMilliseconds,
-                'timezone': localIanaTimezone(_startedAt),
-                'segments': List<Map<String, Object?>>.unmodifiable(
-                  _completedTimingSegments,
-                ),
-                'effort': effort,
-                'completedSets': _sessionCompletedSets,
-                'workout': (_sessionWorkout ?? widget.workout)?.toJson(),
-                'heartRateSamples': [
-                  for (final sample in _heartRateSamples) sample.toJson(),
-                ],
-                if (_heartRateDeviceSerial != null)
-                  'heartRateDeviceSerial': _heartRateDeviceSerial,
-                'distanceMeters': widget.recordRoute
-                    ? widget.location.distanceMeters
-                    : null,
-                'routeSegments': widget.recordRoute
-                    ? [
-                        for (final segment in widget.location.segments)
-                          [
-                            for (final point in segment)
-                              {
-                                'latitude': point.latitude,
-                                'longitude': point.longitude,
-                                'timestamp': point.timestamp
-                                    .toUtc()
-                                    .toIso8601String(),
-                              },
-                          ],
-                      ]
-                    : null,
-              };
-              try {
-                final saved = await _sessionStore.save(snapshot);
-                _savedSnapshot = saved;
-                _finished = true;
-                await _sessionStore.clearActive();
-                if (mounted &&
-                    AuthScope.maybeOf(context)?.userId == widget.ownerUserId) {
-                  unawaited(
-                    ActivityWorkoutUploadService().syncOne(
-                      widget.ownerUserId,
-                      saved,
-                    ),
-                  );
-                }
-              } catch (_) {
-                if (_finished) return;
-                // 写入失败时恢复之前的状态，后台时仍需用户主动继续。
-                if (mounted && wasRunning) {
-                  if (_foreground) {
-                    _clock.resume();
-                    if (widget.recordRoute) widget.location.resumeRecording();
-                    setState(() => _running = true);
-                    unawaited(_syncHeartRateMonitor());
-                  } else {
-                    setState(() => _pausedInBackground = true);
-                  }
-                }
-                rethrow;
-              }
-            },
-          );
-    if (!mounted || confirmed == null) return;
-    // 非训练活动的 false 是取消，训练弹层的 false 才是保存成功。
-    if (widget.activity?.isTraining == false) {
-      if (confirmed) await _leaveSession();
-      return;
-    }
-    if (!confirmed) {
+    final discarded = await ActivityEndSessionSheet.show(
+      context,
+      isTraining: _isTraining,
+      elapsed: _clock.elapsed,
+      onSave: _saveSession,
+    );
+    if (!mounted || discarded == null) return;
+    if (!discarded) {
       await ActivitySavedSessionSheet.show(context, _savedSnapshot!);
       if (!mounted) return;
     }
     await _leaveSession();
+  }
+
+  Future<void> _saveSession(int? effort) async {
+    final wasRunning = _running;
+    final endedAt = DateTime.now();
+    final completedBeforeSave = _completedTimingSegments.length;
+    if (wasRunning) {
+      _clock.pause();
+      _closeTimingSegment(endedAt, 'finish');
+      widget.location.pauseRecording();
+      setState(() => _running = false);
+    }
+    await _stopHeartRateMonitor();
+    final snapshot = <String, Object?>{
+      'sessionId': _sessionId,
+      'activityId': widget.activity?.id,
+      'activityName': widget.activityName,
+      'isTraining': _isTraining,
+      'startedAt': _startedAt?.toUtc().toIso8601String(),
+      'endedAt': endedAt.toUtc().toIso8601String(),
+      'durationMilliseconds': _timingMilliseconds,
+      'timezone': localIanaTimezone(_startedAt),
+      'segments': List<Map<String, Object?>>.unmodifiable(
+        _completedTimingSegments,
+      ),
+      'effort': ?effort,
+      if (_isTraining) 'completedSets': _sessionCompletedSets,
+      if (_activityProgress.isNotEmpty) 'activityProgress': _activityProgress,
+      if (_isTraining)
+        'workout': (_sessionWorkout ?? widget.workout)?.toJson(
+          includeCompletion: true,
+        ),
+      'heartRateSamples': [
+        for (final sample in _heartRateSamples) sample.toJson(),
+      ],
+      if (_heartRateDeviceSerial != null)
+        'heartRateDeviceSerial': _heartRateDeviceSerial,
+      'distanceMeters': widget.recordRoute
+          ? widget.location.distanceMeters
+          : _activityProgress['distanceMeters'],
+      if (!widget.recordRoute && _activityProgress['distanceMeters'] is num)
+        'distanceSource': 'manual',
+      'routeSegments': widget.recordRoute
+          ? [
+              for (final segment in widget.location.segments)
+                [
+                  for (final point in segment)
+                    {
+                      'latitude': point.latitude,
+                      'longitude': point.longitude,
+                      'timestamp': point.timestamp.toUtc().toIso8601String(),
+                      if (point.accuracy.isFinite)
+                        'accuracyMeters': point.accuracy,
+                      if (point.altitude.isFinite)
+                        'altitudeMeters': point.altitude,
+                      if (point.speed.isFinite)
+                        'speedMetersPerSecond': point.speed,
+                    },
+                ],
+            ]
+          : null,
+    };
+    try {
+      final saved = await _sessionStore.save(snapshot);
+      _savedSnapshot = saved;
+      _finished = true;
+      await _sessionStore.clearActive();
+      final ownerUserId = widget.ownerUserId;
+      if (mounted &&
+          ownerUserId != null &&
+          AuthScope.maybeOf(context)?.userId == ownerUserId) {
+        try {
+          await ActivityWorkoutUploadService().syncOne(ownerUserId, saved);
+          final persisted = await _sessionStore.load();
+          final matches = persisted.where(
+            (row) => row['sessionId'] == saved['sessionId'],
+          );
+          if (matches.length == 1) _savedSnapshot = matches.single;
+        } catch (_) {
+          // The local save is already durable; keep showing it if sync fails.
+        }
+      }
+    } catch (_) {
+      if (_finished) return;
+      if (mounted && wasRunning) {
+        if (_completedTimingSegments.length > completedBeforeSave) {
+          _completedTimingSegments.last['endReason'] = 'interruption';
+        }
+        _recoveredFromInterruption = true;
+        if (_foreground) {
+          setState(_resumeSession);
+          unawaited(_syncHeartRateMonitor());
+        } else {
+          setState(() => _pausedInBackground = true);
+        }
+        unawaited(_persistActiveSession());
+        widget.onSessionChanged?.call(_clock.elapsed, _running);
+      }
+      rethrow;
+    }
   }
 
   Future<void> _leaveSession() async {
@@ -459,6 +470,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         activity: widget.activity,
         workout: _sessionWorkout ?? widget.workout,
         initialCompletedSets: _sessionCompletedSets,
+        initialActivityProgress: _activityProgress,
         location: widget.location,
         recordRoute: widget.recordRoute,
         elapsed: _clock.elapsed,
@@ -472,23 +484,20 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
           _sessionCompletedSets = completed;
           unawaited(_persistActiveSession());
         },
+        onActivityProgressChanged: (progress) {
+          _activityProgress = Map<String, dynamic>.from(progress);
+          unawaited(_persistActiveSession());
+        },
         onPause: () {
           setState(() {
             if (_running) {
               _clock.pause();
               _closeTimingSegment(DateTime.now(), 'pause');
               widget.location.pauseRecording();
+              _running = false;
             } else {
-              _pausedInBackground = false;
-              _clock.resume();
-              _activeSegmentStartedAt = DateTime.now();
-              _activeSegmentStartReason = _recoveredFromInterruption
-                  ? 'recovery_resume'
-                  : 'manual_resume';
-              _recoveredFromInterruption = false;
-              if (widget.recordRoute) widget.location.resumeRecording();
+              _resumeSession();
             }
-            _running = !_running;
           });
           if (_running) {
             unawaited(_syncHeartRateMonitor());
@@ -510,9 +519,37 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
 
   String _activeSegmentStartReason = 'start';
 
+  void _resumeSession() {
+    _pausedInBackground = false;
+    _clock.resume();
+    _activeSegmentStartedAt = DateTime.now();
+    _activeSegmentStartReason = _completedTimingSegments.isEmpty
+        ? 'start'
+        : _recoveredFromInterruption
+        ? 'recovery_resume'
+        : 'manual_resume';
+    _recoveredFromInterruption = false;
+    if (widget.recordRoute) widget.location.resumeRecording();
+    _running = true;
+  }
+
+  int get _timingMilliseconds => _completedTimingSegments.fold(0, (
+    total,
+    segment,
+  ) {
+    final start = DateTime.tryParse('${segment['startAt']}');
+    final end = DateTime.tryParse('${segment['endAt']}');
+    if (start == null || end == null) return total;
+    return total + end.millisecondsSinceEpoch - start.millisecondsSinceEpoch;
+  });
+
   void _closeTimingSegment(DateTime endedAt, String reason) {
     final startedAt = _activeSegmentStartedAt;
-    if (startedAt == null || !endedAt.isAfter(startedAt)) return;
+    _activeSegmentStartedAt = null;
+    if (startedAt == null ||
+        endedAt.millisecondsSinceEpoch <= startedAt.millisecondsSinceEpoch) {
+      return;
+    }
     _completedTimingSegments.add({
       'index': _completedTimingSegments.length,
       'startAt': startedAt.toUtc().toIso8601String(),
@@ -520,7 +557,6 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       'startReason': _activeSegmentStartReason,
       'endReason': reason,
     });
-    _activeSegmentStartedAt = null;
   }
 
   Future<void> _persistActiveSession() async {
@@ -532,6 +568,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       'ownerUserId': widget.ownerUserId,
       'activityId': widget.activity?.id,
       'activityName': widget.activityName,
+      'isTraining': _isTraining,
       'recordRoute': widget.recordRoute,
       'phase': _count > 0 ? 'countdown' : (_running ? 'running' : 'paused'),
       'countdown': _count,
@@ -546,7 +583,10 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
           .toIso8601String(),
       'activeSegmentStartReason': _activeSegmentStartReason,
       'completedSets': _sessionCompletedSets,
-      'workout': (_sessionWorkout ?? widget.workout)?.toJson(),
+      'activityProgress': _activityProgress,
+      'workout': (_sessionWorkout ?? widget.workout)?.toJson(
+        includeCompletion: true,
+      ),
       'heartRateSamples': [
         for (final sample in _heartRateSamples) sample.toJson(),
       ],
@@ -554,7 +594,9 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         'heartRateDeviceSerial': _heartRateDeviceSerial,
       'distanceMeters': widget.recordRoute
           ? widget.location.distanceMeters
-          : null,
+          : _activityProgress['distanceMeters'],
+      if (!widget.recordRoute && _activityProgress['distanceMeters'] is num)
+        'distanceSource': 'manual',
       'routeSegments': widget.recordRoute
           ? [
               for (final segment in widget.location.segments)
@@ -564,9 +606,12 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
                       'latitude': point.latitude,
                       'longitude': point.longitude,
                       'timestamp': point.timestamp.toUtc().toIso8601String(),
-                      'accuracyMeters': point.accuracy,
-                      'altitudeMeters': point.altitude,
-                      'speedMetersPerSecond': point.speed,
+                      if (point.accuracy.isFinite)
+                        'accuracyMeters': point.accuracy,
+                      if (point.altitude.isFinite)
+                        'altitudeMeters': point.altitude,
+                      if (point.speed.isFinite)
+                        'speedMetersPerSecond': point.speed,
                     },
                 ],
             ]

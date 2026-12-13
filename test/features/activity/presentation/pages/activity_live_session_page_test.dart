@@ -3,15 +3,20 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/features/activity/application/activity_location_controller.dart';
-import 'package:new_jcvital/features/activity/domain/models/activity_type_catalog.dart';
+import '../../fixtures/activity_type_catalog.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_live_session_page.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_effort_scale.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_end_session_sheet.dart';
 import 'package:new_jcvital/features/activity/presentation/models/exercise_catalog_item.dart';
 import 'package:new_jcvital/design_system/design_system.dart';
 
+import '../../exercise_catalog_test_support.dart';
+
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    installExerciseCatalogTestItems();
+    SharedPreferences.setMockInitialValues({});
+  });
 
   Future<void> pumpUntilText(WidgetTester tester, String value) async {
     final finder = find.text(value);
@@ -36,6 +41,7 @@ void main() {
           location: location,
           recordRoute: false,
           activityName: 'Corrida',
+          activity: ActivityTypeCatalog.findById('corrida'),
         ),
       ),
     );
@@ -85,6 +91,7 @@ void main() {
                     location: location,
                     recordRoute: false,
                     activityName: 'Corrida',
+                    activity: ActivityTypeCatalog.findById('corrida'),
                   ),
                 ),
               ),
@@ -128,6 +135,76 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('完成恢复的 GPS 会话时保留路线精度、海拔和速度', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final location = ActivityLocationController();
+    addTearDown(location.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityLiveSessionPage(
+          location: location,
+          recordRoute: true,
+          activityName: 'Corrida',
+          activity: ActivityTypeCatalog.findById('corrida'),
+          initialSession: {
+            'sessionId': 'recover-gps-session',
+            'activityName': 'Corrida',
+            'startedAt': '2026-12-07T08:00:00Z',
+            'updatedAt': '2026-12-07T08:01:00Z',
+            'elapsedMilliseconds': 60000,
+            'completedSets': 0,
+            'distanceMeters': 120,
+            'segments': [
+              {
+                'index': 0,
+                'startAt': '2026-12-07T08:00:00Z',
+                'endAt': '2026-12-07T08:01:00Z',
+                'startReason': 'start',
+                'endReason': 'interruption',
+              },
+            ],
+            'routeSegments': [
+              [
+                {
+                  'latitude': -23.55,
+                  'longitude': -46.63,
+                  'timestamp': '2026-12-07T08:00:30Z',
+                  'accuracyMeters': 4.5,
+                  'altitudeMeters': 760.2,
+                  'speedMetersPerSecond': 2.4,
+                },
+              ],
+            ],
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Encerrar'));
+    await tester.pumpAndSettle();
+    final rect = tester.getRect(find.byType(ActivityEffortScale));
+    await tester.tapAt(Offset(rect.left + rect.width * .75, rect.center.dy));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Salvar treino'));
+    await tester.tap(find.text('Salvar treino'));
+    await tester.pumpAndSettle();
+    await flushPendingWork(tester);
+
+    expect(find.text('Treino salvo neste dispositivo'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    final key = prefs.getKeys().singleWhere(
+      (key) => key.startsWith('activity.sessions.v1.'),
+    );
+    final saved = (jsonDecode(prefs.getString(key)!) as List).single as Map;
+    final routeSegments = (saved['routeSegments'] as List).cast<List>();
+    final routePoint = routeSegments.single.single as Map;
+    expect(routePoint['accuracyMeters'], 4.5);
+    expect(routePoint['altitudeMeters'], 760.2);
+    expect(routePoint['speedMetersPerSecond'], 2.4);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('恢复会话时保留心率样本和来源设备并写入已完成记录', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final location = ActivityLocationController();
@@ -138,6 +215,7 @@ void main() {
           location: location,
           recordRoute: false,
           activityName: 'Corrida',
+          activity: ActivityTypeCatalog.findById('corrida'),
           initialSession: {
             'sessionId': 'recover-heart-session',
             'activityName': 'Corrida',
@@ -185,7 +263,63 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('会话保存失败后恢复原有运行状态', (tester) async {
+  testWidgets('恢复类活动可保存并且不要求主观努力评分', (tester) async {
+    final location = ActivityLocationController();
+    addTearDown(location.dispose);
+    final end = DateTime.now().toUtc().subtract(const Duration(minutes: 1));
+    final start = end.subtract(const Duration(minutes: 2));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityLiveSessionPage(
+          location: location,
+          recordRoute: false,
+          activityName: 'Sauna',
+          activity: ActivityTypeCatalog.findById('sauna'),
+          initialSession: {
+            'sessionId': 'sauna-session',
+            'startedAt': start.toIso8601String(),
+            'elapsedMilliseconds': 120000,
+            'segments': [
+              {
+                'index': 0,
+                'startAt': start.toIso8601String(),
+                'endAt': end.toIso8601String(),
+                'startReason': 'start',
+                'endReason': 'pause',
+              },
+            ],
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('Encerrar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Finalizar esta sessão local?'), findsOneWidget);
+    expect(find.text('Tempo ativo'), findsOneWidget);
+    expect(find.byType(ActivityEffortScale), findsNothing);
+    expect(find.text('Descartar'), findsOneWidget);
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    await flushPendingWork(tester);
+    await pumpUntilText(tester, 'Registro salvo.');
+    expect(find.text('Registro salvo.'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    final saved =
+        (jsonDecode(prefs.getString('activity.sessions.v1.Z3Vlc3Q6')!) as List)
+                .single
+            as Map;
+    expect(saved['activityId'], 'sauna');
+    expect(saved['isTraining'], isFalse);
+    expect(saved['clientRequestId'], 'sauna-session');
+    expect(saved['durationMilliseconds'], 120000);
+    expect(saved['effort'], isNull);
+    expect(saved.containsKey('effort'), isFalse);
+    expect(saved.containsKey('workout'), isFalse);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('会话保存失败后恢复计时，重试保留恢复后的有效时段', (tester) async {
     SharedPreferences.setMockInitialValues({
       'activity.sessions.v1.Z3Vlc3Q6': '{invalid',
     });
@@ -197,6 +331,7 @@ void main() {
           location: location,
           recordRoute: false,
           activityName: 'Corrida',
+          activity: ActivityTypeCatalog.findById('corrida'),
         ),
       ),
     );
@@ -204,6 +339,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 900));
     }
     await tester.pump(const Duration(milliseconds: 750));
+    await flushPendingWork(tester);
     await tester.tap(find.text('Encerrar'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Salvar treino'));
@@ -214,6 +350,27 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Pausar', skipOffstage: false), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    const key = 'activity.sessions.v1.Z3Vlc3Q6';
+    await prefs.setString(key, '[]');
+    await flushPendingWork(tester);
+    await tester.tap(find.text('Salvar treino'));
+    await tester.pumpAndSettle();
+    await flushPendingWork(tester);
+    await pumpUntilText(tester, 'Treino salvo neste dispositivo');
+    expect(find.text('Treino salvo neste dispositivo'), findsOneWidget);
+    final saved = (jsonDecode(prefs.getString(key)!) as List).single as Map;
+    final segments = (saved['segments'] as List).cast<Map>();
+    expect(segments, hasLength(2));
+    expect(segments.first['endReason'], 'interruption');
+    expect(segments.last['startReason'], 'recovery_resume');
+    expect(segments.last['endReason'], 'finish');
+    final activeMilliseconds = segments.fold<int>(0, (sum, segment) {
+      final start = DateTime.parse(segment['startAt'] as String);
+      final end = DateTime.parse(segment['endAt'] as String);
+      return sum + end.millisecondsSinceEpoch - start.millisecondsSinceEpoch;
+    });
+    expect(saved['durationMilliseconds'], activeMilliseconds);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -305,6 +462,7 @@ void main() {
                     location: location,
                     recordRoute: false,
                     activityName: 'Corrida',
+                    activity: ActivityTypeCatalog.findById('corrida'),
                   ),
                 ),
               ),
@@ -367,6 +525,7 @@ void main() {
           location: location,
           recordRoute: true,
           activityName: 'Corrida',
+          activity: ActivityTypeCatalog.findById('corrida'),
         ),
       ),
     );
@@ -390,6 +549,7 @@ void main() {
           location: location,
           recordRoute: false,
           activityName: 'Corrida',
+          activity: ActivityTypeCatalog.findById('corrida'),
         ),
       ),
     );

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
+import '../../application/activity_weather_controller.dart';
 
-/// 准备页的演示面板；数值仅用于展示，不代表设备或实际建议。
+/// Preparation sheet with on-demand local weather; suggested load stays omitted
+/// until it can be derived from reliable activity data.
 class ActivityPreparationControls extends StatefulWidget {
   const ActivityPreparationControls({required this.onStart, super.key});
 
@@ -17,7 +19,6 @@ class ActivityPreparationControls extends StatefulWidget {
 class _ActivityPreparationControlsState
     extends State<ActivityPreparationControls>
     with SingleTickerProviderStateMixin {
-  bool _enabled = true;
   late final AnimationController _extent = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 220),
@@ -38,14 +39,13 @@ class _ActivityPreparationControlsState
 
   @override
   Widget build(BuildContext context) {
-    final s = context.l10n;
+    final strings = context.l10n;
     return AppFrostedSurface.modalSheet(
       key: const ValueKey('activity-preparation-controls'),
       borderRadius: const BorderRadius.vertical(
         top: Radius.circular(AppRadii.sheet),
       ),
       child: Padding(
-        // 安全区放在材质内部，避免真机底部露出地图背景形成空带。
         padding: EdgeInsets.fromLTRB(
           16,
           8,
@@ -102,160 +102,42 @@ class _ActivityPreparationControlsState
                   ),
                 ),
               ),
-              child: Column(
+              child: Padding(
                 key: _contentKey,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox(height: 10),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0x12ffffff),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.cloud_outlined,
-                              size: 20,
-                              color: Color(0xfff1d98c),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              '26°',
-                              style: AppTypography.page.copyWith(fontSize: 24),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Brasília',
-                                style: AppTypography.caption.copyWith(
-                                  color: AppColors.textMuted,
-                                  fontSize: 13,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            Flexible(
-                              child: Text(
-                                s.preparationWeatherOk,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.caption.copyWith(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          s.preparationWeatherExample,
-                          style: AppTypography.body.copyWith(
-                            color: AppColors.textSecondary,
-                            fontSize: 13,
-                            height: 1.4,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          s.preparationDemoLabel,
-                          style: AppTypography.caption.copyWith(
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(
-                        width: 30,
-                        height: 30,
-                        child: CircularProgressIndicator(
-                          value: _enabled ? .24 : 0,
-                          strokeWidth: 2,
-                          color: AppColors.textPrimary,
-                          backgroundColor: AppColors.textMuted,
+                      Text(
+                        strings.activityUnavailableHeading,
+                        style: AppTypography.caption.copyWith(
+                          color: AppColors.textMuted,
+                          letterSpacing: 1.2,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _enabled ? '24' : '–',
-                              style: AppTypography.page.copyWith(
-                                fontSize: 24,
-                                height: 1,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            if (_enabled)
-                              Text.rich(
-                                TextSpan(
-                                  style: AppTypography.caption.copyWith(
-                                    color: AppColors.textSecondary,
-                                    fontSize: 13,
-                                  ),
-                                  children: [
-                                    TextSpan(
-                                      text: '${s.preparationLoadBase} · ',
-                                    ),
-                                    TextSpan(
-                                      text: s.preparationLoadLevel,
-                                      style: const TextStyle(
-                                        color: Color(0xff86d4a3),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            else
-                              Text(
-                                s.preparationLoadOff,
-                                style: AppTypography.caption.copyWith(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            if (_enabled)
-                              Text(
-                                s.activityDemoLoad,
-                                style: AppTypography.caption.copyWith(
-                                  color: AppColors.textMuted,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      Switch.adaptive(
-                        value: _enabled,
-                        onChanged: (value) => setState(() => _enabled = value),
-                        activeTrackColor: const Color(0xff505257),
-                        thumbColor: const WidgetStatePropertyAll(Colors.white),
-                        trackOutlineColor: const WidgetStatePropertyAll(
-                          Color(0xff898c90),
+                      const SizedBox(height: 8),
+                      Text(
+                        strings.activityUnavailableDescription,
+                        style: AppTypography.body.copyWith(
+                          color: AppColors.textSecondary,
+                          height: 1.4,
                         ),
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
             ),
+            const SizedBox(height: 8),
+            const _PreparationWeatherCard(),
             const SizedBox(height: 14),
             SizedBox(
               width: 272,
               height: 48,
               child: AppButton(
-                label: s.startActivityButton,
+                label: strings.startActivityButton,
                 onPressed: widget.onStart,
               ),
             ),
@@ -264,4 +146,182 @@ class _ActivityPreparationControlsState
       ),
     );
   }
+}
+
+class _PreparationWeatherCard extends StatefulWidget {
+  const _PreparationWeatherCard();
+
+  @override
+  State<_PreparationWeatherCard> createState() =>
+      _PreparationWeatherCardState();
+}
+
+class _PreparationWeatherCardState extends State<_PreparationWeatherCard> {
+  late final ActivityWeatherController _weather = ActivityWeatherController();
+
+  @override
+  void dispose() {
+    _weather.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _weather,
+    builder: (context, _) {
+      final strings = context.l10n;
+      final locale = Localizations.localeOf(context).toLanguageTag();
+      final status = _weather.status;
+      final weather = _weather.weather;
+      final unavailableMessage = switch (_weather.unavailableReason) {
+        ActivityWeatherUnavailableReason.permissionDenied =>
+          strings.preparationWeatherPermission,
+        _ => strings.weatherUnavailable,
+      };
+
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1D262B),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.textMuted.withValues(alpha: .4)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.cloud_outlined,
+                  color: AppColors.textSecondary,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    strings.preparationWeatherLabel,
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            if (status == ActivityWeatherStatus.loading)
+              const Align(
+                alignment: Alignment.centerRight,
+                child: SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            else if (status == ActivityWeatherStatus.available &&
+                weather != null)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  '${weather.temperatureC.round()}°C',
+                  style: AppTypography.body.copyWith(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              )
+            else
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => _weather.load(locale),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    foregroundColor: AppColors.textPrimary,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  child: Text(
+                    status == ActivityWeatherStatus.unavailable
+                        ? strings.preparationWeatherRetry
+                        : strings.preparationWeatherFetch,
+                  ),
+                ),
+              ),
+            if (weather != null && status == ActivityWeatherStatus.available)
+              Padding(
+                padding: const EdgeInsets.only(left: 26, top: 2),
+                child: Text(
+                  '${weather.locationName} · ${weather.conditionText} · ${strings.preparationWeatherFeelsLike(weather.feelsLikeC.round())} · ${strings.preparationWeatherHumidity(weather.humidityPercent)} · ${weather.windSpeedKph.round()} km/h',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              )
+            else if (status == ActivityWeatherStatus.loading)
+              Padding(
+                padding: const EdgeInsets.only(left: 26, top: 2),
+                child: Text(
+                  strings.preparationWeatherLoading,
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              )
+            else if (status == ActivityWeatherStatus.unavailable)
+              Padding(
+                padding: const EdgeInsets.only(left: 26, top: 2),
+                child: Text(
+                  unavailableMessage,
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 3),
+            Padding(
+              padding: const EdgeInsets.only(left: 26),
+              child: InkWell(
+                onTap: () => showDialog<void>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: Text(strings.preparationWeatherLabel),
+                    content: Text(strings.preparationWeatherDisclaimer),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: Text(strings.close),
+                      ),
+                    ],
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        '${strings.preparationWeatherAttribution} · ${strings.preparationWeatherInfo}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.caption.copyWith(
+                          color: AppColors.textMuted.withValues(alpha: .8),
+                          fontSize: 10,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 3),
+                    Icon(
+                      Icons.info_outline,
+                      size: 12,
+                      color: AppColors.textMuted.withValues(alpha: .8),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
 }
