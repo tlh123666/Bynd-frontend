@@ -10,6 +10,7 @@ import '../domain/community_models.dart';
 import 'community_style.dart';
 import 'community_avatar.dart';
 import 'community_summary_copy.dart';
+import 'group_invite_sheet.dart';
 import 'group_summary_sheet.dart';
 import 'team_metric_consent_sheet.dart';
 
@@ -18,7 +19,6 @@ import 'team_metric_consent_sheet.dart';
 ///
 /// **按客户 11-24 零游戏化口径移除了「Placar」记分板**：这里不展示逐人
 /// 数值、名次或平均值排名。小组摘要与逐指标授权另有两个入口。
-/// 「Copiar código」依赖后端缺口 G-6（群还没有 code 概念），先不渲染。
 class GroupDetailPage extends StatefulWidget {
   const GroupDetailPage({
     required this.groupId,
@@ -90,54 +90,13 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
   }
 
   Future<void> _invite() async {
-    final controller = TextEditingController();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: Text(
-          context.l10n.communityInviteTitle,
-          style: AppTypography.listItem.copyWith(color: AppColors.textPrimary),
-        ),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.emailAddress,
-          style: AppTypography.listItem.copyWith(color: AppColors.textPrimary),
-          decoration: InputDecoration(
-            hintText: context.l10n.communityInviteEmailHint,
-            hintStyle: AppTypography.caption.copyWith(
-              color: AppColors.textMuted,
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.l10n.communityDecline),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.l10n.communityInviteSend),
-          ),
-        ],
-      ),
+    await GroupInviteSheet.show(
+      context,
+      repository: _repo,
+      groupId: widget.groupId,
+      groupName: widget.groupName,
     );
-    if (confirmed != true) return;
-    final email = controller.text.trim();
-    if (email.isEmpty) return;
-    try {
-      await _repo.inviteMember(widget.groupId, email);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.communityInviteSuccess)),
-      );
-      await _reload();
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
-    }
+    if (mounted) await _reload();
   }
 
   // 原型的退群：第一次点变成「Toque de novo para sair」，再点才退。

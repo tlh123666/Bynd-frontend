@@ -170,6 +170,47 @@ class RemoteCommunityRepository {
     body: {'email': email},
   );
 
+  Future<({String code, DateTime expiresAt})> groupInviteCode(
+    String groupId, {
+    bool rotate = false,
+  }) async {
+    final data = await _call(
+      'PUT',
+      ApiEndpoints.communityGroupInviteCode(groupId),
+      body: {'rotate': rotate},
+    );
+    return (
+      code: data['code'] as String,
+      expiresAt: DateTime.parse(data['expiresAt'] as String),
+    );
+  }
+
+  Future<void> revokeGroupInviteCode(String groupId) =>
+      _call('DELETE', ApiEndpoints.communityGroupInviteCode(groupId));
+
+  Uri groupInviteLink(String code) => client.baseUrl.replace(
+    path:
+        '${client.baseUrl.path.replaceFirst(RegExp(r'/$'), '')}/community/invite',
+    fragment: code,
+  );
+
+  Future<String> previewGroupInviteCode(String code) async =>
+      (await _call(
+            'POST',
+            ApiEndpoints.communityInviteCodePreview,
+            body: {'code': code},
+          ))['name']
+          as String;
+
+  Future<CommunityGroup> joinGroupByCode(String code) async =>
+      CommunityGroup.fromJson(
+        await _call(
+          'POST',
+          ApiEndpoints.communityInviteCodeJoin,
+          body: {'code': code, 'consent': true},
+        ),
+      );
+
   /// 邀请前按邮箱预览被邀请人（`PreviewGroupInviteQuery.email`）。
   Future<Map<String, dynamic>> previewGroupInvite(
     String groupId, {

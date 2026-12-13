@@ -112,11 +112,15 @@ class HeartExports {
                 ? 'Ritmo não classificado. Este relatório não diagnostica arritmias.'
                 : 'Rhythm unclassified. This report does not diagnose arrhythmias.',
           ),
-          if (record.kind == 'ppg')
+          if (record.kind != 'ecg')
             pw.Text(
               portuguese
-                  ? 'O traçado é uma onda óptica de pulso (PPG), não um ECG elétrico.'
-                  : 'The trace is an optical pulse wave (PPG), not an electrical ECG.',
+                  ? (record.kind == 'ppg'
+                        ? 'Onda óptica de pulso (PPG).'
+                        : 'Traçado de sensor com modalidade não confirmada.')
+                  : (record.kind == 'ppg'
+                        ? 'Optical pulse wave (PPG).'
+                        : 'Sensor waveform with unconfirmed modality.'),
             ),
           if (record.json['source'] == 'demo')
             pw.Text(

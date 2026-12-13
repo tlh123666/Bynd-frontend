@@ -7,12 +7,10 @@ import '../data/remote_community_repository.dart';
 import '../domain/community_models.dart';
 import 'community_style.dart';
 import 'group_chat_page.dart';
+import 'group_invite_sheet.dart';
 
 /// 「Novo」页 —— 逐屏复刻原型 `ComunidadeNovo.jsx`：
 /// Desafios（目录、卡片内展开详情）/ Criar grupo / Código。
-///
-/// 「Código」依赖后端缺口 G-6（按邀请码加群），提交先给出「em breve」；
-/// 「Criar grupo」的联系人选择依赖 G-5，先按邮箱邀请。
 class CommunityNewPage extends StatefulWidget {
   const CommunityNewPage({this.repository, super.key});
 
@@ -487,13 +485,11 @@ class _CreateGroupSection extends StatefulWidget {
 
 class _CreateGroupSectionState extends State<_CreateGroupSection> {
   final TextEditingController _name = TextEditingController();
-  final TextEditingController _emails = TextEditingController();
   bool _creating = false;
 
   @override
   void dispose() {
     _name.dispose();
-    _emails.dispose();
     super.dispose();
   }
 
@@ -505,23 +501,14 @@ class _CreateGroupSectionState extends State<_CreateGroupSection> {
     final navigator = Navigator.of(context);
     try {
       final group = await widget.repository.createGroup(name: name);
-      final emails = _emails.text
-          .split(RegExp(r'[;,，；\s]+'))
-          .map((e) => e.trim())
-          .where((e) => e.isNotEmpty)
-          .toList();
-      var invited = 0;
-      for (final email in emails) {
-        try {
-          await widget.repository.inviteMember(group.id, email);
-          invited++;
-        } catch (_) {}
-      }
-      if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(context.l10n.communityGroupCreated(invited))),
-        );
-      }
+      if (!mounted) return;
+      await GroupInviteSheet.show(
+        context,
+        repository: widget.repository,
+        groupId: group.id,
+        groupName: group.name,
+      );
+      if (!mounted) return;
       navigator.pushReplacement<void, void>(
         MaterialPageRoute(
           builder: (_) => GroupChatPage(
@@ -533,7 +520,9 @@ class _CreateGroupSectionState extends State<_CreateGroupSection> {
         ),
       );
     } catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+      }
     } finally {
       if (mounted) setState(() => _creating = false);
     }
@@ -563,18 +552,6 @@ class _CreateGroupSectionState extends State<_CreateGroupSection> {
           maxLength: 32,
           style: AppTypography.listItem.copyWith(color: AppColors.textPrimary),
           decoration: _decoration(strings.communityGroupNameHint),
-        ),
-        const SizedBox(height: 14),
-        Text(
-          strings.communityStepInvite,
-          style: AppTypography.caption.copyWith(color: AppColors.textMuted),
-        ),
-        const SizedBox(height: 6),
-        TextField(
-          controller: _emails,
-          keyboardType: TextInputType.emailAddress,
-          style: AppTypography.listItem.copyWith(color: AppColors.textPrimary),
-          decoration: _decoration(strings.communityInviteEmailsHint),
         ),
         const SizedBox(height: 14),
         Text(
@@ -620,11 +597,71 @@ class _CodeSection extends StatefulWidget {
 
 class _CodeSectionState extends State<_CodeSection> {
   final TextEditingController _code = TextEditingController();
+  bool _busy = false;
+  String? _error;
 
   @override
   void dispose() {
     _code.dispose();
     super.dispose();
+  }
+
+  Future<void> _join() async {
+    if (_busy) return;
+    final input = _code.text.trim();
+    final link = Uri.tryParse(input);
+    final code =
+        (link != null && link.path.endsWith('/community/invite')
+                ? link.fragment
+                : input)
+            .toUpperCase()
+            .replaceAll(RegExp(r'[\s-]+'), '');
+    if (!RegExp(r'^[A-Z2-7]{12}$').hasMatch(code)) {
+      setState(() => _error = context.l10n.communityInviteCodeInvalid);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final name = await widget.repository.previewGroupInviteCode(code);
+      if (!mounted) return;
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(name),
+          content: Text(context.l10n.communityInviteJoinConsent),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(context.l10n.close),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(context.l10n.communityCodeGo),
+            ),
+          ],
+        ),
+      );
+      if (confirm != true || !mounted) return;
+      final group = await widget.repository.joinGroupByCode(code);
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement<void, void>(
+        MaterialPageRoute(
+          builder: (_) => GroupChatPage(
+            groupId: group.id,
+            groupName: group.name,
+            groupAvatarUrl: group.avatarUrl,
+            repository: widget.repository,
+          ),
+        ),
+      );
+    } on ApiException catch (error) {
+      if (mounted) _error = error.message;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -643,7 +680,13 @@ class _CodeSectionState extends State<_CodeSection> {
         const SizedBox(height: 16),
         TextField(
           controller: _code,
-          maxLength: 8,
+          maxLength: 256,
+          buildCounter:
+              (_, {required currentLength, required isFocused, maxLength}) =>
+                  null,
+          enabled: !_busy,
+          textInputAction: TextInputAction.go,
+          onSubmitted: (_) => _join(),
           textAlign: TextAlign.center,
           autocorrect: false,
           enableSuggestions: false,
@@ -671,9 +714,7 @@ class _CodeSectionState extends State<_CodeSection> {
           width: double.infinity,
           height: 46,
           child: FilledButton(
-            onPressed: () => ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(strings.communityCodeSoon))),
+            onPressed: _busy ? null : _join,
             style: FilledButton.styleFrom(
               backgroundColor: CommunityStyle.textBright,
               foregroundColor: const Color(0xFF14181D),
@@ -682,6 +723,11 @@ class _CodeSectionState extends State<_CodeSection> {
             child: Text(strings.communityCodeGo),
           ),
         ),
+        if (_error case final message?)
+          Semantics(
+            liveRegion: true,
+            child: Text(message, style: AppTypography.caption),
+          ),
       ],
     );
   }

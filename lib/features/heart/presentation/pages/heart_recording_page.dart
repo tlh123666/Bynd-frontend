@@ -160,11 +160,17 @@ class _HeartRecordingPageState extends State<HeartRecordingPage>
         record: c!.record!,
       );
     }
-    final contactInstruction = heartText(
-      context,
-      'Mantenha o dedo no contato metálico e o pulso parado por cerca de 30 segundos.',
-      'Keep your finger on the metal contact and your wrist still for about 30 seconds.',
-    );
+    final contactInstruction = widget.demo
+        ? heartText(
+            context,
+            'Mantenha o dedo no contato metálico e o pulso parado por cerca de 30 segundos.',
+            'Keep your finger on the metal contact and your wrist still for about 30 seconds.',
+          )
+        : heartText(
+            context,
+            'Mantenha o sensor em contato com a pele e o pulso parado por cerca de 30 segundos.',
+            'Keep the sensor against your skin and your wrist still for about 30 seconds.',
+          );
     return PopScope(
       canPop: c?.busy != true && status != HeartRecordingStatus.saveFailed,
       onPopInvokedWithResult: (didPop, result) {
@@ -185,7 +191,13 @@ class _HeartRecordingPageState extends State<HeartRecordingPage>
                 ),
                 Expanded(
                   child: Text(
-                    widget.demo ? 'ECG' : 'PPG',
+                    widget.demo
+                        ? 'ECG · Demo'
+                        : heartText(
+                            context,
+                            'Leitura do pulso',
+                            'Pulse recording',
+                          ),
                     textAlign: TextAlign.center,
                     style: AppHeartStyle.body.copyWith(
                       color: AppColors.textPrimary,
@@ -295,13 +307,14 @@ class _HeartRecordingPageState extends State<HeartRecordingPage>
                         ),
                       ),
                   ] else ...[
-                    SizedBox(
-                      height: 124,
-                      child: Image.asset(
-                        'assets/images/heart-ecg-band.png',
-                        fit: BoxFit.contain,
+                    if (widget.demo)
+                      SizedBox(
+                        height: 124,
+                        child: Image.asset(
+                          'assets/images/heart-ecg-band.png',
+                          fit: BoxFit.contain,
+                        ),
                       ),
-                    ),
                     const SizedBox(height: 18),
                     AppHealthSection(
                       heartText(context, 'Como medir', 'How to measure'),
@@ -336,8 +349,8 @@ class _HeartRecordingPageState extends State<HeartRecordingPage>
                       (
                         heartText(
                           context,
-                          'Dedo no contato metálico',
-                          'Finger on the metal contact',
+                          'Durante a leitura',
+                          'During the recording',
                         ),
                         contactInstruction,
                       ),
@@ -360,8 +373,8 @@ class _HeartRecordingPageState extends State<HeartRecordingPage>
                       Text(
                         heartText(
                           context,
-                          'O sensor disponível nesta versão registra pulso óptico (PPG). Este sinal não é um ECG elétrico e não classifica arritmias.',
-                          'The available sensor records an optical pulse wave (PPG). This signal is not an electrical ECG and does not classify arrhythmias.',
+                          'A BYND ONE registra um sinal do pulso. O relatório identifica o tipo de sinal quando confirmado pela pulseira. A análise de ritmo cardíaco está indisponível neste dispositivo.',
+                          'BYND ONE records a pulse signal. The report identifies the signal type when confirmed by the band. Heart rhythm analysis is unavailable on this device.',
                         ),
                         style: AppHeartStyle.body,
                       ),
@@ -372,6 +385,11 @@ class _HeartRecordingPageState extends State<HeartRecordingPage>
                         message: switch (c!.errorCode) {
                           'weak_signal' =>
                             '${heartText(context, 'Sinal fraco, tente novamente.', 'Weak signal, try again.')} $contactInstruction',
+                          'mixed_waveform' => heartText(
+                            context,
+                            'O tipo de sinal mudou durante a leitura. Faça um novo registro.',
+                            'The signal type changed during the recording. Start a new recording.',
+                          ),
                           'no_waveform' => heartText(
                             context,
                             'A pulseira não enviou o sinal. Verifique a conexão Bluetooth e tente novamente.',

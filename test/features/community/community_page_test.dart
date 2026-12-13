@@ -94,13 +94,16 @@ void main() {
     await tester.tap(find.text('Entrar com código'));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
-    expect(tester.widget<TextField>(find.byType(TextField)).maxLength, 8);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).maxLength,
+      greaterThan(12),
+    );
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('community-create-group')));
     await tester.tap(find.byKey(const Key('community-create-group')));
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsNWidgets(2));
+    expect(find.byType(TextField), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets('tabs retract on scroll and team cards snap', (tester) async {

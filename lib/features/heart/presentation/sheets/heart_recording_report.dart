@@ -258,14 +258,20 @@ class _HeartRecordingReportState extends State<HeartRecordingReport> {
                       style: AppHeartStyle.kicker,
                     ),
                   ],
-                  if (record.kind == 'ppg') ...[
+                  if (record.kind != 'ecg') ...[
                     const SizedBox(height: 14),
                     Text(
-                      heartText(
-                        context,
-                        'O sensor registrou uma onda de pulso óptica (PPG). Este traçado não é um ECG elétrico.',
-                        'The sensor recorded an optical pulse wave (PPG). This trace is not an electrical ECG.',
-                      ),
+                      record.kind == 'ppg'
+                          ? heartText(
+                              context,
+                              'Tipo de sinal: onda de pulso óptica (PPG).',
+                              'Signal type: optical pulse wave (PPG).',
+                            )
+                          : heartText(
+                              context,
+                              'Tipo de sinal: sensor sem modalidade confirmada.',
+                              'Signal type: sensor with unconfirmed modality.',
+                            ),
                       style: AppHeartStyle.body,
                     ),
                   ],

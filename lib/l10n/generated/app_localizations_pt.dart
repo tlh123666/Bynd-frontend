@@ -1131,7 +1131,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get logActivity => 'Registrar\natividade';
 
   @override
-  String get doEcg => 'Fazer\nECG';
+  String get doEcg => 'Medir\npulso';
 
   @override
   String comingSoon(Object feature) {
@@ -2555,7 +2555,62 @@ class AppLocalizationsPt extends AppLocalizations {
       'Recebeu um convite? Digite o código do grupo (ele vem no link ou na mensagem de quem te chamou).';
 
   @override
-  String get communityCodeHint => 'BYND-0000';
+  String get communityCodeHint => 'ABCD-EFGH-JKLM';
+
+  @override
+  String get communityInviteShowCode => 'Mostrar código do convite';
+
+  @override
+  String get communityInviteLinkByEmail =>
+      'Abrir e-mail com a ligação do convite';
+
+  @override
+  String get communityInviteCopyCode => 'Copiar código';
+
+  @override
+  String get communityInviteShareCode => 'Partilhar convite';
+
+  @override
+  String get communityInviteRotateCode => 'Substituir código';
+
+  @override
+  String get communityInviteRevokeCode => 'Revogar código';
+
+  @override
+  String get communityInviteCodeCopied => 'Código copiado.';
+
+  @override
+  String get communityInviteCodeRevoked => 'Código de convite revogado.';
+
+  @override
+  String get communityInvitePickContact => 'Escolher um e-mail dos contactos';
+
+  @override
+  String get communityInviteInvalidEmail =>
+      'Introduza um endereço de e-mail válido.';
+
+  @override
+  String get communityInviteCodeInvalid =>
+      'Introduza o código de convite de 12 caracteres.';
+
+  @override
+  String get communityInviteJoinConsent =>
+      'Entre no grupo para ver os membros e participar na conversa.';
+
+  @override
+  String communityInviteExpires(String date) {
+    return 'Válido até $date. Quem tiver o código pode entrar antes dessa data.';
+  }
+
+  @override
+  String communityInviteShareText(String group, String code) {
+    return 'Junta-te ao meu grupo $group na BYND. Abre Comunidade → Entrar com código e introduz $code.';
+  }
+
+  @override
+  String communityInviteBatchResult(int sent, int failed) {
+    return 'Convites enviados: $sent. Falharam: $failed.';
+  }
 
   @override
   String get communityCodeGo => 'Entrar no grupo';
@@ -10071,7 +10126,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get logActivity => 'Registrar\natividade';
 
   @override
-  String get doEcg => 'Fazer\nECG';
+  String get doEcg => 'Medir\npulso';
 
   @override
   String comingSoon(Object feature) {
@@ -11495,7 +11550,61 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Recebeu um convite? Digite o código do grupo (ele vem no link ou na mensagem de quem te chamou).';
 
   @override
-  String get communityCodeHint => 'BYND-0000';
+  String get communityCodeHint => 'ABCD-EFGH-JKLM';
+
+  @override
+  String get communityInviteShowCode => 'Mostrar código do convite';
+
+  @override
+  String get communityInviteLinkByEmail => 'Abrir e-mail com o link do convite';
+
+  @override
+  String get communityInviteCopyCode => 'Copiar código';
+
+  @override
+  String get communityInviteShareCode => 'Compartilhar convite';
+
+  @override
+  String get communityInviteRotateCode => 'Substituir código';
+
+  @override
+  String get communityInviteRevokeCode => 'Revogar código';
+
+  @override
+  String get communityInviteCodeCopied => 'Código copiado.';
+
+  @override
+  String get communityInviteCodeRevoked => 'Código do convite revogado.';
+
+  @override
+  String get communityInvitePickContact => 'Escolher um e-mail dos contatos';
+
+  @override
+  String get communityInviteInvalidEmail =>
+      'Informe um endereço de e-mail válido.';
+
+  @override
+  String get communityInviteCodeInvalid =>
+      'Informe o código de convite de 12 caracteres.';
+
+  @override
+  String get communityInviteJoinConsent =>
+      'Entre no grupo para ver os membros e participar da conversa.';
+
+  @override
+  String communityInviteExpires(String date) {
+    return 'Válido até $date. Quem tiver o código pode entrar antes dessa data.';
+  }
+
+  @override
+  String communityInviteShareText(String group, String code) {
+    return 'Entre no meu grupo $group na BYND. Abra Comunidade → Entrar com código e digite $code.';
+  }
+
+  @override
+  String communityInviteBatchResult(int sent, int failed) {
+    return 'Convites enviados: $sent. Falharam: $failed.';
+  }
 
   @override
   String get communityCodeGo => 'Entrar no grupo';

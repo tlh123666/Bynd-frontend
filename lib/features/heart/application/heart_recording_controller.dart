@@ -198,14 +198,20 @@ class HeartRecordingController extends ChangeNotifier {
           _fail('too_many_samples');
           return;
         }
+        final kind = switch (event['waveformKind']) {
+          'ppg' => 'ppg',
+          'ecg' when gateway is DemoHeartBandGateway => 'ecg',
+          _ => 'unknown',
+        };
         if (samples.isEmpty) {
           startedAt = _clock();
           status = HeartRecordingStatus.measuring;
+          waveformKind = kind;
+        } else if (kind != waveformKind) {
+          _fail('mixed_waveform');
+          return;
         }
         samples.addAll(chunk);
-        if (['ecg', 'ppg'].contains(event['waveformKind'])) {
-          waveformKind = '${event['waveformKind']}';
-        }
         if (event['sampleRateHz'] is num) {
           sampleRate = (event['sampleRateHz'] as num).round();
         }
@@ -234,7 +240,9 @@ class HeartRecordingController extends ChangeNotifier {
         // Android filters the band's separate HRV history during sync.
         // Some firmware versions omit a sample rate. Estimate the filter
         // window from the capture only, without reporting an inferred rate.
-        final opticalRate = waveformKind == 'ppg'
+        // The untyped V8 fallback is also evaluated for recording quality
+        // only. The filter does not establish the physical signal type.
+        final opticalRate = waveformKind != 'ecg'
             ? sampleRate ?? (samples.length * 1000 / duration).round()
             : null;
         if (!heartWaveformLooksValid(
