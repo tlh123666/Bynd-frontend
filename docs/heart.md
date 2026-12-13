@@ -6,8 +6,8 @@
 
 - 首页「FC repouso」或「Saúde → Coração e corpo → FC em repouso」进入心率总览。
 - 首页 VFC、Oxigênio 和呼吸信号进入对应详情。
-- 各页面右下角「更多 → Fazer ECG」打开采集说明。
-- 总览「FAZER NOVO ECG」开始新记录，「Ver todos os registros」打开历史；右上角齿轮进入设置。
+- 各页面右下角「更多 → Medir pulso」打开采集说明。
+- 总览「Medir pulso」开始新记录，「Ver todos os registros」打开历史；右上角齿轮进入设置。
 
 ## 目录与复用
 
@@ -55,9 +55,9 @@ lib/design_system/tokens/app_heart_style.dart
 
 ## 真机能力与运行
 
-Android 复用原 JCVital 的 V8 驱动，并新增 `com.bynd/heart_events`。已核对当前 SDK 的 `BleConst.Getppg / DeviceKey.arrayPpgRawData`：它返回**光学脉搏波 PPG**，不能称为电极 ECG，也不能据此输出「正常心律」或房颤分类。界面沿用原站 ECG 入口，但采集说明、报告、PDF 和 CSV 均按实际信号标识 PPG，未验证的节律保持「未分类」。未知旧记录标为 SENSOR。
+Android 的 `BleConst.Getppg / DeviceKey.arrayPpgRawData` 和 iOS 的 `realtimePPGData_V8 / arrayPPGData` 提供光学脉搏波，记录为 `ppg`。iOS 的通用 HRV 波形字段没有在当前型号上核实采集传感器，记录为 `unknown`。同一采集中途改变信号类型时，客户端会丢弃这次波形并提示重测。报告、PDF 和 CSV 依据采集来源标识。心律分析保持「未分类」，设备设置中的心律提醒不可启用。
 
-Android 和 iPhone 通过各自的 V8 原生桥接采集 PPG。校验绑定身份后采集约 30 秒，中断、无波形超时、切换账号、退出或进入后台会停止采集。保存前通过同一个 Flutter 波形质量检查。Web 可查看服务端历史和导出，demo 环境可独立演示采集流程。
+Android 和 iPhone 通过各自的 V8 原生桥接采集约 30 秒。保存前检查绑定身份和波形质量。后端记录 `band_ppg` 或 `band_waveform`，并要求电极 ECG 来自另行验证的采集集成。已有记录继续可查看、导出和幂等重试。Web 可查看历史，demo 环境可独立演示。
 
 进入后台会同时取消「正在启动」和「正在测量」两种状态，恢复前台不会自动重新测量。重新开始时读取当前设备快照；正在进行的采集和保存重试保留原设备归属。新启动会等待旧的停止命令与事件订阅清理完成，旧启动的延迟响应不能停止新采集。
 

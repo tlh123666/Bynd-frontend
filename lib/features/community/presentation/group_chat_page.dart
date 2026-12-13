@@ -24,6 +24,7 @@ import 'group_activities_page.dart';
 import 'community_checkin_copy.dart';
 import 'community_style.dart';
 import 'community_summary_copy.dart';
+import 'group_invite_sheet.dart';
 import 'group_summary_sheet.dart';
 import 'team_metric_consent_sheet.dart';
 
@@ -513,24 +514,14 @@ class _GroupChatPageState extends State<GroupChatPage>
   }
 
   Future<void> _inviteMember() async {
-    final controller = TextEditingController();
-    final email = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => _InviteMemberSheet(controller: controller),
+    if (!_canEditGroup) return;
+    await GroupInviteSheet.show(
+      context,
+      repository: _repo,
+      groupId: widget.groupId,
+      groupName: widget.groupName,
     );
-    controller.dispose();
-    if (email == null || email.isEmpty) return;
-    try {
-      await _repo.inviteMember(widget.groupId, email);
-      if (!mounted) return;
-      AppNotice.success(context, context.l10n.communityInviteSuccess);
-      await _reload();
-    } catch (error) {
-      if (!mounted) return;
-      AppNotice.error(context, error.toString());
-    }
+    if (mounted) await _reload();
   }
 
   Future<void> _openGroupSummary() async {
@@ -2042,53 +2033,6 @@ class _GroupDetailsSheet extends StatelessWidget {
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _InviteMemberSheet extends StatelessWidget {
-  const _InviteMemberSheet({required this.controller});
-
-  final TextEditingController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return _ChatSheetFrame(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Convidar pessoas',
-            style: TextStyle(
-              color: CommunityStyle.textBright,
-              fontFamily: 'Urbanist',
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: controller,
-            keyboardType: TextInputType.emailAddress,
-            autofocus: true,
-            style: const TextStyle(color: CommunityStyle.textBright),
-            decoration: const InputDecoration(
-              hintText: 'E-mail da pessoa',
-              hintStyle: TextStyle(color: CommunityStyle.text50),
-            ),
-          ),
-          const SizedBox(height: 18),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: () =>
-                  Navigator.of(context).pop(controller.text.trim()),
-              child: const Text('Enviar convite'),
-            ),
-          ),
-        ],
       ),
     );
   }

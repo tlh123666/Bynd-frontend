@@ -2,12 +2,15 @@ import Flutter
 import UIKit
 import Photos
 import LocalAuthentication
+import ContactsUI
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, CNContactPickerDelegate {
   private var activityShareChannel: FlutterMethodChannel?
   private var bandPlugin: BYNDBandPlugin?
   private var faceIdChannel: FlutterMethodChannel?
+  private var communityContactsChannel: FlutterMethodChannel?
+  private var contactResult: FlutterResult?
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -19,6 +22,13 @@ import LocalAuthentication
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let messenger = engineBridge.applicationRegistrar.messenger()
     bandPlugin = BYNDBandPlugin(messenger: messenger)
+    let contacts = FlutterMethodChannel(name: "com.bynd/community_contacts", binaryMessenger: messenger)
+    communityContactsChannel = contacts
+    contacts.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "pickEmail" else { result(FlutterMethodNotImplemented); return }
+      guard let self else { result(FlutterError(code: "contacts_unavailable", message: nil, details: nil)); return }
+      self.pickContactEmail(result)
+    }
     let faceId = FlutterMethodChannel(name: "com.bynd/face_id", binaryMessenger: messenger)
     faceIdChannel = faceId
     faceId.setMethodCallHandler { call, result in
@@ -74,6 +84,43 @@ import LocalAuthentication
         else { PHPhotoLibrary.requestAuthorization(save) }
       default: result(FlutterMethodNotImplemented)
       }
+    }
+  }
+
+  private func pickContactEmail(_ result: @escaping FlutterResult) {
+    guard contactResult == nil else { result(FlutterError(code: "busy", message: nil, details: nil)); return }
+    let windows = UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .filter { $0.activationState == .foregroundActive }
+      .flatMap(\.windows)
+    guard var presenter = windows.first(where: \.isKeyWindow)?.rootViewController else {
+      result(FlutterError(code: "contacts_unavailable", message: nil, details: nil))
+      return
+    }
+    while let presented = presenter.presentedViewController { presenter = presented }
+    let picker = CNContactPickerViewController()
+    picker.delegate = self
+    picker.displayedPropertyKeys = [CNContactEmailAddressesKey]
+    picker.predicateForEnablingContact = NSPredicate(format: "emailAddresses.@count > 0")
+    picker.predicateForSelectionOfContact = NSPredicate(value: false)
+    picker.predicateForSelectionOfProperty = NSPredicate(format: "key == %@", CNContactEmailAddressesKey)
+    contactResult = result
+    presenter.present(picker, animated: true)
+  }
+
+  func contactPickerDidCancel(_ picker: CNContactPickerViewController) {
+    let result = contactResult
+    contactResult = nil
+    result?(nil)
+  }
+
+  func contactPicker(_ picker: CNContactPickerViewController, didSelect property: CNContactProperty) {
+    let result = contactResult
+    contactResult = nil
+    if let address = property.value as? String, !address.isEmpty {
+      result?(address)
+    } else {
+      result?(FlutterError(code: "contact_email_missing", message: nil, details: nil))
     }
   }
 }

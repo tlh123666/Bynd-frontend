@@ -642,7 +642,10 @@ class _HeartPageState extends State<HeartPage> {
             ),
           ],
           const SizedBox(height: AppHealthStyle.sectionGap),
-          AppHealthSection('ECG', Icons.monitor_heart_outlined),
+          AppHealthSection(
+            copy('Registros do coração', 'Heart recordings'),
+            Icons.monitor_heart_outlined,
+          ),
           const SizedBox(height: 14),
           if (last != null) ...[
             HeartLatestTrace(repository: _controller.repository, record: last),
@@ -680,7 +683,7 @@ class _HeartPageState extends State<HeartPage> {
             children: [
               AppButton(
                 key: const ValueKey('heart-new-recording'),
-                label: copy('Fazer ECG', 'Record ECG'),
+                label: copy('Medir pulso', 'Record pulse'),
                 height: 48,
                 horizontalPadding: 30,
                 onPressed: _record,

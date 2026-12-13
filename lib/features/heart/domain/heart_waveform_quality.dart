@@ -83,7 +83,7 @@ bool _hasPulseCycles(List<num> samples, num range, int minCycles) {
     }
   }
   // 10 full cycles in ~30s ≈ a 20 bpm floor; anything slower-looking
-  // (or arrhythmic drift) has no usable pulse.
+  // or dominated by baseline drift is unsuitable for this quality check.
   return cycles >= minCycles;
 }
 

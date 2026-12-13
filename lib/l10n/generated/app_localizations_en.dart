@@ -1124,7 +1124,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get logActivity => 'Log\nactivity';
 
   @override
-  String get doEcg => 'Take an\nECG';
+  String get doEcg => 'Record\npulse';
 
   @override
   String comingSoon(Object feature) {
@@ -2544,7 +2544,60 @@ class AppLocalizationsEn extends AppLocalizations {
       'Received an invitation? Type the group code (it comes in the link or message).';
 
   @override
-  String get communityCodeHint => 'BYND-0000';
+  String get communityCodeHint => 'ABCD-EFGH-JKLM';
+
+  @override
+  String get communityInviteShowCode => 'Show invitation code';
+
+  @override
+  String get communityInviteLinkByEmail => 'Open email with invitation link';
+
+  @override
+  String get communityInviteCopyCode => 'Copy code';
+
+  @override
+  String get communityInviteShareCode => 'Share invitation';
+
+  @override
+  String get communityInviteRotateCode => 'Replace code';
+
+  @override
+  String get communityInviteRevokeCode => 'Revoke code';
+
+  @override
+  String get communityInviteCodeCopied => 'Code copied.';
+
+  @override
+  String get communityInviteCodeRevoked => 'Invitation code revoked.';
+
+  @override
+  String get communityInvitePickContact => 'Choose an email from Contacts';
+
+  @override
+  String get communityInviteInvalidEmail => 'Enter a valid email address.';
+
+  @override
+  String get communityInviteCodeInvalid =>
+      'Enter the 12-character invitation code.';
+
+  @override
+  String get communityInviteJoinConsent =>
+      'Join this group to see its members and participate in its conversation.';
+
+  @override
+  String communityInviteExpires(String date) {
+    return 'Expires on $date. Anyone with this code can join before it expires.';
+  }
+
+  @override
+  String communityInviteShareText(String group, String code) {
+    return 'Join my group $group in BYND. Open Community → Join with code and enter $code.';
+  }
+
+  @override
+  String communityInviteBatchResult(int sent, int failed) {
+    return 'Invitations sent: $sent. Failed: $failed.';
+  }
 
   @override
   String get communityCodeGo => 'Join group';

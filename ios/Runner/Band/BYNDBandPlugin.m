@@ -1017,7 +1017,10 @@ static NSString *BYNDWallTime(NSString *value) {
     self.lastWave = now;
     self.sampleCount += samples.count;
     ++self.packetsReceived;
-    [self heart:@{@"event": @"ecg_waveform", @"waveformKind": @"ppg", @"samples": samples}];
+    // The generic HRV-waveform packet does not identify the physical sensor
+    // on every V8 firmware. Only the dedicated optical packet confirms PPG.
+    NSString *kind = packet.dataType == realtimePPGData_V8 ? @"ppg" : @"unknown";
+    [self heart:@{@"event": @"ecg_waveform", @"waveformKind": kind, @"samples": samples}];
 }
 
 - (void)heart:(NSDictionary *)event {

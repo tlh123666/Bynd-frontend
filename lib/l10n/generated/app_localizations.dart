@@ -2056,7 +2056,7 @@ abstract class AppLocalizations {
   /// No description provided for @doEcg.
   ///
   /// In pt_BR, this message translates to:
-  /// **'Fazer\nECG'**
+  /// **'Medir\npulso'**
   String get doEcg;
 
   /// No description provided for @comingSoon.
@@ -4606,8 +4606,98 @@ abstract class AppLocalizations {
   /// No description provided for @communityCodeHint.
   ///
   /// In pt_BR, this message translates to:
-  /// **'BYND-0000'**
+  /// **'ABCD-EFGH-JKLM'**
   String get communityCodeHint;
+
+  /// No description provided for @communityInviteShowCode.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mostrar código do convite'**
+  String get communityInviteShowCode;
+
+  /// No description provided for @communityInviteLinkByEmail.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Abrir e-mail com o link do convite'**
+  String get communityInviteLinkByEmail;
+
+  /// No description provided for @communityInviteCopyCode.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Copiar código'**
+  String get communityInviteCopyCode;
+
+  /// No description provided for @communityInviteShareCode.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Compartilhar convite'**
+  String get communityInviteShareCode;
+
+  /// No description provided for @communityInviteRotateCode.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Substituir código'**
+  String get communityInviteRotateCode;
+
+  /// No description provided for @communityInviteRevokeCode.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Revogar código'**
+  String get communityInviteRevokeCode;
+
+  /// No description provided for @communityInviteCodeCopied.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Código copiado.'**
+  String get communityInviteCodeCopied;
+
+  /// No description provided for @communityInviteCodeRevoked.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Código do convite revogado.'**
+  String get communityInviteCodeRevoked;
+
+  /// No description provided for @communityInvitePickContact.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Escolher um e-mail dos contatos'**
+  String get communityInvitePickContact;
+
+  /// No description provided for @communityInviteInvalidEmail.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Informe um endereço de e-mail válido.'**
+  String get communityInviteInvalidEmail;
+
+  /// No description provided for @communityInviteCodeInvalid.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Informe o código de convite de 12 caracteres.'**
+  String get communityInviteCodeInvalid;
+
+  /// No description provided for @communityInviteJoinConsent.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Entre no grupo para ver os membros e participar da conversa.'**
+  String get communityInviteJoinConsent;
+
+  /// No description provided for @communityInviteExpires.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Válido até {date}. Quem tiver o código pode entrar antes dessa data.'**
+  String communityInviteExpires(String date);
+
+  /// No description provided for @communityInviteShareText.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Entre no meu grupo {group} na BYND. Abra Comunidade → Entrar com código e digite {code}.'**
+  String communityInviteShareText(String group, String code);
+
+  /// No description provided for @communityInviteBatchResult.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Convites enviados: {sent}. Falharam: {failed}.'**
+  String communityInviteBatchResult(int sent, int failed);
 
   /// No description provided for @communityCodeGo.
   ///
