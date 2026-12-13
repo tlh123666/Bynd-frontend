@@ -1,0 +1,9 @@
+{
+  "source": "https://bynd-app.vercel.app/app-paginas/comunidade.html?app",
+  "purpose": "Exact public UI reference; production widgets use authenticated BYND data, not the prototype fixtures.",
+  "files": {
+    "comunidade.css": "244640c338bfb0a85f4f1fea8fa471fe89418ea10e349ef16fbc6ceb8bb8214c",
+    "comunidade.html": "f3c31b8e5f4af0ed68dff367a1834d17f0b64e8f555f4017d2f34e6677807f86",
+    "comunidade.js": "8076a1e0664d08939e9764c4c480a674d72ad566f82b3d3a374cc80dfca79b2e"
+  }
+}

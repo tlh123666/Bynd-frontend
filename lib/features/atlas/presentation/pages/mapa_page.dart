@@ -1,9 +1,8 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../design_system/design_system.dart';
@@ -108,9 +107,7 @@ class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
   /// 隔几秒再核对，最多三次；没发起过付费就只核对一次。
   Future<void> _refreshAfterMembership({int? purchaseRevisionBefore}) async {
     if (widget.useDemoData || !mounted) return;
-    final attempts = purchaseRevisionBefore == null
-        ? 1
-        : 3;
+    final attempts = purchaseRevisionBefore == null ? 1 : 3;
     for (var attempt = 0; attempt < attempts && mounted; attempt++) {
       await SubscriptionService.instance.syncBackend();
       if (!mounted) return;
@@ -239,9 +236,7 @@ class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
   Future<void> _openSubscription() async {
     final purchaseRevision = membershipPurchaseRevision;
     await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => const SubscriptionPage(),
-      ),
+      MaterialPageRoute<void>(builder: (_) => const SubscriptionPage()),
     );
     // widget.content 只是入口卡带进来的首帧快照，不能当成「不再刷新」的依据：
     // 否则从入口卡进入的用户付款后，本页会一直停在购买前的锁定画面。
@@ -323,7 +318,9 @@ class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
             onRefresh: _repo != null
                 ? _load
                 : () async {
-                    await Future<void>.delayed(const Duration(milliseconds: 320));
+                    await Future<void>.delayed(
+                      const Duration(milliseconds: 320),
+                    );
                     if (mounted) setState(() {});
                   },
             child: SingleChildScrollView(
@@ -341,48 +338,34 @@ class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _Hero(copy: copy, data: data),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (data.mindBody.isNotEmpty) ...[
-                          const SizedBox(height: 28),
-                          _BodyMindSection(copy: copy, data: data),
-                        ],
-                        if (data.discoveries.isNotEmpty) ...[
-                          const SizedBox(height: 30),
-                          _DiscoveriesSection(
-                            copy: copy,
-                            data: data,
-                            onOpenAll: () => _openAllDiscoveries(copy, data),
-                          ),
-                        ],
+                      if (data.mindBody.isNotEmpty) ...[
+                        const SizedBox(height: 28),
+                        _BodyMindSection(copy: copy, data: data),
                       ],
-                    ),
-                  ),
-                  if (data.discoveries.isNotEmpty) ...[
-                    const SizedBox(height: 18),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: _SummaryCards(
-                        copy: copy,
-                        data: data,
-                        onOpenAll: () => _openAllDiscoveries(copy, data),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (data.discoveries.isNotEmpty) ...[
+                              const SizedBox(height: 30),
+                              _DiscoveriesSection(
+                                copy: copy,
+                                data: data,
+                                onOpenAll: () =>
+                                    _openAllDiscoveries(copy, data),
+                                onOpen: (item) => _openDiscoveryDetail(
+                                  context,
+                                  copy,
+                                  data,
+                                  item,
+                                  () => _toggleReminder(copy, data),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                  const SizedBox(height: 22),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: _ActionRow(
-                      copy: copy,
-                      data: data,
-                      reminderSet: _reminderSet,
-                      onReminder: () => _toggleReminder(copy, data),
-                      onOpenAll: () => _openAllDiscoveries(copy, data),
-                    ),
-                  ),
                     ],
                   ),
                 ],
@@ -398,16 +381,6 @@ class _MapaPageState extends State<MapaPage> with WidgetsBindingObserver {
               topInset: topInset,
               glass: _headerGlass,
               onInfo: () => _openHowItWorks(copy),
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: AppBottomNav(
-              selectedIndex: null,
-              onDestinationSelected: (_) => Navigator.maybePop(context),
-              onMorePressed: () => Navigator.maybePop(context),
             ),
           ),
         ],
@@ -459,7 +432,10 @@ class _MapaStatusPage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  AppButton(label: copy.t('mapaRetry'), onPressed: () => onRetry()),
+                  AppButton(
+                    label: copy.t('mapaRetry'),
+                    onPressed: () => onRetry(),
+                  ),
                 ],
               ),
             ),
@@ -576,190 +552,186 @@ class _MapaLockedPage extends StatelessWidget {
                   children: [
                     SizedBox(height: _heroTop(context)),
                     Padding(
-                  // 原型正文统一 20px 内缩，弧光图由 Stack 底层全幅铺底。
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 20),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0x1FE8C07A),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          copy.t('mapaLockedBadge'),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFFE8C07A),
-                            letterSpacing: .6,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        copy.t('mapaLockedTitle'),
-                        style: const TextStyle(
-                          fontFamily: AppFontFamilies.urbanist,
-                          fontSize: 28,
-                          fontWeight: FontWeight.w300,
-                          color: AppColors.textPrimary,
-                          height: 1.2,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        copy.t('mapaLockedSummary', {
-                          'signals': '$signalCount',
-                          'discoveries': '$discoveryCount',
-                        }),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          height: 1.5,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Padding(
-                  // 卡片按原型 .cartao / .duo 的 8px 边距，接近全幅。
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Row(
-                  key: const Key('mapa-locked-counts'),
-                  children: [
-                    Expanded(
-                      child: _LockedMetric(
-                        value: discoveryCount,
-                        label: copy.t('mapaLockedDiscoveries'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _LockedMetric(
-                        value: patternCount,
-                        label: copy.t('mapaLockedPatterns'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _LockedMetric(
-                        value: signalCount,
-                        label: copy.t('mapaLockedSignals'),
-                      ),
-                    ),
-                  ],
-                ),
-                ),
-                const SizedBox(height: 18),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Container(
-                    key: const Key('mapa-locked-hidden'),
-                  width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF191E24),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0x1FFFFFFF)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+                      // 原型正文统一 20px 内缩，弧光图由 Stack 底层全幅铺底。
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(
-                            Icons.lock_outline,
-                            size: 14,
-                            color: Color(0xFFE8C07A),
+                          const SizedBox(height: 20),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0x1FE8C07A),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              copy.t('mapaLockedBadge'),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFFE8C07A),
+                                letterSpacing: .6,
+                              ),
+                            ),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(height: 12),
                           Text(
-                            copy.t('mapaLockedHidden'),
+                            copy.t('mapaLockedTitle'),
                             style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFFE8C07A),
+                              fontFamily: AppFontFamilies.urbanist,
+                              fontSize: 28,
+                              fontWeight: FontWeight.w300,
+                              color: AppColors.textPrimary,
+                              height: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            copy.t('mapaLockedSummary', {
+                              'signals': '$signalCount',
+                              'discoveries': '$discoveryCount',
+                            }),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              height: 1.5,
+                              color: AppColors.textSecondary,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 10),
-                      for (var i = 0; i < 3; i++)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: Row(
-                            children: [
-                              Container(
-                                height: 8,
-                                width: i == 1 ? 96.0 : 124.0,
-                                decoration: BoxDecoration(
-                                  color: const Color(0x14FFFFFF),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                              ),
-                              const Spacer(),
-                              Container(
-                                height: 8,
-                                width: i == 2 ? 34.0 : 48.0,
-                                decoration: BoxDecoration(
-                                  color: const Color(0x10FFFFFF),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                              ),
-                            ],
+                    ),
+                    const SizedBox(height: 20),
+                    Padding(
+                      // 卡片按原型 .cartao / .duo 的 8px 边距，接近全幅。
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Row(
+                        key: const Key('mapa-locked-counts'),
+                        children: [
+                          Expanded(
+                            child: _LockedMetric(
+                              value: discoveryCount,
+                              label: copy.t('mapaLockedDiscoveries'),
+                            ),
                           ),
-                        ),
-                    ],
-                  ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                AppButton(
-                  key: const Key('mapa-locked-cta'),
-                  label: copy.t('mapaLockedCta'),
-                  onPressed: onSubscribe,
-                ),
-                Center(
-                  child: TextButton(
-                    key: const Key('mapa-locked-later'),
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    child: Text(
-                      copy.t('mapaLockedLater'),
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 14,
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _LockedMetric(
+                              value: patternCount,
+                              label: copy.t('mapaLockedPatterns'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _LockedMetric(
+                              value: signalCount,
+                              label: copy.t('mapaLockedSignals'),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                ),
-                    ],
-                  ),
+                    const SizedBox(height: 18),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Container(
+                        key: const Key('mapa-locked-hidden'),
+                        width: double.infinity,
+                        padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF191E24),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: const Color(0x1FFFFFFF)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.lock_outline,
+                                  size: 14,
+                                  color: Color(0xFFE8C07A),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  copy.t('mapaLockedHidden'),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFFE8C07A),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            for (var i = 0; i < 3; i++)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      height: 8,
+                                      width: i == 1 ? 96.0 : 124.0,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0x14FFFFFF),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Container(
+                                      height: 8,
+                                      width: i == 2 ? 34.0 : 48.0,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0x10FFFFFF),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AppButton(
+                            key: const Key('mapa-locked-cta'),
+                            label: copy.t('mapaLockedCta'),
+                            onPressed: onSubscribe,
+                          ),
+                          Center(
+                            child: TextButton(
+                              key: const Key('mapa-locked-later'),
+                              onPressed: () => Navigator.of(context).maybePop(),
+                              child: Text(
+                                copy.t('mapaLockedLater'),
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-                ],
-              ),
           ),
           Positioned(
             top: 0,
             left: 0,
             right: 0,
-            child: _TopBar(
-              copy: copy,
-              topInset: topInset,
-              onInfo: onInfo,
-            ),
+            child: _TopBar(copy: copy, topInset: topInset, onInfo: onInfo),
           ),
         ],
       ),
@@ -815,9 +787,6 @@ class _LockedMetric extends StatelessWidget {
 class _ArcBackdrop extends StatefulWidget {
   const _ArcBackdrop();
 
-  /// 原型 `.arco{height:560px}`，全幅铺底。
-  static const double arcHeight = 560;
-
   @override
   State<_ArcBackdrop> createState() => _ArcBackdropState();
 }
@@ -864,132 +833,156 @@ class _ArcBackdropState extends State<_ArcBackdrop>
       }
     }
     return Positioned(
-    top: 0,
-    left: 0,
-    right: 0,
-    child: IgnorePointer(
-      child: AnimatedBuilder(
-        animation: Listenable.merge([_entry, _breathe, _sweep]),
-        builder: (context, _) {
-          final t = _entryCurve.value;
-          return SizedBox(
-            height: _ArcBackdrop.arcHeight,
-            child: Stack(
-              children: [
-                Transform.scale(
-                  scale: 0.97 + 0.03 * t,
-                  alignment: Alignment.topCenter,
-                  child: Transform.translate(
-                    offset: Offset(0, 46 * (1 - t)),
-                    child: Opacity(
-                      opacity: t,
-                      child: ClipRect(
-                      child: ShaderMask(
-                        blendMode: BlendMode.dstIn,
-                        shaderCallback: (rect) => const LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: [0, 0.52, 0.76, 1],
-                          colors: [
-                            Colors.black,
-                            Colors.black,
-                            Color(0x73000000),
-                            Colors.transparent,
-                          ],
-                        ).createShader(rect),
-                        child: Image.asset(
-                          'assets/images/reading/mapa-arco-luz.jpg',
-                          fit: BoxFit.fitWidth,
-                          alignment: Alignment.topCenter,
-                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      top: 0,
+      left: 0,
+      right: 0,
+      child: IgnorePointer(
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_entry, _breathe, _sweep]),
+          builder: (context, _) {
+            final t = _entryCurve.value;
+            return SizedBox(
+              height: (_heroTop(context) + 80).clamp(280.0, 390.0),
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (rect) => const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [0, .22, .48, .62, 1],
+                  colors: [
+                    Colors.transparent,
+                    Colors.transparent,
+                    Colors.black,
+                    Colors.black,
+                    Colors.transparent,
+                  ],
+                ).createShader(rect),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Transform.scale(
+                        scale: 0.97 + 0.03 * t,
+                        alignment: Alignment.topCenter,
+                        child: Transform.translate(
+                          offset: Offset(0, 46 * (1 - t)),
+                          child: Opacity(
+                            opacity: t,
+                            child: ClipRect(
+                              child: ShaderMask(
+                                blendMode: BlendMode.dstIn,
+                                shaderCallback: (rect) => const LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  stops: [0, 0.52, 0.76, 1],
+                                  colors: [
+                                    Colors.black,
+                                    Colors.black,
+                                    Color(0x73000000),
+                                    Colors.transparent,
+                                  ],
+                                ).createShader(rect),
+                                child: Image.asset(
+                                  'assets/images/reading/mapa-arco-luz.jpg',
+                                  fit: BoxFit.fitWidth,
+                                  alignment: Alignment.topCenter,
+                                  errorBuilder: (_, _, _) =>
+                                      const SizedBox.shrink(),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-                ),
-                // .a-halo：弧线中心的呼吸光晕。
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 16,
-                  height: 170,
-                  child: Opacity(
-                    opacity: 0.25 + 0.3 * _breathe.value,
-                    child: const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: RadialGradient(
-                          center: Alignment(0, 0.55),
-                          radius: 0.85,
-                          colors: [Color(0x66FF9A5A), Colors.transparent],
+                    // .a-halo：弧线中心的呼吸光晕。
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 16,
+                      height: 170,
+                      child: Opacity(
+                        opacity: 0.25 + 0.3 * _breathe.value,
+                        child: const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: RadialGradient(
+                              center: Alignment(0, 0.55),
+                              radius: 0.85,
+                              colors: [Color(0x66FF9A5A), Colors.transparent],
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-                // .a-luz：原型是把弧光图复制一层，filter 提亮后叠回原图，
-                // 再用 300% 宽的横向渐变遮罩从右向左扫，亮条会沿着弧线走，
-                // 而不是一条竖直白光。mask 的 stops 对应
-                // linear-gradient(90deg,transparent 35%,#000 50%,transparent 65%)。
-                Positioned.fill(
-                  child: KeyedSubtree(
-                    key: const Key('mapa-arc-sweep'),
-                    child: Opacity(
-                    opacity: 0.75,
-                    child: ShaderMask(
-                      blendMode: BlendMode.dstIn,
-                      shaderCallback: (rect) {
-                        // mask-size:300% + mask-position:100%→0，
-                        // 亮条（遮罩 50% 处）随之从屏幕左侧扫到右侧。
-                        final w = rect.width;
-                        final left = rect.left - 2 * w + 2 * w * _sweep.value;
-                        return LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.topRight,
-                          stops: const [0, 0.35, 0.5, 0.65, 1],
-                          colors: const [
-                            Colors.transparent,
-                            Colors.transparent,
-                            Colors.black,
-                            Colors.transparent,
-                            Colors.transparent,
-                          ],
-                        ).createShader(
-                          Rect.fromLTWH(left, rect.top, 3 * w, rect.height),
-                        );
-                      },
-                      child: ColorFiltered(
-                        colorFilter: const ColorFilter.matrix(<double>[
-                          1.9, 0, 0, 0, 0, //
-                          0, 1.9, 0, 0, 0, //
-                          0, 0, 1.9, 0, 0, //
-                          0, 0, 0, 1, 0, //
-                        ]),
-                        child: Image.asset(
-                          'assets/images/reading/mapa-arco-luz.jpg',
-                          fit: BoxFit.fitWidth,
-                          alignment: Alignment.topCenter,
-                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    // .a-luz：原型是把弧光图复制一层，filter 提亮后叠回原图，
+                    // 再用 300% 宽的横向渐变遮罩从右向左扫，亮条会沿着弧线走，
+                    // 而不是一条竖直白光。mask 的 stops 对应
+                    // linear-gradient(90deg,transparent 35%,#000 50%,transparent 65%)。
+                    Positioned.fill(
+                      child: KeyedSubtree(
+                        key: const Key('mapa-arc-sweep'),
+                        child: Opacity(
+                          opacity: 0.75,
+                          child: ShaderMask(
+                            blendMode: BlendMode.dstIn,
+                            shaderCallback: (rect) {
+                              // mask-size:300% + mask-position:100%→0，
+                              // 亮条（遮罩 50% 处）随之从屏幕左侧扫到右侧。
+                              final w = rect.width;
+                              final left =
+                                  rect.left - 2 * w + 2 * w * _sweep.value;
+                              return LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.topRight,
+                                stops: const [0, 0.35, 0.5, 0.65, 1],
+                                colors: const [
+                                  Colors.transparent,
+                                  Colors.transparent,
+                                  Colors.black,
+                                  Colors.transparent,
+                                  Colors.transparent,
+                                ],
+                              ).createShader(
+                                Rect.fromLTWH(
+                                  left,
+                                  rect.top,
+                                  3 * w,
+                                  rect.height,
+                                ),
+                              );
+                            },
+                            child: ColorFiltered(
+                              colorFilter: const ColorFilter.matrix(<double>[
+                                1.9, 0, 0, 0, 0, //
+                                0, 1.9, 0, 0, 0, //
+                                0, 0, 1.9, 0, 0, //
+                                0, 0, 0, 1, 0, //
+                              ]),
+                              child: Image.asset(
+                                'assets/images/reading/mapa-arco-luz.jpg',
+                                fit: BoxFit.fitWidth,
+                                alignment: Alignment.topCenter,
+                                errorBuilder: (_, _, _) =>
+                                    const SizedBox.shrink(),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
-          );
-        },
+              ),
+            );
+          },
+        ),
       ),
-    ),
-  );
+    );
   }
 }
 
 /// 原型 `#app` 的背景渐变：#182026 → #151b20 → #111519。
 class _MapaBackdrop extends StatelessWidget {
   const _MapaBackdrop();
-
   @override
   Widget build(BuildContext context) => const Positioned.fill(
     child: DecoratedBox(
@@ -997,8 +990,8 @@ class _MapaBackdrop extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF182026), Color(0xFF151B20), Color(0xFF111519)],
-          stops: [0, 0.45, 1],
+          stops: [0, .34, .42],
+          colors: [Color(0xFF192127), Color(0xFF12171B), Color(0xFF12171B)],
         ),
       ),
     ),
@@ -1022,9 +1015,9 @@ class _TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final bar = SizedBox(
       // 原型 .cab{height:calc(var(--sa) + 50px);padding-top:calc(var(--sa) + 15px)}。
-      height: topInset + 58,
+      height: topInset + 68,
       child: Padding(
-        padding: EdgeInsets.only(top: topInset + 18),
+        padding: EdgeInsets.only(top: topInset + 28),
         child: Stack(
           alignment: Alignment.center,
           children: [
@@ -1034,6 +1027,15 @@ class _TopBar extends StatelessWidget {
                 fontFamily: AppFontFamilies.urbanist,
                 fontSize: 17,
                 fontWeight: FontWeight.w500,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            Positioned(
+              left: 8,
+              child: IconButton(
+                key: const Key('mapa-back'),
+                onPressed: () => Navigator.maybePop(context),
+                icon: const Icon(Icons.chevron_left, size: 25),
                 color: AppColors.textPrimary,
               ),
             ),
@@ -1086,99 +1088,94 @@ class _Hero extends StatelessWidget {
     final confirmed = data.discoveries
         .where((item) => item.group == 'help' || item.group == 'weigh')
         .length;
-    final confirmedCount = confirmed > 0 ? confirmed : data.confirmedCount;
-    final testing = data.discoveries
-        .where((item) => item.isTesting)
-        .length;
-    final days = data.daysObserved > 0 ? data.daysObserved : data.heroTotal;
-    final headline = copy.t('newHeroHeadline', {
-      'n': '$confirmedCount',
-    });
+    final confirmedCount = data.confirmedCount > confirmed
+        ? data.confirmedCount
+        : confirmed;
+    final testing = data.discoveries.where((item) => item.isTesting).length;
+    final strongest = data.discoveries.where((d) => d.group == 'weigh').toList()
+      ..sort((a, b) => b.strength.compareTo(a.strength));
+    final headline = strongest.isNotEmpty
+        ? switch (copy.lang) {
+            'zh' => '与身体变化关联最明显的因素：${strongest.first.title}',
+            'en' =>
+              'Most associated with a negative change: ${strongest.first.title}',
+            _ =>
+              strongest.first.title.startsWith('Café')
+                  ? 'O que mais pesa no seu corpo é o ${strongest.first.title.toLowerCase()}.'
+                  : 'O que mais pesa no seu corpo: ${strongest.first.title}.',
+          }
+        : (data.headlineText?.isNotEmpty == true
+              ? data.headlineText!
+              : copy.t('newHeroHeadline', {'n': '$confirmedCount'}));
     final body = testing > 0
         ? copy.t('newHeroBody', {
             'ordinal': copy.ordinalPhrase(confirmedCount, testing),
           })
         : copy.t('newHeroBodyNoTesting');
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          key: const Key('mapa-hero-copy'),
-          // 原型正文 kicker 落在屏幕高度约 38%（参考稿 y=335/852），
-          // 标题栏 sticky 占 50px，故内容起点 = 50 + 196 = 246 + 安全区。
-          // 用屏幕高度比例定位，避免不同机型上正文压到弧光上。
-          padding: EdgeInsets.fromLTRB(20, _heroTop(context), 20, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final label = switch (copy.lang) {
+      'zh' => '个已确认的模式',
+      'en' => 'CONFIRMED PATTERNS',
+      _ => 'PADRÕES CONFIRMADOS',
+    };
+    return Padding(
+      key: const Key('mapa-hero-copy'),
+      padding: EdgeInsets.fromLTRB(20, _heroTop(context), 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      copy.t('newHeroKicker', {'n': '$days'}),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              Text(
+                '$confirmedCount',
                 style: const TextStyle(
                   fontFamily: AppFontFamilies.urbanist,
-                  fontSize: 13,
-                  color: Color(0x99F4F5F7),
+                  fontSize: 48,
+                  fontWeight: FontWeight.w300,
+                  color: AppColors.textPrimary,
                 ),
               ),
-            ),
-            if (data.isPreliminary) ...[
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0x1FE8C07A),
-                  borderRadius: BorderRadius.circular(999),
-                ),
+              const SizedBox(width: 12),
+              Expanded(
                 child: Text(
-                  copy.t('preliminaryTag'),
+                  label,
                   style: const TextStyle(
-                    fontSize: 10,
-                    letterSpacing: 0.6,
+                    fontSize: 12,
+                    letterSpacing: 1.3,
                     color: Color(0xFF8FD6AB),
                   ),
                 ),
               ),
             ],
-          ],
-        ),
-        const SizedBox(height: 14),
-        Text(
-          headline,
-          style: const TextStyle(
-            fontFamily: AppFontFamilies.urbanist,
-            fontSize: 30,
-            fontWeight: FontWeight.w300,
-            height: 1.2,
-            letterSpacing: -0.3,
-            color: AppColors.textPrimary,
           ),
-        ),
-        const SizedBox(height: 14),
-        Text(
-          body,
-          style: const TextStyle(
-            fontSize: 14.5,
-            height: 1.65,
-            color: Color(0xB3F4F5F7),
-          ),
-        ),
-        if (data.isPreliminary) ...[
-          const SizedBox(height: 12),
+          if (data.isPreliminary)
+            Text(
+              copy.t('preliminaryTag'),
+              style: const TextStyle(fontSize: 11, color: Color(0xFFE8C07A)),
+            ),
+          const SizedBox(height: 10),
           Text(
-            copy.t('preliminaryNoteNoData'),
-            style: const TextStyle(fontSize: 12.5, color: Color(0xFFE8C07A)),
+            headline,
+            style: const TextStyle(
+              fontFamily: AppFontFamilies.urbanist,
+              fontSize: 25.5,
+              fontWeight: FontWeight.w300,
+              height: 1.2,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            body,
+            style: const TextStyle(
+              fontSize: 14.5,
+              height: 1.6,
+              color: Color(0xB3F4F5F7),
+            ),
           ),
         ],
-          ],
-        ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -1193,61 +1190,43 @@ class _BodyMindSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final trend = _trend(data.mindBody);
-    final headlineKey = switch (trend) {
-      _Trend.overload => 'bodyMindOverload',
-      _Trend.returning => 'bodyMindReturn',
-      _ => 'bodyMindBalance',
-    };
-    final subKey = switch (trend) {
-      _Trend.overload => 'bodyMindOverloadSub',
-      _Trend.returning => 'bodyMindReturnSub',
-      _ => 'bodyMindBalanceSub',
+    final points = data.mindBody;
+    final last = points.last;
+    final text = switch (copy.lang) {
+      'zh' =>
+        '恢复 ${last.body?.round() ?? '—'} · 压力 ${last.mind?.round() ?? '—'}',
+      'en' =>
+        'Recovery ${last.body?.round() ?? '—'} · stress ${last.mind?.round() ?? '—'}',
+      _ =>
+        'Recuperação ${last.body?.round() ?? '—'} · estresse ${last.mind?.round() ?? '—'}',
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionTitle(icon: Icons.show_chart, label: copy.t('bodyMind')),
-        const SizedBox(height: 14),
-        Text(
-          copy.t(headlineKey),
-          style: const TextStyle(
-            fontFamily: AppFontFamilies.urbanist,
-            fontSize: 20,
-            fontWeight: FontWeight.w300,
-            height: 1.3,
-            color: AppColors.textPrimary,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _SectionTitle(icon: Icons.show_chart, label: copy.t('bodyMind')),
+              const SizedBox(height: 14),
+              Text(
+                text,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  height: 1.5,
+                  color: Color(0x99F4F5F7),
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          copy.t(subKey),
-          style: const TextStyle(
-            fontSize: 13.5,
-            height: 1.6,
-            color: Color(0x99F4F5F7),
-          ),
-        ),
-        const SizedBox(height: 18),
-        _BodyMindChart(copy: copy, points: data.mindBody),
+        const SizedBox(height: 16),
+        _NewMindChart(points: points, copy: copy),
       ],
     );
   }
-
-  static _Trend _trend(List<MapaMindBodyPoint> points) {
-    final paired = points.where((p) => p.mind != null && p.body != null).toList();
-    if (paired.length < 4) return _Trend.balanced;
-    final first = paired.first;
-    final last = paired.last;
-    final mindDelta = last.mind! - first.mind!;
-    final bodyDelta = last.body! - first.body!;
-    if (mindDelta > 8 && bodyDelta < -8) return _Trend.overload;
-    if (mindDelta < -8 && bodyDelta > 8) return _Trend.returning;
-    return _Trend.balanced;
-  }
 }
-
-enum _Trend { overload, returning, balanced }
 
 class _BodyMindChart extends StatefulWidget {
   const _BodyMindChart({required this.copy, required this.points});
@@ -1303,7 +1282,9 @@ class _BodyMindChartState extends State<_BodyMindChart> {
     final selected = paired.isEmpty
         ? null
         : paired[_selected.clamp(0, paired.length - 1)];
-    final left = paired.isEmpty ? copy.t('chartDaysAgo', {'n': '14'}) : _label(paired.first);
+    final left = paired.isEmpty
+        ? copy.t('chartDaysAgo', {'n': '14'})
+        : _label(paired.first);
     final right = copy.t('hoje');
 
     return Container(
@@ -1332,7 +1313,10 @@ class _BodyMindChartState extends State<_BodyMindChart> {
                       MediaQuery.sizeOf(context).width - 40,
                     ),
                     child: CustomPaint(
-                      painter: _BodyMindPainter(paired: paired, selected: _selected),
+                      painter: _BodyMindPainter(
+                        paired: paired,
+                        selected: _selected,
+                      ),
                     ),
                   ),
                 ),
@@ -1343,7 +1327,10 @@ class _BodyMindChartState extends State<_BodyMindChart> {
                   child: Center(
                     child: Text(
                       copy.t('chartTop'),
-                      style: const TextStyle(fontSize: 11, color: Color(0x8CF4F5F7)),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0x8CF4F5F7),
+                      ),
                     ),
                   ),
                 ),
@@ -1354,7 +1341,10 @@ class _BodyMindChartState extends State<_BodyMindChart> {
                   child: Center(
                     child: Text(
                       copy.t('chartBottom'),
-                      style: const TextStyle(fontSize: 11, color: Color(0x8CF4F5F7)),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0x8CF4F5F7),
+                      ),
                     ),
                   ),
                 ),
@@ -1363,7 +1353,10 @@ class _BodyMindChartState extends State<_BodyMindChart> {
                   top: 138,
                   child: Text(
                     copy.t('chartLeft'),
-                    style: const TextStyle(fontSize: 11, color: Color(0x8CF4F5F7)),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0x8CF4F5F7),
+                    ),
                   ),
                 ),
                 Positioned(
@@ -1371,7 +1364,10 @@ class _BodyMindChartState extends State<_BodyMindChart> {
                   top: 138,
                   child: Text(
                     copy.t('chartRight'),
-                    style: const TextStyle(fontSize: 11, color: Color(0x8CF4F5F7)),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0x8CF4F5F7),
+                    ),
                   ),
                 ),
               ],
@@ -1400,7 +1396,10 @@ class _BodyMindChartState extends State<_BodyMindChart> {
                     alignment: Alignment.centerRight,
                     child: Text(
                       '${copy.t('mindLabel')} ${selected?.mind?.round() ?? 0}',
-                      style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                   ),
                 ),
@@ -1411,7 +1410,10 @@ class _BodyMindChartState extends State<_BodyMindChart> {
                     alignment: Alignment.centerRight,
                     child: Text(
                       '${copy.t('bodyLabel')} ${selected?.body?.round() ?? 0}',
-                      style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                   ),
                 ),
@@ -1425,9 +1427,21 @@ class _BodyMindChartState extends State<_BodyMindChart> {
               children: [
                 Row(
                   children: [
-                    Text(left, style: const TextStyle(fontSize: 10.5, color: Color(0x66F4F5F7))),
+                    Text(
+                      left,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: Color(0x66F4F5F7),
+                      ),
+                    ),
                     const Spacer(),
-                    Text(right, style: const TextStyle(fontSize: 10.5, color: Color(0x66F4F5F7))),
+                    Text(
+                      right,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: Color(0x66F4F5F7),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -1455,14 +1469,21 @@ class _BodyMindChartState extends State<_BodyMindChart> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.swap_horiz, size: 13, color: Color(0x66F4F5F7)),
+                    const Icon(
+                      Icons.swap_horiz,
+                      size: 13,
+                      color: Color(0x66F4F5F7),
+                    ),
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
                         copy.t('chartDrag'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 10.5, color: Color(0x66F4F5F7)),
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          color: Color(0x66F4F5F7),
+                        ),
                       ),
                     ),
                   ],
@@ -1514,7 +1535,9 @@ class _BodyMindPainter extends CustomPainter {
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
     canvas.drawRect(Offset.zero & size, overload);
 
-    final grid = Paint()..color = const Color(0x14FFFFFF)..strokeWidth = 1;
+    final grid = Paint()
+      ..color = const Color(0x14FFFFFF)
+      ..strokeWidth = 1;
     for (final x in [centerX - 74, centerX - 37, centerX + 37, centerX + 74]) {
       canvas.drawLine(Offset(x, _top), Offset(x, _bottom), grid);
     }
@@ -1524,12 +1547,16 @@ class _BodyMindPainter extends CustomPainter {
     canvas.drawLine(
       Offset(centerX, _top),
       Offset(centerX, _bottom),
-      Paint()..color = const Color(0x33FFFFFF)..strokeWidth = 1,
+      Paint()
+        ..color = const Color(0x33FFFFFF)
+        ..strokeWidth = 1,
     );
     canvas.drawLine(
       Offset(_x0, centerY),
       Offset(size.width - 24, centerY),
-      Paint()..color = const Color(0x33FFFFFF)..strokeWidth = 1,
+      Paint()
+        ..color = const Color(0x33FFFFFF)
+        ..strokeWidth = 1,
     );
 
     if (paired.isEmpty) return;
@@ -1538,7 +1565,10 @@ class _BodyMindPainter extends CustomPainter {
     for (var i = 0; i < offsets.length - 1; i++) {
       final current = offsets[i];
       final next = offsets[i + 1];
-      final mid = Offset((current.dx + next.dx) / 2, (current.dy + next.dy) / 2);
+      final mid = Offset(
+        (current.dx + next.dx) / 2,
+        (current.dy + next.dy) / 2,
+      );
       path.quadraticBezierTo(current.dx, current.dy, mid.dx, mid.dy);
     }
     path.lineTo(offsets.last.dx, offsets.last.dy);
@@ -1566,23 +1596,22 @@ class _BodyMindPainter extends CustomPainter {
         canvas.drawCircle(
           point,
           18,
-          Paint()..color = const Color(0x29F4F5F7)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+          Paint()
+            ..color = const Color(0x29F4F5F7)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
         );
-        canvas.drawCircle(
-          point,
-          8,
-          Paint()..color = const Color(0x33F4F5F7),
-        );
+        canvas.drawCircle(point, 8, Paint()..color = const Color(0x33F4F5F7));
       }
       canvas.drawCircle(
         point,
         isSelected ? 5 : 2.4 + i * 0.08,
-        Paint()..color = Color.fromRGBO(
-          244,
-          245,
-          247,
-          isSelected ? 1 : (0.3 + i / offsets.length * 0.6).clamp(0.0, 1.0),
-        ),
+        Paint()
+          ..color = Color.fromRGBO(
+            244,
+            245,
+            247,
+            isSelected ? 1 : (0.3 + i / offsets.length * 0.6).clamp(0.0, 1.0),
+          ),
       );
     }
   }
@@ -1627,493 +1656,54 @@ class _DiscoveriesSection extends StatelessWidget {
     required this.copy,
     required this.data,
     required this.onOpenAll,
+    required this.onOpen,
   });
 
   final MapaCopy copy;
   final MapaContent data;
   final VoidCallback onOpenAll;
+  final ValueChanged<MapaDiscoveryCard> onOpen;
 
   @override
   Widget build(BuildContext context) {
-    // 原型主页双向条只放已确认、有真实效应值的发现；Em teste / neutral
-    // 走下方小卡与「Ver todas」子页，不能塞进条形区（否则左栏全空）。
-    final items = [...data.discoveries.where((d) => !d.isTesting && d.group != 'neutral')]
-      ..sort((a, b) => b.strength.compareTo(a.strength));
-    final maxStrength = items.fold<double>(
-      0,
-      (previous, item) => math.max(previous, item.strength),
-    );
+    final confirmed =
+        data.discoveries
+            .where((d) => !d.isTesting && d.group != 'neutral')
+            .toList()
+          ..sort((a, b) => b.strength.compareTo(a.strength));
+    final testing = data.discoveries.where((d) => d.isTesting).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _SectionTitle(
           icon: Icons.insert_chart_outlined,
           label: copy.t('discoveriesV2'),
-          trailing: GestureDetector(
-            onTap: onOpenAll,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  copy.t('verTodas'),
-                  style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
-                ),
-                const Icon(Icons.chevron_right, size: 14, color: AppColors.textMuted),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          copy.t('discoveriesSub'),
-          style: const TextStyle(
-            fontSize: 13,
-            height: 1.5,
-            color: Color(0x99F4F5F7),
-          ),
-        ),
-        if (items.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 18),
+          trailing: TextButton(
+            key: const Key('mapa-see-all'),
+            onPressed: onOpenAll,
             child: Text(
-              copy.t('discoveriesEmpty'),
-              style: const TextStyle(fontSize: 13, height: 1.5, color: Color(0x99F4F5F7)),
+              copy.t('verTodas'),
+              style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
             ),
-          )
-        else ...[
-          // 原型 `.dv { margin:18px 20px 0 }` + `.dv-h{margin-bottom:8px}`：
-          // 标签行与发现行共用同一条 50/50 栅格，中线两侧对称。
-          const SizedBox(height: 18),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                copy.t('labelPesa'),
-                style: const TextStyle(
-                  fontSize: 11,
-                  letterSpacing: 1.54,
-                  color: Color(0xFFF1D98C),
-                ),
-              ),
-              Text(
-                copy.t('labelAjuda'),
-                style: const TextStyle(
-                  fontSize: 11,
-                  letterSpacing: 1.54,
-                  color: Color(0xFF8FD6AB),
-                ),
-              ),
-            ],
           ),
-          const SizedBox(height: 8),
-          for (final item in items)
-            _DiscoveryBar(
-              key: Key('mapa-bar-${item.id}'),
-              item: item,
-              copy: copy,
-              maxStrength: maxStrength,
-            ),
+        ),
+        const SizedBox(height: 8),
+        for (final item in confirmed)
+          _DiscoveryRow(item: item, copy: copy, onOpen: () => onOpen(item)),
+        if (testing.isNotEmpty) ...[
+          const SizedBox(height: 28),
+          _SectionTitle(
+            icon: Icons.auto_awesome_outlined,
+            label: copy.t('statusTesting'),
+          ),
+          const SizedBox(height: 10),
+          for (final item in testing)
+            _DiscoveryRow(item: item, copy: copy, onOpen: () => onOpen(item)),
         ],
       ],
     );
   }
 }
-
-class _DiscoveryBar extends StatelessWidget {
-  const _DiscoveryBar({
-    super.key,
-    required this.item,
-    required this.copy,
-    required this.maxStrength,
-  });
-
-  final MapaDiscoveryCard item;
-  final MapaCopy copy;
-  final double maxStrength;
-
-  Color get _color => item.isHelpful
-      ? const Color(0xFF8FD6AB)
-      : const Color(0xFFE8C07A);
-
-  String get _status {
-    final strength = item.strength;
-    if (item.isTesting) return copy.t('statusTesting');
-    if (item.group == 'neutral') return copy.t('statusNeutral');
-    if (!item.isHelpful) {
-      if (strength >= 0.8) return copy.t('statusWeighVery');
-      if (strength <= 0.35) return copy.t('statusWeighLittle');
-      return copy.t('statusWeigh');
-    }
-    return strength >= 0.8 ? copy.t('statusHelpVery') : copy.t('labelAjuda');
-  }
-
-  /// 原型每条见的宽度是 strength×100px（96/86/60/26），从中心轴向外延伸。
-  /// 去掉了旧的 FittedBox：它会把整行缩放，窄屏上把条形和数值一起压扁，
-  /// 这正是真机上「左侧没有内容」的根因。
-  Widget _bar() {
-    final width = (item.strength * 100).round().clamp(0, 200).toDouble();
-    return Container(
-      width: width,
-      height: 6,
-      decoration: BoxDecoration(
-        color: _color,
-        borderRadius: BorderRadius.circular(3),
-      ),
-    );
-  }
-
-  /// `.dv-v`：数值 13px + `<small>` 11px；帮助项是 `7 em 10`，
-  /// 负担项是 `−28 min`。原型里单位都是紧贴数值的小字。
-  Widget _value() {
-    final isHelp = item.isHelpful;
-    final main = isHelp && item.value.isEmpty ? '${item.score}' : item.value;
-    final small = isHelp ? copy.t('barOutOf', {'n': '${item.total}'}) : item.unit;
-    if (main.isEmpty && small.isEmpty) return const SizedBox.shrink();
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (main.isNotEmpty)
-          Flexible(
-            child: Text(
-              main,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w300,
-                color: Color(0xB8F4F5F7),
-              ),
-            ),
-          ),
-        if (small.isNotEmpty) ...[
-          const SizedBox(width: 2),
-          Flexible(
-            child: Text(
-              small,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: Color(0x8CF4F5F7)),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  /// `.dv-tx`：标题 15px / 状态 11px 大字距 / 说明 13px。
-  /// 帮助项文字靠中线右对齐（`.dv-tx.e`），负担项文字背离中线左对齐。
-  Widget _text() => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: item.isHelpful
-        ? CrossAxisAlignment.end
-        : CrossAxisAlignment.start,
-    children: [
-      Text(
-        item.title,
-        textAlign: item.isHelpful ? TextAlign.right : TextAlign.left,
-        style: const TextStyle(fontSize: 15, height: 20 / 15, color: AppColors.textPrimary),
-      ),
-      const SizedBox(height: 5),
-      Text(
-        _status,
-        textAlign: item.isHelpful ? TextAlign.right : TextAlign.left,
-        style: TextStyle(
-          fontSize: 11,
-          letterSpacing: 1.54,
-          color: _color,
-        ),
-      ),
-      const SizedBox(height: 3),
-      Text(
-        copy.t(item.metricKey.isEmpty ? 'metricRecovery' : item.metricKey),
-        textAlign: item.isHelpful ? TextAlign.right : TextAlign.left,
-        style: const TextStyle(fontSize: 13, height: 17 / 13, color: Color(0x8CF4F5F7)),
-      ),
-    ],
-  );
-
-  @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    // `.dv-r{min-height:76px}`：原型是「最小高度」，大字号时可继续增高。
-    constraints: const BoxConstraints(minHeight: 76),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        // `.dv-c{margin:0 14px}`：条形列与文字列各留 14px，中线两侧对称。
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: item.isHelpful
-                ? _text()
-                : Row(
-                    mainAxisSize: MainAxisSize.max,
-                    children: [
-                      _value(),
-                      const SizedBox(width: 8),
-                      // 大字号窄屏时条形可收缩，数值不被压缩。
-                      Flexible(
-                        fit: FlexFit.loose,
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: _bar(),
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ),
-        // `.dv-r::after`：直径 7px、1px 半透明白环的实心圆点，不是竖线。
-        Container(
-          width: 7,
-          height: 7,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: const Color(0xFF151B20),
-            border: Border.all(color: const Color(0x66FFFFFF), width: 1),
-          ),
-        ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: item.isHelpful
-                ? Row(
-                    mainAxisSize: MainAxisSize.max,
-                    children: [
-                      Flexible(
-                        fit: FlexFit.loose,
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: _bar(),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(child: _value()),
-                    ],
-                  )
-                : _text(),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _SummaryCards extends StatelessWidget {
-  const _SummaryCards({
-    required this.copy,
-    required this.data,
-    required this.onOpenAll,
-  });
-
-  final MapaCopy copy;
-  final MapaContent data;
-  final VoidCallback onOpenAll;
-
-  @override
-  Widget build(BuildContext context) {
-    final best = data.discoveries
-        .where((item) => item.group == 'help')
-        .fold<MapaDiscoveryCard?>(null, (current, item) =>
-            current == null || item.strength > current.strength ? item : current);
-    final testing = data.discoveries
-        .where((item) => item.isTesting)
-        .fold<MapaDiscoveryCard?>(null, (current, item) =>
-            current == null || item.total > current.total ? item : current);
-
-    Widget card({
-      required String label,
-      required IconData icon,
-      required String value,
-      required String unit,
-      required String status,
-      required String note,
-      required Color statusColor,
-    }) {
-      return Expanded(
-        child: Material(
-          color: const Color(0x09FFFFFF),
-          borderRadius: BorderRadius.circular(18),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: onOpenAll,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(icon, size: 15, color: AppColors.textSecondary),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          label,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right, size: 13, color: AppColors.textMuted),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: value,
-                          style: const TextStyle(
-                            fontFamily: AppFontFamilies.urbanist,
-                            fontSize: 30,
-                            fontWeight: FontWeight.w300,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        if (unit.isNotEmpty)
-                          TextSpan(
-                            text: ' $unit',
-                            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    status,
-                    style: TextStyle(fontSize: 12, color: statusColor),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    note,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11.5, color: Color(0x99F4F5F7)),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        card(
-          label: copy.t('biggestDiscovery'),
-          icon: Icons.nightlight_round,
-          value: best == null ? '—' : '${best.score}',
-          unit: best == null ? '' : copy.t('scoreOut'),
-          status: copy.t('statusHelpVery'),
-          note: best == null
-              ? ''
-              : data.heroTime.isNotEmpty
-              ? copy.t('byBedtime', {'time': data.heroTime})
-              : best.title,
-          statusColor: const Color(0xFF8FD6AB),
-        ),
-        const SizedBox(width: 12),
-        card(
-          label: copy.t('statusTesting'),
-          icon: Icons.local_cafe_outlined,
-          value: testing == null ? '—' : '${testing.matching}',
-          unit: testing == null ? '' : 'de ${testing.total} dias',
-          status: testing == null
-              ? copy.t('statusTesting')
-              : copy.t('missingDays', {'n': '${testing.remaining}'}),
-          note: testing?.title ?? '',
-          statusColor: const Color(0xFFE8C07A),
-        ),
-      ],
-    );
-  }
-}
-
-class _ActionRow extends StatelessWidget {
-  const _ActionRow({
-    required this.copy,
-    required this.data,
-    required this.reminderSet,
-    required this.onReminder,
-    required this.onOpenAll,
-  });
-
-  final MapaCopy copy;
-  final MapaContent data;
-  final bool reminderSet;
-  final VoidCallback onReminder;
-  final VoidCallback onOpenAll;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: _PillButton(
-          label: copy.t('verTodas'),
-          primary: false,
-          onPressed: onOpenAll,
-        ),
-      ),
-      const SizedBox(width: 12),
-      Expanded(
-        child: _PillButton(
-          label: reminderSet
-              ? copy.t('reminderSet', {'time': data.reminderTime})
-              : data.reminderTime.isEmpty
-              ? copy.t('remindGeneric')
-              : copy.t('remind', {'time': data.reminderTime}),
-          primary: true,
-          onPressed: onReminder,
-        ),
-      ),
-    ],
-  );
-}
-
-class _PillButton extends StatelessWidget {
-  const _PillButton({
-    required this.label,
-    required this.primary,
-    required this.onPressed,
-  });
-
-  final String label;
-  final bool primary;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: primary ? const Color(0xFFF4F5F7) : const Color(0x0DFFFFFF),
-    borderRadius: AppRadii.pillBorder,
-    child: InkWell(
-      key: Key(primary ? 'mapa-reminder' : 'mapa-see-all'),
-      onTap: onPressed,
-      borderRadius: AppRadii.pillBorder,
-      child: Container(
-        height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        alignment: Alignment.center,
-        decoration: primary
-            ? null
-            : BoxDecoration(
-                borderRadius: AppRadii.pillBorder,
-                border: Border.all(color: const Color(0x26FFFFFF)),
-              ),
-        child: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: primary ? FontWeight.w500 : FontWeight.w400,
-            color: primary ? const Color(0xFF121418) : AppColors.textPrimary,
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-// ── Como funciona ───────────────────────────────────────────────────────────
 
 class _HowItWorksSheet extends StatelessWidget {
   const _HowItWorksSheet({required this.copy});
@@ -2152,7 +1742,10 @@ class _HowItWorksSheet extends StatelessWidget {
                   child: Text(
                     copy.t('comoFunciona'),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 16, color: AppColors.textPrimary),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 40),
@@ -2165,7 +1758,11 @@ class _HowItWorksSheet extends StatelessWidget {
               children: [
                 Text(
                   copy.t('discoveriesV2'),
-                  style: const TextStyle(fontSize: 12, letterSpacing: 1.4, color: Color(0xFF8FD6AB)),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    letterSpacing: 1.4,
+                    color: Color(0xFF8FD6AB),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -2180,37 +1777,93 @@ class _HowItWorksSheet extends StatelessWidget {
                 const SizedBox(height: 12),
                 Text(
                   copy.t('howIntro'),
-                  style: const TextStyle(fontSize: 14, height: 1.6, color: AppColors.textSecondary),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    height: 1.6,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 24),
                 Text(
                   copy.t('in3Steps'),
-                  style: const TextStyle(fontSize: 12, letterSpacing: 1.3, color: AppColors.textMuted),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    letterSpacing: 1.3,
+                    color: AppColors.textMuted,
+                  ),
                 ),
                 const SizedBox(height: 14),
-                _Step(icon: Icons.fitness_center, title: copy.t('step1Title'), body: copy.t('step1Body')),
-                _Step(icon: Icons.edit_note, title: copy.t('step2Title'), body: copy.t('step2Body')),
-                _Step(icon: Icons.blender, title: copy.t('step3Title'), body: copy.t('step3Body')),
+                _Step(
+                  icon: Icons.fitness_center,
+                  title: copy.t('step1Title'),
+                  body: copy.t('step1Body'),
+                ),
+                _Step(
+                  icon: Icons.edit_note,
+                  title: copy.t('step2Title'),
+                  body: copy.t('step2Body'),
+                ),
+                _Step(
+                  icon: Icons.blender,
+                  title: copy.t('step3Title'),
+                  body: copy.t('step3Body'),
+                ),
                 const SizedBox(height: 20),
                 Text(
                   copy.t('fromTestToCertainty'),
-                  style: const TextStyle(fontSize: 12, letterSpacing: 1.3, color: AppColors.textMuted),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    letterSpacing: 1.3,
+                    color: AppColors.textMuted,
+                  ),
                 ),
                 const SizedBox(height: 12),
-                _StateCard(color: const Color(0xFFE8C07A), title: copy.t('testingCard'), body: copy.t('testingCardBody'), progress: 5),
+                _StateCard(
+                  color: const Color(0xFFE8C07A),
+                  title: copy.t('testingCard'),
+                  body: copy.t('testingCardBody'),
+                  progress: 5,
+                ),
                 const SizedBox(height: 10),
-                _StateCard(color: const Color(0xFF8FD6AB), title: copy.t('confirmedCard'), body: copy.t('confirmedCardBody'), progress: 10),
+                _StateCard(
+                  color: const Color(0xFF8FD6AB),
+                  title: copy.t('confirmedCard'),
+                  body: copy.t('confirmedCardBody'),
+                  progress: 10,
+                ),
                 const SizedBox(height: 20),
                 Text(
                   copy.t('howToReadBars'),
-                  style: const TextStyle(fontSize: 12, letterSpacing: 1.3, color: AppColors.textMuted),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    letterSpacing: 1.3,
+                    color: AppColors.textMuted,
+                  ),
                 ),
                 const SizedBox(height: 12),
-                Text(copy.t('barRight'), style: const TextStyle(fontSize: 13.5, color: Color(0xFF8FD6AB))),
+                Text(
+                  copy.t('barRight'),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: Color(0xFF8FD6AB),
+                  ),
+                ),
                 const SizedBox(height: 6),
-                Text(copy.t('barLeft'), style: const TextStyle(fontSize: 13.5, color: Color(0xFFE8C07A))),
+                Text(
+                  copy.t('barLeft'),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: Color(0xFFE8C07A),
+                  ),
+                ),
                 const SizedBox(height: 6),
-                Text(copy.t('barSize'), style: const TextStyle(fontSize: 13.5, color: AppColors.textPrimary)),
+                Text(
+                  copy.t('barSize'),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
                 const SizedBox(height: 30),
                 Text(
                   copy.t('moreYouLog'),
@@ -2224,7 +1877,10 @@ class _HowItWorksSheet extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   copy.t('lessThanMinute'),
-                  style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ],
             ),
@@ -2284,12 +1940,19 @@ class _Step extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(fontSize: 16, color: AppColors.textPrimary),
+                style: const TextStyle(
+                  fontSize: 16,
+                  color: AppColors.textPrimary,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
                 body,
-                style: const TextStyle(fontSize: 13.5, height: 1.55, color: AppColors.textSecondary),
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  height: 1.55,
+                  color: AppColors.textSecondary,
+                ),
               ),
             ],
           ),
@@ -2325,9 +1988,16 @@ class _StateCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
             const SizedBox(width: 8),
-            Text(title, style: TextStyle(fontSize: 12, letterSpacing: 1, color: color)),
+            Text(
+              title,
+              style: TextStyle(fontSize: 12, letterSpacing: 1, color: color),
+            ),
           ],
         ),
         const SizedBox(height: 10),
@@ -2347,7 +2017,10 @@ class _StateCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        Text(body, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+        Text(
+          body,
+          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+        ),
       ],
     ),
   );
@@ -2393,7 +2066,12 @@ class _DiscoveriesPageState extends State<_DiscoveriesPage> {
         children: [
           SingleChildScrollView(
             key: const ValueKey('mapa-discoveries-scroll'),
-            padding: EdgeInsets.fromLTRB(20, topInset + 56, 20, media.padding.bottom + 28),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              topInset + 56,
+              20,
+              media.padding.bottom + 28,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -2414,10 +2092,15 @@ class _DiscoveriesPageState extends State<_DiscoveriesPage> {
                     'm': '$testing',
                     'd': '$days',
                   }),
-                  style: const TextStyle(fontSize: 13.5, height: 1.5, color: Color(0x99F4F5F7)),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    height: 1.5,
+                    color: Color(0x99F4F5F7),
+                  ),
                 ),
                 const SizedBox(height: 20),
-                Row(
+                Wrap(
+                  runSpacing: 8,
                   children: [
                     for (final entry in <(String, String)>[
                       ('todas', 'chipTodas'),
@@ -2450,7 +2133,12 @@ class _DiscoveriesPageState extends State<_DiscoveriesPage> {
                   ],
                 ),
                 const SizedBox(height: 24),
-                for (final group in const ['help', 'weigh', 'testing', 'neutral'])
+                for (final group in const [
+                  'help',
+                  'weigh',
+                  'testing',
+                  'neutral',
+                ])
                   _DiscoveryGroup(
                     copy: copy,
                     group: group,
@@ -2474,7 +2162,10 @@ class _DiscoveriesPageState extends State<_DiscoveriesPage> {
                 children: [
                   Text(
                     copy.t('discoveriesV2'),
-                    style: const TextStyle(fontSize: 17, color: AppColors.textPrimary),
+                    style: const TextStyle(
+                      fontSize: 17,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                   Positioned(
                     left: 8,
@@ -2493,7 +2184,8 @@ class _DiscoveriesPageState extends State<_DiscoveriesPage> {
     );
   }
 
-  List<MapaDiscoveryCard> _itemsForGroup(String group) => _itemsForGroupSorted(group);
+  List<MapaDiscoveryCard> _itemsForGroup(String group) =>
+      _itemsForGroupSorted(group);
 
   List<MapaDiscoveryCard> _itemsForGroupSorted(String group) {
     final items = dataItems.where((item) => item.group == group).toList()
@@ -2508,22 +2200,7 @@ class _DiscoveriesPageState extends State<_DiscoveriesPage> {
     MapaCopy copy,
     MapaContent data,
     MapaDiscoveryCard item,
-  ) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF151A20),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (_) => _DiscoverySheet(
-        copy: copy,
-        item: item,
-        reminderTime: data.reminderTime,
-        onReminder: widget.onReminder,
-      ),
-    );
-  }
+  ) => _openDiscoveryDetail(context, copy, data, item, widget.onReminder);
 }
 
 class _DiscoveryGroup extends StatelessWidget {
@@ -2555,7 +2232,11 @@ class _DiscoveryGroup extends StatelessWidget {
         children: [
           Text(
             copy.t(titleKey),
-            style: const TextStyle(fontSize: 11.5, letterSpacing: 1.2, color: AppColors.textMuted),
+            style: const TextStyle(
+              fontSize: 11.5,
+              letterSpacing: 1.2,
+              color: AppColors.textMuted,
+            ),
           ),
           const SizedBox(height: 10),
           for (final item in items)
@@ -2588,7 +2269,9 @@ class _DiscoveryRow extends StatelessWidget {
     } else if (item.group == 'neutral') {
       status = copy.t('statusNeutral');
     } else if (item.strength >= 0.8) {
-      status = item.isHelpful ? copy.t('statusHelpVery') : copy.t('statusWeighVery');
+      status = item.isHelpful
+          ? copy.t('statusHelpVery')
+          : copy.t('statusWeighVery');
     } else if (item.strength <= 0.35) {
       status = copy.t('statusWeighLittle');
     } else {
@@ -2600,11 +2283,18 @@ class _DiscoveryRow extends StatelessWidget {
       child: InkWell(
         key: Key('mapa-discovery-${item.id}'),
         onTap: onOpen,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 13),
+        child: Container(
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: Color(0x1FFFFFFF))),
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 15),
           child: Row(
             children: [
-              Icon(_iconFor(item.icon), size: 18, color: AppColors.textSecondary),
+              Icon(
+                _iconFor(item.icon),
+                size: 18,
+                color: AppColors.textSecondary,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -2612,34 +2302,52 @@ class _DiscoveryRow extends StatelessWidget {
                   children: [
                     Text(
                       item.title,
-                      maxLines: 1,
+                      maxLines: item.isTesting ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 14.5, color: AppColors.textPrimary),
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                     const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Text(status, style: TextStyle(fontSize: 12, color: color)),
-                        const SizedBox(width: 6),
-                        for (var i = 0; i < 3; i++)
-                          Container(
-                            width: 12,
-                            height: 3,
-                            margin: const EdgeInsets.only(right: 3),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(2),
-                              color: i < dashes ? color : const Color(0x2AFFFFFF),
+                    if (!item.isTesting)
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            status,
+                            style: TextStyle(
+                              fontSize: 11,
+                              letterSpacing: 1,
+                              color: color,
                             ),
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _subtitle(copy, item),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: Color(0x8CF4F5F7)),
-                    ),
+                          const SizedBox(width: 6),
+                          for (var i = 0; i < 3; i++)
+                            Container(
+                              width: 12,
+                              height: 3,
+                              margin: const EdgeInsets.only(right: 3),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(2),
+                                color: i < dashes
+                                    ? color
+                                    : const Color(0x2AFFFFFF),
+                              ),
+                            ),
+                        ],
+                      ),
+                    if (!item.isTesting) const SizedBox(height: 4),
+                    if (!item.isTesting)
+                      Text(
+                        _subtitle(copy, item),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0x8CF4F5F7),
+                        ),
+                      ),
                     if (item.isTesting) ...[
                       const SizedBox(height: 6),
                       Row(
@@ -2651,8 +2359,14 @@ class _DiscoveryRow extends StatelessWidget {
                               margin: const EdgeInsets.only(right: 2),
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(2),
-                                color: i < item.matching
-                                    ? const Color(0xFFE8C07A)
+                                color:
+                                    i <
+                                        (item.total > 0
+                                            ? (12 * item.matching / item.total)
+                                                  .round()
+                                                  .clamp(0, 12)
+                                            : 0)
+                                    ? const Color(0xFFF4F5F7)
                                     : const Color(0x2AFFFFFF),
                               ),
                             ),
@@ -2665,39 +2379,57 @@ class _DiscoveryRow extends StatelessWidget {
                           'b': '${item.total}',
                           'n': '${item.remaining}',
                         }),
-                        style: const TextStyle(fontSize: 11.5, color: Color(0x8CF4F5F7)),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0x8CF4F5F7),
+                        ),
                       ),
                     ],
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (item.value.isNotEmpty)
-                    Text(
-                      item.value,
-                      style: const TextStyle(
-                        fontFamily: AppFontFamilies.urbanist,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w300,
-                        color: AppColors.textPrimary,
+              if (!item.isTesting)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    if (item.value.isNotEmpty)
+                      Text(
+                        item.value,
+                        style: const TextStyle(
+                          fontFamily: AppFontFamilies.urbanist,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w300,
+                          color: AppColors.textPrimary,
+                        ),
+                      )
+                    else if (item.group != 'neutral')
+                      Text(
+                        '${item.score} ${copy.t('scoreOut')}',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
-                    )
-                  else if (item.group != 'neutral')
-                    Text(
-                      '${item.score} ${copy.t('scoreOut')}',
-                      style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
-                    ),
-                  if (item.unit.isNotEmpty)
-                    Text(
-                      item.unit,
-                      style: const TextStyle(fontSize: 11, color: Color(0x8CF4F5F7)),
-                    ),
-                ],
+                    if (item.unit.isNotEmpty) ...[
+                      const SizedBox(width: 3),
+                      Text(
+                        item.unit,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0x8CF4F5F7),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              const SizedBox(width: 10),
+              const Icon(
+                Icons.chevron_right,
+                size: 16,
+                color: AppColors.textMuted,
               ),
-              const Icon(Icons.chevron_right, size: 16, color: AppColors.textMuted),
             ],
           ),
         ),
@@ -2711,11 +2443,13 @@ class _DiscoveryRow extends StatelessWidget {
       if (item.since.isNotEmpty) copy.t('sinceShort', {'d': item.since}),
     ];
     if (item.isTesting) {
-      parts.add(copy.t('testingDay', {
-        'a': '${item.matching}',
-        'b': '${item.total}',
-        'n': '${item.remaining}',
-      }));
+      parts.add(
+        copy.t('testingDay', {
+          'a': '${item.matching}',
+          'b': '${item.total}',
+          'n': '${item.remaining}',
+        }),
+      );
     }
     return parts.join(' · ');
   }
@@ -2738,7 +2472,6 @@ class _DiscoverySheet extends StatelessWidget {
     required this.reminderTime,
     required this.onReminder,
   });
-
   final MapaCopy copy;
   final MapaDiscoveryCard item;
   final String reminderTime;
@@ -2748,43 +2481,91 @@ class _DiscoverySheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = item.isHelpful
         ? const Color(0xFF8FD6AB)
-        : const Color(0xFFE8C07A);
+        : const Color(0xFFE8D38B);
     final status = item.isTesting
         ? copy.t('statusTesting')
         : item.group == 'neutral'
         ? copy.t('statusNeutral')
         : item.isHelpful
         ? copy.t('statusHelpVery')
+        : item.strength >= .8
+        ? copy.t('statusWeighVery')
         : copy.t('statusWeigh');
-    final metric = copy.t(item.metricKey.isEmpty ? 'metricRecovery' : item.metricKey);
-    final unmatched = (item.total - item.matching).clamp(0, 9999);
+    final metric = copy.t(
+      item.metricKey.isEmpty ? 'metricRecovery' : item.metricKey,
+    );
     final buttonLabel = reminderTime.isNotEmpty
         ? copy.t('detailReminder', {'time': reminderTime})
         : copy.t('abrirDiario');
-
+    final title = switch (copy.lang) {
+      'zh' => '发现',
+      'en' => 'Discovery',
+      _ => 'Descoberta',
+    };
+    final noSeries = switch (copy.lang) {
+      'zh' => '暂无此发现的逐日数据',
+      'en' => 'Daily data for this discovery is not available yet',
+      _ => 'Dados diários desta descoberta ainda não disponíveis',
+    };
     return FractionallySizedBox(
-      heightFactor: 0.86,
+      heightFactor: .88,
       child: Container(
-        decoration: const BoxDecoration(
-          color: Color(0xFF151A20),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: const Color(0xFF11161D),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          border: Border.all(color: const Color(0x24FFFFFF)),
         ),
         child: Column(
           children: [
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Container(
               width: 36,
-              height: 4,
+              height: 5,
               decoration: BoxDecoration(
-                color: const Color(0x33FFFFFF),
-                borderRadius: BorderRadius.circular(4),
+                color: const Color(0x55FFFFFF),
+                borderRadius: BorderRadius.circular(5),
+              ),
+            ),
+            SizedBox(
+              height: 58,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  Positioned(
+                    left: 8,
+                    child: IconButton(
+                      key: const Key('mapa-detail-close'),
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(
+                        Icons.close,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 22, 22, 16),
+                key: const Key('mapa-detail-scroll'),
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
                 children: [
-                  Text(status, style: TextStyle(fontSize: 12, letterSpacing: 1.2, color: color)),
+                  Text(
+                    status,
+                    style: TextStyle(
+                      fontSize: 11,
+                      letterSpacing: 1.3,
+                      color: color,
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   Text(
                     item.title,
@@ -2795,38 +2576,74 @@ class _DiscoverySheet extends StatelessWidget {
                       color: AppColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  if (item.value.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.end,
+                      spacing: 5,
+                      children: [
+                        Text(
+                          item.value,
+                          style: const TextStyle(
+                            fontFamily: AppFontFamilies.urbanist,
+                            fontSize: 46,
+                            height: 1,
+                            fontWeight: FontWeight.w300,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        if (item.unit.isNotEmpty)
+                          Text(
+                            item.unit,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        Text(
+                          metric,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 20),
                   Text(
                     copy.t('detailNoDifferenceCompare', {
                       'a': '${item.matching}',
                       'b': '${item.total}',
                     }),
-                    style: const TextStyle(fontSize: 14, height: 1.6, color: AppColors.textSecondary),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      height: 1.6,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
-                  const SizedBox(height: 20),
-                  Text(
-                    copy.t('detailGoodBad'),
-                    style: const TextStyle(fontSize: 12, letterSpacing: 1, color: AppColors.textMuted),
-                  ),
-                  const SizedBox(height: 10),
-                  _EvidenceBar(label: item.title, value: item.matching, color: const Color(0xFF8FD6AB)),
-                  _EvidenceBar(
-                    label: copy.t('detailBad'),
-                    value: unmatched,
-                    color: const Color(0x2AFFFFFF),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    copy.t('detailPartial', {
-                      'a': '${item.matching}',
-                      'b': '${item.total}',
-                    }),
-                    style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  const SizedBox(height: 30),
+                  Container(
+                    key: const Key('mapa-detail-no-series'),
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    alignment: Alignment.center,
+                    child: Text(
+                      noSeries,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 24),
                   Text(
-                    copy.t('detailWhatToDo'),
-                    style: const TextStyle(fontSize: 12, letterSpacing: 1, color: AppColors.textMuted),
+                    copy.t('detailWhatToDo').toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      letterSpacing: 1.2,
+                      color: AppColors.textMuted,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   if (item.helpText.isNotEmpty)
@@ -2835,49 +2652,47 @@ class _DiscoverySheet extends StatelessWidget {
                     text: copy.t('moreYouLog'),
                     detail: copy.t('lessThanMinute'),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
                   Text(
-                    item.since.isEmpty
-                        ? copy.t('testingCard')
-                        : item.isTesting
-                        ? copy.t('testingCard')
-                        : copy.t('confirmedCard'),
-                    style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                    copy.t('detailPartial', {
+                      'a': '${item.matching}',
+                      'b': '${item.total}',
+                    }),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textMuted,
+                    ),
                   ),
                 ],
               ),
             ),
             Padding(
-              padding: EdgeInsets.fromLTRB(22, 8, 22, 14 + MediaQuery.of(context).padding.bottom),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _PillButton(
-                      label: copy.t('verTodas'),
-                      primary: false,
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _PillButton(
-                      label: buttonLabel,
-                      primary: true,
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        if (reminderTime.isEmpty) {
-                          Navigator.of(context).push<void>(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const DiaryPage(openRecord: true),
-                            ),
-                          );
-                        } else {
-                          onReminder();
-                        }
-                      },
-                    ),
-                  ),
-                ],
+              padding: EdgeInsets.fromLTRB(
+                56,
+                8,
+                56,
+                14 + MediaQuery.of(context).padding.bottom,
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: _PillButton(
+                  key: const Key('mapa-reminder'),
+                  label: buttonLabel,
+                  primary: true,
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    if (reminderTime.isEmpty) {
+                      Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const DiaryPage(openRecord: true),
+                        ),
+                      );
+                    } else {
+                      onReminder();
+                    }
+                  },
+                ),
               ),
             ),
           ],
@@ -2885,51 +2700,6 @@ class _DiscoverySheet extends StatelessWidget {
       ),
     );
   }
-}
-
-class _EvidenceBar extends StatelessWidget {
-  const _EvidenceBar({required this.label, required this.value, required this.color});
-
-  final String label;
-  final int value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Row(
-      children: [
-        SizedBox(
-          width: 110,
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
-          ),
-        ),
-        Expanded(
-          child: Row(
-            children: [
-              for (var i = 0; i < 10; i++)
-                Expanded(
-                  child: Container(
-                    height: 6,
-                    margin: const EdgeInsets.only(right: 3),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(3),
-                      color: i < value ? color : const Color(0x1FFFFFFF),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 10),
-        Text('$value/10', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-      ],
-    ),
-  );
 }
 
 class _Advice extends StatelessWidget {
@@ -2950,9 +2720,21 @@ class _Advice extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(text, style: const TextStyle(fontSize: 14, color: AppColors.textPrimary)),
+              Text(
+                text,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textPrimary,
+                ),
+              ),
               const SizedBox(height: 2),
-              Text(detail, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+              Text(
+                detail,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
             ],
           ),
         ),
@@ -3070,13 +2852,20 @@ class _MapaEntryCardState extends State<MapaEntryCard> {
                         ),
                       ),
                     ),
-                    const Icon(Icons.chevron_right, size: 16, color: AppColors.textDim),
+                    const Icon(
+                      Icons.chevron_right,
+                      size: 16,
+                      color: AppColors.textDim,
+                    ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   copy.t('panelSubtitle'),
-                  style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 MapaScatterPreview(points: data.previewPoints),
@@ -3094,7 +2883,10 @@ class _MapaEntryCardState extends State<MapaEntryCard> {
                     const Spacer(),
                     Text(
                       copy.t('panelHint'),
-                      style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textMuted,
+                      ),
                     ),
                   ],
                 ),
@@ -3105,4 +2897,333 @@ class _MapaEntryCardState extends State<MapaEntryCard> {
       ),
     );
   }
+}
+
+class _NewMindChart extends StatefulWidget {
+  const _NewMindChart({required this.points, required this.copy});
+  final List<MapaMindBodyPoint> points;
+  final MapaCopy copy;
+  @override
+  State<_NewMindChart> createState() => _NewMindChartState();
+}
+
+class _NewMindChartState extends State<_NewMindChart> {
+  late int selected;
+  int? dragStartSelection;
+  double? dragStartX;
+  @override
+  void initState() {
+    super.initState();
+    selected = widget.points.length - 1;
+  }
+
+  @override
+  void didUpdateWidget(covariant _NewMindChart old) {
+    super.didUpdateWidget(old);
+    if (old.points != widget.points) selected = widget.points.length - 1;
+  }
+
+  void choose(double x, double width) {
+    if (widget.points.isEmpty) return;
+    final step = width / 14;
+    final index = (selected + (x - width * .44) / step).round().clamp(
+      0,
+      widget.points.length - 1,
+    );
+    if (index != selected) setState(() => selected = index);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final points = widget.points;
+    final p = points[selected.clamp(0, points.length - 1)];
+    final date = DateTime.tryParse(p.date);
+    final now = DateTime.now();
+    final today =
+        date != null &&
+        date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day;
+    final label = today ? widget.copy.t('hoje') : p.date;
+    final recovery = switch (widget.copy.lang) {
+      'zh' => '恢复',
+      'en' => 'recovery',
+      _ => 'recuperação',
+    };
+    final stress = switch (widget.copy.lang) {
+      'zh' => '压力',
+      'en' => 'stress',
+      _ => 'estresse',
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        LayoutBuilder(
+          builder: (c, box) => GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (d) => choose(d.localPosition.dx, box.maxWidth),
+            onHorizontalDragStart: (d) {
+              dragStartSelection = selected;
+              dragStartX = d.localPosition.dx;
+            },
+            onHorizontalDragUpdate: (d) {
+              final start = dragStartSelection;
+              final startX = dragStartX;
+              if (start == null || startX == null) return;
+              final index =
+                  (start + (d.localPosition.dx - startX) / (box.maxWidth / 14))
+                      .round()
+                      .clamp(0, widget.points.length - 1);
+              if (index != selected) setState(() => selected = index);
+            },
+            child: SizedBox(
+              key: const Key('mapa-body-mind-chart'),
+              height: 278,
+              width: double.infinity,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _NewMindPainter(points, selected),
+                    ),
+                  ),
+                  Positioned(
+                    left: box.maxWidth * .44 + 9,
+                    top: 0,
+                    right: 4,
+                    child: IgnorePointer(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            label,
+                            key: const Key('mapa-chart-date'),
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontFamily: AppFontFamilies.urbanist,
+                              fontSize: 12,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            '$recovery ${p.body?.round() ?? '—'} · $stress ${p.mind?.round() ?? '—'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: AppFontFamilies.urbanist,
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            children: [
+              Container(width: 4, height: 10, color: const Color(0xFFF4F5F7)),
+              Text(recovery, style: const TextStyle(fontSize: 11)),
+              const SizedBox(width: 12),
+              Container(width: 4, height: 10, color: const Color(0xFFF1D98C)),
+              Text(stress, style: const TextStyle(fontSize: 11)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NewMindPainter extends CustomPainter {
+  const _NewMindPainter(this.points, this.selected);
+  final List<MapaMindBodyPoint> points;
+  final int selected;
+  @override
+  void paint(Canvas c, Size size) {
+    final width = size.width, h = size.height;
+    const top = 54.0;
+    final bottom = h - 1;
+    final plotHeight = bottom - top;
+    final selectedX = width * .44;
+    final step = width / 14;
+    final grid = Paint()
+      ..color = const Color(0x20FFFFFF)
+      ..strokeWidth = .8;
+    for (var i = 0; i <= 5; i++) {
+      final y = top + plotHeight * i / 5;
+      c.drawLine(Offset(0, y), Offset(width, y), grid);
+      final label = TextPainter(
+        text: TextSpan(
+          text: '${100 - i * 20}',
+          style: const TextStyle(
+            fontFamily: AppFontFamilies.urbanist,
+            fontSize: 10,
+            color: Color(0x80F4F5F7),
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      label.paint(
+        c,
+        Offset(
+          width - label.width - 4,
+          (y - label.height - 1).clamp(top - 12, bottom - label.height),
+        ),
+      );
+    }
+    c.drawLine(
+      Offset(selectedX, 36),
+      Offset(selectedX, bottom),
+      Paint()
+        ..color = const Color(0xCCF4F5F7)
+        ..strokeWidth = 1,
+    );
+    c.save();
+    c.clipRect(Rect.fromLTWH(0, top, width, plotHeight));
+    void draw(
+      double? Function(MapaMindBodyPoint) get,
+      Color color,
+      Color dot, {
+      bool fill = false,
+    }) {
+      final path = Path();
+      final segments = <List<Offset>>[];
+      var segment = <Offset>[];
+      bool drawing = false;
+      for (var i = 0; i < points.length; i++) {
+        final value = get(points[i]);
+        if (value == null) {
+          drawing = false;
+          if (segment.isNotEmpty) segments.add(segment);
+          segment = <Offset>[];
+          continue;
+        }
+        final p = Offset(
+          selectedX + (i - selected) * step,
+          top + plotHeight * (1 - value.clamp(0, 100) / 100),
+        );
+        if (drawing) {
+          path.lineTo(p.dx, p.dy);
+        } else {
+          path.moveTo(p.dx, p.dy);
+        }
+        segment.add(p);
+        drawing = true;
+      }
+      if (segment.isNotEmpty) segments.add(segment);
+      if (fill) {
+        for (final line in segments) {
+          if (line.length < 2) continue;
+          final area = Path()..moveTo(line.first.dx, bottom);
+          for (final point in line) {
+            area.lineTo(point.dx, point.dy);
+          }
+          area.lineTo(line.last.dx, bottom);
+          area.close();
+          c.drawPath(
+            area,
+            Paint()
+              ..shader = const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x38F4F5F7), Color(0x02F4F5F7)],
+              ).createShader(Rect.fromLTWH(0, top, width, plotHeight)),
+          );
+        }
+      }
+      c.drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..strokeWidth = 1.6
+          ..strokeJoin = StrokeJoin.round
+          ..style = PaintingStyle.stroke,
+      );
+      final v = get(points[selected]);
+      if (v != null) {
+        final center = Offset(
+          selectedX,
+          top + plotHeight * (1 - v.clamp(0, 100) / 100),
+        );
+        c.drawCircle(center, 5.5, Paint()..color = const Color(0xFFF4F5F7));
+        c.drawCircle(center, 4.2, Paint()..color = dot);
+      }
+    }
+
+    draw(
+      (p) => p.body,
+      const Color(0xFFF4F5F7),
+      const Color(0xFF99BCFF),
+      fill: true,
+    );
+    draw((p) => p.mind, const Color(0xFFF1D98C), const Color(0xFFF4F5F7));
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(_NewMindPainter old) =>
+      old.points != points || old.selected != selected;
+}
+
+class _PillButton extends StatelessWidget {
+  const _PillButton({
+    required this.label,
+    required this.primary,
+    required this.onPressed,
+    super.key,
+  });
+  final String label;
+  final bool primary;
+  final VoidCallback onPressed;
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    onPressed: onPressed,
+    style: FilledButton.styleFrom(
+      backgroundColor: primary
+          ? const Color(0xFFF4F5F7)
+          : const Color(0xFF262C31),
+      foregroundColor: primary
+          ? const Color(0xFF111519)
+          : const Color(0xFFF4F5F7),
+      shape: const StadiumBorder(),
+    ),
+    child: Text(label),
+  );
+}
+
+void _openDiscoveryDetail(
+  BuildContext context,
+  MapaCopy copy,
+  MapaContent data,
+  MapaDiscoveryCard item,
+  VoidCallback onReminder,
+) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: const Color(0xFF151A20),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    ),
+    builder: (_) => _DiscoverySheet(
+      copy: copy,
+      item: item,
+      reminderTime:
+          item.id == data.focusRelationshipId ||
+              (data.focusRelationshipId == null && item.id == 'demo_deitar')
+          ? data.reminderTime
+          : '',
+      onReminder: onReminder,
+    ),
+  );
 }
