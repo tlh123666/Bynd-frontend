@@ -552,6 +552,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           config: widget.config,
         );
       }
+      if (snapshot?.restingHeartRateAlert case final restingAlert?) {
+        return showHomeRestingHeartRateAlert(routeContext, restingAlert);
+      }
       AppNotice.show(
         routeContext,
         kind: AppNoticeKind.info,

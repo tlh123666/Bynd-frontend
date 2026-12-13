@@ -3307,6 +3307,36 @@ abstract class AppLocalizations {
   /// **'Alerta do corpo'**
   String get homeBodyAlert;
 
+  /// No description provided for @homeRestingHeartRateUsualRange.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sua faixa usual'**
+  String get homeRestingHeartRateUsualRange;
+
+  /// No description provided for @homeRestingHeartRateAbove.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'+{bpm} bpm acima'**
+  String homeRestingHeartRateAbove(int bpm);
+
+  /// No description provided for @homeRestingHeartRateBelow.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'−{bpm} bpm abaixo'**
+  String homeRestingHeartRateBelow(int bpm);
+
+  /// No description provided for @homeRestingHeartRateNights.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{count, plural, =1{1 noite} other{{count} noites seguidas}}'**
+  String homeRestingHeartRateNights(int count);
+
+  /// No description provided for @homeRestingHeartRateAlertExplanation.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sua faixa usa as medições de repouso das últimas 28 noites, com pelo menos 7 noites medidas antes de hoje.'**
+  String get homeRestingHeartRateAlertExplanation;
+
   /// No description provided for @homeDetectedActivity.
   ///
   /// In pt_BR, this message translates to:

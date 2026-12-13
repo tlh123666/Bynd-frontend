@@ -170,6 +170,7 @@ class RemoteHomeRepository implements HomeRepository {
       Map<HomeSignal, HomeMeasurement> measurements,
       double? sleepScore,
       double? stressScore,
+      HomeRestingHeartRateAlert? restingHeartRateAlert,
     })
   >
   readSignalChanges(HomeSnapshot previous, {String? accessToken}) async {
@@ -216,6 +217,9 @@ class RemoteHomeRepository implements HomeRepository {
       stressScore: summary == null
           ? previous.stressScore
           : healthPanelScore(summary['stressScore']),
+      restingHeartRateAlert: heart == null
+          ? previous.restingHeartRateAlert
+          : homeRestingHeartRateAlert(heart),
     );
   }
 
@@ -312,6 +316,7 @@ class RemoteHomeRepository implements HomeRepository {
       partial: partial,
       feed: feed,
       alert: HomeAlert.fromJson(direction['alert']),
+      restingHeartRateAlert: homeRestingHeartRateAlert(responses[4]),
     );
   }
 

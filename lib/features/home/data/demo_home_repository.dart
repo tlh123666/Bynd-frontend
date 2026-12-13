@@ -67,10 +67,12 @@ class DemoHomeRepository implements HomeRepository {
       patterns: past ? null : 3,
       sleepScore: past ? 72 : 82,
       stressScore: past ? 66 : 61,
-      alert: HomeAlert(
-        'short_sleep',
-        en ? 'Resting heart rate' : 'FC em repouso',
-        'mild',
+      restingHeartRateAlert: (
+        currentBpm: 58,
+        baselineLowerBpm: 51,
+        baselineUpperBpm: 56,
+        deviationBpm: 2,
+        consecutiveNights: 5,
       ),
       feed: HomeFeed(
         sleepTarget: 480,

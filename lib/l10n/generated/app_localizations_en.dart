@@ -1812,6 +1812,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeBodyAlert => 'Body alert';
 
   @override
+  String get homeRestingHeartRateUsualRange => 'Your usual range';
+
+  @override
+  String homeRestingHeartRateAbove(int bpm) {
+    return '+$bpm bpm above';
+  }
+
+  @override
+  String homeRestingHeartRateBelow(int bpm) {
+    return '−$bpm bpm below';
+  }
+
+  @override
+  String homeRestingHeartRateNights(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nights in a row',
+      one: '1 night',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeRestingHeartRateAlertExplanation =>
+      'Your range uses resting measurements from the last 28 nights, with at least 7 measured nights before today.';
+
+  @override
   String get homeDetectedActivity => 'Activity detected';
 
   @override
