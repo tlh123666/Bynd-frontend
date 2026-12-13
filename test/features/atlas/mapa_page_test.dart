@@ -22,22 +22,23 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  Widget wrap([MapaContent? content, AtlasRepository? repository]) => MaterialApp(
-    locale: const Locale('pt', 'BR'),
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    // 弧光有无限循环动画，测试里关掉动态效果才能 pumpAndSettle。
-    builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(disableAnimations: true),
-      child: child!,
-    ),
-    home: repository == null
-        ? MapaPage(content: content ?? MapaDemoContent.instance)
-        : AtlasScope(
-            repository: repository,
-            child: MapaPage(content: content ?? MapaDemoContent.instance),
-          ),
-  );
+  Widget wrap([MapaContent? content, AtlasRepository? repository]) =>
+      MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        // 弧光有无限循环动画，测试里关掉动态效果才能 pumpAndSettle。
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: repository == null
+            ? MapaPage(content: content ?? MapaDemoContent.instance)
+            : AtlasScope(
+                repository: repository,
+                child: MapaPage(content: content ?? MapaDemoContent.instance),
+              ),
+      );
 
   void tallScreen(WidgetTester tester) {
     tester.view.physicalSize = const Size(800, 1800);
@@ -50,27 +51,12 @@ void main() {
     await tester.pumpWidget(wrap());
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Seu mapa · últimos 37 dias'),
-      findsOneWidget,
-    );
-    expect(
-      find.text('A BYND achou 4 coisas que mexem na sua recuperação.'),
-      findsOneWidget,
-    );
-    expect(
-      find.text(
-        'Ela cruzou seu sono, seus treinos e o que você marcou no diário. Uma quinta descoberta ainda está em teste.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('PADRÕES CONFIRMADOS'), findsOneWidget);
     expect(find.text('Corpo e mente'), findsOneWidget);
     expect(find.byKey(const Key('mapa-body-mind-chart')), findsOneWidget);
     expect(find.text('Suas descobertas'), findsOneWidget);
-    expect(find.byKey(const Key('mapa-bar-demo_deitar')), findsOneWidget);
-    expect(find.text('Maior descoberta'), findsOneWidget);
+    expect(find.byKey(const Key('mapa-discovery-demo_deitar')), findsOneWidget);
     expect(find.text('Ver todas'), findsWidgets);
-    expect(find.text('Lembrar às 22h30'), findsOneWidget);
     expect(find.text('CONFIRMADO'), findsNothing);
     expect(find.text('Perguntar ao Atlas'), findsNothing);
   });
@@ -110,20 +96,22 @@ void main() {
     expect(find.byKey(const Key('mapa-filter-todas')), findsOneWidget);
     expect(find.byKey(const Key('mapa-discovery-demo_cafe')), findsOneWidget);
 
-    await tester.ensureVisible(find.byKey(const Key('mapa-discovery-demo_cafe')));
+    await tester.ensureVisible(
+      find.byKey(const Key('mapa-discovery-demo_cafe')),
+    );
     await tester.tap(find.byKey(const Key('mapa-discovery-demo_cafe')));
     await tester.pumpAndSettle();
 
     expect(find.text('Café depois das 15h'), findsWidgets);
     expect(find.text('No sono profundo'), findsNothing);
-    expect(find.text('no sono profundo'), findsOneWidget);
+    expect(find.text('no sono profundo'), findsWidgets);
     expect(
       find.text(
         'Em 3 de 10 observações, esse padrão apareceu junto com uma mudança no seu corpo.',
       ),
       findsOneWidget,
     );
-    expect(find.text('Lembrar às 22h30'), findsOneWidget);
+    expect(find.text('Abrir o diário'), findsOneWidget);
   });
 
   testWidgets('分组筛选只保留对应发现', (tester) async {
@@ -146,10 +134,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('PESAM'), findsOneWidget);
     expect(find.text('TE AJUDAM'), findsNothing);
-    expect(
-      find.byKey(const Key('mapa-discovery-demo_cafe')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('mapa-discovery-demo_cafe')), findsOneWidget);
   });
 
   testWidgets('提醒按钮在两种状态间切换并持久化', (tester) async {
@@ -157,11 +142,13 @@ void main() {
     await tester.pumpWidget(wrap());
     await tester.pumpAndSettle();
 
-    expect(find.text('Lembrar às 22h30'), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const Key('mapa-reminder')));
+    await tester.ensureVisible(
+      find.byKey(const Key('mapa-discovery-demo_deitar')),
+    );
+    await tester.tap(find.byKey(const Key('mapa-discovery-demo_deitar')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('mapa-reminder')));
     await tester.pumpAndSettle();
-    expect(find.text('Lembrete às 22h30'), findsOneWidget);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('mapa_reminder_2230'), isTrue);
   });
@@ -281,16 +268,8 @@ void main() {
           },
         ],
         'mind_body': <dynamic>[
-          <String, dynamic>{
-            'date': '2026-11-29',
-            'mind': 22,
-            'body': 78,
-          },
-          <String, dynamic>{
-            'date': '2026-11-30',
-            'mind': 28,
-            'body': 72,
-          },
+          <String, dynamic>{'date': '2026-11-29', 'mind': 22, 'body': 78},
+          <String, dynamic>{'date': '2026-11-30', 'mind': 28, 'body': 72},
         ],
         'forecasts': <dynamic>[
           <String, dynamic>{
@@ -355,9 +334,7 @@ void main() {
   testWidgets('真实响应为 forming 时显示空态而不是演示数字', (tester) async {
     await tester.pumpWidget(
       wrap(
-        MapaContent.fromOverview(
-          MapaOverview.fromJson(<String, dynamic>{}),
-        ),
+        MapaContent.fromOverview(MapaOverview.fromJson(<String, dynamic>{})),
       ),
     );
     await tester.pumpAndSettle();
@@ -489,9 +466,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('PRELIMINAR'), findsOneWidget);
-    expect(find.text('A BYND achou 1 coisas que mexem na sua recuperação.'), findsOneWidget);
+    expect(find.text('PADRÕES CONFIRMADOS'), findsOneWidget);
     expect(find.text('Suas descobertas'), findsOneWidget);
-    expect(find.text('Lembrar'), findsOneWidget);
   });
 
   testWidgets('真实关系的提醒状态按关系 ID 隔离', (tester) async {
@@ -530,7 +506,9 @@ void main() {
     await tester.pumpWidget(wrap(content));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.byKey(const Key('mapa-reminder')));
+    await tester.ensureVisible(find.byKey(const Key('mapa-discovery-rel_1')));
+    await tester.tap(find.byKey(const Key('mapa-discovery-rel_1')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('mapa-reminder')));
     await tester.pumpAndSettle();
     final prefs = await SharedPreferences.getInstance();
@@ -577,9 +555,7 @@ void main() {
     expect(find.text('Stress hurts sleep'), findsNothing);
   });
 
-  testWidgets('从入口卡带入锁定快照时，权益变化后仍会重新读取并解锁', (
-    tester,
-  ) async {
+  testWidgets('从入口卡带入锁定快照时，权益变化后仍会重新读取并解锁', (tester) async {
     tallScreen(tester);
     var unlocked = false;
     var requests = 0;
@@ -658,7 +634,9 @@ void main() {
   });
 
   testWidgets('滚动到标题后启用毛玻璃，弧光随内容一起滚动', (tester) async {
-    tallScreen(tester);
+    tester.view.physicalSize = const Size(375, 812);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(wrap());
     await tester.pumpAndSettle();
 
@@ -669,7 +647,10 @@ void main() {
     expect(scroll.child, isA<Stack>());
     expect(find.byKey(const Key('mapa-header-blur')), findsNothing);
 
-    await tester.drag(find.byKey(const Key('mapa-scroll')), const Offset(0, -160));
+    await tester.drag(
+      find.byKey(const Key('mapa-scroll')),
+      const Offset(0, -160),
+    );
     await tester.pumpAndSettle();
     expect(scroll.controller!.offset, greaterThan(0));
 

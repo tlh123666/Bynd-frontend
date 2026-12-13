@@ -1,0 +1,576 @@
+/* =====================================================================
+   COMUNIDADE · pagina do app (04/12). Aprovada no mockup /mockups/comunidade-padrao/ (topo B).
+   1) BASE  2) TOPO (capsula que some)  3) PARA VOCE  4) GRUPOS  5) DESAFIOS
+   6) SUB-TELAS (conversa, convites)  7) CONVERSA + MENU DE VIDRO
+   8) CAMERA  9) NOVO STORY (folha)  10) VER STORIES (player)  11) TOAST
+   ===================================================================== */
+
+/* ---------- 1) BASE (igual ao Mapa) ---------- */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--tx:#f4f5f7;--tx72:rgba(244,245,247,.72);--tx55:rgba(244,245,247,.55);--tx45:rgba(244,245,247,.45);
+ --laranja:#FF6900;--verde:#8fd6ab;--ambar:#f1d98c;--linha:rgba(255,255,255,.08);
+ --vidro:rgba(20,24,30,.34);--vidro-borda:rgba(255,255,255,.1);--vidro-luz:inset 0 1px 0 rgba(255,255,255,.1);--vidro-f:blur(14px) saturate(1.5);
+ --sa:max(31px,env(safe-area-inset-top));--sb:env(safe-area-inset-bottom);--fundo:linear-gradient(180deg,#182026 0%,#151b20 45%,#111519 100%) #111519}
+html,body{height:100%;overflow:hidden;background:#111519;overscroll-behavior:none}
+body{font-family:Urbanist,sans-serif;color:var(--tx);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#app{position:fixed;inset:0;overflow:hidden;background:var(--fundo)}
+.tela{position:absolute;inset:0;background:var(--fundo)}
+.rola{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:none;scrollbar-width:none;padding-bottom:120px}.rola::-webkit-scrollbar{display:none}
+.rola>*{position:relative;z-index:1}
+.cab{position:sticky;top:0;z-index:20;height:calc(var(--sa) + 50px);padding-top:calc(var(--sa) + 15px);display:flex;justify-content:center;transition:background .25s}
+.cab.vidro{background:linear-gradient(180deg,rgba(17,21,25,.72),rgba(17,21,25,.5) 60%,rgba(17,21,25,0));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.cab-t{font:500 17px/20px Urbanist}
+.cab-l,.cab-r{position:absolute;top:calc(var(--sa) + 9px);width:44px;height:34px;display:grid;place-items:center;color:var(--tx)}.cab-l{left:8px}.cab-r{right:8px;color:var(--tx72)}
+.t13{font:400 13px/18px Urbanist;color:var(--tx72)}
+.selo{font:500 11px/13px Urbanist;letter-spacing:.14em;text-transform:uppercase;color:var(--tx72)}
+.num{font-family:Urbanist;font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.am{color:var(--ambar)!important}.vd{color:var(--verde)!important}.lj{color:var(--laranja)!important}
+sup.o{font-size:.72em}
+.sec{margin-top:46px}.sec-hl{display:flex;align-items:center;justify-content:space-between;padding:0 20px 0 22px;margin-bottom:14px}
+.sec-h{display:flex;align-items:center;gap:9px;font:300 20px/25px Urbanist}.sec-h svg{width:18px;height:18px;color:var(--tx72)}
+.ver{display:inline-flex;align-items:center;gap:2px;font:400 13px Urbanist;color:var(--tx72);cursor:pointer}
+.ver svg{width:14px;height:14px;stroke-width:1.6}
+.cartao{margin:0 8px;border-radius:18px;background:var(--vidro);box-shadow:var(--vidro-luz);padding:16px 18px;position:relative;overflow:hidden}
+.lista{margin:0 20px}.li{display:flex;align-items:center;gap:14px;min-height:64px;padding:12px 0;border-bottom:1px solid var(--linha);cursor:pointer}.li:last-child{border-bottom:0}
+.li-ic{width:22px;color:var(--tx72);flex:none;display:grid;place-items:center}.li-c{flex:1;min-width:0}.li-t{font:400 15px/20px Urbanist}.li-s{font:400 13px/17px Urbanist;color:var(--tx55);margin-top:2px}
+.seta{color:var(--tx45);flex:none;display:grid}
+.par{display:flex;justify-content:center;gap:8px;margin-top:40px}
+.bt{flex:none;height:48px;padding:0 30px;border-radius:99px;background:#f4f5f7;color:#111519;font:500 13px Urbanist;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.bt-v{flex:none;height:48px;padding:0 22px;border-radius:99px;background:var(--vidro);box-shadow:var(--vidro-luz);-webkit-backdrop-filter:var(--vidro-f);backdrop-filter:var(--vidro-f);color:var(--tx);font:400 13px Urbanist;display:inline-flex;align-items:center;justify-content:center}
+.bt:active,.bt-v:active{transform:scale(.97)}
+.av{width:36px;height:36px;border-radius:50%;background:#2a323a center/cover;flex:none}
+.barra{height:2px;border-radius:2px;background:rgba(255,255,255,.12);margin-top:12px;overflow:hidden}.barra i{display:block;height:100%;background:#f4f5f7;border-radius:2px}
+.forca{width:34px;height:34px;display:grid;place-items:center;color:var(--tx45)}.forca.on{color:var(--laranja)}.forca.on svg{fill:var(--laranja)}
+/* 04/12 (Luiz): foto = mãos vistas de baixo com o céu (comunidade-maos2) + degradê V3 do app (cópia dos tokens de src/app.css) */
+.foto-topo{position:absolute!important;left:0;right:0;top:0;height:calc(100svh * .9);z-index:0!important;background:url(/img/comunidade-maos2.webp) center/cover no-repeat;
+ -webkit-mask-image:linear-gradient(#000 75%,transparent 100%);mask-image:linear-gradient(#000 75%,transparent 100%)}
+.foto-topo::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(21,27,32,.15) 0%,transparent 25%,transparent 66%,rgba(19,24,29,.30) 80%,rgba(17,21,25,.65) 92%,#151b20 100%)}
+
+/* ---------- 2) TOPO: a capsula de vidro some ao descer e volta ao subir (= Home .hd-rec / .hd-pb) ---------- */
+.topo{position:sticky!important;top:0;z-index:20!important;--rolou:0}
+.topo .cab{position:relative}
+.topo .pb{position:absolute;left:0;right:0;top:0;bottom:-80px;z-index:-1;pointer-events:none;opacity:var(--rolou);transition:bottom .32s cubic-bezier(.4,0,.2,1)}
+.topo .pb i,.topo .pb b{position:absolute;inset:0}
+.topo .pb b{background:linear-gradient(rgba(17,21,25,.72),rgba(17,21,25,.5) 50%,rgba(17,21,25,.15) 80%,rgba(17,21,25,0))}
+.topo.rec .pb{bottom:12px}
+.tb{display:flex;justify-content:center;padding:0 0 8px;transition:transform .32s cubic-bezier(.4,0,.2,1),opacity .32s cubic-bezier(.4,0,.2,1)}
+.topo.rec .tb{transform:translateY(-30px);opacity:0;pointer-events:none}
+.seg-p{display:flex;padding:4px;height:44px;border-radius:22px;background:var(--vidro);border:1px solid var(--vidro-borda);-webkit-backdrop-filter:var(--vidro-f);backdrop-filter:var(--vidro-f);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.seg-p button{height:34px;padding:0 18px;border-radius:17px;display:flex;align-items:center;font:400 13px Urbanist;color:rgba(244,245,247,.6);transition:background .25s,color .25s}
+.seg-p button.on{background:rgba(255,255,255,.12);color:var(--tx)}
+.seg-p i{font-style:normal;color:var(--laranja);margin-left:6px}
+.sino em{position:absolute;top:3px;right:7px;min-width:16px;height:16px;border-radius:8px;background:var(--laranja);color:#fff;font:500 11px/16px Urbanist;font-style:normal;text-align:center;padding:0 4px}
+.pane{animation:paneEntra .3s ease both}
+@keyframes paneEntra{from{opacity:0;transform:translateY(6px)}}
+
+/* ---------- 3) PARA VOCE ---------- */
+.st-fila{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:6px 16px 2px}.st-fila::-webkit-scrollbar{display:none}
+.st{flex:none;width:74px;text-align:center;cursor:pointer}
+.st-a{position:relative;margin:0 auto;width:68px;height:68px;border-radius:50%;border:2px solid var(--laranja);padding:3px}
+.st-a.visto{border-color:rgba(255,255,255,.18)}
+.st-a span{display:block;width:100%;height:100%;border-radius:50%;background:#20272e center/cover}
+.st-a .mais{position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;border-radius:50%;background:var(--laranja);border:2px solid #182026;display:grid;place-items:center;color:#fff}
+.st-a .mais svg{width:13px;height:13px;stroke-width:2}
+.st-n{display:block;margin-top:7px;font:400 13px/16px Urbanist;color:var(--tx72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st-n.visto{color:var(--tx45)}
+.eu .st-a{border-color:transparent}
+/* cartao com foto = .q3-prem-ler da Home (374x189, 18/18/16, botao 124) */
+.prem{position:relative;display:block;margin:8px 8px 0;padding:18px 18px 16px;border-radius:18px;color:var(--tx);cursor:pointer;
+ background:linear-gradient(180deg,rgba(17,21,25,.55),rgba(17,21,25,.25) 45%,rgba(17,21,25,.8)),linear-gradient(rgba(21,27,32,.3),rgba(21,27,32,.3)),var(--im) var(--pos,center 55%)/cover no-repeat,#151b20;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.prem:active{filter:brightness(1.06)}
+.prem-k{display:block;font:500 11px/13px Urbanist;letter-spacing:.14em;text-transform:uppercase;color:var(--tx72)}
+.prem-t{margin:8px 0 0;font:400 17px/22px Urbanist}
+.prem-x{margin:6px 0 0;font:400 13px/18px Urbanist;color:var(--tx72);max-width:300px}
+.prem-x .amb{color:var(--ambar)}
+.prem-pe{display:flex;align-items:center;justify-content:space-between;margin-top:22px}
+.prem-u{font:400 13px Urbanist;color:var(--tx72)}
+.prem-v{font:300 24px/24px Urbanist;letter-spacing:-.015em}.prem-v small{margin-left:6px;font:400 13px Urbanist;letter-spacing:0;color:var(--tx72)}
+.prem-bt{display:inline-flex;align-items:center;justify-content:center;width:124px;height:48px;border-radius:99px;background:#f4f5f7;color:#111519;font:500 13px Urbanist;flex:none}
+.prem-bt.dentro{background:var(--vidro);color:var(--tx);box-shadow:inset 0 0 0 1px var(--vidro-borda);font-weight:400}
+.destaque{margin-top:22px}
+.dc-fila{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 6px;scroll-snap-type:x mandatory}.dc-fila::-webkit-scrollbar{display:none}
+.dc{flex:0 0 168px;height:141px;display:flex;flex-direction:column;text-align:left;border-radius:18px;background:rgba(255,255,255,.043);padding:14px 14px 13px 16px;cursor:pointer;scroll-snap-align:start}
+.dc:active{filter:brightness(1.08)}
+.dc-k{display:flex;align-items:center;gap:7px;font:400 13px Urbanist;color:var(--tx72)}.dc-k>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc-k svg{width:17px;height:17px}.dc-k .dc-seta{width:14px;height:14px;stroke-width:1.8}
+.dc-v{margin-top:18px;font-size:30px;line-height:33px;letter-spacing:-.45px}.dc-v small{margin-left:4px;font:400 13px Urbanist;letter-spacing:0;color:rgba(244,245,247,.5)}
+.dc-e{display:block;margin-top:12px;font:500 11px/13.2px Urbanist;font-style:normal;letter-spacing:1.54px;text-transform:uppercase;color:var(--ambar);white-space:nowrap}
+.dc-s{display:block;margin-top:3px;font:400 13px Urbanist;color:rgba(244,245,247,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* cartoes de grupo: todos do MESMO tamanho, em carrossel (top 3 + voce, "Ver todos" abre o placar inteiro) */
+.gc-fila{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 8px;scroll-snap-type:x mandatory;scroll-padding:0 8px}.gc-fila::-webkit-scrollbar{display:none}
+.gc{flex:0 0 calc(100% - 28px);margin:0;scroll-snap-align:start;cursor:pointer}
+.gc .dp-tit{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gc .dp-pe{align-items:center}.gc .dp-pe .ver{margin-right:-4px}
+.gc-pts{margin-top:14px}
+.dp-h{display:flex;align-items:center;gap:10px;cursor:pointer}.dp-h .gfp{width:28px;height:28px;border-radius:50%;background:center/cover;flex:none}
+.dp-h b{font:400 15px Urbanist;flex:1}.dp-h span{font:400 13px Urbanist;color:var(--tx55)}
+.dp-tit{margin-top:14px;font:400 17px/22px Urbanist}.dp-sub{margin-top:2px;font:400 13px/18px Urbanist;color:var(--tx55)}
+.dp-met{display:flex;gap:6px;margin-top:14px}
+.dp-met button{height:32px;padding:0 13px;border-radius:99px;background:rgba(255,255,255,.06);font:400 13px/32px Urbanist;color:var(--tx72)}.dp-met button.on{background:#f4f5f7;color:#111519}
+.rk{margin-top:12px}
+.rk-l{display:flex;align-items:center;gap:12px;height:44px;margin:0 -10px;padding:0 10px;border-radius:12px}
+.rk-l.eu{background:rgba(255,255,255,.06)}
+.rk-p{width:18px;font:300 17px Urbanist;color:var(--tx55);text-align:center}.rk-l:first-child .rk-p{color:var(--tx)}
+.rk-l .av{width:28px;height:28px}
+.rk-n{flex:1;font:400 15px Urbanist;min-width:0}
+.rk-b{width:70px;height:2px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden}.rk-b i{display:block;height:100%;background:rgba(244,245,247,.7);transition:width .5s cubic-bezier(.22,1,.36,1)}
+.rk-l.eu .rk-b i{background:var(--laranja)}
+.rk-v{width:58px;text-align:right;font:300 17px Urbanist;letter-spacing:-.01em}
+.dp-pe{display:flex;justify-content:space-between;margin-top:10px;padding-top:12px;border-top:1px solid var(--linha);font:400 13px Urbanist;color:var(--tx55)}
+.gfp{width:36px;height:36px;border-radius:50%;background:center/cover;flex:none}
+.pos{font:300 24px Urbanist;letter-spacing:-.02em}.pos small{font:400 13px Urbanist;color:var(--tx55);margin-left:4px;letter-spacing:0}
+/* check-in card (padrao Home Sono/Calorias: fundo translucido, raio 18) */
+/* 04/12 (Luiz): o par oficial do kit (igual a Registrar · Iniciar atividade): vidro 13/400, 0 22, 48, SEM contorno · branco 13/500, 0 30 · 8px entre os dois */
+
+/* ---------- 4) GRUPOS ---------- */
+.gl{margin-top:2px}.gl .li{min-height:84px;align-items:center}
+.gfl{width:52px;height:52px;border-radius:50%;flex:none;background:#2a323a center/cover}
+.gl-q{margin-top:3px;font:400 11px/14px Urbanist;color:var(--tx45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gl .li-t{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.gl .li-t em{font:400 13px Urbanist;font-style:normal;color:var(--tx55);flex:none}.gl .li-t em.lj{color:var(--laranja)}
+.gl .li-s{display:flex;align-items:center;gap:8px}.gl .li-s span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cont{flex:none;min-width:20px;height:20px;border-radius:10px;background:var(--laranja);color:#fff;font:500 11px/20px Urbanist;font-style:normal;text-align:center;padding:0 6px}
+.mudo{width:14px!important;height:14px!important;color:var(--tx45)}
+
+/* ---------- 5) DESAFIOS (= tela A do mockup desafios-leituras) ---------- */
+.de-top{margin-top:6px}
+.prem+.prem{margin-top:8px}
+
+/* ---------- 6) SUB-TELAS (entram da direita, 420ms) ---------- */
+#raiz,.sub{transition:transform .42s cubic-bezier(.4,0,.2,1)}
+.sub{transform:translateX(100%);z-index:5;box-shadow:-20px 0 40px rgba(0,0,0,.35);visibility:hidden}
+.sub.on{transform:none;visibility:visible}.sub.indo{visibility:visible}
+#raiz.atras{transform:translateX(-30%)}
+.cv .li{cursor:default}
+.cv-bt{display:flex;gap:8px;margin-top:10px}
+.cv-bt button{height:36px;padding:0 16px;border-radius:99px;font:400 13px Urbanist;background:var(--vidro);box-shadow:inset 0 0 0 1px var(--vidro-borda)}
+.cv-bt button.sim{background:#f4f5f7;color:#111519;font-weight:500;box-shadow:none}
+
+/* ---------- 7) CONVERSA + MENU DE VIDRO (Morfo .mf-p/.mf-l) ---------- */
+#conv .rola{padding-bottom:calc(140px + var(--sb))}
+.chat-fundo{position:absolute;inset:0;opacity:.035;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M24 14a8 8 0 1 0 8 10 6 6 0 0 1-8-10z'/%3E%3Cpath d='M88 30c-4-3-7-6-7-9a3.5 3.5 0 0 1 7-1 3.5 3.5 0 0 1 7 1c0 3-3 6-7 9z'/%3E%3Ccircle cx='30' cy='84' r='3'/%3E%3Cpath d='M27 92l3 6 5 2M30 87v6l-5 4'/%3E%3Cpath d='M80 80h18M84 76v8M94 76v8'/%3E%3C/svg%3E");pointer-events:none}
+.ch-cab{position:sticky!important;top:0;z-index:20!important;padding:calc(var(--sa) + 9px) 8px 8px;background:linear-gradient(180deg,rgba(17,21,25,.82),rgba(17,21,25,.66) 75%,rgba(17,21,25,.35));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.ch-l{display:flex;align-items:center;gap:6px;height:40px}
+.ch-l .cab-l,.ch-l .cab-r{position:static;flex:none}
+.ch-l .gt{flex:1;display:flex;align-items:center;gap:10px;min-width:0}.ch-l .gt .ft{width:36px;height:36px;border-radius:50%;background:center/cover;flex:none}
+.ch-l b{display:block;font:500 15px/19px Urbanist}.ch-l small{display:block;font:400 13px/16px Urbanist;color:var(--tx55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fixo{display:flex;align-items:center;gap:12px;margin-top:8px;padding:9px 14px;border-radius:14px;background:rgba(255,255,255,.06);box-shadow:var(--vidro-luz)}
+.fixo .t{flex:1;min-width:0}.fixo .t b{display:block;font:400 13px/17px Urbanist}.fixo .t small{display:block;font:400 13px/17px Urbanist;color:var(--tx55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fixo .v{font-size:24px;line-height:26px;text-align:right}.fixo .v small{display:block;font:400 11px Urbanist;color:var(--tx55);letter-spacing:0}
+.msgs{padding:10px 10px 0;display:flex;flex-direction:column;gap:10px}
+.dia{align-self:center;padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.07);font:400 13px Urbanist;color:var(--tx72)}
+.sis{align-self:center;padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.05);font:400 13px Urbanist;color:var(--tx55);text-align:center}
+.nl{align-self:stretch;display:flex;align-items:center;gap:10px;font:400 13px Urbanist;color:var(--laranja)}.nl::before,.nl::after{content:'';flex:1;height:1px;background:rgba(255,105,0,.35)}
+.m{display:flex;align-items:flex-end;gap:8px}.m .av{width:28px;height:28px}
+/* baloes iMessage/WhatsApp escuro premium */
+.bal{max-width:292px;border-radius:20px 20px 20px 6px;background:rgba(38,43,51,.82);padding:12px 14px 10px;position:relative;overflow:visible}
+.bal .k{display:flex;align-items:center;gap:6px;font:500 11px/13px Urbanist;letter-spacing:.14em;text-transform:uppercase;color:var(--tx72)}.bal .k svg{width:13px;height:13px}
+.bal .nm{display:block;font:500 13px Urbanist;margin-bottom:6px}
+.bal p{font:400 15px/20px Urbanist;margin-top:7px}
+.ns{display:flex;gap:22px;margin-top:10px}.ns span{font:400 13px Urbanist;color:var(--tx55)}.ns b{display:block;font:300 24px/28px Urbanist;color:var(--tx);letter-spacing:-.02em;margin-top:2px}.ns b small{font:400 13px Urbanist;color:var(--tx55);margin-left:4px}
+.hr{display:block;text-align:right;font:400 11px Urbanist;color:var(--tx45);margin-top:4px}
+.bal.ci{padding:0;width:292px}.bal.ci .in{padding:12px 14px 10px}
+.bal.ci .fo{position:relative;height:180px;background:center 35%/cover}
+.bal.ci .fo .sl{position:absolute;top:10px;right:10px;padding:4px 9px;border-radius:99px;background:rgba(17,21,25,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font:500 11px/13px Urbanist;letter-spacing:.14em}
+.re{display:flex;align-items:center;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid var(--linha)}
+.re button{display:inline-flex;align-items:center;gap:6px;color:var(--tx72);font:400 13px Urbanist}
+.re button.on{color:var(--laranja)}.re button.on svg{fill:var(--laranja)}.re span{font:400 11px Urbanist;color:var(--tx45)}
+.atl{display:grid;place-items:center;background:none!important;color:#f4f5f7}   /* 04/12 (Luiz): símbolo da BYND, sem o círculo */
+.atl .simb-atl{width:18px;height:18px;display:block}
+/* 04/12 (Luiz): as 3 ações da IA embaixo da fala do Atlas (iguais às do Assistente) */
+.reac{display:flex;gap:14px;margin:6px 0 0 -2px}
+.reac button{color:rgba(244,245,247,.45);padding:4px 2px;background:none;border:0;display:grid;place-items:center;cursor:pointer}
+.reac button.on{color:#f4f5f7}
+.rl{display:flex;align-items:center;gap:10px;margin-top:9px;font:400 13px Urbanist}.rl .av{width:22px;height:22px}.rl .n{width:46px}.rl .tx{flex:1;color:var(--tx55)}.rl .p{font:300 15px Urbanist;width:14px;color:var(--tx55)}.rl svg{width:14px;height:14px}
+.m.eu{justify-content:flex-end}
+.bal.meu{background:#eef0f3;color:#111519;border-radius:20px 20px 6px 20px;max-width:250px;padding:10px 14px 8px}.bal.meu p{margin:0}.bal.meu .hr{color:rgba(17,21,25,.45)}
+/* agrupamento: bordas internas ficam menores (iMessage) */
+.m.grp-mid .bal{border-radius:6px 20px 20px 6px}
+.m.grp-ult .bal{border-radius:6px 20px 20px 20px}
+.m.eu.grp-mid .bal.meu{border-radius:20px 6px 6px 20px}
+.m.eu.grp-ult .bal.meu{border-radius:20px 6px 20px 20px}
+.m.novo{animation:msgEntra .35s cubic-bezier(.22,1,.36,1) both}
+@keyframes msgEntra{from{opacity:0;transform:translateY(12px) scale(.97)}}
+/* caixa = a do Atlas (gx-caixa): 10 da borda, 100 de altura, raio 26 */
+.cx-pe{position:absolute;left:0;right:0;bottom:0;height:calc(130px + var(--sb));z-index:24;pointer-events:none;background:linear-gradient(180deg,rgba(17,21,25,0),rgba(17,21,25,.9) 45%)}
+.cx{position:absolute;left:10px;right:10px;bottom:calc(8px + var(--sb));min-height:100px;z-index:25;padding:14px 10px 10px 12px;border-radius:26px;border:1px solid rgba(255,255,255,.1);background:rgba(28,31,36,.55);-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+.cx textarea{display:block;width:100%;min-height:24px;max-height:96px;resize:none;border:0;outline:0;background:none;color:var(--tx);font:400 16px/23px Urbanist;padding:0 4px;user-select:text;-webkit-user-select:text}
+.cx textarea::placeholder{color:var(--tx45)}
+.cx-l{display:flex;align-items:center;gap:6px}
+.cx-r{width:32px;height:34px;display:grid;place-items:center;color:rgba(244,245,247,.85)}
+.cx-a{margin-left:auto;width:38px;height:38px;border-radius:50%;background:#f4f5f7;color:#14181d;display:grid;place-items:center}
+.mf{position:absolute;inset:0;z-index:60;display:none}.mf.on{display:block}
+.mf-veu{position:absolute;inset:0;background:rgba(8,10,13,.28);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:fade .3s both}
+@keyframes fade{from{opacity:0}}
+.mf-p{position:absolute;left:10px;bottom:calc(64px + var(--sb));min-width:260px;padding:6px;border-radius:24px;background:rgba(20,24,30,.34);-webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),0 24px 60px rgba(0,0,0,.35);transform-origin:bottom left;animation:mfCresce .42s cubic-bezier(.3,1.32,.55,1) both}
+.mf.sai .mf-p{animation:mfEncolhe .2s cubic-bezier(.4,0,1,1) both}.mf.sai .mf-veu{opacity:0;transition:opacity .2s}
+@keyframes mfCresce{from{transform:scale(.18)}}
+@keyframes mfEncolhe{to{transform:scale(.2);opacity:0}}
+.mf-p>*{animation:mfCont .26s .08s ease both}
+@keyframes mfCont{from{opacity:0;transform:translateY(-4px)}}
+.mf-tt{padding:8px 14px 6px;font:400 13px Urbanist;color:var(--tx55)}
+.mf-l button{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;height:46px;padding:0 14px;border-radius:16px;font:400 15px Urbanist;color:var(--tx);text-align:left}
+.mf-l button svg{color:var(--tx72)}
+.mf-l button+button{box-shadow:inset 0 .5px 0 rgba(255,255,255,.12)}
+.mf-l button:active{transform:scale(.98)}
+.mf-l button.lj svg{color:var(--laranja)}
+
+/* ---------- 8) TELAS CHEIAS (camera, novo story, ver stories): abrem sobre tudo ---------- */
+.cheia{position:fixed;inset:0;z-index:40;background:#07090b;opacity:0;visibility:hidden;transform:translateY(24px);transition:opacity .32s ease,transform .42s cubic-bezier(.22,1,.36,1),visibility 0s .42s}
+.cheia.on{opacity:1;visibility:visible;transform:none;transition:opacity .32s ease,transform .42s cubic-bezier(.22,1,.36,1),visibility 0s}
+.visor{position:absolute;left:0;right:0;top:0;bottom:calc(180px + var(--sb));border-radius:0 0 32px 32px;background:url(/img/atv-azul1.webp) 30% center/cover;overflow:hidden}
+.visor::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,9,11,.35),rgba(7,9,11,0) 22%,rgba(7,9,11,0) 70%,rgba(7,9,11,.45))}
+.visor>*{position:absolute;z-index:2}
+.vt{top:calc(var(--sa) + 9px);left:8px;right:8px;display:flex;justify-content:space-between}
+.vb{width:44px;height:44px;display:grid;place-items:center;color:var(--tx)}
+.adic{left:50%;transform:translateX(-50%);bottom:84px;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:99px;background:rgba(20,24,30,.42);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--vidro-luz);font:400 13px Urbanist;cursor:pointer}
+.modos{left:0;right:0;bottom:28px;display:flex;justify-content:center;gap:26px}.modos span{color:var(--tx45)}.modos span.on{color:var(--tx)}
+.disp{position:absolute;left:0;right:0;bottom:var(--sb);height:180px;display:flex;align-items:center;justify-content:space-between;padding:0 34px 18px}
+.gal{width:44px;height:44px;border-radius:12px;background:url(/img/atv-azul4.webp) center/cover;border:1.5px solid rgba(255,255,255,.7)}
+.obt{width:76px;height:76px;border-radius:50%;border:4px solid #f4f5f7;display:grid;place-items:center}.obt i{width:62px;height:62px;border-radius:50%;background:#f4f5f7;transition:transform .15s}.obt:active i{transform:scale(.9)}
+.vir{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center}
+
+/* ---------- 9) NOVO STORY = folha que sobe do Compartilhar (mf-baixo + ax-pt-*) ---------- */
+.ns-fundo{position:absolute;inset:0;background:url(/img/atv-azul1.webp) 30% center/cover;transform:scale(1.06)}
+.ns-veu{position:absolute;inset:0;background:rgba(8,10,13,.4);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.ns-top{position:absolute;top:calc(var(--sa) + 9px);left:8px;right:8px;display:flex;justify-content:space-between;z-index:3}
+.fsob{position:absolute;left:8px;right:8px;bottom:calc(8px + var(--sb));z-index:5;padding:8px 14px 16px;border-radius:32px;background:rgba(20,24,30,.34);-webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),0 24px 60px rgba(0,0,0,.35);transform:translateY(105%);transition:transform .46s cubic-bezier(.22,1,.36,1)}
+.cheia.on .fsob{transform:none}
+.fsob .al{display:block;width:38px;height:5px;margin:0 auto 6px;border-radius:3px;background:rgba(255,255,255,.28)}
+.fsob-t{padding:4px 6px 10px;font:400 13px Urbanist;color:var(--tx72)}
+.car{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -14px}.car::-webkit-scrollbar{display:none}
+.car-sl{flex:0 0 100%;display:grid;place-items:center;scroll-snap-align:center;padding:6px 0}
+.art{position:relative;width:200px;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:center/cover;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.art::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,9,11,.25),rgba(7,9,11,0) 30%,rgba(7,9,11,.15) 55%,rgba(7,9,11,.78));z-index:0}
+.sem .art{background:repeating-conic-gradient(rgba(255,255,255,.05) 0 25%,transparent 0 50%) 0 0/18px 18px!important;box-shadow:none}.sem .art::before{display:none}
+.art>*{position:absolute;z-index:1}
+.art .lg{top:14px;left:0;right:0;text-align:center;font:400 13px Urbanist;letter-spacing:.32em;padding-left:.32em;color:rgba(244,245,247,.9)}
+/* indicador pilula: a ativa e alongada branca, as demais bolinhas cinza (padrao 200.png) */
+.pts{display:flex;justify-content:center;align-items:center;gap:5px;margin-top:12px}
+.pts i{width:6px;height:6px;border-radius:99px;background:rgba(255,255,255,.22);transition:width .3s cubic-bezier(.22,1,.36,1),background .3s}
+.pts i.on{width:20px;background:#f4f5f7}
+.tg{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:14px;border-radius:18px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);text-align:left}
+.tg span{flex:1;font:400 15px Urbanist}.tg small{display:block;margin-top:3px;font:400 13px Urbanist;color:var(--tx55)}
+.tg i{flex:none;position:relative;width:50px;height:30px;border-radius:15px;background:rgba(255,255,255,.16);transition:background .25s}
+.tg i::after{content:'';position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:#f4f5f7;transition:transform .25s cubic-bezier(.32,.72,0,1)}
+.tg.on i{background:#f4f5f7}.tg.on i::after{transform:translateX(20px);background:#121418}
+.rot{font:500 11px/13px Urbanist;letter-spacing:.14em;text-transform:uppercase;color:var(--tx55);margin:20px 0 12px 6px}
+.gs{display:flex;justify-content:space-between;padding:0 4px}
+.g{width:74px;text-align:center;cursor:pointer}
+.gf{position:relative;width:56px;height:56px;margin:0 auto;border-radius:50%;padding:2px;border:2px solid transparent;opacity:.5;transition:opacity .2s,border-color .2s}
+.gf span{display:block;width:100%;height:100%;border-radius:50%;background:#2a323a center/cover}
+.g.on .gf{border-color:var(--laranja);opacity:1}
+.g .ok{position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;border-radius:50%;background:var(--laranja);border:2px solid #1a2026;display:none;place-items:center;color:#fff}.g.on .ok{display:grid}.g .ok svg{width:12px;height:12px;stroke-width:2.2}
+.g .st-n{color:var(--tx45)}.g.on .st-n{color:var(--tx)}
+.fsob .bt{width:100%;margin-top:18px}
+.ad{transition:opacity .5s ease,transform .6s cubic-bezier(.22,1,.36,1);opacity:0;transform:translateY(10px)}
+.on .ad{opacity:1;transform:none}
+.on .ad.d2{transition-delay:.12s}.on .ad.d3{transition-delay:.24s}
+.ad-num{left:16px;right:16px;bottom:16px}
+.ad-num .n{display:block;font:300 48px/50px Urbanist;letter-spacing:-.03em;margin-top:4px}
+.ad-num .t13{color:rgba(244,245,247,.72);margin-top:2px}
+.ad-anel{left:0;right:0;top:62px;display:grid;place-items:center}
+.ad-anel svg{width:132px;height:132px;transform:rotate(-90deg)}
+.ad-anel .ctr,.sv-anel .ctr{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ad-anel .n{font:300 26px/30px Urbanist;letter-spacing:-.02em}.ad-anel .selo{margin-top:2px}
+.ring{stroke-dasharray:1 1;stroke-dashoffset:1;transition:stroke-dashoffset 1.4s cubic-bezier(.22,1,.36,1) .15s}
+.on .ring{stroke-dashoffset:var(--o)}
+.ad-pe{left:0;right:0;bottom:16px;text-align:center;font:400 13px Urbanist;color:rgba(244,245,247,.8)}
+.ad-sem{left:10px;right:10px;bottom:10px;padding:12px 12px 10px;border-radius:14px;background:rgba(20,24,30,.42);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--vidro-luz)}
+.ad-sem .n{font:300 30px/32px Urbanist;letter-spacing:-.02em}.ad-sem .n small{font:400 13px Urbanist;color:var(--tx72);margin-left:5px;letter-spacing:0}
+.ad-sem svg{display:block;width:100%;height:46px;margin-top:8px;overflow:visible}
+.br{transform-box:fill-box;transform-origin:bottom;transform:scaleY(0);transition:transform .7s cubic-bezier(.22,1,.36,1)}
+.on .br{transform:none}
+.ad-seq{left:16px;right:16px;bottom:16px}
+.ad-seq .n{font:300 48px/50px Urbanist;letter-spacing:-.03em}.ad-seq .t13{color:rgba(244,245,247,.8)}
+.dots{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin-top:12px}
+.dots i{aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.18);transition:background .3s}
+.on .dots i.f{background:#f4f5f7}.on .dots i.h{background:var(--laranja)}
+.ad-sono{left:14px;right:14px;bottom:16px}
+.ad-sono .n{display:block;font:300 30px/34px Urbanist;letter-spacing:-.02em;margin-top:4px}
+.ad-sono svg{display:block;width:100%;height:48px;margin-top:10px;overflow:visible}
+.trc{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.6s cubic-bezier(.45,0,.2,1) .2s}
+.on .trc{stroke-dashoffset:0}
+
+/* ---------- 10) VER STORIES (player tela cheia, animado, por pessoa como Instagram) ---------- */
+.sv-palco{position:absolute;inset:0;overflow:hidden}
+.sv-sl{position:absolute;inset:0;box-shadow:-20px 0 40px rgba(0,0,0,.5);transition:transform .45s cubic-bezier(.22,1,.36,1),opacity .45s ease}
+.sv-sl.entra{transform:translateX(100%);transition:none}.sv-sl.entra.volta{transform:translateX(-100%)}
+.sv-sl.sai{transform:translateX(-30%);opacity:.2}.sv-sl.sai.volta{transform:translateX(30%)}
+/* fundos das stories sem foto (brilho sutil de cada assunto) */
+.bg-noite{background:radial-gradient(120% 60% at 50% 0%,rgba(156,196,255,.20),rgba(156,196,255,0) 70%),linear-gradient(180deg,#1d2c45 0%,#131b29 48%,#0c1016 100%)}
+.bg-grafite{background:radial-gradient(110% 55% at 50% 0%,rgba(255,255,255,.06),rgba(255,255,255,0) 70%),linear-gradient(180deg,#262b33 0%,#16191e 60%,#111317 100%)}
+.bg-brasa{background:radial-gradient(120% 50% at 50% 100%,rgba(255,105,0,.18),rgba(255,105,0,0) 70%),linear-gradient(180deg,#252a31 0%,#15181d 60%,#120f0d 100%)}
+.bg-verde{background:radial-gradient(120% 55% at 50% 12%,rgba(143,214,171,.16),rgba(143,214,171,0) 70%),linear-gradient(180deg,#1d2925 0%,#131a18 55%,#0e1211 100%)}
+.bg-ambar{background:radial-gradient(120% 55% at 50% 10%,rgba(241,217,140,.14),rgba(241,217,140,0) 70%),linear-gradient(180deg,#2a2822 0%,#181815 55%,#111210 100%)}
+/* corpo que preenche a tela (flex coluna, como stories-v2) */
+.sv-corpo{position:absolute;top:calc(var(--sa) + 90px);bottom:calc(100px + var(--sb));left:24px;right:24px;display:flex;flex-direction:column}
+.sv-corpo .esp{flex:1;min-height:8px}
+.sv-corpo .k{display:flex;align-items:center;gap:8px;font:500 11px/13px Urbanist;letter-spacing:.14em;text-transform:uppercase;color:var(--tx72)}.sv-corpo .k svg{width:16px;height:16px}
+.sv-corpo .big{font:300 48px/52px Urbanist;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:14px}
+.sv-corpo .big small{font:400 15px Urbanist;letter-spacing:0;color:var(--tx72);margin-left:6px}
+.sv-corpo .t26{font:300 20px/26px Urbanist;margin:0}
+.sv-corpo .sn{display:flex;gap:0;margin-top:18px}
+.sv-corpo .sn div{flex:1}
+.sv-corpo .sn b{display:block;font:300 26px/30px Urbanist;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.sv-corpo .sn b small{font:400 13px Urbanist;color:var(--tx72);margin-left:3px;letter-spacing:0}
+.sv-corpo .sn span{display:block;font:400 13px Urbanist;color:var(--tx55);margin-top:3px}
+.sv-corpo .lg-b{font:300 15px Urbanist;letter-spacing:.32em;color:rgba(244,245,247,.42);text-align:center;margin-top:16px}
+.sv-corpo svg.g{display:block;overflow:visible}
+.sv-corpo .borda{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%)}
+/* animacoes que rodam no .sv-sl.on */
+.sv-up{opacity:0;transform:translateY(12px)}
+.sv-sl.on .sv-up{animation:svUp .8s cubic-bezier(.4,0,.2,1) both;animation-delay:var(--d,0s)}
+@keyframes svUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.sv-fd{opacity:0}
+.sv-sl.on .sv-fd{animation:svFd .9s cubic-bezier(.4,0,.2,1) both;animation-delay:var(--d,0s)}
+@keyframes svFd{to{opacity:1}}
+.sv-desenha{stroke-dasharray:1;stroke-dashoffset:1}
+.sv-sl.on .sv-desenha{animation:svDesenha var(--t,1.6s) cubic-bezier(.4,0,.2,1) both;animation-delay:var(--d,0s)}
+@keyframes svDesenha{to{stroke-dashoffset:0}}
+.sv-bl{transform:scaleX(0);transform-box:fill-box;transform-origin:left center}
+.sv-sl.on .sv-bl{animation:svBl .55s cubic-bezier(.4,0,.2,1) both;animation-delay:var(--d)}
+@keyframes svBl{to{transform:scaleX(1)}}
+.sv-by{transform:scaleY(0);transform-box:fill-box;transform-origin:center bottom}
+.sv-sl.on .sv-by{animation:svBy .6s cubic-bezier(.4,0,.2,1) both;animation-delay:var(--d)}
+@keyframes svBy{to{transform:scaleY(1)}}
+.sv-arcoP{stroke-dasharray:0 1}
+.sv-sl.on .sv-arcoP{animation:svArcoP var(--t) cubic-bezier(.4,0,.2,1) both;animation-delay:var(--d)}
+@keyframes svArcoP{from{stroke-dasharray:0 1}to{stroke-dasharray:var(--p) 1}}
+.sv-ponto{position:absolute;left:0;top:0;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(255,105,0,.28),0 0 14px rgba(255,105,0,.7);opacity:0;offset-rotate:0deg}
+.sv-sl.on .sv-ponto{animation:svAnda var(--t) cubic-bezier(.4,0,.2,1) both;animation-delay:var(--d)}
+@keyframes svAnda{0%{offset-distance:0%;opacity:0}6%{opacity:1}94%{opacity:1}100%{offset-distance:100%;opacity:0}}
+.sv-pulsa{opacity:0}
+.sv-sl.on .sv-pulsa{animation:svPulsa 2.4s cubic-bezier(.4,0,.2,1) var(--d) infinite both}
+@keyframes svPulsa{0%{opacity:0;transform:scale(.6)}20%{opacity:1;transform:scale(1)}70%{opacity:.9}100%{opacity:.9;transform:scale(1)}}
+/* anel (recuperacao/conquista) */
+.sv-anelbox{position:relative;width:200px;height:200px;margin:12px auto 0}
+.sv-anelbox .meio{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.sv-anelbox .n{font:300 48px/52px Urbanist;letter-spacing:-.02em}
+.sv-anelbox small{font:400 13px Urbanist;color:var(--tx55);margin-top:2px}
+/* selo verde (conquista / pronto pra treinar) */
+.sv-selo{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 12px;border-radius:13px;background:rgba(143,214,171,.14);color:var(--verde);font:500 11px Urbanist;letter-spacing:.14em;text-transform:uppercase;align-self:center}
+.sv-selo svg{width:14px;height:14px;stroke-width:1.8}
+/* figurinha (Revanche / Eu vou) */
+.sv-fig{align-self:flex-start;display:inline-flex;align-items:center;gap:10px;height:44px;padding:0 18px 0 14px;border-radius:22px;background:rgba(244,245,247,.94);color:#14181c;font:500 13px Urbanist}
+.sv-fig svg{color:var(--laranja)}
+.sv-fig small{font:400 13px Urbanist;color:rgba(20,24,28,.55)}
+/* sequencia (semana de treinos) */
+.sv-semana{display:flex;justify-content:space-between;margin-top:26px;position:relative}
+.sv-dia{position:relative;width:38px;display:flex;flex-direction:column;align-items:center;gap:8px;font:400 13px Urbanist;color:var(--tx55)}
+.sv-dia .c{position:relative;width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(255,255,255,.12);display:grid;place-items:center;color:#14181c}
+.sv-dia .c::after{content:'';position:absolute;inset:-1.5px;border-radius:50%;background:var(--laranja);transform:scale(0)}
+.sv-dia .c svg{position:relative;z-index:1;width:16px;height:16px;stroke-width:2;opacity:0}
+.sv-sl.on .sv-dia.f .c::after{animation:svEnche .5s cubic-bezier(.4,0,.2,1) both;animation-delay:var(--d)}
+.sv-sl.on .sv-dia.f .c svg{animation:svFd .3s cubic-bezier(.4,0,.2,1) both;animation-delay:calc(var(--d) + .25s)}
+@keyframes svEnche{to{transform:scale(1)}}
+.sv-dia.am .c{border-style:dashed;border-color:rgba(255,105,0,.6)}
+.sv-liga{position:absolute;top:19px;height:1.5px;background:var(--laranja);transform:scaleX(0);transform-origin:left}
+.sv-sl.on .sv-liga{animation:svBl .35s cubic-bezier(.4,0,.2,1) both;animation-delay:var(--d)}
+/* mini (numeros ao pe) */
+.sv-mini{display:flex;align-items:center;gap:8px;margin-top:22px;font:400 13px Urbanist;color:var(--tx72)}
+.sv-mini .avs{display:flex;margin-right:4px}.sv-mini .av{margin-right:-8px;box-shadow:0 0 0 2px #1a1d22}.sv-mini .av:last-child{margin-right:0}
+/* cabecalho + pe + barras + toque */
+.sv-sh{position:absolute;top:calc(var(--sa) + 33px);left:16px;right:16px;display:flex;align-items:center;gap:10px;z-index:3;transition:opacity .25s}
+.sv-sh .av{width:34px;height:34px}.sv-sh b{display:block;font:500 15px/19px Urbanist}.sv-sh small{display:block;font:400 13px Urbanist;color:var(--tx72)}
+.sv-x{position:absolute;top:calc(var(--sa) + 28px);right:6px;z-index:7}
+.sv-prog{position:absolute;top:calc(var(--sa) + 21px);left:16px;right:16px;display:flex;gap:4px;z-index:6;transition:opacity .25s}
+.sv-prog i{flex:1;height:2px;border-radius:2px;background:rgba(255,255,255,.25);overflow:hidden}.sv-prog i b{display:block;height:100%;width:0;background:#f4f5f7}
+.sv-pe{position:absolute;left:16px;right:16px;bottom:calc(30px + var(--sb));display:flex;align-items:center;gap:10px;z-index:6;transition:opacity .25s}
+.sv-pe .campo{flex:1;height:44px;border-radius:22px;border:1px solid rgba(255,255,255,.22);display:flex;align-items:center;padding:0 16px;font:400 15px Urbanist;color:var(--tx72)}
+.sv-pe .forca{width:44px;height:44px;color:var(--tx)}.sv-pe .forca.on{color:var(--laranja)}
+.sv-pe .forca.on svg{fill:var(--laranja);animation:pop .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{opacity:1}}
+#ver.pausa .sv-prog,#ver.pausa .sv-pe,#ver.pausa .sv-sh,#ver.pausa .sv-x{opacity:0}
+#ver.pausa .sv-sl *{animation-play-state:paused!important}
+.sv-toque{position:absolute;left:0;right:0;top:calc(var(--sa) + 80px);bottom:calc(90px + var(--sb));z-index:5;cursor:pointer;touch-action:pan-y}
+/* arrastar p/ baixo fecha */
+#ver.arrastando{transition:none}
+#ver.arrastando .sv-palco{border-radius:14px;transition:border-radius .2s}
+
+/* ---------- 11) TOAST ---------- */
+.toast{position:fixed;left:50%;top:calc(var(--sa) + 58px);z-index:80;transform:translateX(-50%);height:40px;padding:0 18px;border-radius:20px;display:flex;align-items:center;gap:8px;
+ background:rgba(20,24,30,.8);-webkit-backdrop-filter:var(--vidro-f);backdrop-filter:var(--vidro-f);box-shadow:var(--vidro-luz);font:400 13px Urbanist;white-space:nowrap;animation:toast 2s both}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,-8px)}12%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* ---------- 12) CONVERSA LONGA: mensagens seguidas juntas, fotos, treinos, audio, reacoes ---------- */
+.m.mcont{margin-top:-6px}
+.av-v{width:28px;flex:none}
+.bal .nm{margin-bottom:2px}
+.bal .nm+p{margin-top:0}
+.bal:not(.meu) p{max-width:100%}
+.m.rcm{margin-bottom:12px}
+.rc{position:absolute;left:12px;bottom:-12px;display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:99px;background:#232a31;box-shadow:0 0 0 2px #151b20;font:400 11px Urbanist;color:var(--tx72)}
+.rc svg{width:12px;height:12px;color:var(--laranja);fill:var(--laranja)}.rc b{font-weight:400}
+.m.eu .rc{left:auto;right:12px;background:#2a3138}
+.bal.ci,.bal.ft{overflow:visible}
+.bal.ft{padding:4px 4px 8px;width:248px;border-radius:20px 20px 20px 6px}
+.bal.ft img{display:block;width:100%;height:270px;object-fit:cover;border-radius:14px;background:#20272e}
+.bal.ft p{margin:8px 10px 0;font-size:15px}.bal.ft .hr{margin-right:8px}
+.bal.ft .ft-nm{padding:6px 10px 6px}
+.bal.ci .ft-nm{padding:10px 14px 6px}.bal.ci .fo{border-radius:0}.bal.ci{overflow:hidden;border-radius:20px 20px 20px 6px}
+.bal.meu.ft{background:#eef0f3;border-radius:20px 20px 6px 20px}.bal.meu.ft p{color:#111519}
+.bal.tr{min-width:250px;border-radius:20px 20px 20px 6px}.bal.tr .k{margin-top:2px}
+.bal.meu.tr{background:#eef0f3;color:#111519;border-radius:20px 20px 6px 20px}.bal.meu.tr .k{color:rgba(17,21,25,.6)}.bal.meu.tr .ns span{color:rgba(17,21,25,.55)}.bal.meu.tr .ns b{color:#111519}.bal.meu.tr .ns b small{color:rgba(17,21,25,.5)}
+.bal.au{min-width:250px}
+.au-l{display:flex;align-items:center;gap:10px;margin-top:4px}
+.au-p{flex:none;width:34px;height:34px;border-radius:50%;background:#f4f5f7;display:grid;place-items:center}
+.au-p svg{width:14px;height:14px;fill:#111519;margin-left:2px}
+.ond{flex:1;height:24px;fill:rgba(244,245,247,.4)}
+.bal.au.toca .ond{fill:var(--tx);animation:ondaT 1.2s ease-in-out infinite}
+@keyframes ondaT{50%{opacity:.55}}
+.au-d{font:300 13px Urbanist;color:var(--tx55);font-variant-numeric:tabular-nums}
+/* Atlas SEM balao (texto direto na tela, igual a pagina do Atlas: 207.png) */
+.m.atl-dir{align-items:flex-start;gap:10px;padding:6px 0}
+.atl-msg{flex:1;min-width:0}
+.atl-msg .nm{display:block;font:500 13px Urbanist;color:var(--laranja);margin-bottom:4px}
+.atl-msg p{font:400 15px/21px Urbanist;color:var(--tx72);margin:0}
+.atl-msg .hr{margin-top:4px}
+.atl-msg .rc{position:relative;left:0;bottom:0;margin-top:8px;display:inline-flex}
+.atl-b{box-shadow:inset 0 1px 0 rgba(255,105,0,.22)}
+/* Atlas ao vivo: digitando e a mensagem entra palavra por palavra */
+.bal.dig{display:flex;gap:5px;padding:14px 16px}
+.bal.dig i{width:7px;height:7px;border-radius:50%;background:var(--laranja);opacity:.35;animation:digita 1.1s ease-in-out infinite}
+.bal.dig i:nth-child(2){animation-delay:.15s}.bal.dig i:nth-child(3){animation-delay:.3s}
+@keyframes digita{0%,60%,100%{transform:none;opacity:.35}30%{transform:translateY(-4px);opacity:1}}
+.atl-msg.vivo .pal span{display:inline-block;opacity:0;transform:translateY(6px);filter:blur(3px);transition:opacity .4s,transform .5s cubic-bezier(.22,1,.36,1),filter .4s;transition-delay:calc(var(--k)*.045s)}
+.m.on .atl-msg.vivo .pal span{opacity:1;transform:none;filter:none}
+#chQuem{transition:color .2s}
+.fixo{cursor:pointer}
+
+/* ---------- 13) FOLHA GRANDE DE VIDRO (= "Registrar atividade": topo 54, 790 de altura, raio 28, veu .35 + desfoque 14) ---------- */
+.fl{position:fixed;inset:0;z-index:70;visibility:hidden;transition:visibility 0s .45s}
+.fl.on{visibility:visible;transition:none}
+.fl-veu{position:absolute;inset:0;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);opacity:0;transition:opacity .35s}
+.fl.on .fl-veu{opacity:1}
+.fl-f{position:absolute;left:0;right:0;top:54px;bottom:0;display:flex;flex-direction:column;overflow:hidden;border-radius:28px 28px 0 0;
+ background:rgba(20,24,30,.34);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 24px 60px rgba(0,0,0,.35);
+ transform:translateY(100%);transition:transform .45s cubic-bezier(.32,.72,0,1)}
+.fl.on .fl-f{transform:none}
+.fl-cab{flex:none;position:relative;display:grid;grid-template-columns:64px 1fr 64px;align-items:center;height:72px;padding-top:20px;touch-action:none;cursor:grab}
+.fl-al{position:absolute;left:50%;top:8px;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:rgba(255,255,255,.28)}
+.fl-x{width:44px;height:44px;margin-left:10px;display:grid;place-items:center;color:var(--tx)}
+.fl-cab h2{text-align:center;font:500 17px/20px Urbanist;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fl-rola{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:6px 20px calc(130px + var(--sb))}.fl-rola::-webkit-scrollbar{display:none}
+.fl.sem-pe .fl-rola{padding-bottom:calc(40px + var(--sb))}
+.fl-rola.esf{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 22px);mask-image:linear-gradient(to bottom,transparent 0,#000 22px)}
+.fl-pe{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:8px;padding:34px 20px calc(24px + var(--sb));background:linear-gradient(180deg,rgba(17,21,25,0),rgba(17,21,25,.82) 42%,rgba(17,21,25,.94));pointer-events:none}
+.fl-pe>*{pointer-events:auto}
+.fl.sem-pe .fl-pe{display:none}
+.fl-hero{position:relative;height:168px;margin:0 -12px;padding:0 18px 16px;border-radius:18px;display:flex;flex-direction:column;justify-content:flex-end;
+ background:linear-gradient(180deg,rgba(17,21,25,.15),rgba(17,21,25,.25) 40%,rgba(17,21,25,.82)),var(--im) center 55%/cover no-repeat,#151b20;box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.fl-hero h3{margin-top:8px;font:300 26px/32px Urbanist;letter-spacing:-.2px}
+.fl-o{margin-top:20px;font:400 15px/22px Urbanist;color:var(--tx72)}
+.fl-3{display:flex;margin-top:22px;border-top:1px solid var(--linha);border-bottom:1px solid var(--linha)}
+.fl-3>span{flex:1;padding:14px 0;font:400 13px Urbanist;color:var(--tx55)}.fl-3>span+span{padding-left:16px;border-left:1px solid var(--linha)}
+.fl-3 b{display:block;margin-bottom:3px;font:300 26px/30px Urbanist;letter-spacing:-.02em;color:var(--tx)}
+.fl-3 b:not(.num){font-size:17px;line-height:30px;font-weight:400;letter-spacing:0}
+.fl-rola .rot{margin:30px 0 4px}
+.fl-ls .fl-li{display:flex;align-items:flex-start;gap:14px;padding:14px 0;border-bottom:1px solid var(--linha)}.fl-ls .fl-li:last-child{border-bottom:0}
+.fl-li svg{margin-top:1px;color:var(--tx72)}
+.fl-li b{display:block;font:400 15px/20px Urbanist}.fl-li small{display:block;margin-top:2px;font:400 13px/18px Urbanist;color:var(--tx55)}
+.fl-am{display:flex;align-items:center;gap:14px;padding:12px 0}
+.pilha{display:flex;flex:none}.pilha .av{box-shadow:0 0 0 2px #1a2027}.pilha .av+.av{margin-left:-10px}
+.fl-am b{display:block;font:400 15px/20px Urbanist}.fl-am small{display:block;margin-top:2px;font:400 13px Urbanist;color:var(--tx55)}
+.fl-nota{margin-top:22px;font:400 13px/18px Urbanist;color:var(--tx45)}
+.fl-win{display:flex;flex-direction:column;align-items:center;text-align:center;margin-top:24px}
+.fl-win-a{position:relative}.fl-win-a .av{display:block}.fl-win-a i{position:absolute;right:-4px;bottom:-2px;width:26px;height:26px;border-radius:50%;background:#f4f5f7;color:#111519;display:grid;place-items:center;box-shadow:0 0 0 3px #1a2027}
+.fl-win b{margin-top:12px;font:300 26px/32px Urbanist;letter-spacing:-.2px}.fl-win small{margin-top:2px;font:400 13px Urbanist;color:var(--tx55)}
+.fl-atl{display:flex;gap:10px;align-items:flex-start;margin-top:24px;padding:14px;border-radius:18px;background:rgba(255,255,255,.05);box-shadow:inset 0 1px 0 rgba(255,105,0,.22)}
+.fl-atl p{font:400 15px/21px Urbanist;color:var(--tx72)}.fl-atl .nm{display:block;font:500 13px Urbanist;margin-bottom:3px}
+.fl-g{display:flex;align-items:center;gap:14px;margin-top:4px}.fl-g .gfp{width:56px;height:56px}
+.fl-g b{display:block;font:400 17px/22px Urbanist}.fl-g small{display:block;margin-top:2px;font:400 13px Urbanist;color:var(--tx55)}
+.fl-rola .rk{margin-top:6px}
+.sv-corpo svg.g{display:block;width:100%!important;height:auto!important;max-width:none}
+
+/* ---------- 04/12 (Luiz): STORIES v2 (/mockups/stories-v2) — fila em gomos, os 8 modelos, reagir e criar ---------- */
+.st-a.sg{border:0;padding:5px}
+.st-a.sg svg.ar{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.st-a.sg svg.ar.enche{animation:svEncheAr .6s cubic-bezier(.22,1,.36,1)}
+@keyframes svEncheAr{from{opacity:0;transform:rotate(-180deg) scale(.9)}to{opacity:1;transform:rotate(-90deg)}}
+.st-a .mais.grp{background:var(--laranja)}.st-a .mais.grp svg{width:12px;height:12px;stroke-width:1.8}
+/* S2 · placar do grupo virando (Júlia sobe, você desce, o título troca) */
+.sv-tit-troca{position:relative;height:64px;margin-top:10px}.sv-tit-troca>*{position:absolute;left:0;right:0;top:0}
+.sv-tr1,.sv-tr2{opacity:0}
+.sv-sl.on .sv-tr1{animation:svTr1 var(--dur) cubic-bezier(.4,0,.2,1) both}.sv-sl.on .sv-tr2{animation:svTr2 var(--dur) cubic-bezier(.4,0,.2,1) both}
+@keyframes svTr1{0%,6%{opacity:0}12%,34%{opacity:1}42%,100%{opacity:0}}
+@keyframes svTr2{0%,40%{opacity:0;transform:translateY(6px)}50%,100%{opacity:1;transform:none}}
+.sv-rk{position:relative;height:270px;margin-top:22px}
+.sv-rk-pos{position:absolute;left:0;top:0;width:16px}
+.sv-rk-pos span{display:flex;align-items:center;height:54px;font:300 17px Urbanist;color:var(--tx55)}
+.sv-rk-l{position:absolute;left:26px;right:0;height:54px;display:flex;align-items:center;gap:12px;border-radius:14px}
+.sv-rk-l .av{flex:none}
+.sv-rk-l .nm{width:64px;font:400 15px Urbanist;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv-rk-l .br{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
+.sv-rk-l .br i{display:block;height:100%;border-radius:2px;background:rgba(244,245,247,.55);transform-origin:left;transform:scaleX(0)}
+.sv-sl.on .sv-rk-l .br i{animation:svBl 1s cubic-bezier(.4,0,.2,1) both;animation-delay:var(--d)}
+.sv-rk-l .vl{position:relative;width:46px;height:20px;text-align:right;font:300 17px Urbanist;font-variant-numeric:tabular-nums}
+.sv-rk-l .vl span{position:absolute;right:0;top:0}
+.sv-rk-l.ju .br i{background:var(--laranja)}
+.sv-rk-l.ju::before{content:'';position:absolute;inset:0 -10px;border-radius:14px;background:rgba(255,105,0,.10);opacity:0}
+.sv-sl.on .sv-rk-l.ju{animation:svRkSobe var(--dur) cubic-bezier(.4,0,.2,1) both}
+.sv-sl.on .sv-rk-l.ju::before{animation:svRkLuz var(--dur) cubic-bezier(.4,0,.2,1) both}
+.sv-sl.on .sv-rk-l.eu{animation:svRkDesce var(--dur) cubic-bezier(.4,0,.2,1) both}
+@keyframes svRkSobe{0%,34%{transform:translateY(54px)}48%,100%{transform:translateY(0)}}
+@keyframes svRkDesce{0%,34%{transform:translateY(-54px)}48%,100%{transform:translateY(0)}}
+@keyframes svRkLuz{0%,32%{opacity:0}44%{opacity:1}75%,100%{opacity:.55}}
+/* S4 · conquista: os 21 dias acendem um a um */
+.sv-dots{display:grid;grid-template-columns:repeat(7,10px);gap:12px 22px;justify-content:center;margin-top:22px}
+.sv-dots i{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.1);position:relative}
+.sv-dots i::after{content:'';position:absolute;inset:0;border-radius:50%;background:var(--verde);transform:scale(0)}
+.sv-sl.on .sv-dots i::after{animation:svEnche .45s cubic-bezier(.4,0,.2,1) both;animation-delay:var(--d)}
+button.sv-fig{border:0;cursor:pointer;position:relative;z-index:6}
+.sv-fig svg{width:18px;height:18px}
+/* reagir: véu, trilho (Força · Bora · Respeito · Áudio · Revanche), respostas rápidas, aviso e o balão que sobe */
+.sv-pe .campo{text-align:left;cursor:text}
+.sv-veu{position:absolute;inset:0;z-index:7;background:rgba(8,10,13,.35);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);opacity:0;pointer-events:none;transition:opacity .3s ease}
+#ver.reagindo .sv-veu{opacity:1;pointer-events:auto}
+#ver.reagindo .sv-prog,#ver.reagindo .sv-sh{opacity:.35}
+.sv-trilho{position:absolute;right:16px;bottom:calc(88px + var(--sb));z-index:8;display:flex;gap:2px;padding:8px;border-radius:30px;background:rgba(28,32,38,.72);box-shadow:var(--vidro-luz);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);opacity:0;transform:translateY(10px) scale(.92);transform-origin:85% 100%;pointer-events:none;transition:opacity .25s ease,transform .35s cubic-bezier(.22,1,.36,1)}
+.sv-trilho.on{opacity:1;transform:none;pointer-events:auto}
+.sv-trilho button{width:60px;height:60px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font:400 11px Urbanist;color:var(--tx72);transition:background .15s,color .15s}
+.sv-trilho button svg{color:var(--tx)}
+.sv-trilho button:active{background:rgba(244,245,247,.94);color:#14181c}.sv-trilho button:active svg{color:var(--laranja)}
+.sv-rap{position:absolute;left:16px;right:16px;bottom:calc(88px + var(--sb));z-index:8;opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .25s ease,transform .35s cubic-bezier(.22,1,.36,1)}
+.sv-rap.on{opacity:1;transform:none;pointer-events:auto}
+.sv-rap .k{display:block;margin:0 0 10px 4px;font:500 11px/13px Urbanist;letter-spacing:.14em;text-transform:uppercase;color:var(--tx72)}
+.sv-rap .chips{display:flex;flex-wrap:wrap;gap:8px}
+.sv-rap .chip{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 15px;border-radius:19px;background:rgba(28,32,38,.78);box-shadow:var(--vidro-luz);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font:400 13px Urbanist;color:var(--tx);transition:background .15s,color .15s}
+.sv-rap .chip.lj svg{color:var(--laranja)}
+.sv-rap .chip:active{background:rgba(244,245,247,.94);color:#14181c}
+.sv-aviso{position:absolute;top:calc(var(--sa) + 76px);left:50%;z-index:9;transform:translate(-50%,-8px);opacity:0;white-space:nowrap;display:flex;align-items:center;gap:8px;height:40px;padding:0 18px;border-radius:20px;background:rgba(28,32,38,.8);box-shadow:var(--vidro-luz);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font:400 13px Urbanist;transition:opacity .25s ease,transform .3s cubic-bezier(.22,1,.36,1)}
+.sv-aviso.on{opacity:1;transform:translate(-50%,0)}
+.sv-aviso svg{width:16px;height:16px;color:var(--verde);stroke-width:2}
+.sv-bal{position:absolute;right:16px;bottom:calc(92px + var(--sb));z-index:9;max-width:230px;padding:10px 14px;border-radius:18px 18px 6px 18px;background:rgba(244,245,247,.94);color:#14181c;font:400 15px/20px Urbanist;opacity:0;transform:translateY(16px);transition:opacity .3s ease,transform .45s cubic-bezier(.22,1,.36,1)}
+.sv-bal.on{opacity:1;transform:none}.sv-bal.sai{opacity:0;transform:translateY(-40px)}
+.sv-voa{position:absolute;z-index:9;width:28px;height:28px;color:var(--laranja);transition:transform .6s cubic-bezier(.4,0,.2,1),opacity .6s ease}
+.sv-voa svg{width:28px;height:28px}
+.sv-voa.vai{transform:translate(-120px,-560px) scale(.5);opacity:0}
+.sv-pe .forca svg{width:24px;height:24px}
+/* criar: o aviso do app, a folha com 3 modelos, os grupos e o "esconder os números" */
+.cr-ban{position:fixed;top:calc(var(--sa) + 2px);left:10px;right:10px;z-index:60;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:22px;background:rgba(36,41,48,.94);box-shadow:var(--vidro-luz);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);text-align:left;cursor:pointer;opacity:0;transform:translateY(-24px);pointer-events:none;transition:opacity .3s ease,transform .45s cubic-bezier(.22,1,.36,1)}
+.cr-ban.on{opacity:1;transform:none;pointer-events:auto}
+.cr-ban:active{transform:scale(.97)}
+.cr-ban .ic{flex:none;width:38px;height:38px;border-radius:10px;background:#0b0e11;display:grid;place-items:center;color:var(--tx)}
+.cr-ban b{display:block;font:500 15px/19px Urbanist}.cr-ban small{display:block;font:400 13px/17px Urbanist;color:var(--tx72)}
+.cr-car{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:4px calc(50% - 90px) 4px;margin:4px -16px 0}.cr-car::-webkit-scrollbar{display:none}
+.cr-sl{flex:none;scroll-snap-align:center}
+.mc{position:relative;width:180px;height:320px;border-radius:22px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.08);padding:18px 16px}
+.mc .k{display:flex;align-items:center;gap:6px;font:500 9px/11px Urbanist;letter-spacing:.14em;text-transform:uppercase;color:var(--tx72)}
+.mc .bigm{font:300 34px/38px Urbanist;margin-top:10px;letter-spacing:-.02em}.mc .bigm small{font:400 12px Urbanist;color:var(--tx72);margin-left:4px;letter-spacing:0}
+.mc p{font:300 15px/19px Urbanist;margin-top:20px}
+.mc .lg-m{position:absolute;left:0;right:0;bottom:14px;font:300 11px Urbanist;letter-spacing:.32em;color:rgba(244,245,247,.42);text-align:center}
+.cr-car.sem-num .bigm{visibility:hidden}
+.cr-pts{display:flex;justify-content:center;gap:6px;margin-top:10px}
+.cr-pts i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.25);transition:background .2s}.cr-pts i.on{background:#fff}
+.cr-gch{display:flex;gap:8px;flex-wrap:wrap}
+.cr-gc{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 15px 0 5px;border-radius:19px;background:rgba(255,255,255,.06);font:400 13px Urbanist;color:var(--tx);transition:background .2s,color .2s}
+.cr-gc.on{background:rgba(244,245,247,.94);color:#14181c}
+.cr-bt{flex:1}
+/* 04/12: com a foto na altura da Home, estes cartões ficam sobre a foto → vidro padrão (receita das folhas) */
+.dc{background:rgba(20,24,30,.34);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+/* 04/12 TESTE (Luiz): Comunidade sem foto, só o azul do app — para ele comparar. Apagar esta linha volta a foto. */
+.foto-topo{display:none!important}

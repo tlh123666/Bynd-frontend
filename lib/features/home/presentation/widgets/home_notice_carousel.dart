@@ -62,6 +62,8 @@ class _HomeNoticeCarouselState extends State<HomeNoticeCarousel> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.challenge?.id != widget.challenge?.id ||
         oldWidget.snapshot.alert?.id != widget.snapshot.alert?.id ||
+        (oldWidget.snapshot.restingHeartRateAlert == null) !=
+            (widget.snapshot.restingHeartRateAlert == null) ||
         (oldWidget.bedtime == null) != (widget.bedtime == null) ||
         oldWidget.activity?.id != widget.activity?.id ||
         oldWidget.travel != widget.travel) {
@@ -152,6 +154,7 @@ class _HomeNoticeCarouselState extends State<HomeNoticeCarousel> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final alert = widget.snapshot.alert;
+    final restingHeartRateAlert = widget.snapshot.restingHeartRateAlert;
     final challenge = widget.challenge;
     final bedtime = widget.bedtime;
     final travel = widget.travel;
@@ -171,6 +174,8 @@ class _HomeNoticeCarouselState extends State<HomeNoticeCarousel> {
           footer: l.homeStatusAttention,
           onTap: () => _openAlert(alert),
         ),
+      if (restingHeartRateAlert != null)
+        _RestingHeartRateNoticeCard(alert: restingHeartRateAlert),
       if (bedtime != null)
         _NoticeCard(
           kicker: l.homeTonight,
@@ -448,6 +453,156 @@ class _NoticeCard extends StatelessWidget {
           style: AppHomeStyle.label,
           textAlign: left.isEmpty ? TextAlign.start : TextAlign.center,
         ),
+      ],
+    ),
+  );
+}
+
+class _RestingHeartRateNoticeCard extends StatelessWidget {
+  const _RestingHeartRateNoticeCard({required this.alert});
+
+  final HomeRestingHeartRateAlert alert;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    const accent = AppColors.signalAttention;
+    final range = '${alert.baselineLowerBpm}–${alert.baselineUpperBpm}';
+    return _NoticeSurface(
+      onTap: () => showHomeRestingHeartRateAlert(context, alert),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            '${l.homeBodyAlert} · ${l.healthPanelRestingHeartRate}'
+                .toUpperCase(),
+            style: AppHomeStyle.kicker,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: _RestingHeartRateNoticeValue(
+                  label: l.homeRestingHeartRateUsualRange,
+                  value: range,
+                ),
+              ),
+              const CircleAvatar(
+                radius: 16,
+                backgroundColor: accent,
+                foregroundColor: AppHomeStyle.canvas,
+                child: Icon(Icons.favorite_border_rounded, size: 19),
+              ),
+              Expanded(
+                child: _RestingHeartRateNoticeValue(
+                  label: l.today,
+                  value: '${alert.currentBpm} bpm',
+                  trailing: true,
+                ),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l.homeRestingHeartRateNights(alert.consecutiveNights),
+                  style: AppHomeStyle.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  _restingHeartRateDeviationLabel(context, alert),
+                  style: AppHomeStyle.label.copyWith(color: accent),
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RestingHeartRateNoticeValue extends StatelessWidget {
+  const _RestingHeartRateNoticeValue({
+    required this.label,
+    required this.value,
+    this.trailing = false,
+  });
+
+  final String label, value;
+  final bool trailing;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: trailing
+        ? CrossAxisAlignment.end
+        : CrossAxisAlignment.start,
+    children: [
+      Text(
+        label,
+        style: AppHomeStyle.label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          value,
+          style: trailing
+              ? AppHomeStyle.section.copyWith(color: AppColors.signalAttention)
+              : AppHomeStyle.section,
+        ),
+      ),
+    ],
+  );
+}
+
+String _restingHeartRateDeviationLabel(
+  BuildContext context,
+  HomeRestingHeartRateAlert alert,
+) => alert.deviationBpm > 0
+    ? context.l10n.homeRestingHeartRateAbove(alert.deviationBpm)
+    : context.l10n.homeRestingHeartRateBelow(-alert.deviationBpm);
+
+Future<void> showHomeRestingHeartRateAlert(
+  BuildContext context,
+  HomeRestingHeartRateAlert alert,
+) async {
+  final l = context.l10n;
+  await showAppContentSheet<void>(
+    context,
+    (_) => ListView(
+      padding: const EdgeInsets.fromLTRB(22, 12, 22, 32),
+      children: [
+        Text(l.healthPanelRestingHeartRate, style: AppHomeStyle.section),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          '${l.today} · ${alert.currentBpm} bpm · '
+          '${_restingHeartRateDeviationLabel(context, alert)}',
+          style: AppHomeStyle.body,
+        ),
+        Text(
+          '${l.homeRestingHeartRateUsualRange} · '
+          '${alert.baselineLowerBpm}–${alert.baselineUpperBpm} bpm',
+          style: AppHomeStyle.body,
+        ),
+        Text(
+          l.homeRestingHeartRateNights(alert.consecutiveNights),
+          style: AppHomeStyle.body,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(l.homeRestingHeartRateAlertExplanation, style: AppHomeStyle.label),
       ],
     ),
   );

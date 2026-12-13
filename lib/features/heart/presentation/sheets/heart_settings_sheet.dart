@@ -189,18 +189,13 @@ class _HeartSettingsSheetState extends State<HeartSettingsSheet> {
                       subtitle: Text(
                         heartText(
                           context,
-                          'preferência salva; classificação de ritmo ainda indisponível',
-                          'preference saved; rhythm classification is not available yet',
+                          'Análise de ritmo indisponível nesta pulseira.',
+                          'Rhythm analysis is unavailable on this band.',
                         ),
                         style: AppHeartStyle.caption,
                       ),
-                      value: _preferences.irregular,
-                      onChanged: (v) => setState(
-                        () => _preferences = _preferences.copy(
-                          'notifyIrregularRhythm',
-                          v,
-                        ),
-                      ),
+                      value: false,
+                      onChanged: null,
                     ),
                   ],
                   const SizedBox(height: 24),

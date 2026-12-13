@@ -432,7 +432,7 @@
   "reviewDay": "Como foi\no dia",
   "planTrip": "Planejar\nviagem",
   "logActivity": "Registrar\natividade",
-  "doEcg": "Fazer\nECG",
+  "doEcg": "Medir\npulso",
   "comingSoon": "{feature}: em breve.",
   "@@comingSoon": {
     "placeholders": {
@@ -788,6 +788,20 @@
   "homeSiteBody": "Novidades, como a pulseira mede e as respostas para as dúvidas.",
   "homeSiteAction": "Abrir site",
   "homeBodyAlert": "Alerta do corpo",
+  "homeRestingHeartRateUsualRange": "Sua faixa usual",
+  "homeRestingHeartRateAbove": "+{bpm} bpm acima",
+  "@homeRestingHeartRateAbove": {
+    "placeholders": {"bpm": {"type": "int"}}
+  },
+  "homeRestingHeartRateBelow": "−{bpm} bpm abaixo",
+  "@homeRestingHeartRateBelow": {
+    "placeholders": {"bpm": {"type": "int"}}
+  },
+  "homeRestingHeartRateNights": "{count, plural, =1{1 noite} other{{count} noites seguidas}}",
+  "@homeRestingHeartRateNights": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "homeRestingHeartRateAlertExplanation": "Sua faixa usa as medições de repouso das últimas 28 noites, com pelo menos 7 noites medidas antes de hoje.",
   "homeDetectedActivity": "Atividade detectada",
   "homeDetectedReview": "toque para confirmar",
   "homeDetectedRun": "Corrida",
@@ -1066,7 +1080,31 @@
   "communityStepName": "1 · Nome do grupo",
   "communityStepInvite": "2 · Quem você quer chamar (e-mail)",
   "communityCodeIntro": "Recebeu um convite? Digite o código do grupo (ele vem no link ou na mensagem de quem te chamou).",
-  "communityCodeHint": "BYND-0000",
+  "communityCodeHint": "ABCD-EFGH-JKLM",
+  "communityInviteShowCode": "Mostrar código do convite",
+  "communityInviteLinkByEmail": "Abrir e-mail com o link do convite",
+  "communityInviteCopyCode": "Copiar código",
+  "communityInviteShareCode": "Compartilhar convite",
+  "communityInviteRotateCode": "Substituir código",
+  "communityInviteRevokeCode": "Revogar código",
+  "communityInviteCodeCopied": "Código copiado.",
+  "communityInviteCodeRevoked": "Código do convite revogado.",
+  "communityInvitePickContact": "Escolher um e-mail dos contatos",
+  "communityInviteInvalidEmail": "Informe um endereço de e-mail válido.",
+  "communityInviteCodeInvalid": "Informe o código de convite de 12 caracteres.",
+  "communityInviteJoinConsent": "Entre no grupo para ver os membros e participar da conversa.",
+  "communityInviteExpires": "Válido até {date}. Quem tiver o código pode entrar antes dessa data.",
+  "communityInviteShareText": "Entre no meu grupo {group} na BYND. Abra Comunidade → Entrar com código e digite {code}.",
+  "@communityInviteExpires": {
+    "placeholders": {"date": {"type": "String"}}
+  },
+  "@communityInviteShareText": {
+    "placeholders": {"group": {"type": "String"}, "code": {"type": "String"}}
+  },
+  "communityInviteBatchResult": "Convites enviados: {sent}. Falharam: {failed}.",
+  "@communityInviteBatchResult": {
+    "placeholders": {"sent": {"type": "int"}, "failed": {"type": "int"}}
+  },
   "communityCodeGo": "Entrar no grupo",
   "communityCodeSoon": "Entrar por código chega em breve.",
   "communityAjustesTitle": "Grupo",

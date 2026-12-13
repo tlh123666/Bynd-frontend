@@ -235,6 +235,12 @@ class ApiEndpoints {
       '${communityGroup(groupId)}/invitations';
   static String communityGroupInvitationPreview(String groupId) =>
       '${communityGroupInvitations(groupId)}/preview';
+  static String communityGroupInviteCode(String groupId) =>
+      '${communityGroup(groupId)}/invite-code';
+  static const communityInviteCodePreview =
+      '/api/v1/me/community/group-invite-codes/preview';
+  static const communityInviteCodeJoin =
+      '/api/v1/me/community/group-invite-codes/join';
   static const String communityInvitations = '$community/group-invitations';
   static String communityInvitationResponse(String invitationId) =>
       '$communityInvitations/${Uri.encodeComponent(invitationId)}/respond';

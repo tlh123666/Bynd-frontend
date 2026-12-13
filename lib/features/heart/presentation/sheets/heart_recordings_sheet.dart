@@ -203,7 +203,7 @@ class _HeartRecordingsSheetState extends State<HeartRecordingsSheet> {
       ),
       if (widget.onNewRecording != null)
         AppSheetSaveButton(
-          label: heartText(context, 'Fazer ECG', 'Record ECG'),
+          label: heartText(context, 'Medir pulso', 'Record pulse'),
           onPressed: () async {
             await widget.onNewRecording!();
             if (mounted && !widget.controller.accountChanged) await _load();
@@ -236,7 +236,13 @@ class _RecordingLoaderState extends State<_RecordingLoader> {
       }
       return Column(
         children: [
-          AppSheetHeader(title: 'ECG'),
+          AppSheetHeader(
+            title: heartText(
+              context,
+              'Registros do coração',
+              'Heart recordings',
+            ),
+          ),
           Expanded(
             child: Center(
               child: s.hasError

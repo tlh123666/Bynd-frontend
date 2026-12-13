@@ -175,11 +175,13 @@ class HomeController extends ChangeNotifier {
       if (_disposed || request != _request || current.date != date) continue;
       if (changes.measurements.isNotEmpty ||
           changes.sleepScore != current.sleepScore ||
-          changes.stressScore != current.stressScore) {
+          changes.stressScore != current.stressScore ||
+          changes.restingHeartRateAlert != current.restingHeartRateAlert) {
         snapshot = current.withSignalChanges(
           changes.measurements,
           sleepScore: changes.sleepScore,
           stressScore: changes.stressScore,
+          restingHeartRateAlert: changes.restingHeartRateAlert,
         );
       }
       signalRevision++;

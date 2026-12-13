@@ -106,6 +106,7 @@ class HomeSnapshot {
     this.partial = false,
     this.feed = const HomeFeed(),
     this.alert,
+    this.restingHeartRateAlert,
   });
   final DateTime date;
   final String userId, firstName, title, recommendation;
@@ -118,6 +119,7 @@ class HomeSnapshot {
   final bool partial;
   final HomeFeed feed;
   final HomeAlert? alert;
+  final HomeRestingHeartRateAlert? restingHeartRateAlert;
   HomeMeasurement measurement(HomeSignal signal) =>
       measurements[signal] ?? HomeMeasurement(signal);
 
@@ -125,6 +127,7 @@ class HomeSnapshot {
     Map<HomeSignal, HomeMeasurement> changes, {
     required double? sleepScore,
     required double? stressScore,
+    required HomeRestingHeartRateAlert? restingHeartRateAlert,
   }) => HomeSnapshot(
     date: date,
     title: title,
@@ -141,6 +144,7 @@ class HomeSnapshot {
     partial: partial,
     feed: feed,
     alert: alert,
+    restingHeartRateAlert: restingHeartRateAlert,
   );
 }
 
