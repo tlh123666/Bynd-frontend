@@ -175,15 +175,14 @@ void main() {
     },
   );
 
-  testWidgets('open Home updates its signal cards without any taps', (
-    tester,
-  ) async {
+  testWidgets('open Home refreshes signals and heart alerts', (tester) async {
     SharedPreferences.setMockInitialValues({'home.feed.tips.v1.user-a': true});
     final auth = AuthHarness()..store.value = loginTokens();
     addTearDown(auth.dispose);
     await auth.auth.restore();
     final counts = <String, int>{};
     int? steps;
+    Map<String, int>? restingHeartRateDeviation;
     final client = ApiClient(
       baseUrl: Uri.parse('https://example.test/api/v1'),
       tokenProvider: () async => auth.session.accessToken,
@@ -192,6 +191,12 @@ void main() {
         counts.update(path, (count) => count + 1, ifAbsent: () => 1);
         if (path.endsWith('daily-summary')) {
           return response({'steps': ?steps});
+        }
+        if (path.endsWith('/heart-rate/experience')) {
+          return response({
+            'summary': {'restingHeartRate': 58},
+            'alerts': {'restingHeartRateDeviation': ?restingHeartRateDeviation},
+          });
         }
         if (path.endsWith('/profile')) return response({'id': 'user-a'});
         return response({});
@@ -228,19 +233,54 @@ void main() {
     final directions = counts['/api/v1/me/health-data/today-direction'];
     final summaries = counts['/api/v1/me/health-data/daily-summary']!;
     steps = 4281;
+    // The alert can change while today's measured heart rate stays unchanged.
+    restingHeartRateDeviation = {
+      'currentBpm': 58,
+      'baselineLowerBpm': 51,
+      'baselineUpperBpm': 56,
+      'deviationBpm': 2,
+      'consecutiveNights': 5,
+    };
     await tester.pump(const Duration(minutes: 1));
     await tester.pumpAndSettle();
     expect(tester.widget<AppSignalCard>(card).value, '4.281');
+    expect(find.text('51–56'), findsOneWidget);
+    expect(find.text('+2 bpm acima'), findsOneWidget);
+    expect(find.text('5 noites seguidas'), findsOneWidget);
     expect(counts['/api/v1/me/health-data/daily-summary'], summaries + 1);
     expect(counts['/api/v1/me/health-data/today-direction'], directions);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     steps = 4321;
+    restingHeartRateDeviation = {
+      'currentBpm': 58,
+      'baselineLowerBpm': 61,
+      'baselineUpperBpm': 66,
+      'deviationBpm': -3,
+      'consecutiveNights': 1,
+    };
     await tester.pump(const Duration(minutes: 1));
     expect(counts['/api/v1/me/health-data/daily-summary'], summaries + 1);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(tester.widget<AppSignalCard>(card).value, '4.321');
+    final below = find.text('−3 bpm abaixo');
+    expect(below, findsOneWidget);
+    expect(find.text('+2 bpm acima'), findsNothing);
+    await Scrollable.ensureVisible(tester.element(below), alignment: .45);
+    await tester.pumpAndSettle();
+    await tester.tap(below);
+    await tester.pumpAndSettle();
+    expect(find.text('Sua faixa usual · 61–66 bpm'), findsOneWidget);
+    Navigator.of(
+      tester.element(find.text('Sua faixa usual · 61–66 bpm')),
+    ).pop();
+    await tester.pumpAndSettle();
+
+    restingHeartRateDeviation = null;
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(below, findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     auth.dispose();
   });

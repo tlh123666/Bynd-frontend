@@ -693,6 +693,20 @@
   "homeSiteBody": "Novidades, como a pulseira mede e as respostas para as dúvidas.",
   "homeSiteAction": "Abrir site",
   "homeBodyAlert": "Alerta do corpo",
+  "homeRestingHeartRateUsualRange": "Sua faixa usual",
+  "homeRestingHeartRateAbove": "+{bpm} bpm acima",
+  "@homeRestingHeartRateAbove": {
+    "placeholders": {"bpm": {"type": "int"}}
+  },
+  "homeRestingHeartRateBelow": "−{bpm} bpm abaixo",
+  "@homeRestingHeartRateBelow": {
+    "placeholders": {"bpm": {"type": "int"}}
+  },
+  "homeRestingHeartRateNights": "{count, plural, =1{1 noite} other{{count} noites seguidas}}",
+  "@homeRestingHeartRateNights": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "homeRestingHeartRateAlertExplanation": "Sua faixa usa as medições de repouso das últimas 28 noites, com pelo menos 7 noites medidas antes de hoje.",
   "homeDetectedActivity": "Atividade detectada",
   "homeDetectedReview": "toque para confirmar",
   "homeDetectedRun": "Corrida",

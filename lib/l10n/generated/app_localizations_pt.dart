@@ -1820,6 +1820,34 @@ class AppLocalizationsPt extends AppLocalizations {
   String get homeBodyAlert => 'Alerta do corpo';
 
   @override
+  String get homeRestingHeartRateUsualRange => 'A sua faixa habitual';
+
+  @override
+  String homeRestingHeartRateAbove(int bpm) {
+    return '+$bpm bpm acima';
+  }
+
+  @override
+  String homeRestingHeartRateBelow(int bpm) {
+    return '−$bpm bpm abaixo';
+  }
+
+  @override
+  String homeRestingHeartRateNights(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count noites seguidas',
+      one: '1 noite',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeRestingHeartRateAlertExplanation =>
+      'A sua faixa usa as medições em repouso das últimas 28 noites, com pelo menos 7 noites medidas antes de hoje.';
+
+  @override
   String get homeDetectedActivity => 'Atividade detectada';
 
   @override
@@ -10730,6 +10758,34 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get homeBodyAlert => 'Alerta do corpo';
+
+  @override
+  String get homeRestingHeartRateUsualRange => 'Sua faixa usual';
+
+  @override
+  String homeRestingHeartRateAbove(int bpm) {
+    return '+$bpm bpm acima';
+  }
+
+  @override
+  String homeRestingHeartRateBelow(int bpm) {
+    return '−$bpm bpm abaixo';
+  }
+
+  @override
+  String homeRestingHeartRateNights(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count noites seguidas',
+      one: '1 noite',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeRestingHeartRateAlertExplanation =>
+      'Sua faixa usa as medições de repouso das últimas 28 noites, com pelo menos 7 noites medidas antes de hoje.';
 
   @override
   String get homeDetectedActivity => 'Atividade detectada';

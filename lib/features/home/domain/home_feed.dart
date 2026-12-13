@@ -13,6 +13,38 @@ class HomeAlert {
   }
 }
 
+typedef HomeRestingHeartRateAlert = ({
+  int currentBpm,
+  int baselineLowerBpm,
+  int baselineUpperBpm,
+  int deviationBpm,
+  int consecutiveNights,
+});
+
+HomeRestingHeartRateAlert? homeRestingHeartRateAlert(Object? experience) {
+  final alerts = homeObject(homeObject(experience)['alerts']);
+  return switch (alerts['restingHeartRateDeviation']) {
+    {
+      'currentBpm': final int currentBpm,
+      'baselineLowerBpm': final int baselineLowerBpm,
+      'baselineUpperBpm': final int baselineUpperBpm,
+      'deviationBpm': final int deviationBpm,
+      'consecutiveNights': final int consecutiveNights,
+    }
+        when baselineLowerBpm <= baselineUpperBpm &&
+            deviationBpm != 0 &&
+            consecutiveNights > 0 =>
+      (
+        currentBpm: currentBpm,
+        baselineLowerBpm: baselineLowerBpm,
+        baselineUpperBpm: baselineUpperBpm,
+        deviationBpm: deviationBpm,
+        consecutiveNights: consecutiveNights,
+      ),
+    _ => null,
+  };
+}
+
 class HomeCyclePreview {
   const HomeCyclePreview({
     required this.settings,

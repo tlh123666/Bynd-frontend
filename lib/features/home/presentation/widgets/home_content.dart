@@ -460,6 +460,7 @@ class _HomeContentState extends State<HomeContent> {
   bool _hasNotices(HomeSnapshot snapshot) =>
       controller.day == 0 &&
       (snapshot.alert != null ||
+          snapshot.restingHeartRateAlert != null ||
           controller.demoData ||
           controller.challenge != null ||
           widget.bandActivity != null ||
