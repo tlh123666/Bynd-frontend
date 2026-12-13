@@ -1164,13 +1164,274 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityMetricActiveCalories => 'Active calories';
 
   @override
+  String get activityCaloriesBelow => 'BELOW USUAL';
+
+  @override
+  String get activityCaloriesAbove => 'ABOVE USUAL';
+
+  @override
+  String get activityCaloriesNormal => 'WITHIN USUAL RANGE';
+
+  @override
+  String activityCaloriesAnalysisTotal(int total) {
+    return 'You burned $total active kcal on this day.';
+  }
+
+  @override
+  String activityCaloriesAnalysisRange(int total, int low, int high) {
+    return 'You burned $total active kcal on this day. On previous complete days, your usual range was $low to $high kcal.';
+  }
+
+  @override
+  String activityCaloriesWorkoutNote(int calories) {
+    return 'Workouts with recorded calories totaled $calories kcal. This may already be included in the daily total.';
+  }
+
+  @override
+  String activityCaloriesFullDayRange(int low, int high) {
+    return 'Personal range for complete days: $low–$high kcal';
+  }
+
+  @override
+  String activityCaloriesCardRange(String low, String high) {
+    return 'usual $low–$high kcal';
+  }
+
+  @override
+  String get activityCaloriesShowMore => 'Show more';
+
+  @override
+  String get activityCaloriesShowLess => 'Show less';
+
+  @override
+  String get activityCaloriesPartial => 'Some data could not be loaded.';
+
+  @override
+  String get activityCaloriesNoChart =>
+      'There are not enough interval readings for a chart yet.';
+
+  @override
+  String get activityCaloriesPartialChart =>
+      'The chart shows only confirmed device intervals and may not add up to the daily total.';
+
+  @override
+  String get activityCaloriesTodayWorkouts => 'Today\'s workouts';
+
+  @override
+  String activityCaloriesDateWorkouts(int day, int month) {
+    return 'Workouts on $day/$month';
+  }
+
+  @override
+  String activityCaloriesTotalMinutes(int minutes) {
+    return '$minutes min total';
+  }
+
+  @override
+  String activityMinutesAnalysisGoal(
+    int percent,
+    int goal,
+    int remaining,
+    int total,
+  ) {
+    return '$percent% of your $goal min daily goal; $remaining min remaining. You have recorded $total active min today.';
+  }
+
+  @override
+  String activityMinutesAnalysisReached(int goal, int total) {
+    return 'You reached your $goal min daily goal with $total active min.';
+  }
+
+  @override
+  String activityMinutesAnalysisNoGoal(int total) {
+    return 'You have recorded $total active min. Set a daily goal to track progress.';
+  }
+
+  @override
+  String get activityMinutesGeneralAdvice =>
+      'As general guidance, aim for 150 minutes of moderate activity per week. Vigorous activity can count double toward that weekly recommendation.';
+
+  @override
+  String get activityMinutesChartMissing =>
+      'No timestamped cumulative active-minute readings are available for this day.';
+
+  @override
+  String get activityMinutesChartPartial =>
+      'The timeline reflects one device\'s confirmed readings; it may not match the daily total.';
+
+  @override
+  String get activityMinutesIntensity => 'Intensity';
+
+  @override
+  String get activityMinutesVigorous => 'Vigorous';
+
+  @override
+  String get activityMinutesVigorousHint => 'running, intervals, climbing';
+
+  @override
+  String get activityMinutesModerate => 'Moderate';
+
+  @override
+  String get activityMinutesModerateHint => 'activity at a conversational pace';
+
+  @override
+  String get activityMinutesLight => 'Light';
+
+  @override
+  String get activityMinutesLightHint => 'walking, household tasks';
+
+  @override
+  String get activityMinutesIntensityMissing =>
+      'No reliably classified intensity readings for this day.';
+
+  @override
+  String get activityMinutesIntensityPartial =>
+      'Only explicitly classified sessions are shown. The rest of the day is not classified.';
+
+  @override
+  String get activityMinutesNoGoal => 'Daily goal unavailable';
+
+  @override
+  String get activityMinutesNoSyncedData =>
+      'No active-minute data has been synced for this day.';
+
+  @override
+  String get activityMinutesAccessRequired =>
+      'Sign in and allow access to your health data to view active minutes.';
+
+  @override
+  String activityMinutesRemaining(int minutes) {
+    return '$minutes min remaining';
+  }
+
+  @override
   String get activityMetricActiveMinutes => 'Active minutes';
+
+  @override
+  String activityStepsAnalysisGoal(
+    int percent,
+    String goal,
+    String remaining,
+    String total,
+  ) {
+    return '$percent% of your $goal step goal; $remaining steps remaining. You have taken $total steps so far.';
+  }
+
+  @override
+  String activityStepsAnalysisReached(String goal, String total) {
+    return 'You reached your $goal step goal with $total steps.';
+  }
+
+  @override
+  String activityStepsAnalysisNoGoal(String total) {
+    return 'You have taken $total steps. A daily goal is unavailable.';
+  }
+
+  @override
+  String activityStepsComparedAbove(int change, String low, String high) {
+    return '$change% above your average for this time (usual range $low–$high).';
+  }
+
+  @override
+  String activityStepsComparedBelow(int change, String low, String high) {
+    return '$change% below your average for this time (usual range $low–$high).';
+  }
+
+  @override
+  String activityStepsComparedEqual(String low, String high) {
+    return 'About your average for this time (usual range $low–$high).';
+  }
+
+  @override
+  String get activityStepsAnalysisAdvice =>
+      'The chart uses confirmed intervals from one synced device. Steps outside those intervals cannot be assigned to a time of day.';
+
+  @override
+  String get activityStepsAccessRequired =>
+      'Sign in and sync your health data to view steps.';
+
+  @override
+  String get activityStepsWebNoData =>
+      'No steps are synced for this day. A browser cannot read the band directly; connect and sync it in the mobile app.';
+
+  @override
+  String get activityStepsNoSyncedData =>
+      'No steps have been synced for this day.';
+
+  @override
+  String get activityStepsNoGoal => 'Daily step goal unavailable';
+
+  @override
+  String get activityStepsChartMissing =>
+      'No complete time series is available for this day.';
+
+  @override
+  String get activityStepsChartIncomplete =>
+      'The available time intervals do not match the daily total, so a reliable chart cannot be shown.';
+
+  @override
+  String get activityStepsUntilHere => 'steps so far';
 
   @override
   String get activityMetricSteps => 'Steps';
 
   @override
   String get activityMetricRestingTime => 'Resting time';
+
+  @override
+  String get activitySedentaryUnit => 'stationary';
+
+  @override
+  String get activitySedentaryStable => 'STABLE';
+
+  @override
+  String get activitySedentaryBelow => 'BELOW USUAL RANGE';
+
+  @override
+  String get activitySedentaryAbove => 'ABOVE USUAL RANGE';
+
+  @override
+  String get activitySedentaryPeriods => 'Stationary periods';
+
+  @override
+  String activitySedentaryPeriodsTotal(String value) {
+    return '$value total';
+  }
+
+  @override
+  String get activitySedentaryLong => 'long';
+
+  @override
+  String activitySedentaryEndedAt(String time) {
+    return 'activity resumed at $time';
+  }
+
+  @override
+  String get activitySedentaryChartMissing =>
+      'No reliable interval data for this day.';
+
+  @override
+  String get activitySedentaryPeriodsMissing =>
+      'No confirmed stationary periods for this day.';
+
+  @override
+  String get activitySedentaryNoSource =>
+      'A reliable activity-state source is not connected. Steps, sleep and workouts cannot determine stationary time.';
+
+  @override
+  String activitySedentaryAnalysis(String value, String low, String high) {
+    return 'Confirmed stationary time: $value. Sleep is excluded. Your usual range is $low–$high. Short breaks can interrupt long periods.';
+  }
+
+  @override
+  String activitySedentaryAnalysisNoRange(String value) {
+    return 'Confirmed stationary time: $value. There are not enough comparable days for a personal range yet. Short breaks can interrupt long periods.';
+  }
+
+  @override
+  String activitySedentaryNormalRange(String low, String high) {
+    return 'usual $low–$high';
+  }
 
   @override
   String get activityMetricAbove25 => '↑ 25% above';
@@ -1180,6 +1441,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get activityMetricWithinNormal => 'within normal range';
+
+  @override
+  String activityGoalProgress(int percent) {
+    return '$percent% of goal';
+  }
+
+  @override
+  String activityGoalRemaining(String value) {
+    return '$value remaining';
+  }
+
+  @override
+  String get activityGoalReached => 'Goal reached';
+
+  @override
+  String get activityMetricDetailHealth => 'Health data synced for this day.';
+
+  @override
+  String get activityMetricDetailMissing =>
+      'No reliable source is available for this metric yet.';
+
+  @override
+  String get activityLoadBelowRange => 'BELOW USUAL RANGE';
+
+  @override
+  String get activityLoadAboveRange => 'ABOVE USUAL RANGE';
+
+  @override
+  String get activityLoadNoBaseline => 'BASELINE NOT READY';
 
   @override
   String get activityMetricNormalCalories => 'normal 256–383 kcal';

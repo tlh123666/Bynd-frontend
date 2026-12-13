@@ -15,6 +15,16 @@ Future<void> openActivitySelection(BuildContext context) async {
   );
   if (!context.mounted || selected == null) return;
 
+  await openActivityType(context, selected);
+}
+
+/// Launches a known directory item through its existing activity flow.
+Future<void> openActivityType(
+  BuildContext context,
+  ActivityType selected,
+) async {
+  if (!context.mounted) return;
+
   if (selected.launchMode == ActivityLaunchMode.breathing) {
     await BreathingPage.show(context, activity: selected);
     return;

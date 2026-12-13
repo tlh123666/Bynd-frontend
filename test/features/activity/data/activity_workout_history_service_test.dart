@@ -96,6 +96,12 @@ void main() {
     expect(trend.baselineScoredDays, 9);
     expect(trend.items, hasLength(2));
     expect(trend.items.last.unscoredSessions, 2);
+
+    await ActivityWorkoutHistoryService(
+      client: client,
+    ).fetchLoadTrend(days: 30, endDate: DateTime(2026, 10, 1));
+    expect(requestedUri?.queryParameters['days'], '30');
+    expect(requestedUri?.queryParameters['endDate'], '2026-10-01');
   });
 
   test('基线未成形时区间为 null，而不是 0', () async {

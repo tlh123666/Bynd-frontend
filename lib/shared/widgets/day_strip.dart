@@ -97,7 +97,8 @@ class _DayOption extends StatelessWidget {
     final strings = context.l10n;
     if (day == 0) return strings.today;
     if (day == 1) return strings.yesterday;
-    final date = DateTime.now().subtract(Duration(days: day));
+    final now = DateTime.now();
+    final date = DateTime(now.year, now.month, now.day - day);
     final weekday = switch (date.weekday % 7) {
       0 => strings.calendarWeekdaySun,
       1 => strings.calendarWeekdayMon,
