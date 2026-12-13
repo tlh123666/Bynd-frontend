@@ -15,6 +15,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../activity_selection_flow.dart';
 import '../../data/activity_workout_history_service.dart';
 import '../../data/activity_daily_health_service.dart';
+import '../../data/activity_calories_service.dart';
 import '../../data/local_activity_session_store.dart';
 import '../../data/activity_type_directory_service.dart';
 import '../../domain/services/activity_training_scope.dart';
@@ -22,6 +23,7 @@ import '../../domain/models/activity_type.dart';
 import '../localization/activity_type_localizations.dart';
 import '../widgets/activity_type_icon.dart';
 import 'activity_history_page.dart';
+import 'activity_calories_detail_page.dart';
 import '../widgets/activity_registration_sheet.dart';
 
 /// 活动总览页：对应网页原型的 `exercicio` 页面。
@@ -383,6 +385,7 @@ class _DailySummary extends StatefulWidget {
 class _DailySummaryState extends State<_DailySummary> {
   final _history = ActivityWorkoutHistoryService();
   final _dailyHealth = ActivityDailyHealthService();
+  final _calories = ActivityCaloriesService();
   late Future<_OverviewData> _data;
   String? _ownerId;
   String? _locale;
@@ -390,13 +393,16 @@ class _DailySummaryState extends State<_DailySummary> {
 
   Future<void> refresh() async {
     final next = _load(_ownerId, _locale ?? context.l10n.localeName);
-    setState(() => _data = next);
+    setState(() {
+      _data = next;
+    });
     await next;
   }
 
   @override
   void dispose() {
     _dailyHealth.dispose();
+    _calories.dispose();
     super.dispose();
   }
 
@@ -415,6 +421,7 @@ class _DailySummaryState extends State<_DailySummary> {
         // has been opened once.
         ActivityDirectoryStore.instance.ensureLoaded(locale: locale),
         _dailyHealth.load(dayStart),
+        _calories.fetchBaseline(dayStart),
       ].map((future) async {
         try {
           return await future;
@@ -462,6 +469,9 @@ class _DailySummaryState extends State<_DailySummary> {
       dailyHealth: results[4] is ActivityDailyHealthMetrics
           ? results[4] as ActivityDailyHealthMetrics
           : const ActivityDailyHealthMetrics(),
+      calorieBaseline: results[5] is (int?, int?)
+          ? results[5] as (int?, int?)
+          : (null, null),
     );
   }
 
@@ -499,7 +509,9 @@ class _DailySummaryState extends State<_DailySummary> {
       ),
     );
     if (!mounted) return;
-    setState(() => _data = _load(_ownerId, _locale ?? context.l10n.localeName));
+    setState(() {
+      _data = _load(_ownerId, _locale ?? context.l10n.localeName);
+    });
   }
 
   @override
@@ -592,12 +604,12 @@ class _DailySummaryState extends State<_DailySummary> {
                     ),
                   ),
                   TextButton(
-                    onPressed: () => setState(
-                      () => _data = _load(
+                    onPressed: () => setState(() {
+                      _data = _load(
                         _ownerId,
                         _locale ?? context.l10n.localeName,
-                      ),
-                    ),
+                      );
+                    }),
                     child: Text(strings.workoutHistoryRetry),
                   ),
                 ],
@@ -626,7 +638,20 @@ class _DailySummaryState extends State<_DailySummary> {
               strings.dayInNumbers,
               icon: Icons.bolt_outlined,
             ),
-            _RealActivityMetrics(metrics: data?.dailyHealth),
+            _RealActivityMetrics(
+              metrics: data?.dailyHealth,
+              baseline: data?.calorieBaseline ?? (null, null),
+              day: widget.initialDay,
+              onReturn: () {
+                final next = _load(
+                  _ownerId,
+                  _locale ?? context.l10n.localeName,
+                );
+                setState(() {
+                  _data = next;
+                });
+              },
+            ),
             const SizedBox(height: 36),
             _OverviewSectionTitle(
               strings.modalities,
@@ -635,12 +660,9 @@ class _DailySummaryState extends State<_DailySummary> {
               onAction: () async {
                 await openActivitySelection(context);
                 if (!mounted) return;
-                setState(
-                  () => _data = _load(
-                    _ownerId,
-                    _locale ?? context.l10n.localeName,
-                  ),
-                );
+                setState(() {
+                  _data = _load(_ownerId, _locale ?? context.l10n.localeName);
+                });
               },
             ),
             _RecentActivityTypes(
@@ -648,12 +670,9 @@ class _DailySummaryState extends State<_DailySummary> {
               onSelect: (type) async {
                 await openActivityType(context, type);
                 if (!mounted) return;
-                setState(
-                  () => _data = _load(
-                    _ownerId,
-                    _locale ?? context.l10n.localeName,
-                  ),
-                );
+                setState(() {
+                  _data = _load(_ownerId, _locale ?? context.l10n.localeName);
+                });
               },
             ),
             const SizedBox(height: 36),
@@ -694,6 +713,7 @@ class _OverviewData {
     this.loadTrend,
     this.activityTypes = const [],
     this.dailyHealth = const ActivityDailyHealthMetrics(),
+    this.calorieBaseline = (null, null),
     this.loadTrendError,
     this.historyError,
     this.localError,
@@ -703,6 +723,7 @@ class _OverviewData {
   final ActivityWorkoutLoadTrend? loadTrend;
   final List<ActivityType> activityTypes;
   final ActivityDailyHealthMetrics dailyHealth;
+  final (int?, int?) calorieBaseline;
   final Object? loadTrendError;
   final Object? historyError;
   final Object? localError;
@@ -825,8 +846,16 @@ class _OverviewEntry {
 }
 
 class _RealActivityMetrics extends StatelessWidget {
-  const _RealActivityMetrics({required this.metrics});
+  const _RealActivityMetrics({
+    required this.metrics,
+    required this.baseline,
+    required this.day,
+    required this.onReturn,
+  });
   final ActivityDailyHealthMetrics? metrics;
+  final (int?, int?) baseline;
+  final int day;
+  final VoidCallback onReturn;
 
   @override
   Widget build(BuildContext context) {
@@ -852,10 +881,42 @@ class _RealActivityMetrics extends StatelessWidget {
                 _RealMetricCard(
                   key: const ValueKey('activity-metric-active-calories'),
                   width: width,
-                  icon: Icons.local_fire_department_outlined,
+                  icon: Icons.water_drop_outlined,
                   label: l.activityMetricActiveCalories,
                   value: _number(m?.activeCalories, l.localeName),
                   unit: m?.activeCalories == null ? '' : 'kcal',
+                  supporting: baseline.$1 == null || baseline.$2 == null
+                      ? null
+                      : l.activityCaloriesCardRange(
+                          _number(baseline.$1, l.localeName),
+                          _number(baseline.$2, l.localeName),
+                        ),
+                  status:
+                      day == 0 ||
+                          m?.activeCalories == null ||
+                          baseline.$1 == null ||
+                          baseline.$2 == null
+                      ? null
+                      : m!.activeCalories! < baseline.$1!
+                      ? l.activityCaloriesBelow
+                      : m.activeCalories! > baseline.$2!
+                      ? l.activityCaloriesAbove
+                      : l.activityCaloriesNormal,
+                  statusColor:
+                      m?.activeCalories != null &&
+                          baseline.$1 != null &&
+                          m!.activeCalories! < baseline.$1!
+                      ? AppColors.signalAttention
+                      : AppColors.sage,
+                  onTap: () async {
+                    await Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            ActivityCaloriesDetailPage(initialDay: day),
+                      ),
+                    );
+                    if (context.mounted) onReturn();
+                  },
                   detail: m?.activeCalories == null
                       ? l.activityMetricDetailMissing
                       : l.activityMetricDetailHealth,
@@ -946,6 +1007,9 @@ class _RealMetricCard extends StatelessWidget {
     required this.unit,
     this.progress,
     this.supporting,
+    this.status,
+    this.statusColor,
+    this.onTap,
     required this.detail,
     super.key,
   });
@@ -956,6 +1020,9 @@ class _RealMetricCard extends StatelessWidget {
   final String unit;
   final int? progress;
   final String? supporting;
+  final String? status;
+  final Color? statusColor;
+  final VoidCallback? onTap;
   final String detail;
 
   @override
@@ -964,47 +1031,49 @@ class _RealMetricCard extends StatelessWidget {
     label: '$label, $value ${unit.isEmpty ? '' : unit}',
     child: InkWell(
       borderRadius: BorderRadius.circular(AppHomeStyle.radius),
-      onTap: () => showModalBottomSheet<void>(
-        context: context,
-        backgroundColor: const Color(0xFF20272D),
-        showDragHandle: true,
-        builder: (context) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: AppTypography.homeTitle),
-                const SizedBox(height: 12),
-                Text.rich(
-                  TextSpan(
-                    text: value,
-                    style: AppTypography.hero.copyWith(fontSize: 42),
-                    children: [
-                      if (unit.isNotEmpty)
-                        TextSpan(
-                          text: ' $unit',
-                          style: AppTypography.caption.copyWith(
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                    ],
-                  ),
+      onTap:
+          onTap ??
+          () => showModalBottomSheet<void>(
+            context: context,
+            backgroundColor: const Color(0xFF20272D),
+            showDragHandle: true,
+            builder: (context) => SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: AppTypography.homeTitle),
+                    const SizedBox(height: 12),
+                    Text.rich(
+                      TextSpan(
+                        text: value,
+                        style: AppTypography.hero.copyWith(fontSize: 42),
+                        children: [
+                          if (unit.isNotEmpty)
+                            TextSpan(
+                              text: ' $unit',
+                              style: AppTypography.caption.copyWith(
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(detail, style: AppTypography.homeBody),
+                  ],
                 ),
-                const SizedBox(height: 10),
-                Text(detail, style: AppTypography.homeBody),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
       child: Container(
         width: width,
         height: 142,
         padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
-          color: AppHomeStyle.panel,
+          color: const Color(0xFF1E252B),
           borderRadius: BorderRadius.circular(AppHomeStyle.radius),
         ),
         child: Column(
@@ -1046,6 +1115,15 @@ class _RealMetricCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 5),
+            if (status != null)
+              Text(
+                status!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppHomeStyle.kicker.copyWith(
+                  color: statusColor ?? AppColors.sage,
+                ),
+              ),
             if (progress != null)
               Text(
                 context.l10n.activityGoalProgress(progress!),

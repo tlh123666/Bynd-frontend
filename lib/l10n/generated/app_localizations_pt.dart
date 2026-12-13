@@ -1172,6 +1172,71 @@ class AppLocalizationsPt extends AppLocalizations {
   String get activityMetricActiveCalories => 'Calorias ativas';
 
   @override
+  String get activityCaloriesBelow => 'ABAIXO DO HABITUAL';
+
+  @override
+  String get activityCaloriesAbove => 'ACIMA DO HABITUAL';
+
+  @override
+  String get activityCaloriesNormal => 'NORMAL';
+
+  @override
+  String activityCaloriesAnalysisTotal(int total) {
+    return 'Você gastou $total kcal em atividades neste dia.';
+  }
+
+  @override
+  String activityCaloriesAnalysisRange(int total, int low, int high) {
+    return 'Você gastou $total kcal em atividades neste dia. Em dias anteriores completos, sua faixa habitual foi de $low a $high kcal.';
+  }
+
+  @override
+  String activityCaloriesWorkoutNote(int calories) {
+    return 'Os treinos com calorias registradas somaram $calories kcal. Esse valor pode já estar incluído no total diário.';
+  }
+
+  @override
+  String activityCaloriesFullDayRange(int low, int high) {
+    return 'Faixa pessoal de dias completos: $low–$high kcal';
+  }
+
+  @override
+  String activityCaloriesCardRange(String low, String high) {
+    return 'normal $low–$high kcal';
+  }
+
+  @override
+  String get activityCaloriesShowMore => 'Mostrar mais';
+
+  @override
+  String get activityCaloriesShowLess => 'Mostrar menos';
+
+  @override
+  String get activityCaloriesPartial =>
+      'Alguns dados não puderam ser carregados.';
+
+  @override
+  String get activityCaloriesNoChart =>
+      'Ainda não há leituras por período suficientes para o gráfico.';
+
+  @override
+  String get activityCaloriesPartialChart =>
+      'O gráfico mostra apenas intervalos confirmados pelo dispositivo; pode não somar o total do dia.';
+
+  @override
+  String get activityCaloriesTodayWorkouts => 'Treinos de hoje';
+
+  @override
+  String activityCaloriesDateWorkouts(int day, int month) {
+    return 'Treinos de $day/$month';
+  }
+
+  @override
+  String activityCaloriesTotalMinutes(int minutes) {
+    return '$minutes min no total';
+  }
+
+  @override
   String get activityMetricActiveMinutes => 'Minutos ativos';
 
   @override
@@ -10112,6 +10177,71 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get activityMetricActiveCalories => 'Calorias ativas';
+
+  @override
+  String get activityCaloriesBelow => 'ABAIXO DO HABITUAL';
+
+  @override
+  String get activityCaloriesAbove => 'ACIMA DO HABITUAL';
+
+  @override
+  String get activityCaloriesNormal => 'NORMAL';
+
+  @override
+  String activityCaloriesAnalysisTotal(int total) {
+    return 'Você gastou $total kcal em atividades neste dia.';
+  }
+
+  @override
+  String activityCaloriesAnalysisRange(int total, int low, int high) {
+    return 'Você gastou $total kcal em atividades neste dia. Em dias anteriores completos, sua faixa habitual foi de $low a $high kcal.';
+  }
+
+  @override
+  String activityCaloriesWorkoutNote(int calories) {
+    return 'Os treinos com calorias registradas somaram $calories kcal. Esse valor pode já estar incluído no total diário.';
+  }
+
+  @override
+  String activityCaloriesFullDayRange(int low, int high) {
+    return 'Faixa pessoal de dias completos: $low–$high kcal';
+  }
+
+  @override
+  String activityCaloriesCardRange(String low, String high) {
+    return 'normal $low–$high kcal';
+  }
+
+  @override
+  String get activityCaloriesShowMore => 'Mostrar mais';
+
+  @override
+  String get activityCaloriesShowLess => 'Mostrar menos';
+
+  @override
+  String get activityCaloriesPartial =>
+      'Alguns dados não puderam ser carregados.';
+
+  @override
+  String get activityCaloriesNoChart =>
+      'Ainda não há leituras por período suficientes para o gráfico.';
+
+  @override
+  String get activityCaloriesPartialChart =>
+      'O gráfico mostra apenas intervalos confirmados pelo dispositivo; pode não somar o total do dia.';
+
+  @override
+  String get activityCaloriesTodayWorkouts => 'Treinos de hoje';
+
+  @override
+  String activityCaloriesDateWorkouts(int day, int month) {
+    return 'Treinos de $day/$month';
+  }
+
+  @override
+  String activityCaloriesTotalMinutes(int minutes) {
+    return '$minutes min no total';
+  }
 
   @override
   String get activityMetricActiveMinutes => 'Minutos ativos';

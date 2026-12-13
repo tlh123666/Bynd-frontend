@@ -5,10 +5,42 @@ import 'package:new_jcvital/design_system/components/app_frosted_surface.dart';
 import 'package:new_jcvital/design_system/tokens/app_colors.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_overview_page.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_history_page.dart';
+import 'package:new_jcvital/features/activity/presentation/pages/activity_calories_detail_page.dart';
 import 'package:new_jcvital/design_system/components/app_page_header.dart';
 import 'package:new_jcvital/design_system/components/app_icon.dart';
 
 void main() {
+  testWidgets('activity calorie card opens a full page even without readings', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 804);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const MaterialApp(home: ActivityOverviewPage()));
+    await tester.pump(const Duration(milliseconds: 100));
+    final card = find.byKey(const ValueKey('activity-metric-active-calories'));
+    await tester.ensureVisible(card);
+    await tester.pump();
+    await tester.drag(
+      find.byType(SingleChildScrollView).first,
+      const Offset(0, 180),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    final cardTop = tester.getTopLeft(card).dy;
+    await tester.tap(find.text('Calorias ativas'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byType(ActivityCaloriesDetailPage), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    Navigator.of(tester.element(find.byType(ActivityCaloriesDetailPage))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.getTopLeft(card).dy, cardTop);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('历史页展示真实历史状态，不注入演示记录或演示图表', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(400, 804);

@@ -2125,6 +2125,102 @@ abstract class AppLocalizations {
   /// **'Calorias ativas'**
   String get activityMetricActiveCalories;
 
+  /// No description provided for @activityCaloriesBelow.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'ABAIXO DO HABITUAL'**
+  String get activityCaloriesBelow;
+
+  /// No description provided for @activityCaloriesAbove.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'ACIMA DO HABITUAL'**
+  String get activityCaloriesAbove;
+
+  /// No description provided for @activityCaloriesNormal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'NORMAL'**
+  String get activityCaloriesNormal;
+
+  /// No description provided for @activityCaloriesAnalysisTotal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Você gastou {total} kcal em atividades neste dia.'**
+  String activityCaloriesAnalysisTotal(int total);
+
+  /// No description provided for @activityCaloriesAnalysisRange.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Você gastou {total} kcal em atividades neste dia. Em dias anteriores completos, sua faixa habitual foi de {low} a {high} kcal.'**
+  String activityCaloriesAnalysisRange(int total, int low, int high);
+
+  /// No description provided for @activityCaloriesWorkoutNote.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Os treinos com calorias registradas somaram {calories} kcal. Esse valor pode já estar incluído no total diário.'**
+  String activityCaloriesWorkoutNote(int calories);
+
+  /// No description provided for @activityCaloriesFullDayRange.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Faixa pessoal de dias completos: {low}–{high} kcal'**
+  String activityCaloriesFullDayRange(int low, int high);
+
+  /// No description provided for @activityCaloriesCardRange.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'normal {low}–{high} kcal'**
+  String activityCaloriesCardRange(String low, String high);
+
+  /// No description provided for @activityCaloriesShowMore.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mostrar mais'**
+  String get activityCaloriesShowMore;
+
+  /// No description provided for @activityCaloriesShowLess.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Mostrar menos'**
+  String get activityCaloriesShowLess;
+
+  /// No description provided for @activityCaloriesPartial.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Alguns dados não puderam ser carregados.'**
+  String get activityCaloriesPartial;
+
+  /// No description provided for @activityCaloriesNoChart.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ainda não há leituras por período suficientes para o gráfico.'**
+  String get activityCaloriesNoChart;
+
+  /// No description provided for @activityCaloriesPartialChart.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O gráfico mostra apenas intervalos confirmados pelo dispositivo; pode não somar o total do dia.'**
+  String get activityCaloriesPartialChart;
+
+  /// No description provided for @activityCaloriesTodayWorkouts.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Treinos de hoje'**
+  String get activityCaloriesTodayWorkouts;
+
+  /// No description provided for @activityCaloriesDateWorkouts.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Treinos de {day}/{month}'**
+  String activityCaloriesDateWorkouts(int day, int month);
+
+  /// No description provided for @activityCaloriesTotalMinutes.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'{minutes} min no total'**
+  String activityCaloriesTotalMinutes(int minutes);
+
   /// No description provided for @activityMetricActiveMinutes.
   ///
   /// In pt_BR, this message translates to:

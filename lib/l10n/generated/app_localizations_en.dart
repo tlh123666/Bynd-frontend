@@ -1164,6 +1164,70 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityMetricActiveCalories => 'Active calories';
 
   @override
+  String get activityCaloriesBelow => 'BELOW USUAL';
+
+  @override
+  String get activityCaloriesAbove => 'ABOVE USUAL';
+
+  @override
+  String get activityCaloriesNormal => 'WITHIN USUAL RANGE';
+
+  @override
+  String activityCaloriesAnalysisTotal(int total) {
+    return 'You burned $total active kcal on this day.';
+  }
+
+  @override
+  String activityCaloriesAnalysisRange(int total, int low, int high) {
+    return 'You burned $total active kcal on this day. On previous complete days, your usual range was $low to $high kcal.';
+  }
+
+  @override
+  String activityCaloriesWorkoutNote(int calories) {
+    return 'Workouts with recorded calories totaled $calories kcal. This may already be included in the daily total.';
+  }
+
+  @override
+  String activityCaloriesFullDayRange(int low, int high) {
+    return 'Personal range for complete days: $low–$high kcal';
+  }
+
+  @override
+  String activityCaloriesCardRange(String low, String high) {
+    return 'usual $low–$high kcal';
+  }
+
+  @override
+  String get activityCaloriesShowMore => 'Show more';
+
+  @override
+  String get activityCaloriesShowLess => 'Show less';
+
+  @override
+  String get activityCaloriesPartial => 'Some data could not be loaded.';
+
+  @override
+  String get activityCaloriesNoChart =>
+      'There are not enough interval readings for a chart yet.';
+
+  @override
+  String get activityCaloriesPartialChart =>
+      'The chart shows only confirmed device intervals and may not add up to the daily total.';
+
+  @override
+  String get activityCaloriesTodayWorkouts => 'Today\'s workouts';
+
+  @override
+  String activityCaloriesDateWorkouts(int day, int month) {
+    return 'Workouts on $day/$month';
+  }
+
+  @override
+  String activityCaloriesTotalMinutes(int minutes) {
+    return '$minutes min total';
+  }
+
+  @override
   String get activityMetricActiveMinutes => 'Active minutes';
 
   @override
