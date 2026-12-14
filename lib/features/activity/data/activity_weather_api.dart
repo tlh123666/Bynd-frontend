@@ -31,11 +31,15 @@ class ActivityWeather {
         observedAt == null) {
       throw const FormatException('Invalid current weather response');
     }
+    final humidity = _readInt(json['humidityPercent']);
+    if (humidity < 0 || humidity > 100) {
+      throw const FormatException('Invalid humidity');
+    }
     return ActivityWeather(
       locationName: locationName,
       temperatureC: _readDouble(json['temperatureC']),
       feelsLikeC: _readDouble(json['feelsLikeC']),
-      humidityPercent: _readInt(json['humidityPercent']),
+      humidityPercent: humidity,
       conditionText: conditionText,
       windSpeedKph: _readDouble(json['windSpeedKph']),
       observedAt: observedAt,
@@ -43,11 +47,13 @@ class ActivityWeather {
     );
   }
 
-  static double _readDouble(Object? value) => switch (value) {
-    num number when number.isFinite => number.toDouble(),
-    String text => double.tryParse(text) ?? double.nan,
-    _ => double.nan,
-  };
+  static double _readDouble(Object? value) {
+    final number = double.tryParse('$value');
+    if (number == null || !number.isFinite) {
+      throw const FormatException('Invalid weather value');
+    }
+    return number;
+  }
 
   static int _readInt(Object? value) => switch (value) {
     int number => number,

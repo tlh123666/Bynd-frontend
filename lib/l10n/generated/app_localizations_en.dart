@@ -1684,6 +1684,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get preparationLoadBase => 'Suggested load';
 
   @override
+  String get preparationLoadChosen => 'Selected load';
+
+  @override
+  String get preparationLoadChosenOff => 'Selected load · off';
+
+  @override
+  String get preparationLoadTitle => 'Workout load';
+
+  @override
+  String preparationLoadPreset(Object level, Object value) {
+    return 'Suggested load: $value ($level). This is an adjustable preset, independent of your recovery.';
+  }
+
+  @override
+  String get preparationIndoor => 'Outdoor weather has less impact indoors.';
+
+  @override
   String get preparationLoadLevel => 'LIGHT';
 
   @override
@@ -8259,7 +8276,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Saving is not yet available; this session is not saved.';
 
   @override
-  String get activityDiscardTitle => 'Finish this local session?';
+  String get activityDiscardTitle => 'End session?';
+
+  @override
+  String get activityEndMetricTime => 'Time';
+
+  @override
+  String get activityEndMetricLoad => 'Load';
+
+  @override
+  String get activityEndHeartRateUnavailable => 'Heart rate unavailable';
+
+  @override
+  String get activityEndZoneUnavailable => 'Heart-rate zone unavailable';
 
   @override
   String get activityDiscardMessage =>

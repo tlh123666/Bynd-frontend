@@ -218,7 +218,7 @@ void main() {
         matching: find.byType(Scrollable),
       ),
     );
-    expect(find.text('As duas metades'), findsOneWidget);
+    expect(find.text('As duas metades'), findsNothing);
     expect(find.text('Dados de recuperação indisponíveis'), findsOneWidget);
     expect(find.text('Duração: 00:02:00'), findsOneWidget);
     expect(find.text('Duração: 00:05:30'), findsNothing);

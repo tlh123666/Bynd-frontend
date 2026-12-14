@@ -26,6 +26,20 @@ class ActivityWeatherController extends ChangeNotifier {
   ActivityWeather? weather;
   bool _disposed = false;
 
+  Future<void> loadIfAuthorized(String locale) async {
+    try {
+      final permission = await Geolocator.checkPermission();
+      if (!_disposed &&
+          status == ActivityWeatherStatus.idle &&
+          (permission == LocationPermission.always ||
+              permission == LocationPermission.whileInUse)) {
+        await load(locale);
+      }
+    } catch (_) {
+      // Browsers without permission queries can still request location on tap.
+    }
+  }
+
   Future<void> load(String locale) async {
     if (status == ActivityWeatherStatus.loading || _disposed) return;
     status = ActivityWeatherStatus.loading;
@@ -34,6 +48,7 @@ class ActivityWeatherController extends ChangeNotifier {
 
     try {
       final position = await _currentPosition();
+      if (_disposed) return;
       weather = await _api.current(
         latitude: position.latitude,
         longitude: position.longitude,
@@ -54,16 +69,19 @@ class ActivityWeatherController extends ChangeNotifier {
   }
 
   static Future<Position> _getCurrentPosition() async {
-    if (!await Geolocator.isLocationServiceEnabled()) {
+    if (!kIsWeb && !await Geolocator.isLocationServiceEnabled()) {
       throw const _LocationUnavailable();
     }
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
+    var permission = kIsWeb
+        ? LocationPermission.unableToDetermine
+        : await Geolocator.checkPermission();
+    if (!kIsWeb && permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
     }
-    if (permission == LocationPermission.denied ||
-        permission == LocationPermission.deniedForever ||
-        permission == LocationPermission.unableToDetermine) {
+    if (!kIsWeb &&
+        (permission == LocationPermission.denied ||
+            permission == LocationPermission.deniedForever ||
+            permission == LocationPermission.unableToDetermine)) {
       throw const _LocationPermissionDenied();
     }
     try {
@@ -73,6 +91,8 @@ class ActivityWeatherController extends ChangeNotifier {
           timeLimit: Duration(seconds: 12),
         ),
       );
+    } on PermissionDeniedException {
+      throw const _LocationPermissionDenied();
     } catch (_) {
       throw const _LocationUnavailable();
     }

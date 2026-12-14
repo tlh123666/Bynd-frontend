@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../design_system/design_system.dart';
@@ -300,7 +301,10 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                       ),
                       Padding(
                         padding: EdgeInsets.only(top: top, bottom: bottom),
-                        child: _LoadPage(time: time),
+                        child: _LoadPage(
+                          time: time,
+                          target: _activityProgress['targetLoad'] as int?,
+                        ),
                       ),
                       _RunningMapPage(
                         location: widget.location,
@@ -536,7 +540,10 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                       location: widget.location,
                       samples: widget.heartRateSamples,
                     ),
-                    _LoadPage(time: time),
+                    _LoadPage(
+                      time: time,
+                      target: _activityProgress['targetLoad'] as int?,
+                    ),
                     if (_hasStrengthPlan && _restDeadline != null)
                       _StrengthRestPage(
                         remaining: _restDeadline! - widget.elapsed,
@@ -561,11 +568,9 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                       _ThirdPage(
                         activity: widget.activity,
                         name: widget.activityName,
+                        heartRateSamples: widget.heartRateSamples,
                         match: _match,
-                        showMap: _map,
-                        time: time,
                         elapsed: widget.elapsed,
-                        location: widget.location,
                         activityProgress: _activityProgress,
                         onActivityProgressChanged: (progress) {
                           setState(() => _activityProgress = progress);
@@ -607,12 +612,25 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                           ),
                         ),
                       ),
-                    Text(
-                      s.liveLocalOnly,
-                      style: AppTypography.caption.copyWith(
-                        color: AppColors.textMuted,
+                    if (_page == 2 && !_freeStrength && !_hasStrengthPlan)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: MediaQuery.sizeOf(context).height * .34,
+                        ),
+                        child: SingleChildScrollView(
+                          child: _LiveHeartStatsPanel(
+                            elapsed: widget.elapsed,
+                            samples: widget.heartRateSamples,
+                          ),
+                        ),
+                      )
+                    else
+                      Text(
+                        s.liveLocalOnly,
+                        style: AppTypography.caption.copyWith(
+                          color: AppColors.textMuted,
+                        ),
                       ),
-                    ),
                     const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -686,6 +704,30 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                                     ),
                                   ],
                                 )
+                              : _page == 2 &&
+                                    _hasStrengthPlan &&
+                                    _strengthExercise >=
+                                        _liveWorkout!.exercises.length
+                              ? Row(
+                                  children: [
+                                    if (widget.running) ...[
+                                      Expanded(
+                                        child: AppButton(
+                                          label: s.exerciseAddMore,
+                                          variant: AppButtonVariant.secondary,
+                                          onPressed: _addStrengthExercises,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                    ],
+                                    Expanded(
+                                      child: AppButton(
+                                        label: s.liveEnd,
+                                        onPressed: widget.onFinish,
+                                      ),
+                                    ),
+                                  ],
+                                )
                               : _freeStrength && _page == 2
                               ? AppButton(
                                   label: widget.running
@@ -752,6 +794,215 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
       ),
     );
   }
+}
+
+/// Shared summary for non-route sessions. Use only recorded measurements.
+class _LiveHeartStatsPanel extends StatelessWidget {
+  const _LiveHeartStatsPanel({required this.elapsed, required this.samples});
+
+  final Duration elapsed;
+  final List<ActivityWorkoutHeartRateSample> samples;
+
+  @override
+  Widget build(BuildContext context) {
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    final latest = samples.isEmpty ? null : samples.last.bpm;
+    final average = samples.isEmpty
+        ? null
+        : (samples.fold<int>(0, (sum, sample) => sum + sample.bpm) /
+                  samples.length)
+              .round();
+    final maximum = samples.isEmpty
+        ? null
+        : samples.fold<int>(0, (value, sample) => math.max(value, sample.bpm));
+    final foreground = AppColors.textPrimary;
+    final muted = AppColors.textMuted;
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xff12181e),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        border: Border.all(color: Colors.white.withValues(alpha: .08)),
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 42,
+            height: 4,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: .28),
+              borderRadius: AppRadii.pillBorder,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: BoxDecoration(
+              color: const Color(0xff252b31),
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.favorite_border,
+                      size: 16,
+                      color: Color(0xffe57b78),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      latest == null ? '— bpm' : '$latest bpm',
+                      style: AppTypography.body.copyWith(
+                        color: foreground,
+                        fontSize: 18,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        latest == null
+                            ? (zh
+                                  ? '心率不可用'
+                                  : 'Frequência cardíaca indisponível')
+                            : (zh ? '心率区间不可用' : 'Zona cardíaca indisponível'),
+                        textAlign: TextAlign.right,
+                        style: AppTypography.caption.copyWith(color: muted),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: List.generate(
+                    5,
+                    (index) => Expanded(
+                      child: Container(
+                        height: 4,
+                        margin: EdgeInsets.only(right: index == 4 ? 0 : 5),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: .12),
+                          borderRadius: AppRadii.pillBorder,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        latest == null
+                            ? (zh
+                                  ? '心率数据等待设备连接'
+                                  : 'Aguardando dados da pulseira')
+                            : (zh
+                                  ? '${samples.length} 个样本'
+                                  : '${samples.length} amostras'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.caption.copyWith(color: muted),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      flex: 2,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          zh
+                              ? '均值 ${average ?? '—'} · 最大 ${maximum ?? '—'}'
+                              : 'média ${average ?? '—'} · máx ${maximum ?? '—'}',
+                          maxLines: 1,
+                          style: AppTypography.caption.copyWith(color: muted),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _LiveMetric(
+                        label: zh ? '总计' : 'Total',
+                        value: _formatActivityTime(elapsed),
+                      ),
+                    ),
+                    _liveMetricDivider(),
+                    Expanded(
+                      child: _LiveMetric(
+                        label: zh ? '负荷' : 'Carga',
+                        value: '—',
+                      ),
+                    ),
+                    _liveMetricDivider(),
+                    Expanded(
+                      child: _LiveMetric(
+                        label: zh ? '卡路里' : 'Calorias',
+                        value: '—',
+                        suffix: 'kcal',
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _liveMetricDivider() => Container(
+    width: 1,
+    height: 38,
+    color: Colors.white.withValues(alpha: .1),
+  );
+}
+
+class _LiveMetric extends StatelessWidget {
+  const _LiveMetric({required this.label, required this.value, this.suffix});
+
+  final String label;
+  final String value;
+  final String? suffix;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTypography.caption.copyWith(color: AppColors.textMuted),
+      ),
+      const SizedBox(height: 2),
+      Text.rich(
+        TextSpan(
+          text: value,
+          style: AppTypography.body.copyWith(
+            color: AppColors.textPrimary,
+            fontSize: 22,
+          ),
+          children: suffix == null
+              ? null
+              : [
+                  TextSpan(
+                    text: ' $suffix',
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+        ),
+      ),
+    ],
+  );
 }
 
 /// 状态与标题共享公共头部布局，颜色只表示会话运行状态。

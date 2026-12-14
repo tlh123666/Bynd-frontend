@@ -33,6 +33,7 @@ class ActivityLiveSessionPage extends StatefulWidget {
     this.activity,
     this.workout,
     this.initialSession,
+    this.targetLoad,
     this.onMinimize,
     this.onSessionEnded,
     this.onSessionChanged,
@@ -41,6 +42,7 @@ class ActivityLiveSessionPage extends StatefulWidget {
   final ActivityLocationController location;
   final bool recordRoute;
   final String activityName;
+  final int? targetLoad;
   final String? ownerUserId;
   final ActivityType? activity;
   final LocalWorkoutPlan? workout;
@@ -95,6 +97,9 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
     final restored = widget.initialSession;
     if (restored == null) {
       _sessionId = _newSessionId();
+      if (widget.targetLoad != null) {
+        _activityProgress['targetLoad'] = widget.targetLoad;
+      }
       unawaited(_persistActiveSession());
     } else {
       final savedDeviceSerial = restored['heartRateDeviceSerial'];
@@ -109,6 +114,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
               .whereType<ActivityWorkoutHeartRateSample>(),
         );
       }
+      _heartRateSamples.sort((a, b) => a.measuredAt.compareTo(b.measuredAt));
       final savedProgress = restored['activityProgress'];
       if (savedProgress is Map) {
         _activityProgress = Map<String, dynamic>.from(savedProgress);
@@ -163,11 +169,12 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       unawaited(_persistActiveSession());
     }
     _checkpointTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (mounted) unawaited(_persistActiveSession());
+      if (mounted && _running) unawaited(_persistActiveSession());
     });
     _timer = Timer.periodic(const Duration(milliseconds: 900), (_) {
       if (!mounted || !_foreground) return;
       if (_count == 0 && !_showGo) {
+        if (!_running) return;
         setState(() {});
         widget.onSessionChanged?.call(_clock.elapsed, _running);
         return;
@@ -198,7 +205,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         // 会话页面维持原有的一秒刷新频率。
         _timer?.cancel();
         _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-          if (mounted && _foreground) {
+          if (mounted && _foreground && _running) {
             setState(() {});
             widget.onSessionChanged?.call(_clock.elapsed, _running);
           }
@@ -279,16 +286,29 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
     ActivityWorkoutHeartRateSample sample,
   ) async {
     if (_finished || !_running || !mounted) return;
-    if (_heartRateSamples.any(
-      (existing) => existing.measuredAt == sample.measuredAt,
-    )) {
-      return;
-    }
     final serial = _heartRateDevice?.serialNumber.trim();
     if (serial == null || serial.isEmpty) return;
     _heartRateDeviceSerial ??= serial;
-    setState(() => _heartRateSamples.add(sample));
-    await _persistActiveSession();
+    // Most samples append. Only search the session when a batch arrives late.
+    var index = _heartRateSamples.length;
+    if (index > 0 &&
+        !sample.measuredAt.isAfter(_heartRateSamples.last.measuredAt)) {
+      var low = 0;
+      while (low < index) {
+        final mid = (low + index) ~/ 2;
+        final cmp = _heartRateSamples[mid].measuredAt.compareTo(
+          sample.measuredAt,
+        );
+        if (cmp == 0) return;
+        if (cmp < 0) {
+          low = mid + 1;
+        } else {
+          index = mid;
+        }
+      }
+    }
+    setState(() => _heartRateSamples.insert(index, sample));
+    // The periodic checkpoint batches samples. Pause and background flush immediately.
   }
 
   Future<void> _stopHeartRateMonitor() async {
@@ -313,7 +333,19 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
     super.dispose();
   }
 
+  bool _showingEndSheet = false;
+
   Future<void> _finish() async {
+    if (_showingEndSheet || _finished) return;
+    _showingEndSheet = true;
+    try {
+      await _confirmFinish();
+    } finally {
+      _showingEndSheet = false;
+    }
+  }
+
+  Future<void> _confirmFinish() async {
     if (_count > 0) {
       await _leaveSession();
       return;
@@ -322,6 +354,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       context,
       isTraining: _isTraining,
       elapsed: _clock.elapsed,
+      heartRateSamples: _heartRateSamples,
       onSave: _saveSession,
     );
     if (!mounted || discarded == null) return;

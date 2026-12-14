@@ -2987,6 +2987,36 @@ abstract class AppLocalizations {
   /// **'Carga sugerida'**
   String get preparationLoadBase;
 
+  /// No description provided for @preparationLoadChosen.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carga escolhida'**
+  String get preparationLoadChosen;
+
+  /// No description provided for @preparationLoadChosenOff.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carga escolhida · desligada'**
+  String get preparationLoadChosenOff;
+
+  /// No description provided for @preparationLoadTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carga deste treino'**
+  String get preparationLoadTitle;
+
+  /// No description provided for @preparationLoadPreset.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carga sugerida: {value} ({level}). Valor inicial ajustável, sem dados de recuperação.'**
+  String preparationLoadPreset(Object level, Object value);
+
+  /// No description provided for @preparationIndoor.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Em lugar fechado, o clima de fora quase não pesa.'**
+  String get preparationIndoor;
+
   /// No description provided for @preparationLoadLevel.
   ///
   /// In pt_BR, this message translates to:
@@ -15199,8 +15229,32 @@ abstract class AppLocalizations {
   /// No description provided for @activityDiscardTitle.
   ///
   /// In pt_BR, this message translates to:
-  /// **'Finalizar esta sessão local?'**
+  /// **'Encerrar a sessão?'**
   String get activityDiscardTitle;
+
+  /// No description provided for @activityEndMetricTime.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tempo'**
+  String get activityEndMetricTime;
+
+  /// No description provided for @activityEndMetricLoad.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carga'**
+  String get activityEndMetricLoad;
+
+  /// No description provided for @activityEndHeartRateUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Frequência cardíaca indisponível'**
+  String get activityEndHeartRateUnavailable;
+
+  /// No description provided for @activityEndZoneUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Zona cardíaca indisponível'**
+  String get activityEndZoneUnavailable;
 
   /// No description provided for @activityDiscardMessage.
   ///

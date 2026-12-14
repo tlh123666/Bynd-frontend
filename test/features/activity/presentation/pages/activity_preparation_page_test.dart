@@ -12,6 +12,7 @@ import '../../application/activity_location_controller_test.dart'
     show FakeLocationSource, point;
 
 import 'package:new_jcvital/features/activity/presentation/pages/activity_preparation_page.dart';
+import 'package:new_jcvital/features/activity/presentation/widgets/activity_preparation_controls.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_session_overlay.dart';
 import '../../activity_type_directory_test_support.dart';
 
@@ -22,6 +23,49 @@ void main() {
     await ActivityDirectoryStore.instance.ensureLoaded(locale: 'pt_BR');
   });
   tearDown(removeActivityTypeDirectoryTestLoader);
+
+  testWidgets('负荷开关不弹窗，停用传空值，恢复时保留自选目标', (tester) async {
+    final starts = <int?>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ActivityPreparationControls(
+            activity: ActivityDirectoryStore.instance.findById('corrida')!,
+            owner: null,
+            onStart: starts.add,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey('load-goal-switch'));
+    final start = find.text('Iniciar atividade');
+    await tester.tap(start);
+    await tester.tap(find.byKey(const ValueKey('load-goal-editor')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('24 (leve)'), findsOneWidget);
+    await tester.tap(find.byType(Slider));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Carga escolhida · MODERADA', findRichText: true),
+      findsOneWidget,
+    );
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Carga escolhida · desligada', findRichText: true),
+      findsOneWidget,
+    );
+    await tester.tap(start);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(Slider), findsNothing);
+    await tester.tap(start);
+    expect(starts, [24, null, 50]);
+  });
 
   for (final bottomInset in [0.0, 24.0, 34.0]) {
     testWidgets('准备面板铺满底部并避让 $bottomInset 安全区', (tester) async {
@@ -143,7 +187,7 @@ void main() {
     final header = find.text('Musculação');
     final heart = find.byKey(const ValueKey('preparation-heart-rate'));
     final panel = find.byKey(const ValueKey('activity-preparation-controls'));
-    final unavailable = find.text('DADOS INDISPONÍVEIS');
+    final unavailable = find.text('Obter clima local');
     final button = find.text('Iniciar atividade');
     final before = [
       header,
@@ -219,12 +263,12 @@ void main() {
     expect(find.text('Pulseira desconectada'), findsOneWidget);
     expect(find.text('Dados ilustrativos · não conectados'), findsNothing);
     expect(find.text('Frequência cardíaca indisponível'), findsWidgets);
-    expect(find.text('DADOS INDISPONÍVEIS'), findsOneWidget);
+    expect(find.text('Obter clima local'), findsOneWidget);
     expect(find.text('26°'), findsNothing);
     expect(find.text('Brasília'), findsNothing);
     expect(
       find.text('Carga sugerida · LEVE', findRichText: true),
-      findsNothing,
+      findsOneWidget,
     );
     expect(find.text('Preparação'), findsNothing);
     final startButton = tester.widget<FilledButton>(
@@ -254,10 +298,10 @@ void main() {
       ),
     );
     expect(find.byType(Scrollable), findsWidgets);
-    await tester.ensureVisible(find.text('DADOS INDISPONÍVEIS'));
+    await tester.ensureVisible(find.text('Obter clima local'));
     expect(
       find.text('Carga sugerida · LEVE', findRichText: true),
-      findsNothing,
+      findsOneWidget,
     );
     expect(find.text('26°'), findsNothing);
     await tester.ensureVisible(find.text('Iniciar atividade'));

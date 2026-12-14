@@ -27,6 +27,7 @@ Future<ActivityTypeDirectoryData> testActivityTypeDirectory({
           category: type.category,
           livePageFamily: type.livePageFamily,
           hasRouteToggle: type.hasRouteToggle,
+          supportedMetrics: type.supportedMetrics,
           usesStrengthSets: type.usesStrengthSets,
           displayName: language == 'pt' ? portugueseName : type.id,
           description: language == 'pt' ? activityTypeHintPtBr(type) : null,
