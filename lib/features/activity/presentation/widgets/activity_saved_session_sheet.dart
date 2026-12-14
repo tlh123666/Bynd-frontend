@@ -115,6 +115,15 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
     final splitData = hasRoute
         ? calculateActivityRouteSplits(session['routeSegments'] as List)
         : const <ActivityRouteSplit>[];
+    final id = session['activityId'];
+    final erg = id == 'ski-erg' || id == 'remo-ergometro';
+    final machineSpeed = const {
+      'esteira',
+      'eliptico',
+      'spinning',
+      'assault-bike',
+    }.contains(id);
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
     final distanceValue = session['distanceMeters'];
     final distance =
         distanceValue is num && distanceValue.isFinite && distanceValue >= 0
@@ -131,6 +140,8 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
         : '—';
     final distanceText = distance == null
         ? '—'
+        : erg
+        ? '${distance.round()} m'
         : '${formatter.format(distance / 1000)} km';
     final rawElevation = session['elevationGainMeters'];
     final elevationText =
@@ -139,13 +150,21 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
         : null;
     final hasDistance = distance != null || hasRoute;
     final rawPace = session['avgPaceSecondsPerKm'];
-    final paceSeconds = rawPace is num && rawPace.isFinite && rawPace > 0
+    final paceSeconds = erg
+        ? (distance != null && distance > 0 && seconds != null
+              ? (seconds * 500 / distance).round()
+              : 0)
+        : rawPace is num && rawPace.isFinite && rawPace > 0
         ? rawPace.round()
         : distance != null && distance > 50 && seconds != null
         ? (seconds / (distance / 1000)).round()
         : 0;
-    final pace = paceSeconds > 0
-        ? '${paceSeconds ~/ 60}:${(paceSeconds % 60).toString().padLeft(2, '0')} /km'
+    final pace = machineSpeed
+        ? (distance != null && distance > 0 && seconds != null && seconds > 0
+              ? '${formatter.format(distance * 3.6 / seconds)} km/h'
+              : '—')
+        : paceSeconds > 0
+        ? '${paceSeconds ~/ 60}:${(paceSeconds % 60).toString().padLeft(2, '0')} /${erg ? '500 m' : 'km'}'
         : '—';
     final summaryTime = seconds == null
         ? '—'
@@ -290,7 +309,9 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                           const SizedBox(height: 24),
                           _SavedMetricRow(
                             leftLabel: hasDistance
-                                ? s.activitySavedAveragePace
+                                ? (machineSpeed
+                                      ? (zh ? '平均速度' : 'Velocidade média')
+                                      : s.activitySavedAveragePace)
                                 : s.activityDetailAverageHeartRate,
                             leftValue: hasDistance ? pace : averageHeartRate,
                             rightLabel: hasDistance
@@ -482,13 +503,27 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                                 ),
                               ),
                               const SizedBox(height: 28),
-                            ] else ...[
+                            ] else if (activityProgress['machineUnit'] ==
+                                    'floors' &&
+                                activityProgress['machineValue'] is num) ...[
                               _SavedUnavailableSection(
-                                icon: Icons.history,
-                                title: s.activitySavedHalves,
+                                icon: Icons.stairs_outlined,
+                                title: zh ? '登阶训练' : 'Escadas',
                                 rows: [
-                                  (s.activitySavedFirstHalf, s.liveNoSensor),
-                                  (s.activitySavedSecondHalf, s.liveNoSensor),
+                                  (
+                                    zh ? '楼层数' : 'Andares',
+                                    '${activityProgress['machineValue']}',
+                                  ),
+                                  if (seconds != null && seconds > 0)
+                                    (
+                                      zh ? '层/分钟' : 'Andares/min',
+                                      formatter.format(
+                                        (activityProgress['machineValue']
+                                                as num) *
+                                            60 /
+                                            seconds,
+                                      ),
+                                    ),
                                 ],
                               ),
                               const SizedBox(height: 28),
@@ -669,7 +704,7 @@ List<(String, String)> _poolLapRows(Map<String, dynamic> progress, bool zh) {
             ? (item['durationSeconds'] as num).toInt().clamp(0, 24 * 60 * 60)
             : 0;
         return (
-          '${zh ? '第' : 'Volta '}$lap${zh ? '趟' : ''} · ${distance} m',
+          '${zh ? '第' : 'Volta '}$lap${zh ? '趟' : ''} · $distance m',
           '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
         );
       })(),

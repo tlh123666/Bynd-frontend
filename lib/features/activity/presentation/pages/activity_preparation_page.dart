@@ -95,7 +95,7 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
     }
   }
 
-  Future<void> _startActivity() async {
+  Future<void> _startActivity(int? targetLoad) async {
     if (ActivitySessionOverlay.isActive) {
       ActivitySessionOverlay.restore();
       return;
@@ -115,6 +115,7 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
       activityName: activityTypeLocalizedName(_activity, context.l10n),
       activity: _activity,
       workout: _workout?.copy(),
+      targetLoad: targetLoad,
       ownerUserId: AuthScope.maybeOf(context)?.userId,
       onMinimized: () {
         // 准备页退出后由会话持有定位，悬浮入口回到开始运动前的页面。
@@ -220,7 +221,13 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
         ),
       ],
     );
-    final controls = ActivityPreparationControls(onStart: _startActivity);
+    final owner = AuthScope.maybeOf(context)?.userId;
+    final controls = ActivityPreparationControls(
+      key: ValueKey((owner, _activity.id)),
+      owner: owner,
+      activity: _activity,
+      onStart: _startActivity,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.background,

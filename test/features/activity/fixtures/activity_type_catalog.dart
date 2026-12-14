@@ -14,6 +14,7 @@ abstract final class ActivityTypeCatalog {
     ),
     ActivityType(
       id: 'caminhada',
+      supportedMetrics: ['duration', 'distance', 'pace'],
       category: ActivityCategory.cardio,
       livePageFamily: ActivityLivePageFamily.map,
       hasRouteToggle: true,

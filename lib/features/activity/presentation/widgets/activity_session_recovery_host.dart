@@ -35,6 +35,9 @@ class _ActivitySessionRecoveryHostState
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    // The session overlay is inserted into the root Overlay, so replacing the
+    // authenticated tree on logout does not remove it automatically.
+    ActivitySessionOverlay.dismiss();
     super.dispose();
   }
 

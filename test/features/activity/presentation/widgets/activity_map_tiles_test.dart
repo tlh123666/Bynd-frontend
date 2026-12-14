@@ -14,6 +14,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('empty basemap key skips tile requests and retries', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: ActivityMapTiles(basemapKey: '')),
+      ),
+    );
+    expect(find.byType(TileLayer), findsNothing);
+    expect(find.byKey(const ValueKey('activity-retry-map')), findsNothing);
+    expect(find.byIcon(Icons.map_outlined), findsOneWidget);
+  });
+
   testWidgets('failed Esri tiles surface a retry notice', (tester) async {
     final hosts = <String>[];
     final client = MockClient((request) async {
@@ -28,7 +41,9 @@ void main() {
               initialCenter: LatLng(-15.79, -47.88),
               initialZoom: 15,
             ),
-            children: [ActivityMapTiles(httpClient: client)],
+            children: [
+              ActivityMapTiles(httpClient: client, basemapKey: 'test'),
+            ],
           ),
         ),
       ),
@@ -71,7 +86,7 @@ void main() {
                 initialZoom: 15,
               ),
               children: [
-                ActivityMapTiles(httpClient: client),
+                ActivityMapTiles(httpClient: client, basemapKey: 'test'),
                 PolylineLayer(polylines: [route]),
               ],
             ),

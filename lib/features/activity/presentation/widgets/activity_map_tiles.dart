@@ -11,10 +11,11 @@ import '../../data/activity_map_http_client.dart';
 
 /// Esri ArcGIS Location Platform 深色底图（dark-gray）。
 /// API key 来自 [AppConfig.esriBasemapApiKey]（.env 或 --dart-define 注入）。
-String get activityDarkMapTiles =>
+String get activityDarkMapTiles => _tiles(AppConfig.current.esriBasemapApiKey);
+String _tiles(String key) =>
     'https://static-map-tiles-api.arcgis.com/arcgis/rest/services/'
     'static-basemap-tiles-service/v1/arcgis/dark-gray/static/tile/'
-    '{z}/{y}/{x}?token=${AppConfig.current.esriBasemapApiKey}';
+    '{z}/{y}/{x}?token=${Uri.encodeQueryComponent(key)}';
 const activityMapBackground = Color(0xff171b1d);
 
 /// Shared by live and saved routes; retry replaces only the basemap layer.
@@ -22,11 +23,13 @@ class ActivityMapTiles extends StatefulWidget {
   const ActivityMapTiles({
     this.noticePadding = const EdgeInsets.all(8),
     this.httpClient,
+    this.basemapKey,
     super.key,
   });
 
   final EdgeInsets noticePadding;
   final http.Client? httpClient;
+  final String? basemapKey;
 
   @override
   State<ActivityMapTiles> createState() => _ActivityMapTilesState();
@@ -71,7 +74,7 @@ class _ActivityMapTilesState extends State<ActivityMapTiles>
 
   void _tileFailed(int attempt, Object error) {
     if (!mounted || attempt != _attempt || _failed || _noticeScheduled) return;
-    if (kDebugMode) debugPrint('Map tile failed: $error');
+    if (kDebugMode) debugPrint('Map tile failed: ${error.runtimeType}');
     _noticeScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || attempt != _attempt) return;
@@ -97,20 +100,23 @@ class _ActivityMapTilesState extends State<ActivityMapTiles>
   @override
   Widget build(BuildContext context) {
     final attempt = _attempt;
+    final key = (widget.basemapKey ?? AppConfig.current.esriBasemapApiKey)
+        .trim();
     return Stack(
       children: [
-        TileLayer(
-          key: ValueKey(attempt),
-          urlTemplate: activityDarkMapTiles,
-          tileProvider: _provider,
-          userAgentPackageName: 'com.byndhealth.app',
-          errorImage: MemoryImage(TileProvider.transparentImage),
-          evictErrorTileStrategy: EvictErrorTileStrategy.dispose,
-          errorTileCallback: (_, error, _) {
-            _tileFailed(attempt, error);
-          },
-        ),
-        if (_failed)
+        if (key.isNotEmpty)
+          TileLayer(
+            key: ValueKey(attempt),
+            urlTemplate: _tiles(key),
+            tileProvider: _provider,
+            userAgentPackageName: 'com.byndhealth.app',
+            errorImage: MemoryImage(TileProvider.transparentImage),
+            evictErrorTileStrategy: EvictErrorTileStrategy.dispose,
+            errorTileCallback: (_, error, _) {
+              _tileFailed(attempt, error);
+            },
+          ),
+        if (_failed || key.isEmpty)
           Positioned(
             top: widget.noticePadding.top,
             left: widget.noticePadding.left,
@@ -132,12 +138,13 @@ class _ActivityMapTilesState extends State<ActivityMapTiles>
                           style: const TextStyle(fontSize: 12),
                         ),
                       ),
-                      IconButton(
-                        key: const ValueKey('activity-retry-map'),
-                        tooltip: context.l10n.activityRetryMap,
-                        onPressed: _retry,
-                        icon: const Icon(Icons.refresh),
-                      ),
+                      if (key.isNotEmpty)
+                        IconButton(
+                          key: const ValueKey('activity-retry-map'),
+                          tooltip: context.l10n.activityRetryMap,
+                          onPressed: _retry,
+                          icon: const Icon(Icons.refresh),
+                        ),
                     ],
                   ),
                 ),

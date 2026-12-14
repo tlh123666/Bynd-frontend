@@ -14,17 +14,26 @@ class _HeartPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.l10n;
-    final ordered = samples.toList()
-      ..sort((a, b) => a.measuredAt.compareTo(b.measuredAt));
-    final latest = ordered.isEmpty ? null : ordered.last;
-    final average = ordered.isEmpty
-        ? null
-        : (ordered.map((sample) => sample.bpm).reduce((a, b) => a + b) /
-                  ordered.length)
-              .round();
-    final maximum = ordered.isEmpty
-        ? null
-        : ordered.map((sample) => sample.bpm).reduce((a, b) => a > b ? a : b);
+    final now = DateTime.now();
+    final start = now.subtract(ActivityHeartRateChart.window);
+    ActivityWorkoutHeartRateSample? latest;
+    int total = 0;
+    int? maximum;
+    final points = <ActivityHeartRateSample>[];
+    for (final sample in samples) {
+      if (latest == null || sample.measuredAt.isAfter(latest.measuredAt)) {
+        latest = sample;
+      }
+      total += sample.bpm;
+      maximum = math.max(maximum ?? 0, sample.bpm);
+      if (!sample.measuredAt.isBefore(start)) {
+        points.add(
+          ActivityHeartRateSample(sample.measuredAt, sample.bpm.toDouble()),
+        );
+      }
+    }
+    final average = samples.isEmpty ? null : (total / samples.length).round();
+    final current = latest;
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         child: SizedBox(
@@ -52,7 +61,7 @@ class _HeartPage extends StatelessWidget {
                   ],
                 ),
                 const Spacer(flex: 2),
-                if (latest == null)
+                if (current == null)
                   SizedBox(
                     height: math.min(320, constraints.maxWidth * .86),
                     child: const ActivityPreparationHeartRate(
@@ -61,21 +70,15 @@ class _HeartPage extends StatelessWidget {
                   )
                 else ...[
                   Text(
-                    '${latest.bpm} bpm',
+                    '${current.bpm} bpm',
                     style: AppTypography.page.copyWith(fontSize: 42),
                   ),
                   const SizedBox(height: 8),
                   SizedBox(
                     height: math.min(260, constraints.maxWidth * .7),
                     child: ActivityHeartRateChart(
-                      samples: [
-                        for (final sample in ordered)
-                          ActivityHeartRateSample(
-                            sample.measuredAt,
-                            sample.bpm.toDouble(),
-                          ),
-                      ],
-                      now: DateTime.now(),
+                      samples: points,
+                      now: now,
                       maxGap: const Duration(minutes: 6),
                     ),
                   ),

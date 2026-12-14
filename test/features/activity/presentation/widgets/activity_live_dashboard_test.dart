@@ -636,7 +636,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Carga da atividade').last);
     await tester.pumpAndSettle();
     expect(find.text('Carga da atividade indisponível'), findsOneWidget);
-    expect(find.text('Histórico cardíaco indisponível'), findsOneWidget);
+    expect(find.text('Tendência de carga indisponível.'), findsOneWidget);
     await tester.ensureVisible(find.text('de treino'));
     expect(find.text('com este treino'), findsOneWidget);
     expect(find.text('Alvo indisponível'), findsOneWidget);

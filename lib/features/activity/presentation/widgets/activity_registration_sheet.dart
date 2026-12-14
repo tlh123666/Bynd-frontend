@@ -448,7 +448,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
         'distanceMeters': distanceMeters,
         'distanceSource': 'manual',
       },
-      if (activityProgress != null) 'activityProgress': activityProgress,
+      'activityProgress': ?activityProgress,
       if (workout != null) ...{
         'workout': workout.toJson(
           includeCompletion: true,

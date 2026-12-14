@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../format_activity_time.dart';
+import '../../domain/models/activity_workout_heart_rate_sample.dart';
 import 'activity_effort_scale.dart';
 import 'activity_frosted_sheet_header.dart';
 
@@ -11,17 +12,20 @@ class ActivityEndSessionSheet extends StatefulWidget {
     required this.onSave,
     this.isTraining = true,
     this.elapsed = Duration.zero,
+    this.heartRateSamples = const [],
     super.key,
   });
   final Future<void> Function(int?) onSave;
   final bool isTraining;
   final Duration elapsed;
+  final List<ActivityWorkoutHeartRateSample> heartRateSamples;
 
   static Future<bool?> show(
     BuildContext context, {
     required Future<void> Function(int?) onSave,
     required bool isTraining,
     required Duration elapsed,
+    List<ActivityWorkoutHeartRateSample> heartRateSamples = const [],
   }) => AppFrostedModalSheet.show<bool>(
     context,
     showHandle: false,
@@ -32,6 +36,7 @@ class ActivityEndSessionSheet extends StatefulWidget {
       onSave: onSave,
       isTraining: isTraining,
       elapsed: elapsed,
+      heartRateSamples: heartRateSamples,
     ),
   );
 
@@ -131,11 +136,9 @@ class _ActivityEndSessionSheetState extends State<ActivityEndSessionSheet> {
                       ],
                     ),
                   ] else
-                    AppHealthPanel(
-                      child: AppHealthRow(
-                        label: s.workoutHistoryActiveTime,
-                        value: formatActivityTime(widget.elapsed),
-                      ),
+                    _SessionEndSummary(
+                      elapsed: widget.elapsed,
+                      samples: widget.heartRateSamples,
                     ),
                   const SizedBox(height: 12),
                   if (_failed) ...[
@@ -178,4 +181,149 @@ class _ActivityEndSessionSheetState extends State<ActivityEndSessionSheet> {
       ),
     );
   }
+}
+
+class _SessionEndSummary extends StatelessWidget {
+  const _SessionEndSummary({required this.elapsed, required this.samples});
+
+  final Duration elapsed;
+  final List<ActivityWorkoutHeartRateSample> samples;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.l10n;
+    final average = samples.isEmpty
+        ? null
+        : (samples.fold<int>(0, (sum, sample) => sum + sample.bpm) /
+                  samples.length)
+              .round();
+    final maximum = samples.isEmpty
+        ? null
+        : samples.fold<int>(
+            0,
+            (value, sample) => value > sample.bpm ? value : sample.bpm,
+          );
+    final locale = Localizations.localeOf(context).languageCode;
+    final heartSummary = average == null || maximum == null
+        ? s.activityEndHeartRateUnavailable
+        : locale == 'en'
+        ? 'avg $average · max $maximum bpm'
+        : 'média $average · máx $maximum bpm';
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
+      decoration: BoxDecoration(
+        color: const Color(0xff252b31),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _SessionEndMetric(
+                  label: s.activityEndMetricTime,
+                  value: formatActivityTime(elapsed),
+                ),
+              ),
+              _divider(),
+              Expanded(
+                child: _SessionEndMetric(
+                  label: s.activityEndMetricLoad,
+                  value: '—',
+                ),
+              ),
+              _divider(),
+              Expanded(
+                child: _SessionEndMetric(
+                  label: s.activityDetailCalories,
+                  value: '—',
+                  suffix: 'kcal',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  heartSummary,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  s.activityEndZoneUnavailable,
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _divider() => Container(
+    width: 1,
+    height: 48,
+    margin: const EdgeInsets.symmetric(horizontal: 8),
+    color: Colors.white.withValues(alpha: .1),
+  );
+}
+
+class _SessionEndMetric extends StatelessWidget {
+  const _SessionEndMetric({
+    required this.label,
+    required this.value,
+    this.suffix,
+  });
+
+  final String label;
+  final String value;
+  final String? suffix;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTypography.caption.copyWith(color: AppColors.textMuted),
+      ),
+      const SizedBox(height: 4),
+      Text.rich(
+        TextSpan(
+          text: value,
+          style: AppTypography.page.copyWith(fontSize: 23),
+          children: [
+            if (suffix != null)
+              TextSpan(
+                text: ' $suffix',
+                style: AppTypography.caption.copyWith(
+                  color: AppColors.textMuted,
+                ),
+              ),
+          ],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+      ),
+    ],
+  );
 }

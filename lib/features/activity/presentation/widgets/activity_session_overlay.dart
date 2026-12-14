@@ -22,6 +22,10 @@ class ActivitySessionOverlay {
 
   static void restore() => _key?.currentState?.restore();
 
+  /// Removes the app-level activity overlay when its authenticated host ends.
+  /// The checkpoint stays in local storage and can be recovered after sign-in.
+  static void dismiss() => _key?.currentState?.dismiss();
+
   static Future<void> restoreActive(
     BuildContext context,
     Map<String, dynamic> session,
@@ -58,6 +62,7 @@ class ActivitySessionOverlay {
     required ActivityType activity,
     required LocalWorkoutPlan? workout,
     String? ownerUserId,
+    int? targetLoad,
     Map<String, dynamic>? initialSession,
     required VoidCallback onMinimized,
     required VoidCallback onDisposed,
@@ -79,6 +84,7 @@ class ActivitySessionOverlay {
         activity: activity,
         workout: workout,
         ownerUserId: ownerUserId,
+        targetLoad: targetLoad,
         initialSession: initialSession,
         rootNavigator: rootNavigator,
         raiseEntry: () {
@@ -122,6 +128,7 @@ class _SessionOverlay extends StatefulWidget {
     required this.workout,
     required this.ownerUserId,
     required this.initialSession,
+    required this.targetLoad,
     required this.rootNavigator,
     required this.raiseEntry,
     required this.onMinimized,
@@ -134,6 +141,7 @@ class _SessionOverlay extends StatefulWidget {
   final ActivityType activity;
   final LocalWorkoutPlan? workout;
   final String? ownerUserId;
+  final int? targetLoad;
   final Map<String, dynamic>? initialSession;
   final NavigatorState rootNavigator;
   final VoidCallback raiseEntry;
@@ -198,6 +206,10 @@ class _SessionOverlayState extends State<_SessionOverlay> {
     _installBackRoute();
   }
 
+  void dismiss() {
+    widget.onEnd();
+  }
+
   void _minimize() {
     _removeBackRoute();
     AppBottomActionVisibility.replaced.value = true;
@@ -234,6 +246,7 @@ class _SessionOverlayState extends State<_SessionOverlay> {
                     workout: widget.workout,
                     ownerUserId: widget.ownerUserId,
                     initialSession: widget.initialSession,
+                    targetLoad: widget.targetLoad,
                     onMinimize: _minimize,
                     onSessionEnded: widget.onEnd,
                     onSessionChanged: (elapsed, running) {

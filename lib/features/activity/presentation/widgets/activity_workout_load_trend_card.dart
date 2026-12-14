@@ -98,14 +98,13 @@ class ActivityWorkoutLoadTrendCard extends StatelessWidget {
               child: LinearProgressIndicator(minHeight: 2),
             )
           else if (unavailable)
-            Row(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    strings.workoutLoadTrendUnavailable,
-                    style: AppTypography.caption.copyWith(
-                      color: AppColors.textMuted,
-                    ),
+                Text(
+                  strings.workoutLoadTrendUnavailable,
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.textMuted,
                   ),
                 ),
                 TextButton(

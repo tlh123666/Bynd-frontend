@@ -1695,6 +1695,24 @@ class AppLocalizationsPt extends AppLocalizations {
   String get preparationLoadBase => 'Carga sugerida';
 
   @override
+  String get preparationLoadChosen => 'Carga escolhida';
+
+  @override
+  String get preparationLoadChosenOff => 'Carga escolhida · desligada';
+
+  @override
+  String get preparationLoadTitle => 'Carga deste treino';
+
+  @override
+  String preparationLoadPreset(Object level, Object value) {
+    return 'Carga sugerida: $value ($level). Valor inicial ajustável, sem dados de recuperação.';
+  }
+
+  @override
+  String get preparationIndoor =>
+      'Em lugar fechado, o clima de fora quase não pesa.';
+
+  @override
   String get preparationLoadLevel => 'LEVE';
 
   @override
@@ -8158,7 +8176,20 @@ class AppLocalizationsPt extends AppLocalizations {
       'Salvar ainda não está disponível; esta sessão não foi salva.';
 
   @override
-  String get activityDiscardTitle => 'Finalizar esta sessão local?';
+  String get activityDiscardTitle => 'Encerrar a sessão?';
+
+  @override
+  String get activityEndMetricTime => 'Tempo';
+
+  @override
+  String get activityEndMetricLoad => 'Carga';
+
+  @override
+  String get activityEndHeartRateUnavailable =>
+      'Frequência cardíaca indisponível';
+
+  @override
+  String get activityEndZoneUnavailable => 'Zona cardíaca indisponível';
 
   @override
   String get activityDiscardMessage =>
@@ -10980,6 +11011,24 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get preparationLoadBase => 'Carga sugerida';
+
+  @override
+  String get preparationLoadChosen => 'Carga escolhida';
+
+  @override
+  String get preparationLoadChosenOff => 'Carga escolhida · desligada';
+
+  @override
+  String get preparationLoadTitle => 'Carga deste treino';
+
+  @override
+  String preparationLoadPreset(Object level, Object value) {
+    return 'Carga sugerida: $value ($level). Valor inicial ajustável, sem dados de recuperação.';
+  }
+
+  @override
+  String get preparationIndoor =>
+      'Em lugar fechado, o clima de fora quase não pesa.';
 
   @override
   String get preparationLoadLevel => 'LEVE';
@@ -17444,7 +17493,20 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Salvar ainda não está disponível; esta sessão não foi salva.';
 
   @override
-  String get activityDiscardTitle => 'Finalizar esta sessão local?';
+  String get activityDiscardTitle => 'Encerrar a sessão?';
+
+  @override
+  String get activityEndMetricTime => 'Tempo';
+
+  @override
+  String get activityEndMetricLoad => 'Carga';
+
+  @override
+  String get activityEndHeartRateUnavailable =>
+      'Frequência cardíaca indisponível';
+
+  @override
+  String get activityEndZoneUnavailable => 'Zona cardíaca indisponível';
 
   @override
   String get activityDiscardMessage =>

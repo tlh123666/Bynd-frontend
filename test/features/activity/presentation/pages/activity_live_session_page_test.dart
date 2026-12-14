@@ -294,8 +294,10 @@ void main() {
     );
     await tester.tap(find.text('Encerrar'));
     await tester.pumpAndSettle();
-    expect(find.text('Finalizar esta sessão local?'), findsOneWidget);
-    expect(find.text('Tempo ativo'), findsOneWidget);
+    expect(find.text('Encerrar a sessão?'), findsOneWidget);
+    expect(find.text('Tempo'), findsWidgets);
+    expect(find.text('Carga'), findsWidgets);
+    expect(find.text('Calorias'), findsWidgets);
     expect(find.byType(ActivityEffortScale), findsNothing);
     expect(find.text('Descartar'), findsOneWidget);
     await tester.tap(find.text('Salvar'));
@@ -315,6 +317,45 @@ void main() {
     expect(saved['effort'], isNull);
     expect(saved.containsKey('effort'), isFalse);
     expect(saved.containsKey('workout'), isFalse);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Sauna 第三页展示真实或不可用状态的心率统计面板', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(402, 874);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final location = ActivityLocationController();
+    addTearDown(location.dispose);
+    final start = DateTime.now().toUtc().subtract(const Duration(seconds: 4));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityLiveSessionPage(
+          location: location,
+          recordRoute: false,
+          activityName: 'Sauna',
+          activity: ActivityTypeCatalog.findById('sauna'),
+          initialSession: {
+            'sessionId': 'sauna-live-panel',
+            'startedAt': start.toIso8601String(),
+            'elapsedMilliseconds': 4000,
+            'segments': [],
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    final pageView = find.byType(PageView).first;
+    await tester.drag(pageView, const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    await tester.drag(pageView, const Offset(-500, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.text('— bpm'), findsOneWidget);
+    expect(find.text('Carga'), findsOneWidget);
+    expect(find.text('Calorias'), findsOneWidget);
+    expect(find.text('Sessão local · não salva'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

@@ -1,14 +1,18 @@
 part of 'activity_live_dashboard.dart';
 
 class _LoadPage extends StatefulWidget {
-  const _LoadPage({required this.time});
+  const _LoadPage({required this.time, this.target});
+  final int? target;
   final String time;
 
   @override
   State<_LoadPage> createState() => _LoadPageState();
 }
 
-class _LoadPageState extends State<_LoadPage> {
+class _LoadPageState extends State<_LoadPage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
   ActivityWorkoutLoadTrend? _trend;
   bool _loading = false;
   bool _unavailable = false;
@@ -20,6 +24,7 @@ class _LoadPageState extends State<_LoadPage> {
   }
 
   Future<void> _loadTrend() async {
+    if (_loading) return;
     setState(() {
       _loading = true;
       _unavailable = false;
@@ -40,6 +45,7 @@ class _LoadPageState extends State<_LoadPage> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final s = context.l10n;
     final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
     ActivityWorkoutLoadDay? todayLoad;
@@ -97,6 +103,12 @@ class _LoadPageState extends State<_LoadPage> {
                     unavailable: _unavailable,
                     onRetry: _loadTrend,
                   ),
+                  if (widget.target != null)
+                    _ActivityMetricRow(
+                      label: s.preparationLoadTitle,
+                      subtitle: '${s.preparationLoadChosen} · 0–100',
+                      value: '${widget.target}',
+                    ),
                   const Spacer(),
                   _ActivityMetricRow(
                     label: s.liveDayLoad,

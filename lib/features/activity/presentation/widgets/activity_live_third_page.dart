@@ -1,5 +1,21 @@
 part of 'activity_live_dashboard.dart';
 
+class _MachineCardioProfile {
+  const _MachineCardioProfile({
+    required this.unit,
+    required this.blockSize,
+    required this.blockLabelZh,
+    required this.blockLabelPt,
+  });
+
+  final String unit;
+  final num blockSize;
+  final String blockLabelZh;
+  final String blockLabelPt;
+
+  String blockLabel(bool zh) => zh ? blockLabelZh : blockLabelPt;
+}
+
 int _lastActivitySplitElapsed(List splits) {
   if (splits.isEmpty || splits.last is! Map) return 0;
   final value = (splits.last as Map)['elapsedSeconds'];
@@ -10,206 +26,176 @@ class _ThirdPage extends StatelessWidget {
   const _ThirdPage({
     required this.activity,
     required this.name,
+    required this.heartRateSamples,
     required this.match,
-    required this.showMap,
-    required this.time,
     required this.elapsed,
-    required this.location,
     required this.activityProgress,
     required this.onActivityProgressChanged,
   });
   final ActivityType? activity;
   final String name;
+  final List<ActivityWorkoutHeartRateSample> heartRateSamples;
   final ActivityMatchStructure? match;
-  final bool showMap;
-  final String time;
   final Duration elapsed;
-  final ActivityLocationController location;
   final Map<String, Object?> activityProgress;
   final ValueChanged<Map<String, Object?>> onActivityProgressChanged;
   @override
   Widget build(BuildContext context) {
+    final type = activity;
+    final family = type?.livePageFamily;
+    if (type != null &&
+        (family == ActivityLivePageFamily.pool ||
+            family == ActivityLivePageFamily.eventStages)) {
+      return _SpecializedActivityPage(
+        activity: type,
+        elapsed: elapsed,
+        progress: activityProgress,
+        onChanged: onActivityProgressChanged,
+      );
+    }
+    if (match != null && match!.format != ActivityMatchFormat.continuous) {
+      return _MatchPage(
+        name: name,
+        structure: match!,
+        elapsed: elapsed,
+        progress: activityProgress,
+        onChanged: onActivityProgressChanged,
+      );
+    }
+    if (type != null &&
+        family == ActivityLivePageFamily.cardio &&
+        type.supportedMetrics.contains('distance')) {
+      return _ManualCardioPage(
+        activity: type,
+        elapsed: elapsed,
+        progress: activityProgress,
+        onChanged: onActivityProgressChanged,
+      );
+    }
     final s = context.l10n;
-    return LayoutBuilder(
-      builder: (context, constraints) => Stack(
-        children: [
-          if (showMap)
-            Positioned.fill(child: ActivityRouteMap(location: location)),
-          Column(
-            children: [
-              Expanded(
-                child:
-                    activity?.livePageFamily == ActivityLivePageFamily.pool ||
-                        activity?.livePageFamily ==
-                            ActivityLivePageFamily.eventStages
-                    ? _SpecializedActivityPage(
-                        activity: activity!,
-                        elapsed: elapsed,
-                        progress: activityProgress,
-                        onChanged: onActivityProgressChanged,
-                      )
-                    : (activity?.livePageFamily ==
-                              ActivityLivePageFamily.cardio &&
-                          !showMap)
-                    ? _ManualCardioPage(
-                        activity: activity!,
-                        elapsed: elapsed,
-                        progress: activityProgress,
-                        onChanged: onActivityProgressChanged,
-                      )
-                    : match != null
-                    ? match!.format == ActivityMatchFormat.continuous
-                          ? _ManualMatchPage(
-                              elapsed: elapsed,
-                              progress: activityProgress,
-                              onChanged: onActivityProgressChanged,
-                            )
-                          : _MatchPage(
-                              name: name,
-                              structure: match!,
-                              elapsed: elapsed,
-                              progress: activityProgress,
-                              onChanged: onActivityProgressChanged,
-                            )
-                    : IgnorePointer(
-                        child: Align(
-                          alignment: Alignment.bottomCenter,
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 20),
-                            child: Text(
-                              time,
-                              style: AppTypography.signalValue.copyWith(
-                                fontSize: 54,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-              ),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: constraints.maxHeight * .72,
-                ),
-                child: SingleChildScrollView(
-                  child: AppFrostedSurface.modalSheet(
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(24),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 34,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: AppColors.textMuted,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: const Color(0x18ffffff),
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Column(
-                              children: [
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.favorite_border,
-                                      color: Color(0xffed8881),
-                                      size: 16,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text('— bpm', style: AppTypography.body),
-                                    const Spacer(),
-                                    Flexible(
-                                      child: Text(
-                                        s.liveNoSensor,
-                                        textAlign: TextAlign.end,
-                                        style: AppTypography.caption.copyWith(
-                                          color: AppColors.textMuted,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 10),
-                                const LinearProgressIndicator(
-                                  value: 0,
-                                  backgroundColor: Colors.white12,
-                                ),
-                                const SizedBox(height: 14),
-                                ListenableBuilder(
-                                  listenable: location,
-                                  builder: (context, _) {
-                                    final km = location.distanceMeters / 1000;
-                                    final paceSeconds = km > .05
-                                        ? elapsed.inSeconds / km
-                                        : 0.0;
-                                    final pace = paceSeconds > 0
-                                        ? '${paceSeconds ~/ 60}:${(paceSeconds.toInt() % 60).toString().padLeft(2, '0')}'
-                                        : '—';
-                                    return _Metrics(
-                                      items: showMap
-                                          ? [
-                                              (
-                                                s.activityDistance,
-                                                _formatActivityDistance(
-                                                  context,
-                                                  location.distanceMeters,
-                                                ),
-                                              ),
-                                              (s.livePace, pace),
-                                              (s.liveCalories, '—'),
-                                            ]
-                                          : [
-                                              (s.liveTime, time),
-                                              (s.liveLoad, '—'),
-                                              (s.liveCalories, '—'),
-                                            ],
-                                    );
-                                  },
-                                ),
-                                if (showMap)
-                                  ListenableBuilder(
-                                    listenable: location,
-                                    builder: (context, _) => TextButton(
-                                      onPressed:
-                                          location.status !=
-                                                  ActivityGpsStatus.ready &&
-                                              location.status !=
-                                                  ActivityGpsStatus.locating
-                                          ? location.enable
-                                          : null,
-                                      child: Text(
-                                        activityGpsLabel(s, location.status),
-                                      ),
-                                    ),
-                                  ),
-                                if (activity?.usesStrengthSets == true)
-                                  Text(
-                                    s.liveExerciseUnavailable,
-                                    style: AppTypography.caption.copyWith(
-                                      color: AppColors.textMuted,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    final seconds = elapsed.inSeconds;
+    final cardio = family == ActivityLivePageFamily.cardio;
+    final game = match != null;
+    final recovery = type?.category == ActivityCategory.recovery;
+    final (label, icon) = switch (family) {
+      ActivityLivePageFamily.calm => (
+        zh ? '身心放松' : 'Calma',
+        Icons.self_improvement,
       ),
+      ActivityLivePageFamily.stress => (
+        zh ? '压力' : 'Estresse',
+        Icons.monitor_heart_outlined,
+      ),
+      ActivityLivePageFamily.daily when recovery => (
+        s.categoryRecovery,
+        Icons.water_drop_outlined,
+      ),
+      ActivityLivePageFamily.daily => (
+        zh ? '日常活动' : 'Dia a dia',
+        Icons.directions_walk,
+      ),
+      ActivityLivePageFamily.match => (s.liveMatchTime, Icons.sports),
+      ActivityLivePageFamily.cardio => (s.liveTime, Icons.directions_run),
+      _ => (s.liveOverview, Icons.timer_outlined),
+    };
+    final raw = activityProgress[game ? 'stageSplits' : 'intervals'];
+    final splits = raw is List ? raw : const [];
+    void mark() {
+      final previous = _lastActivitySplitElapsed(splits);
+      if (seconds <= previous) return;
+      onActivityProgressChanged({
+        ...activityProgress,
+        'schemaVersion': 1,
+        'kind': game ? 'match' : 'cardioIntervals',
+        if (game) 'format': 'continuous',
+        (game ? 'stageSplits' : 'intervals'): [
+          ...splits,
+          {
+            if (game) ...{
+              'stage': splits.length + 1,
+              'segmentIndex': splits.length,
+              'segmentKey': 'segment_${splits.length + 1}',
+            } else
+              'index': splits.length + 1,
+            'elapsedSeconds': seconds,
+            'durationSeconds': seconds - previous,
+          },
+        ],
+      });
+    }
+
+    final interval = type?.id == 'hiit' || type?.id == 'pular-corda';
+    final round = seconds ~/ 60;
+    final guided = interval && round < 8;
+    final rest = seconds % 60 >= 40;
+    final left = (rest ? 60 : 40) - seconds % 60;
+    final block = seconds ~/ 600;
+    final first = math.max(0, block - 3);
+    final delta = heartRateSamples.length < 2
+        ? null
+        : heartRateSamples.last.bpm - heartRateSamples.first.bpm;
+    final change = delta == null
+        ? '— bpm'
+        : '${delta > 0 ? "+" : ""}$delta bpm';
+    final next = formatActivityTime(
+      Duration(seconds: 600 - seconds % 600),
+      compactMinutes: true,
+    );
+    return _StageLayout(
+      elapsed: elapsed,
+      kicker: guided ? '${zh ? "间歇" : "Intervalo"} ${round + 1}/8' : label,
+      icon: guided ? Icons.timer_outlined : icon,
+      title: guided ? (rest ? s.liveRest : (zh ? '训练' : 'Esforço')) : name,
+      subtitle: interval
+          ? (guided
+                ? '$name · 40 s / 20 s'
+                : (zh
+                      ? '8 轮已完成 · 自由计时'
+                      : '8 intervalos concluídos · tempo livre'))
+          : game
+          ? s.liveMatchInPlay
+          : type?.description ?? s.liveTime,
+      steps: guided
+          ? [
+              for (var i = 0; i < 8; i++)
+                _MatchStep(
+                  label: '${i + 1}',
+                  done: i < round,
+                  active: i == round,
+                ),
+            ]
+          : [
+              for (var i = first; i < first + 4; i++)
+                _MatchStep(
+                  label: '${(i + 1) * 10} min',
+                  done: i < block,
+                  active: i == block,
+                ),
+            ],
+      big: _formatActivityTime(guided ? Duration(seconds: left) : elapsed),
+      progress: guided ? 1 - left / (rest ? 20 : 40) : seconds % 600 / 600,
+      footer: guided
+          ? (rest ? s.liveRest : (zh ? '训练' : 'Esforço'))
+          : game
+          ? s.liveMatchInPlay
+          : '${s.liveHeart} $change',
+      footerEnd: guided
+          ? '$left s'
+          : game
+          ? s.liveMatchNextBlock(next)
+          : '${(block + 1) * 10} min ${zh ? "剩余" : "em"} $next',
+      action: game || cardio
+          ? TextButton.icon(
+              onPressed: seconds > _lastActivitySplitElapsed(splits)
+                  ? mark
+                  : null,
+              icon: const Icon(Icons.flag_outlined),
+              label: Text(
+                '${zh ? "记录分段" : "Registrar segmento"} · ${splits.length}',
+              ),
+            )
+          : null,
     );
   }
 }
@@ -230,20 +216,38 @@ class _ManualCardioPage extends StatelessWidget {
 
   Future<void> _editDistance(BuildContext context) async {
     final zh = Localizations.localeOf(context).languageCode == 'zh';
-    final controller = TextEditingController(
-      text: ((progress['distanceMeters'] as num?)?.toDouble() ?? 0)
-          .toStringAsFixed(0),
-    );
+    final profile = _profile;
+    final isFloors = profile.unit == 'floors';
+    final existingValue = isFloors
+        ? progress['machineValue'] as num?
+        : progress['distanceMeters'] as num?;
+    final form = GlobalKey<FormState>();
+    final initial = existingValue?.round().toString() ?? '';
+    int? measurement;
     final value = await showDialog<double>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(zh ? '登记训练距离' : 'Registrar distância'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(
-            labelText: zh ? '距离（米）' : 'Distância (m)',
+        title: Text(zh ? '登记训练数据' : 'Registrar resultado'),
+        content: Form(
+          key: form,
+          child: TextFormField(
+            initialValue: initial,
+            validator: (text) {
+              measurement = int.tryParse(text?.trim() ?? '');
+              if (measurement == null ||
+                  measurement! < 0 ||
+                  measurement! > (isFloors ? 100000 : 10000000)) {
+                return zh ? '请输入有效的非负整数' : 'Informe um número inteiro válido';
+              }
+              return null;
+            },
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: isFloors
+                  ? (zh ? '楼层数' : 'Número de andares')
+                  : (zh ? '距离（米）' : 'Distância (m)'),
+            ),
           ),
         ),
         actions: [
@@ -253,11 +257,8 @@ class _ManualCardioPage extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () {
-              final parsed = double.tryParse(
-                controller.text.trim().replaceAll(',', '.'),
-              );
-              if (parsed != null && parsed >= 0 && parsed <= 10000000) {
-                Navigator.pop(context, parsed);
+              if (form.currentState!.validate()) {
+                Navigator.pop(context, measurement!.toDouble());
               }
             },
             child: Text(zh ? '保存' : 'Salvar'),
@@ -265,236 +266,116 @@ class _ManualCardioPage extends StatelessWidget {
         ],
       ),
     );
-    controller.dispose();
-    if (value == null) return;
-    onChanged({...progress, 'kind': 'cardio', 'distanceMeters': value});
+    if (value == null || !context.mounted) return;
+    onChanged({
+      ...progress,
+      'kind': 'cardio',
+      'schemaVersion': 1,
+      if (isFloors) ...{
+        'machineValue': value.toInt(),
+        'machineUnit': 'floors',
+      } else ...{
+        'distanceMeters': value.round(),
+      },
+    });
   }
+
+  /// Machine activities share this page, but their distance units and target
+  /// blocks differ. Keep the UI reusable while taking the values from the
+  /// activity id instead of pretending every machine measures the same thing.
+  _MachineCardioProfile get _profile => switch (activity.id) {
+    'remo-ergometro' || 'ski-erg' => const _MachineCardioProfile(
+      unit: 'm',
+      blockSize: 500,
+      blockLabelZh: '米',
+      blockLabelPt: 'm',
+    ),
+    'spinning' || 'assault-bike' => const _MachineCardioProfile(
+      unit: 'km',
+      blockSize: 5000,
+      blockLabelZh: '公里',
+      blockLabelPt: 'km',
+    ),
+    'escada' || 'degraus' => const _MachineCardioProfile(
+      unit: 'floors',
+      blockSize: 10,
+      blockLabelZh: '层',
+      blockLabelPt: 'andares',
+    ),
+    _ => const _MachineCardioProfile(
+      unit: 'km',
+      blockSize: 1000,
+      blockLabelZh: '公里',
+      blockLabelPt: 'km',
+    ),
+  };
 
   @override
   Widget build(BuildContext context) {
     final zh = Localizations.localeOf(context).languageCode == 'zh';
-    final distanceSupported = activity.supportedMetrics.contains('distance');
-    if (!distanceSupported) {
-      final raw = progress['intervals'];
-      final intervals = raw is List ? raw : const [];
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(24, 30, 24, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              zh ? '训练计时' : 'Treino cronometrado',
-              style: AppTypography.kicker.copyWith(color: AppColors.textMuted),
-            ),
-            const Spacer(),
-            Center(
-              child: Text(
-                _formatActivityTime(elapsed),
-                style: AppTypography.signalValue.copyWith(fontSize: 56),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Center(
-              child: Text(
-                zh
-                    ? '已记录 ${intervals.length} 段'
-                    : '${intervals.length} intervalos registrados',
-                style: AppTypography.body.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () {
-                  final next = [
-                    ...intervals,
-                    {
-                      'index': intervals.length + 1,
-                      'elapsedSeconds': elapsed.inSeconds,
-                    },
-                  ];
-                  onChanged({
-                    ...progress,
-                    'kind': 'cardioIntervals',
-                    'intervals': next,
-                  });
-                },
-                icon: const Icon(Icons.flag_outlined),
-                label: Text(zh ? '记录一个训练阶段' : 'Registrar intervalo'),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Center(
-              child: Text(
-                zh
-                    ? '阶段数量由你决定，不预设训练计划'
-                    : 'Você define os intervalos; não há plano pré-configurado',
-                textAlign: TextAlign.center,
-                style: AppTypography.caption.copyWith(
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    final meters = (progress['distanceMeters'] as num?)?.toDouble();
+    final profile = _profile;
+    final floors = profile.unit == 'floors';
+    final km = profile.unit == 'km';
+    final raw = progress[floors ? 'machineValue' : 'distanceMeters'] as num?;
+    final value = raw ?? 0;
+    final block = value ~/ profile.blockSize;
+    final first = math.max(0, block - 1);
+    final target = (block + 1) * profile.blockSize;
     final locale = Localizations.localeOf(context).toString();
-    final distance = meters == null
-        ? '—'
-        : '${NumberFormat.decimalPatternDigits(locale: locale, decimalDigits: meters >= 1000 ? 2 : 0).format(meters >= 1000 ? meters / 1000 : meters)} ${meters >= 1000 ? 'km' : 'm'}';
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 30, 24, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            zh ? '器械训练' : 'Cardio indoor',
-            style: AppTypography.kicker.copyWith(color: AppColors.textMuted),
-          ),
-          const Spacer(),
-          Center(
-            child: Text(
-              _formatActivityTime(elapsed),
-              style: AppTypography.signalValue.copyWith(fontSize: 56),
-            ),
-          ),
-          Center(
-            child: Text(
-              zh ? '训练时长' : 'Duração',
-              style: AppTypography.caption.copyWith(color: AppColors.textMuted),
-            ),
-          ),
-          const SizedBox(height: 36),
-          Center(
-            child: Text(
-              distance,
-              style: AppTypography.signalValue.copyWith(fontSize: 42),
-            ),
-          ),
-          Center(
-            child: Text(
-              zh ? '手动登记距离' : 'Distância manual',
-              style: AppTypography.body.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
-          const Spacer(),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () => _editDistance(context),
-              icon: const Icon(Icons.edit_outlined),
-              label: Text(zh ? '登记或更新距离' : 'Registrar ou atualizar distância'),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Center(
-            child: Text(
-              zh
-                  ? '距离来自你输入的数据，未连接器械传感器'
-                  : 'Distância informada manualmente; sem sensor conectado',
-              textAlign: TextAlign.center,
-              style: AppTypography.caption.copyWith(color: AppColors.textMuted),
-            ),
-          ),
-        ],
-      ),
+    final fmt = NumberFormat.decimalPattern(locale);
+    final decimal = NumberFormat.decimalPatternDigits(
+      locale: locale,
+      decimalDigits: 2,
     );
-  }
-}
-
-/// Match activities without a configured official format remain user-driven.
-class _ManualMatchPage extends StatelessWidget {
-  const _ManualMatchPage({
-    required this.elapsed,
-    required this.progress,
-    required this.onChanged,
-  });
-
-  final Duration elapsed;
-  final Map<String, Object?> progress;
-  final ValueChanged<Map<String, Object?>> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final zh = Localizations.localeOf(context).languageCode == 'zh';
-    final raw = progress['stageSplits'];
-    final splits = raw is List ? raw : const [];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 30, 24, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            zh ? '比赛计时' : 'Tempo de jogo',
-            style: AppTypography.kicker.copyWith(color: AppColors.textMuted),
+    String goal(num n) =>
+        '${fmt.format(km ? n / 1000 : n)} ${profile.blockLabel(zh)}';
+    final seconds = elapsed.inSeconds;
+    final rate = value <= 0 || seconds <= 0
+        ? '—'
+        : floors
+        ? '${decimal.format(value * 60 / seconds)} ${profile.blockLabel(zh)}/min'
+        : km
+        ? '${decimal.format(value * 3.6 / seconds)} km/h'
+        : '${zh ? "配速" : "ritmo"} ${formatActivityTime(Duration(seconds: (seconds * 500 / value).round()), compactMinutes: true)}/500 m';
+    final remaining = (target - value).ceil();
+    return _StageLayout(
+      elapsed: elapsed,
+      kicker: floors
+          ? (zh ? '楼层' : 'Andares')
+          : km
+          ? (zh ? '距离' : 'Distância')
+          : (zh ? '米数' : 'Metros'),
+      icon: Icons.fitness_center,
+      title: activity.displayName ?? activity.id,
+      subtitle: '${zh ? "器械" : "máquina"} · $rate',
+      steps: [
+        for (var i = first; i < first + 4; i++)
+          _MatchStep(
+            label: goal((i + 1) * profile.blockSize),
+            done: i < block,
+            active: i == block,
           ),
-          const Spacer(),
-          Center(
-            child: Text(
-              _formatActivityTime(elapsed),
-              style: AppTypography.signalValue.copyWith(fontSize: 56),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Center(
-            child: Text(
-              zh
-                  ? '已记录 ${splits.length} 段'
-                  : '${splits.length} segmentos registrados',
-              style: AppTypography.body.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
-          const Spacer(),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: () {
-                final previous = _lastActivitySplitElapsed(splits);
-                final next = [
-                  ...splits,
-                  {
-                    'stage': splits.length + 1,
-                    'segmentIndex': splits.length,
-                    'segmentKey': 'segment_${splits.length + 1}',
-                    'elapsedSeconds': elapsed.inSeconds,
-                    'durationSeconds': (elapsed.inSeconds - previous).clamp(
-                      0,
-                      elapsed.inSeconds,
-                    ),
-                  },
-                ];
-                onChanged({
-                  ...progress,
-                  'kind': 'match',
-                  'schemaVersion': 1,
-                  'format': 'continuous',
-                  'stageSplits': next,
-                });
-              },
-              icon: const Icon(Icons.flag_outlined),
-              label: Text(zh ? '记录本段结束' : 'Registrar fim do segmento'),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Center(
-            child: Text(
-              zh
-                  ? '分段长度和数量由你决定'
-                  : 'Você define a quantidade e a duração dos segmentos',
-              textAlign: TextAlign.center,
-              style: AppTypography.caption.copyWith(color: AppColors.textMuted),
-            ),
-          ),
-        ],
+      ],
+      big: raw == null
+          ? '—'
+          : km
+          ? decimal.format(value / 1000)
+          : fmt.format(value),
+      unit: profile.unit == 'm'
+          ? (zh ? '米' : 'metros')
+          : profile.blockLabel(zh),
+      progress: value % profile.blockSize / profile.blockSize,
+      footer: rate,
+      footerEnd:
+          '${zh ? "还差" : "faltam"} $remaining${km ? " m" : ""} ${zh ? "至" : "para"} ${goal(target)}',
+      action: TextButton.icon(
+        onPressed: () => _editDistance(context),
+        icon: const Icon(Icons.edit_outlined, size: 16),
+        label: Text(
+          floors
+              ? (zh ? '登记或更新楼层' : 'Registrar ou atualizar andares')
+              : (zh ? '登记或更新距离' : 'Registrar ou atualizar distância'),
+        ),
       ),
     );
   }
@@ -899,15 +780,23 @@ class _MatchPage extends StatelessWidget {
 
 /// 一段比赛的进度格。
 class _MatchStep {
-  const _MatchStep({required this.label, required this.done});
+  const _MatchStep({
+    required this.label,
+    required this.done,
+    this.active = false,
+  });
   final String label;
   final bool done;
+  final bool active;
 }
 
-/// 三段赛制共用的版式。文案与数值由调用方给出，这里只管排版。
-class _MatchLayout extends StatelessWidget {
-  const _MatchLayout({
+/// 比赛、计时和器械训练共用的分段布局。
+class _StageLayout extends StatelessWidget {
+  const _StageLayout({
     required this.kicker,
+    this.elapsed,
+    this.action,
+    this.unit,
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -919,6 +808,9 @@ class _MatchLayout extends StatelessWidget {
     this.marked = false,
     this.footerEnd,
   });
+  final Duration? elapsed;
+  final Widget? action;
+  final String? unit;
   final String kicker;
   final IconData icon;
   final String title;
@@ -940,22 +832,51 @@ class _MatchLayout extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              kicker.toUpperCase(),
-              style: AppTypography.kicker.copyWith(color: AppColors.textMuted),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    kicker.toUpperCase(),
+                    style: AppTypography.kicker.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ),
+                if (elapsed != null)
+                  Text(
+                    s.activitySedentaryPeriodsTotal(
+                      _formatActivityTime(elapsed!),
+                    ),
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: 20),
             Row(
               children: [
-                Icon(icon, size: 42, color: AppColors.textSecondary),
-                const SizedBox(width: 24),
+                SizedBox(
+                  width: 96,
+                  child: unit == null
+                      ? Icon(icon, size: 46, color: AppColors.textSecondary)
+                      : SvgPicture.string(
+                          '<svg viewBox="0 0 24 24" fill="none" stroke="#c5c9cc" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19h18M6 19l3-12h9l-2 12M9 7l-2-3"/><circle cx="15" cy="12" r="1.5"/></svg>',
+                          height: 64,
+                          excludeFromSemantics: true,
+                        ),
+                ),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         title,
-                        style: AppTypography.title.copyWith(fontSize: 23),
+                        style: AppTypography.title.copyWith(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w300,
+                        ),
                       ),
                       Text(subtitle, style: AppTypography.caption),
                     ],
@@ -974,17 +895,29 @@ class _MatchLayout extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
-                            height: 3,
-                            color: step.done
-                                ? AppColors.textSecondary
-                                : Colors.white12,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              borderRadius: AppRadii.pillBorder,
+                              color: step.done
+                                  ? AppColors.textPrimary
+                                  : step.active
+                                  ? Colors.white54
+                                  : Colors.white12,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             step.label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTypography.caption,
+                            style: AppTypography.caption.copyWith(
+                              fontSize: 11,
+                              color: step.active
+                                  ? AppColors.textPrimary
+                                  : step.done
+                                  ? AppColors.textSecondary
+                                  : AppColors.textMuted,
+                            ),
                           ),
                         ],
                       ),
@@ -992,11 +925,25 @@ class _MatchLayout extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 36),
             Center(
-              child: Text(
-                big,
-                style: AppTypography.signalValue.copyWith(fontSize: 56),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text.rich(
+                  TextSpan(
+                    text: big,
+                    children: [
+                      if (unit != null)
+                        TextSpan(
+                          text: ' $unit',
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                    ],
+                  ),
+                  style: AppTypography.signalValue.copyWith(fontSize: 48),
+                ),
               ),
             ),
             if (onMark != null) ...[
@@ -1018,8 +965,9 @@ class _MatchLayout extends StatelessWidget {
                 ),
               ),
             ],
-            const SizedBox(height: 20),
+            const SizedBox(height: 30),
             LinearProgressIndicator(
+              borderRadius: AppRadii.pillBorder,
               value: progress.clamp(0, 1),
               backgroundColor: Colors.white12,
               color: AppColors.textPrimary,
@@ -1043,15 +991,18 @@ class _MatchLayout extends StatelessWidget {
                 ],
               ),
             const SizedBox(height: 14),
-            Center(
-              child: Text(
-                s.liveRoundDemo,
-                textAlign: TextAlign.center,
-                style: AppTypography.caption.copyWith(
-                  color: AppColors.textMuted,
+            if (action != null)
+              Center(child: action!)
+            else if (elapsed == null)
+              Center(
+                child: Text(
+                  s.liveRoundDemo,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.textMuted,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -1083,7 +1034,7 @@ class _Rounds extends StatelessWidget {
     final progress = rest ? (inRound - 180) / 60 : math.min(1.0, inRound / 180);
     final remaining = rest ? 240 - inRound : math.max(0, 180 - inRound);
     final t = rest ? remaining : math.min(180, inRound);
-    return _MatchLayout(
+    return _StageLayout(
       kicker: s.liveRoundOf(round + 1, 5),
       icon: Icons.back_hand_outlined,
       title: rest ? s.liveRest : '${s.liveRound} ${round + 1}',
@@ -1095,7 +1046,7 @@ class _Rounds extends StatelessWidget {
       big: _formatActivityTime(Duration(seconds: t)),
       progress: progress,
       footer:
-          '${s.liveRemaining}: ${formatActivityTime(Duration(seconds: t), compactMinutes: true)}',
+          '${s.liveRemaining}: ${formatActivityTime(Duration(seconds: remaining), compactMinutes: true)}',
       onMark: mark,
       marked: marked,
     );
@@ -1129,7 +1080,7 @@ class _Periods extends StatelessWidget {
     final index = math.min(total - 1, seconds ~/ segmentSeconds);
     final inSegment = seconds - index * segmentSeconds;
     final left = math.max(0, segmentSeconds - inSegment);
-    return _MatchLayout(
+    return _StageLayout(
       kicker: s.liveMatchSegmentOf(
         '${_ordinalLabel(context, index + 1)} $single',
         total,
@@ -1168,7 +1119,7 @@ class _MatchClock extends StatelessWidget {
     final seconds = elapsed.inSeconds;
     final block = seconds ~/ blockSeconds;
     final first = math.max(4, block + 1) - 4;
-    return _MatchLayout(
+    return _StageLayout(
       kicker: s.liveMatchTime,
       icon: Icons.sports,
       title: name,
