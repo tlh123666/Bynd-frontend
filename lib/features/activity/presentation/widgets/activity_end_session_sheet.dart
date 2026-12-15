@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
@@ -12,12 +13,14 @@ class ActivityEndSessionSheet extends StatefulWidget {
     required this.onSave,
     this.isTraining = true,
     this.elapsed = Duration.zero,
+    this.distanceMeters,
     this.heartRateSamples = const [],
     super.key,
   });
   final Future<void> Function(int?) onSave;
   final bool isTraining;
   final Duration elapsed;
+  final double? distanceMeters;
   final List<ActivityWorkoutHeartRateSample> heartRateSamples;
 
   static Future<bool?> show(
@@ -25,6 +28,7 @@ class ActivityEndSessionSheet extends StatefulWidget {
     required Future<void> Function(int?) onSave,
     required bool isTraining,
     required Duration elapsed,
+    double? distanceMeters,
     List<ActivityWorkoutHeartRateSample> heartRateSamples = const [],
   }) => AppFrostedModalSheet.show<bool>(
     context,
@@ -36,6 +40,7 @@ class ActivityEndSessionSheet extends StatefulWidget {
       onSave: onSave,
       isTraining: isTraining,
       elapsed: elapsed,
+      distanceMeters: distanceMeters,
       heartRateSamples: heartRateSamples,
     ),
   );
@@ -139,6 +144,7 @@ class _ActivityEndSessionSheetState extends State<ActivityEndSessionSheet> {
                     _SessionEndSummary(
                       elapsed: widget.elapsed,
                       samples: widget.heartRateSamples,
+                      distanceMeters: widget.distanceMeters,
                     ),
                   const SizedBox(height: 12),
                   if (_failed) ...[
@@ -184,9 +190,14 @@ class _ActivityEndSessionSheetState extends State<ActivityEndSessionSheet> {
 }
 
 class _SessionEndSummary extends StatelessWidget {
-  const _SessionEndSummary({required this.elapsed, required this.samples});
+  const _SessionEndSummary({
+    required this.elapsed,
+    required this.samples,
+    required this.distanceMeters,
+  });
 
   final Duration elapsed;
+  final double? distanceMeters;
   final List<ActivityWorkoutHeartRateSample> samples;
 
   @override
@@ -230,8 +241,16 @@ class _SessionEndSummary extends StatelessWidget {
               _divider(),
               Expanded(
                 child: _SessionEndMetric(
-                  label: s.activityEndMetricLoad,
-                  value: '—',
+                  label: distanceMeters == null
+                      ? s.activityEndMetricLoad
+                      : s.activityDistance,
+                  value: distanceMeters == null
+                      ? '—'
+                      : NumberFormat.decimalPatternDigits(
+                          locale: s.localeName,
+                          decimalDigits: 2,
+                        ).format(distanceMeters! / 1000),
+                  suffix: distanceMeters == null ? null : 'km',
                 ),
               ),
               _divider(),

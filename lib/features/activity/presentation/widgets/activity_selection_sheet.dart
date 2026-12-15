@@ -58,6 +58,7 @@ class ActivitySelectionSheet extends StatefulWidget {
 
 class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
   final _searchController = TextEditingController();
+  final _searchIndex = <ActivityType, String>{};
   List<String> _recentActivityIds = const [];
   List<ActivityRecentWorkoutType> _recentActivityTypes = const [];
   ActivityTypeDirectoryData? _directory;
@@ -81,6 +82,8 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
     super.didChangeDependencies();
     final locale = context.l10n.localeName;
     if (_requestedLocale != locale) {
+      _recentActivityTypes = const [];
+      _recentActivityIds = widget.recentIds ?? const [];
       _requestedLocale = locale;
       unawaited(_loadActivityDirectory(locale));
       if (widget.recentIds == null) unawaited(_loadRecentActivities(locale));
@@ -89,6 +92,7 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
 
   Future<void> _loadActivityDirectory(String locale) async {
     setState(() {
+      _searchIndex.clear();
       _directory = null;
       _isLoadingDirectory = true;
       _directorySessionExpired = false;
@@ -130,7 +134,7 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
   Future<void> _loadRecentActivities(String locale) async {
     try {
       final recent = await ActivityWorkoutHistoryService()
-          .fetchRecentActivities(locale: locale);
+          .fetchRecentActivities(locale: locale, limit: 4);
       if (!mounted || widget.recentIds != null || _requestedLocale != locale) {
         return;
       }
@@ -173,16 +177,23 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
     final dragProgress = height == 0 ? 0.0 : _dragOffset / height;
     final normalizedQuery = _normalize(_query.trim());
     final strings = context.l10n;
-    final filtered = (_directory?.types ?? const <ActivityType>[])
-        .where((type) {
-          return [
-            type.id,
-            activityTypeLocalizedName(type, strings),
-            ...type.searchAliases,
-            type.description ?? '',
-          ].any((value) => _normalize(value).contains(normalizedQuery));
-        })
-        .toList(growable: false);
+    final filtered = normalizedQuery.isEmpty
+        ? null
+        : (_directory?.types ?? const <ActivityType>[])
+              .where((type) {
+                final index = _searchIndex.putIfAbsent(
+                  type,
+                  () => _normalize(
+                    [
+                      type.id,
+                      activityTypeLocalizedName(type, strings),
+                      ...type.searchAliases,
+                    ].join('\n'),
+                  ),
+                );
+                return index.contains(normalizedQuery);
+              })
+              .toList(growable: false);
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -242,6 +253,7 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
                           child: Text(
                             widget.help!,
                             style: AppTypography.caption.copyWith(
+                              fontFamily: 'Urbanist',
                               color: AppColors.textHalf,
                             ),
                           ),
@@ -249,7 +261,7 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
                       ),
                     Padding(
                       // 原型固定搜索区为上下 4/8px，搜索框另有 8px 顶间距。
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
                       child: _ActivitySearchField(
                         controller: _searchController,
                         activityCount: _directory?.types.length ?? 0,
@@ -267,7 +279,7 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
     );
   }
 
-  Widget _buildDirectoryContent(List<ActivityType> filtered) {
+  Widget _buildDirectoryContent(List<ActivityType>? filtered) {
     if (_directory == null) {
       if (_isLoadingDirectory) {
         return const Center(child: CircularProgressIndicator());
@@ -300,14 +312,31 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
         ),
       );
     }
-    return _query.trim().isEmpty
-        ? _buildGroupedList()
-        : _buildSearchResults(filtered, _query.trim());
+    if (filtered != null && filtered.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Text(
+            context.l10n.noActivityMatches(_query.trim()),
+            textAlign: TextAlign.center,
+            style: AppTypography.body.copyWith(color: AppColors.textMuted),
+          ),
+        ),
+      );
+    }
+    return _buildGroupedList(filtered?.map((e) => e.id).toSet());
   }
 
-  Widget _buildGroupedList() {
-    final recentIds = widget.recentIds ?? _recentActivityIds;
+  Widget _buildGroupedList(Set<String>? matches) {
+    final recentIds = matches != null
+        ? const <String>[]
+        : (widget.recentIds ?? _recentActivityIds)
+              .where((id) => _typeById(id) != null)
+              .toSet()
+              .take(4)
+              .toList();
     return ListView(
+      key: ValueKey(_query.trim()),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(20, 0, 20, AppSpacing.xl),
       children: [
@@ -326,7 +355,7 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
               showTopDivider: index > 0,
               onTap: () => Navigator.of(context).pop(type),
             ),
-        ..._buildCategorySections(),
+        ..._buildCategorySections(matches),
       ],
     );
   }
@@ -343,9 +372,13 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
       .firstOrNull
       ?.iconKey;
 
-  Iterable<Widget> _buildCategorySections() sync* {
+  Iterable<Widget> _buildCategorySections(Set<String>? matches) sync* {
     for (final section in _directory!.categories) {
-      final activities = section.items;
+      final activities = matches == null
+          ? section.items
+          : section.items
+                .where((item) => matches.contains(item.id))
+                .toList(growable: false);
       if (activities.isEmpty) continue;
 
       yield _SectionHeading(
@@ -364,33 +397,6 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
         );
       }
     }
-  }
-
-  Widget _buildSearchResults(List<ActivityType> results, String query) {
-    if (results.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Text(
-            context.l10n.noActivityMatches(query),
-            textAlign: TextAlign.center,
-            style: AppTypography.body.copyWith(color: AppColors.textMuted),
-          ),
-        ),
-      );
-    }
-
-    return ListView.builder(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, AppSpacing.xl),
-      itemCount: results.length,
-      itemBuilder: (context, index) => _ActivityOption(
-        type: results[index],
-        subtitle: results[index].description ?? '',
-        selected: results[index].id == widget.selectedId,
-        onTap: () => Navigator.of(context).pop(results[index]),
-      ),
-    );
   }
 
   String _normalize(String value) {
@@ -570,6 +576,7 @@ class _SheetHandle extends StatelessWidget {
                       title,
                       textAlign: TextAlign.center,
                       style: AppTypography.title.copyWith(
+                        fontFamily: 'Urbanist',
                         fontSize: 17,
                         fontWeight: FontWeight.w500,
                       ),
@@ -618,6 +625,7 @@ class _ActivitySearchField extends StatelessWidget {
       onChanged: onChanged,
       textInputAction: TextInputAction.search,
       style: AppTypography.body.copyWith(
+        fontFamily: 'Urbanist',
         fontSize: 15,
         color: AppColors.textPrimary,
       ),
@@ -625,13 +633,14 @@ class _ActivitySearchField extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 44, maxHeight: 44),
         hintText: context.l10n.searchActivities(activityCount),
         hintStyle: AppTypography.body.copyWith(
+          fontFamily: 'Urbanist',
           fontSize: 15,
-          color: AppColors.textPlaceholder,
+          color: AppColors.textSecondary,
         ),
         prefixIcon: const Icon(
           Icons.search,
           size: 18,
-          color: AppColors.textHalf,
+          color: AppColors.textPrimary,
         ),
         // CSS 搜索框的布局为 14px 内边距 + 18px 图标 + 10px 间隔。
         prefixIconConstraints: const BoxConstraints(minWidth: 38),
@@ -662,13 +671,14 @@ class _SectionHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(6, topSpacing, 6, 10),
+      padding: EdgeInsets.fromLTRB(0, topSpacing, 6, 10),
       child: Row(
         children: [
           Expanded(
             child: Text(
               label.toUpperCase(),
               style: AppTypography.kicker.copyWith(
+                fontFamily: 'Urbanist',
                 color: AppColors.textHalf,
                 fontSize: 11,
                 letterSpacing: 1.54,
@@ -738,19 +748,14 @@ class _ActivityOption extends StatelessWidget {
               children: [
                 SizedBox(
                   width: 24,
-                  child: resolvedIconKey == null
-                      ? ActivityTypeIcon(
-                          type: type,
-                          fallback: _iconForType(type),
-                          size: 20,
-                        )
-                      : Icon(
-                          _iconForKey(resolvedIconKey),
-                          size: 20,
-                          color: AppColors.textSecondary,
-                        ),
+                  child: ActivityTypeIcon(
+                    type: type,
+                    iconKey: resolvedIconKey,
+                    fallback: _iconForType(type),
+                    size: 19,
+                  ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -761,6 +766,7 @@ class _ActivityOption extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.listItem.copyWith(
+                          fontFamily: 'Urbanist',
                           fontSize: 15,
                           color: AppColors.textPrimary,
                         ),
@@ -771,8 +777,9 @@ class _ActivityOption extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.caption.copyWith(
+                          fontFamily: 'Urbanist',
                           fontSize: 13,
-                          color: AppColors.textHalf,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ],
@@ -822,29 +829,6 @@ class _ActivityOption extends StatelessWidget {
 
     return _iconForCategory(type.category);
   }
-
-  IconData _iconForKey(String key) => switch (key) {
-    'runner' => Icons.directions_run,
-    'walking' => Icons.directions_walk,
-    'bike' => Icons.directions_bike,
-    'mountain' => Icons.terrain,
-    'elliptical' => Icons.sports_gymnastics,
-    'ball' => Icons.sports_volleyball,
-    'glove' => Icons.sports_mma,
-    'racket' => Icons.sports_tennis,
-    'home' => Icons.home_outlined,
-    'rowing' => Icons.rowing,
-    'surfboard' || 'waves' => Icons.surfing,
-    'snow' || 'ice' => Icons.ac_unit,
-    'pulse' => Icons.monitor_heart_outlined,
-    'kettlebell' || 'dumbbell' => Icons.fitness_center,
-    'functional' => Icons.sports_gymnastics,
-    'flame' => Icons.local_fire_department_outlined,
-    'swimming' => Icons.pool,
-    'dance' => Icons.music_note,
-    'lotus' || 'stretch' => Icons.self_improvement,
-    _ => Icons.sports,
-  };
 
   IconData _iconForCategory(ActivityCategory category) => switch (category) {
     ActivityCategory.cardio => Icons.directions_run,

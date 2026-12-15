@@ -355,6 +355,9 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       isTraining: _isTraining,
       elapsed: _clock.elapsed,
       heartRateSamples: _heartRateSamples,
+      distanceMeters: widget.recordRoute
+          ? widget.location.distanceMeters
+          : null,
       onSave: _saveSession,
     );
     if (!mounted || discarded == null) return;

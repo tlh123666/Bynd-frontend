@@ -26,8 +26,12 @@ Future<ActivityTypeDirectoryData> testActivityTypeDirectory({
           id: type.id,
           category: type.category,
           livePageFamily: type.livePageFamily,
+          launchMode: type.launchMode,
+          matchStructure: type.matchStructure,
           hasRouteToggle: type.hasRouteToggle,
-          supportedMetrics: type.supportedMetrics,
+          supportedMetrics: activityTypeHintPtBr(type) == 'distância da máquina'
+              ? const ['duration', 'distance']
+              : type.supportedMetrics,
           usesStrengthSets: type.usesStrengthSets,
           displayName: language == 'pt' ? portugueseName : type.id,
           description: language == 'pt' ? activityTypeHintPtBr(type) : null,

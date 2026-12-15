@@ -98,10 +98,10 @@ void main() {
     expect(tester.getSize(find.byType(TextField)).height, closeTo(44, 4));
     final searchField = tester.widget<TextField>(find.byType(TextField));
     expect(searchField.decoration?.prefixIconConstraints?.minWidth, 38);
-    expect(searchField.decoration?.hintStyle?.color, AppColors.textPlaceholder);
+    expect(searchField.decoration?.hintStyle?.color, AppColors.textSecondary);
     final searchIcon = tester.widget<Icon>(find.byIcon(Icons.search));
     expect(searchIcon.size, 18);
-    expect(searchIcon.color, AppColors.textHalf);
+    expect(searchIcon.color, AppColors.textPrimary);
     expect(
       tester.getTopLeft(find.byType(TextField)).dy -
           tester.getTopLeft(panel).dy,
@@ -241,6 +241,8 @@ void main() {
 
     expect(find.text('Natação'), findsOneWidget);
     expect(find.text('piscina e ritmo'), findsOneWidget);
+    expect(find.text('AQUÁTICOS'), findsOneWidget);
+    expect(find.text('RECENTES'), findsNothing);
     expect(find.byType(SvgPicture), findsNWidgets(2));
     expect(find.text('Corrida'), findsNothing);
 

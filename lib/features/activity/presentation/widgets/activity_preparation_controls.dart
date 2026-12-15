@@ -233,27 +233,10 @@ class _ActivityPreparationControlsState
                       ),
                       Semantics(
                         label: strings.preparationLoadTitle,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: AppRadii.pillBorder,
-                            border: Border.all(color: Colors.white24),
-                            boxShadow: _enabled
-                                ? const [
-                                    BoxShadow(
-                                      color: Colors.white12,
-                                      blurRadius: 16,
-                                    ),
-                                  ]
-                                : null,
-                          ),
-                          child: CupertinoSwitch(
-                            key: const ValueKey('load-goal-switch'),
-                            value: _enabled,
-                            activeTrackColor: Colors.white24,
-                            inactiveTrackColor: Colors.white10,
-                            inactiveThumbColor: const Color(0xffb5b7ba),
-                            onChanged: (v) => setState(() => _enabled = v),
-                          ),
+                        child: ActivityPreparationSwitch(
+                          key: const ValueKey('load-goal-switch'),
+                          value: _enabled,
+                          onChanged: (v) => setState(() => _enabled = v),
                         ),
                       ),
                     ],
@@ -275,6 +258,33 @@ class _ActivityPreparationControlsState
       ),
     );
   }
+}
+
+class ActivityPreparationSwitch extends StatelessWidget {
+  const ActivityPreparationSwitch({
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      borderRadius: AppRadii.pillBorder,
+      border: Border.all(color: Colors.white24),
+      boxShadow: value
+          ? const [BoxShadow(color: Colors.white12, blurRadius: 16)]
+          : null,
+    ),
+    child: CupertinoSwitch(
+      value: value,
+      activeTrackColor: Colors.white24,
+      inactiveTrackColor: Colors.white10,
+      inactiveThumbColor: const Color(0xffb5b7ba),
+      onChanged: onChanged,
+    ),
+  );
 }
 
 class _GoalEditor extends StatefulWidget {
@@ -444,6 +454,7 @@ class _PreparationWeatherCardState extends State<_PreparationWeatherCard> {
             'spinning',
             'eliptico',
             'escada',
+            'degraus',
           }.contains(widget.activity.id);
       final message = switch (_weather.unavailableReason) {
         ActivityWeatherUnavailableReason.permissionDenied =>

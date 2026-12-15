@@ -12,6 +12,7 @@ import '../../../../design_system/tokens/app_typography.dart';
 import '../../domain/models/activity_type.dart';
 import '../../application/activity_location_controller.dart';
 import '../../../device/application/device_scope.dart';
+import '../../../device/presentation/widgets/band_battery_icon.dart';
 import '../widgets/activity_route_map.dart';
 import '../widgets/activity_session_overlay.dart';
 import '../../data/local_workout_store.dart';
@@ -143,9 +144,13 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
   Future<void> _changeActivity() async {
     final selected = await ActivitySelectionSheet.show(
       context,
+      selectedId: _activity.id,
+      title: context.l10n.localeName.startsWith('pt')
+          ? 'Trocar modalidade'
+          : 'Change activity',
       waitForExit: true,
     );
-    if (!mounted || selected == null) return;
+    if (!mounted || selected == null || selected.id == _activity.id) return;
 
     // 呼吸训练有独立页面。在准备页里换活动时同样要按目录能力分流，
     // 否则换到呼吸类活动会落在通用准备页，记录也不会算成呼吸训练。
@@ -153,6 +158,7 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
       await _location.disable();
       if (!mounted) return;
       await BreathingPage.show(context, activity: selected);
+      if (mounted && _routeRecordingEnabled) unawaited(_location.enable());
       return;
     }
 
@@ -186,9 +192,12 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
     final showHeartRate = !(_activity.hasRouteToggle && _routeRecordingEnabled);
     final deviceController = DeviceScope.maybeOf(context);
     final device = deviceController?.device;
-    final deviceLabel = device == null || !device.connected
+    final battery = device?.connectedBatteryPercent;
+    final deviceLabel = device == null && deviceController?.loading == true
+        ? strings.loading
+        : device?.connected != true
         ? strings.activityBandDisconnected
-        : '${strings.activityBandBattery}: ${device.batteryPercent == null ? '—' : '${device.batteryPercent}%'}${deviceController!.isDemo ? ' · ${strings.preparationDemoLabel}' : ''}';
+        : '${strings.wristband} ${battery == null ? strings.settingsBandConnected : '$battery%'}${deviceController!.isDemo ? ' · ${strings.preparationDemoLabel}' : ''}';
     final hero = Column(
       children: [
         Expanded(
@@ -201,11 +210,14 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.battery_std_outlined,
-                color: AppColors.textMuted,
-                size: 19,
-              ),
+              if (battery != null)
+                BandBatteryIcon(level: battery)
+              else
+                const Icon(
+                  Icons.watch_outlined,
+                  color: AppColors.textMuted,
+                  size: 19,
+                ),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
@@ -434,7 +446,10 @@ class _PreparationHeader extends StatelessWidget {
                       activityName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTypography.title.copyWith(fontSize: 17),
+                      style: AppTypography.title.copyWith(
+                        fontSize: 17,
+                        fontFamily: 'Urbanist',
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -490,6 +505,7 @@ class _RouteRecordingToggle extends StatelessWidget {
               Text(
                 context.l10n.routeRecording,
                 style: AppTypography.body.copyWith(
+                  fontFamily: 'Urbanist',
                   color: AppColors.textSecondary,
                 ),
               ),
@@ -516,12 +532,10 @@ class _RouteRecordingToggle extends StatelessWidget {
             ],
           ),
         ),
-        Switch.adaptive(
+        ActivityPreparationSwitch(
           key: const ValueKey('route-recording-switch'),
           value: enabled,
           onChanged: onChanged,
-          activeTrackColor: AppColors.textPrimary,
-          inactiveTrackColor: AppColors.textMuted,
         ),
       ],
     ),

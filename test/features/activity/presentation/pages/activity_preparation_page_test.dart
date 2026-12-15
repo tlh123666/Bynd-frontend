@@ -7,6 +7,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:new_jcvital/features/activity/data/activity_type_directory_service.dart';
 import 'package:new_jcvital/features/device/application/device_controller.dart';
 import 'package:new_jcvital/features/device/application/device_scope.dart';
+import 'package:new_jcvital/features/device/domain/device_models.dart';
 import '../../../device/device_test_support.dart';
 import '../../application/activity_location_controller_test.dart'
     show FakeLocationSource, point;
@@ -16,6 +17,14 @@ import 'package:new_jcvital/features/activity/presentation/widgets/activity_prep
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_session_overlay.dart';
 import '../../activity_type_directory_test_support.dart';
 
+class _BatteryGateway extends TestDeviceGateway {
+  bool connected = true;
+
+  @override
+  Future<DeviceSnapshot> read(DeviceSnapshot device) async =>
+      device.copyWith(batteryPercent: 37, connected: connected);
+}
+
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -23,6 +32,41 @@ void main() {
     await ActivityDirectoryStore.instance.ensureLoaded(locale: 'pt_BR');
   });
   tearDown(removeActivityTypeDirectoryTestLoader);
+
+  testWidgets('准备页随手环配对、电量更新和断开同步显示', (tester) async {
+    final gateway = _BatteryGateway();
+    final controller = DeviceController(
+      repository: TestDeviceRepository(testDeviceStore()),
+      gateway: gateway,
+      isDemo: false,
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeviceScope(
+          controller: controller,
+          child: ActivityPreparationPage(
+            initialActivity: ActivityDirectoryStore.instance.findById(
+              'musculacao',
+            )!,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Pulseira desconectada'), findsOneWidget);
+    await controller.pair((await controller.gateway.scan()).first);
+    await tester.pump();
+    expect(find.text('Pulseira 82%'), findsOneWidget);
+    await controller.refresh();
+    await tester.pump();
+    expect(find.text('Pulseira 37%'), findsOneWidget);
+    gateway.connected = false;
+    await controller.refresh();
+    await tester.pump();
+    expect(find.text('Pulseira desconectada'), findsOneWidget);
+    expect(find.textContaining('37%'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('负荷开关不弹窗，停用传空值，恢复时保留自选目标', (tester) async {
     final starts = <int?>[];
@@ -320,7 +364,7 @@ void main() {
     );
     await tester.pump();
     final routeSwitch = find.byKey(const ValueKey('route-recording-switch'));
-    expect(tester.widget<Switch>(routeSwitch).value, isTrue);
+    expect(tester.widget<ActivityPreparationSwitch>(routeSwitch).value, isTrue);
     expect(find.byKey(const ValueKey('route-background')), findsOneWidget);
     expect(find.byKey(const ValueKey('preparation-heart-rate')), findsNothing);
     await tester.ensureVisible(find.text('Iniciar atividade'));
@@ -332,7 +376,10 @@ void main() {
     );
     await tester.tap(routeSwitch);
     await tester.pumpAndSettle();
-    expect(tester.widget<Switch>(routeSwitch).value, isFalse);
+    expect(
+      tester.widget<ActivityPreparationSwitch>(routeSwitch).value,
+      isFalse,
+    );
     expect(
       find.byKey(const ValueKey('preparation-heart-rate')),
       findsOneWidget,
@@ -356,12 +403,15 @@ void main() {
     );
     await tester.pump();
     final routeSwitch = find.byKey(const ValueKey('route-recording-switch'));
-    expect(tester.widget<Switch>(routeSwitch).value, isTrue);
+    expect(tester.widget<ActivityPreparationSwitch>(routeSwitch).value, isTrue);
     await tester.tap(routeSwitch);
     await tester.pump();
     source.serviceResult!.complete(true);
     await tester.pumpAndSettle();
-    expect(tester.widget<Switch>(routeSwitch).value, isFalse);
+    expect(
+      tester.widget<ActivityPreparationSwitch>(routeSwitch).value,
+      isFalse,
+    );
     expect(source.stream.hasListener, isFalse);
     expect(
       find.byKey(const ValueKey('preparation-heart-rate')),
@@ -392,7 +442,7 @@ void main() {
     await tester.tap(find.text('Ciclismo').last);
     await tester.pumpAndSettle();
     final routeSwitch = find.byKey(const ValueKey('route-recording-switch'));
-    expect(tester.widget<Switch>(routeSwitch).value, isTrue);
+    expect(tester.widget<ActivityPreparationSwitch>(routeSwitch).value, isTrue);
     expect(find.byKey(const ValueKey('route-background')), findsOneWidget);
     expect(source.stream.hasListener, isTrue);
     expect(tester.takeException(), isNull);
