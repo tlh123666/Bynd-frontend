@@ -87,6 +87,11 @@ class AtlasRepository {
     return MapaOverview.fromJson(data);
   }
 
+  /// Daily observations for one relationship, bounded by the server.
+  Future<Map<String, dynamic>> fetchMapaTimeline(String relationshipId) => _get(
+    '/mapa/relationships/${Uri.encodeComponent(relationshipId)}/timeline',
+  );
+
   /// 「Hoje à noite」的提醒开关。原型写 localStorage，这里按用户落库。
   /// 前端用 `22h30` 展示，后端契约收 `22:30`。
   Future<bool> setMapaReminder(
