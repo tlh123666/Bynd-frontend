@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../domain/device_models.dart';
+import 'band_battery_icon.dart';
 
 class DeviceMenuTile extends StatelessWidget {
   const DeviceMenuTile({
@@ -36,11 +37,7 @@ class DeviceMenuTile extends StatelessWidget {
     final status = band == null
         ? (loading ? strings.loading : add)
         : (band.connected ? connected : disconnected);
-    // A cached reading from the last session must not be shown once the band
-    // drops: "Disconnected · 64%" reads as a live measurement.
-    final battery = band?.connected == true
-        ? band?.batteryPercent?.clamp(0, 100)
-        : null;
+    final battery = band?.connectedBatteryPercent;
     return Semantics(
       button: true,
       child: AppGradientCard(
@@ -83,7 +80,7 @@ class DeviceMenuTile extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: AppSpacing.xxs),
-                          _BatteryIcon(level: battery),
+                          BandBatteryIcon(level: battery),
                         ],
                       ],
                     ),
@@ -125,38 +122,4 @@ class DeviceMenuTile extends StatelessWidget {
       ),
     );
   }
-}
-
-class _BatteryIcon extends StatelessWidget {
-  const _BatteryIcon({required this.level});
-
-  final int level;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 20,
-    height: 11,
-    child: Stack(
-      children: [
-        const AppSvgIcon(
-          AppSvgAssets.menuBattery,
-          width: 20,
-          height: 11,
-          color: AppColors.textSecondary,
-        ),
-        Positioned(
-          left: 2.5 * 20 / 22,
-          top: 2.5 * 11 / 12,
-          width: 15.4 * 20 / 22 * level / 100,
-          height: 7 * 11 / 12,
-          child: const DecoratedBox(
-            decoration: BoxDecoration(
-              color: AppColors.sage,
-              borderRadius: BorderRadius.all(Radius.circular(1.3)),
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
 }

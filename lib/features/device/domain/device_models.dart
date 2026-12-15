@@ -47,6 +47,9 @@ class DeviceSnapshot {
   final String firmwareVersion;
   final String hardwareRevision;
   final int? batteryPercent;
+  // Disconnected snapshots can retain the last reading for storage.
+  int? get connectedBatteryPercent =>
+      connected ? batteryPercent?.clamp(0, 100) : null;
   final int? rssi;
   final bool connected;
   final DateTime? lastSyncedAt;

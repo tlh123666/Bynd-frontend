@@ -115,6 +115,41 @@ class ActivityType {
   final double? defaultMet;
   final bool? isTrainingOverride;
 
+  /// Stable keys shared by live, restored and manually registered events.
+  List<String> get eventStageKeys {
+    if (livePageFamily != ActivityLivePageFamily.eventStages) return const [];
+    return id == 'hyrox'
+        ? const [
+            'run_1',
+            'ski_erg',
+            'run_2',
+            'sled_push',
+            'run_3',
+            'sled_pull',
+            'run_4',
+            'burpee_broad_jumps',
+            'run_5',
+            'row',
+            'run_6',
+            'farmers_carry',
+            'run_7',
+            'sandbag_lunges',
+            'run_8',
+            'wall_balls',
+          ]
+        : id == 'duatlo'
+        ? const ['run_1', 'transition_1', 'bike', 'transition_2', 'run_2']
+        : const ['swim', 'transition_1', 'bike', 'transition_2', 'run'];
+  }
+
+  bool get usesGuidedIntervals =>
+      livePageFamily == ActivityLivePageFamily.cardio &&
+      (id == 'hiit' || id == 'pular-corda');
+
+  bool get usesMachineDistance =>
+      livePageFamily == ActivityLivePageFamily.cardio &&
+      supportedMetrics.contains('distance');
+
   /// 本地化资源键由稳定 ID 派生；ARB 文件需在接入本地化时补齐。
   String get localizationKey => 'activity_type_${id.replaceAll('-', '_')}';
 

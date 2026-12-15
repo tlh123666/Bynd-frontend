@@ -477,23 +477,36 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
     if (_map) return _buildRunningDashboard(context);
     final s = context.l10n;
     final time = _formatActivityTime(widget.elapsed);
+    final pt = s.localeName.startsWith('pt');
+    final activity = widget.activity;
     final titles = [
       s.liveHeart,
       s.liveLoad,
-      _map
-          ? s.liveMap
-          : _hasStrengthPlan || _freeStrength
-          ? s.liveStrengthSets
-          : widget.activity?.livePageFamily == ActivityLivePageFamily.pool
-          ? s.activityDistance
-          : widget.activity?.livePageFamily ==
-                ActivityLivePageFamily.eventStages
-          ? s.liveGame
-          : _match != null
-          ? (_match!.format == ActivityMatchFormat.rounds
-                ? s.liveRounds
-                : s.liveGame)
-          : s.liveOverview,
+      switch (activity?.resolveLivePageFamily(
+        routeRecordingEnabled: widget.recordRoute,
+      )) {
+        ActivityLivePageFamily.strength => s.liveStrengthSets,
+        ActivityLivePageFamily.pool => pt ? 'Piscina' : 'Pool',
+        ActivityLivePageFamily.eventStages => pt ? 'Etapa' : 'Stage',
+        ActivityLivePageFamily.match =>
+          _match?.format == ActivityMatchFormat.rounds
+              ? s.liveRounds
+              : s.liveGame,
+        ActivityLivePageFamily.cardio when activity!.usesGuidedIntervals =>
+          pt ? 'Intervalos' : 'Intervals',
+        ActivityLivePageFamily.cardio when activity!.usesMachineDistance =>
+          pt ? 'Máquina' : 'Machine',
+        ActivityLivePageFamily.cardio => s.liveTime,
+        ActivityLivePageFamily.stress => pt ? 'Estresse' : 'Stress',
+        ActivityLivePageFamily.calm => pt ? 'Calma' : 'Calm',
+        ActivityLivePageFamily.daily =>
+          activity!.category == ActivityCategory.recovery
+              ? s.categoryRecovery
+              : pt
+              ? 'Dia a dia'
+              : 'Daily',
+        _ => s.liveOverview,
+      },
     ];
     return Scaffold(
       backgroundColor: const Color(0xff10181d),

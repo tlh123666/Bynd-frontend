@@ -90,9 +90,9 @@ class AppBottomNav extends StatelessWidget {
                                         : Duration.zero,
                                     curve: const Cubic(.32, .72, 0, 1),
                                     left: itemWidth * selectedIndex!,
-                                    top: 2,
+                                    top: 0,
+                                    bottom: 0,
                                     width: itemWidth,
-                                    height: 46,
                                     child: DecoratedBox(
                                       decoration: BoxDecoration(
                                         color: AppColors.navSelected,

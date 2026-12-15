@@ -62,9 +62,7 @@ class _ThirdPage extends StatelessWidget {
         onChanged: onActivityProgressChanged,
       );
     }
-    if (type != null &&
-        family == ActivityLivePageFamily.cardio &&
-        type.supportedMetrics.contains('distance')) {
+    if (type != null && type.usesMachineDistance) {
       return _ManualCardioPage(
         activity: type,
         elapsed: elapsed,
@@ -79,25 +77,22 @@ class _ThirdPage extends StatelessWidget {
     final game = match != null;
     final recovery = type?.category == ActivityCategory.recovery;
     final (label, icon) = switch (family) {
-      ActivityLivePageFamily.calm => (
-        zh ? '身心放松' : 'Calma',
-        Icons.self_improvement,
-      ),
+      ActivityLivePageFamily.calm => (zh ? '身心放松' : 'Calma', _StageIcon.calm),
       ActivityLivePageFamily.stress => (
         zh ? '压力' : 'Estresse',
-        Icons.monitor_heart_outlined,
+        _StageIcon.stress,
       ),
       ActivityLivePageFamily.daily when recovery => (
         s.categoryRecovery,
-        Icons.water_drop_outlined,
+        _StageIcon.recovery,
       ),
       ActivityLivePageFamily.daily => (
         zh ? '日常活动' : 'Dia a dia',
-        Icons.directions_walk,
+        _StageIcon.daily,
       ),
-      ActivityLivePageFamily.match => (s.liveMatchTime, Icons.sports),
-      ActivityLivePageFamily.cardio => (s.liveTime, Icons.directions_run),
-      _ => (s.liveOverview, Icons.timer_outlined),
+      ActivityLivePageFamily.match => (s.liveMatchTime, _StageIcon.game),
+      ActivityLivePageFamily.cardio => (s.liveTime, _StageIcon.movement),
+      _ => (s.liveOverview, _StageIcon.movement),
     };
     final raw = activityProgress[game ? 'stageSplits' : 'intervals'];
     final splits = raw is List ? raw : const [];
@@ -125,7 +120,7 @@ class _ThirdPage extends StatelessWidget {
       });
     }
 
-    final interval = type?.id == 'hiit' || type?.id == 'pular-corda';
+    final interval = type?.usesGuidedIntervals == true;
     final round = seconds ~/ 60;
     final guided = interval && round < 8;
     final rest = seconds % 60 >= 40;
@@ -144,12 +139,16 @@ class _ThirdPage extends StatelessWidget {
     );
     return _StageLayout(
       elapsed: elapsed,
-      kicker: guided ? '${zh ? "间歇" : "Intervalo"} ${round + 1}/8' : label,
-      icon: guided ? Icons.timer_outlined : icon,
+      kicker: guided
+          ? (zh ? '间歇 ${round + 1}/8' : 'Intervalo ${round + 1} de 8')
+          : label,
+      icon: guided ? _StageIcon.interval : icon,
       title: guided ? (rest ? s.liveRest : (zh ? '训练' : 'Esforço')) : name,
       subtitle: interval
           ? (guided
-                ? '$name · 40 s / 20 s'
+                ? (zh
+                      ? '$name · 训练 40 秒 · 休息 20 秒'
+                      : '$name · 40 s esforço · 20 s descanso')
                 : (zh
                       ? '8 轮已完成 · 自由计时'
                       : '8 intervalos concluídos · tempo livre'))
@@ -161,8 +160,8 @@ class _ThirdPage extends StatelessWidget {
               for (var i = 0; i < 8; i++)
                 _MatchStep(
                   label: '${i + 1}',
-                  done: i < round,
-                  active: i == round,
+                  done: i < round || (i == round && rest),
+                  active: i == round && !rest,
                 ),
             ]
           : [
@@ -345,7 +344,7 @@ class _ManualCardioPage extends StatelessWidget {
           : km
           ? (zh ? '距离' : 'Distância')
           : (zh ? '米数' : 'Metros'),
-      icon: Icons.fitness_center,
+      icon: _StageIcon.machine,
       title: activity.displayName ?? activity.id,
       subtitle: '${zh ? "器械" : "máquina"} · $rate',
       steps: [
@@ -420,7 +419,13 @@ class _SpecializedActivityPage extends StatelessWidget {
       final length = (progress['poolLengthMeters'] as num?)?.toInt() ?? 25;
       final laps = (progress['laps'] as num?)?.toInt() ?? 0;
       final distance = laps * length;
-      return Padding(
+      final pace = distance == 0 || elapsed.inSeconds == 0
+          ? '—'
+          : formatActivityTime(
+              Duration(seconds: (elapsed.inSeconds * 100 / distance).round()),
+              compactMinutes: true,
+            );
+      return SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -429,7 +434,7 @@ class _SpecializedActivityPage extends StatelessWidget {
               zh ? '泳池训练' : 'Treino de piscina',
               style: AppTypography.kicker.copyWith(color: AppColors.textMuted),
             ),
-            const Spacer(),
+            const SizedBox(height: 20),
             Center(
               child: Text(
                 '$distance',
@@ -444,7 +449,8 @@ class _SpecializedActivityPage extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 24),
+            Center(child: Text('$pace /100 m', style: AppTypography.caption)),
+            const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
@@ -493,7 +499,7 @@ class _SpecializedActivityPage extends StatelessWidget {
                 label: Text(zh ? '记录一趟' : 'Registrar volta'),
               ),
             ),
-            const Spacer(),
+            const SizedBox(height: 20),
             Center(
               child: Text(
                 zh
@@ -550,7 +556,15 @@ class _SpecializedActivityPage extends StatelessWidget {
                   'Wall balls',
                 ])
         : isDuathlon
-        ? (zh ? ['跑步 1', '骑行', '跑步 2'] : ['Corrida 1', 'Ciclismo', 'Corrida 2'])
+        ? (zh
+              ? ['跑步 1', '转换区 1', '骑行', '转换区 2', '跑步 2']
+              : [
+                  'Corrida 1',
+                  'Transição 1',
+                  'Ciclismo',
+                  'Transição 2',
+                  'Corrida 2',
+                ])
         : (zh
               ? ['游泳', '转换区 1', '骑行', '转换区 2', '跑步']
               : [
@@ -566,35 +580,16 @@ class _SpecializedActivityPage extends StatelessWidget {
     final rawSplits = progress['stageSplits'];
     final splits = rawSplits is List ? rawSplits : const [];
     final complete = stage >= stageNames.length;
-    final stageKeys = isHyrox
-        ? const [
-            'run_1',
-            'ski_erg',
-            'run_2',
-            'sled_push',
-            'run_3',
-            'sled_pull',
-            'run_4',
-            'burpee_broad_jumps',
-            'run_5',
-            'row',
-            'run_6',
-            'farmers_carry',
-            'run_7',
-            'sandbag_lunges',
-            'run_8',
-            'wall_balls',
-          ]
-        : isDuathlon
-        ? const ['run_1', 'bike', 'run_2']
-        : const ['swim', 'transition_1', 'bike', 'transition_2', 'run'];
-    return Padding(
+    final stageKeys = activity.eventStageKeys;
+    return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            zh ? '赛事阶段' : 'Etapas da prova',
+            zh
+                ? '赛事阶段 · ${math.min(stage + 1, stageNames.length)}/${stageNames.length}'
+                : 'Etapas da prova · ${math.min(stage + 1, stageNames.length)}/${stageNames.length}',
             style: AppTypography.kicker.copyWith(color: AppColors.textMuted),
           ),
           const SizedBox(height: 20),
@@ -613,6 +608,9 @@ class _SpecializedActivityPage extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: i < stage ? Colors.white24 : Colors.white10,
+                    border: i == stage
+                        ? Border.all(color: AppColors.textPrimary)
+                        : null,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -625,7 +623,7 @@ class _SpecializedActivityPage extends StatelessWidget {
                 ),
             ],
           ),
-          const Spacer(),
+          const SizedBox(height: 20),
           Center(
             child: Text(
               complete
@@ -648,7 +646,7 @@ class _SpecializedActivityPage extends StatelessWidget {
               style: AppTypography.caption.copyWith(color: AppColors.textMuted),
             ),
           ),
-          const Spacer(),
+          const SizedBox(height: 20),
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
@@ -791,6 +789,34 @@ class _MatchStep {
 }
 
 /// 比赛、计时和器械训练共用的分段布局。
+enum _StageIcon {
+  fight(
+    '<path d="M8 11V6a2 2 0 0 1 4 0v4M12 9V5a2 2 0 0 1 4 0v6M16 9a2 2 0 0 1 4 0v4a7 7 0 0 1-7 7h-1a6 6 0 0 1-6-6v-3a2 2 0 0 1 4 0" />',
+  ),
+  stress('<path d="M3 12h4l2-5 3 10 2-6 2 3h5" />'),
+  daily('<path d="M4 11l8-6 8 6v9H4z" /><path d="M10 20v-5h4v5" />'),
+  recovery('<path d="M12 3c3 4 5 6.5 5 9.5a5 5 0 0 1-10 0C7 9.5 9 7 12 3z" />'),
+  movement(
+    '<circle cx="13" cy="4" r="1.6" /><path d="M9 21l2-6 3 2v4M8 11l3-3 3 1 2 4M11 8l-3 5" />',
+  ),
+  calm(
+    '<circle cx="12" cy="5" r="1.8" /><path d="M12 8v5M5 19c2-3 4-5 7-6 3 1 5 3 7 6M4 13c3 0 5-1 8-3 3 2 5 3 8 3" />',
+  ),
+  machine(
+    '<path d="M3 19h18M6 19l3-12h9l-2 12M9 7l-2-3" /><circle cx="15" cy="12" r="1.5" />',
+  ),
+  interval('<path d="M13 2L4 14h7l-1 8 9-12h-7z" />'),
+  team(
+    '<circle cx="12" cy="12" r="8.5" /><path d="M12 7l4 3-1.5 4.5h-5L8 10z" />',
+  ),
+  game(
+    '<circle cx="9" cy="9" r="5.5" /><path d="M13 13l7 7M5 7c2 1 4 1 6-1" />',
+  );
+
+  const _StageIcon(this.path);
+  final String path;
+}
+
 class _StageLayout extends StatelessWidget {
   const _StageLayout({
     required this.kicker,
@@ -812,7 +838,7 @@ class _StageLayout extends StatelessWidget {
   final Widget? action;
   final String? unit;
   final String kicker;
-  final IconData icon;
+  final _StageIcon icon;
   final String title;
   final String subtitle;
   final List<_MatchStep> steps;
@@ -858,13 +884,11 @@ class _StageLayout extends StatelessWidget {
               children: [
                 SizedBox(
                   width: 96,
-                  child: unit == null
-                      ? Icon(icon, size: 46, color: AppColors.textSecondary)
-                      : SvgPicture.string(
-                          '<svg viewBox="0 0 24 24" fill="none" stroke="#c5c9cc" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19h18M6 19l3-12h9l-2 12M9 7l-2-3"/><circle cx="15" cy="12" r="1.5"/></svg>',
-                          height: 64,
-                          excludeFromSemantics: true,
-                        ),
+                  child: SvgPicture.string(
+                    '<svg viewBox="0 0 24 24" fill="none" stroke="#c5c9cc" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round">${icon.path}</svg>',
+                    height: 64,
+                    excludeFromSemantics: true,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -874,6 +898,7 @@ class _StageLayout extends StatelessWidget {
                       Text(
                         title,
                         style: AppTypography.title.copyWith(
+                          fontFamily: 'Urbanist',
                           fontSize: 26,
                           fontWeight: FontWeight.w300,
                         ),
@@ -993,7 +1018,7 @@ class _StageLayout extends StatelessWidget {
             const SizedBox(height: 14),
             if (action != null)
               Center(child: action!)
-            else if (elapsed == null)
+            else if (icon == _StageIcon.fight || icon == _StageIcon.team)
               Center(
                 child: Text(
                   s.liveRoundDemo,
@@ -1035,13 +1060,18 @@ class _Rounds extends StatelessWidget {
     final remaining = rest ? 240 - inRound : math.max(0, 180 - inRound);
     final t = rest ? remaining : math.min(180, inRound);
     return _StageLayout(
+      elapsed: elapsed,
       kicker: s.liveRoundOf(round + 1, 5),
-      icon: Icons.back_hand_outlined,
+      icon: _StageIcon.fight,
       title: rest ? s.liveRest : '${s.liveRound} ${round + 1}',
       subtitle: '$name \u00b7 ${rest ? 1 : 3} ${s.liveMinutes}',
       steps: [
         for (var i = 0; i < 5; i++)
-          _MatchStep(label: 'R${i + 1}', done: i <= round),
+          _MatchStep(
+            label: 'R${i + 1}',
+            done: i < round || (i == round && rest),
+            active: i == round && !rest,
+          ),
       ],
       big: _formatActivityTime(Duration(seconds: t)),
       progress: progress,
@@ -1081,18 +1111,20 @@ class _Periods extends StatelessWidget {
     final inSegment = seconds - index * segmentSeconds;
     final left = math.max(0, segmentSeconds - inSegment);
     return _StageLayout(
+      elapsed: elapsed,
       kicker: s.liveMatchSegmentOf(
         '${_ordinalLabel(context, index + 1)} $single',
         total,
       ),
-      icon: Icons.sports_soccer,
+      icon: _StageIcon.team,
       title: s.liveMatchSegmentTitle('${index + 1}', single),
       subtitle: '$name \u00b7 $total $plural',
       steps: [
         for (var i = 0; i < total; i++)
           _MatchStep(
             label: '${_ordinalLabel(context, i + 1)} $single',
-            done: i <= index,
+            done: i < index,
+            active: i == index,
           ),
       ],
       big: _formatActivityTime(Duration(seconds: inSegment)),
@@ -1120,8 +1152,9 @@ class _MatchClock extends StatelessWidget {
     final block = seconds ~/ blockSeconds;
     final first = math.max(4, block + 1) - 4;
     return _StageLayout(
+      elapsed: elapsed,
       kicker: s.liveMatchTime,
-      icon: Icons.sports,
+      icon: _StageIcon.game,
       title: name,
       subtitle: s.liveMatchInPlay,
       steps: [
