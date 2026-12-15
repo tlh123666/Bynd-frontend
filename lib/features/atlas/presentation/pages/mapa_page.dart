@@ -14,6 +14,7 @@ import '../../../membership/data/subscription_service.dart';
 import '../../../membership/presentation/pages/subscription_page.dart';
 import 'mapa_charts.dart';
 import 'mapa_content.dart';
+import 'mapa_timeline.dart';
 
 /// 原型 `.cab` sticky 占 50px + `.mp-hero{margin-top:196px}`，
 /// kicker 落在屏幕高度约 38%（参考稿 y=335/852）。标题栏在本 App 里是
@@ -2527,6 +2528,7 @@ class _DiscoverySheet extends StatelessWidget {
               ),
             ),
             SizedBox(
+              width: double.infinity,
               height: 58,
               child: Stack(
                 alignment: Alignment.center,
@@ -2623,18 +2625,10 @@ class _DiscoverySheet extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 30),
-                  Container(
-                    key: const Key('mapa-detail-no-series'),
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    alignment: Alignment.center,
-                    child: Text(
-                      noSeries,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
+                  MapaTimeline(
+                    id: item.id,
+                    label: metric,
+                    emptyLabel: noSeries,
                   ),
                   const SizedBox(height: 24),
                   Text(
