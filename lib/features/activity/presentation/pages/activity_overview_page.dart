@@ -444,7 +444,6 @@ class _DailySummaryState extends State<_DailySummary> {
     final sessions = results[1] is List<Map<String, dynamic>>
         ? results[1] as List<Map<String, dynamic>>
         : const <Map<String, dynamic>>[];
-    final remoteIds = page?.items.map((item) => item.id).toSet() ?? <String>{};
     final localRows = sessions.where((session) {
       final start = DateTime.tryParse(
         '${session['startedAt'] ?? ''}',
@@ -455,8 +454,10 @@ class _DailySummaryState extends State<_DailySummary> {
           start.day != dayStart.day) {
         return false;
       }
-      return session['syncStatus'] != 'uploaded' ||
-          !remoteIds.contains(session['remoteWorkoutId']);
+      return LocalActivitySessionStore.showLocal(
+        session,
+        remoteAvailable: page != null,
+      );
     }).toList();
     return _OverviewData(
       workouts: page?.items ?? const [],

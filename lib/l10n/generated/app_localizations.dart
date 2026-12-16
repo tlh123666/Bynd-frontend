@@ -1314,7 +1314,7 @@ abstract class AppLocalizations {
   /// No description provided for @strengthExerciseCount.
   ///
   /// In pt_BR, this message translates to:
-  /// **'{exercises} exercícios · {sets} séries'**
+  /// **'{exercises, plural, =1{1 exercício} other{{exercises} exercícios}} · {sets, plural, =1{1 série} other{{sets} séries}}'**
   String strengthExerciseCount(int exercises, int sets);
 
   /// No description provided for @strengthCreateHint.
@@ -1454,6 +1454,24 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Demonstração: o registro de atividades ainda não está conectado.'**
   String get registrationUnavailable;
+
+  /// No description provided for @registrationOverlap.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Já existe outra atividade nesse horário.'**
+  String get registrationOverlap;
+
+  /// No description provided for @registrationConfirm.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Confirme a duração e o esforço para salvar.'**
+  String get registrationConfirm;
+
+  /// No description provided for @registrationVolume.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'kg de peso levantado'**
+  String get registrationVolume;
 
   /// No description provided for @registrationInvalid.
   ///
@@ -3005,11 +3023,36 @@ abstract class AppLocalizations {
   /// **'Carga deste treino'**
   String get preparationLoadTitle;
 
-  /// No description provided for @preparationLoadPreset.
+  /// No description provided for @preparationLoadUnavailable.
   ///
   /// In pt_BR, this message translates to:
-  /// **'Carga sugerida: {value} ({level}). Valor inicial ajustável, sem dados de recuperação.'**
-  String preparationLoadPreset(Object level, Object value);
+  /// **'Sem sugestão · ajustar'**
+  String get preparationLoadUnavailable;
+
+  /// No description provided for @preparationLoadMissing.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Faltam dados de recuperação ou de treino de hoje. Escolha uma carga ou comece sem meta.'**
+  String get preparationLoadMissing;
+
+  /// No description provided for @preparationLoadFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sugestão indisponível'**
+  String get preparationLoadFailed;
+
+  /// No description provided for @preparationLoadPlan.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Recuperação {score} · Hoje {current} → {projected} · Alvo do dia {low}–{high}. Carga sugerida {goal}.'**
+  String preparationLoadPlan(
+    Object current,
+    Object goal,
+    Object high,
+    Object low,
+    Object projected,
+    Object score,
+  );
 
   /// No description provided for @preparationIndoor.
   ///
@@ -3194,7 +3237,7 @@ abstract class AppLocalizations {
   /// No description provided for @exercisesCanBeAddedLater.
   ///
   /// In pt_BR, this message translates to:
-  /// **'Os exercícios podem entrar depois'**
+  /// **'os exercícios podem entrar depois'**
   String get exercisesCanBeAddedLater;
 
   /// No description provided for @yourWorkouts.
@@ -15262,6 +15305,18 @@ abstract class AppLocalizations {
   /// **'A sessão e o percurso serão descartados.'**
   String get activityDiscardMessage;
 
+  /// No description provided for @activityInProgress.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Treino em andamento'**
+  String get activityInProgress;
+
+  /// No description provided for @activityFinishAndStart.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Encerrar e começar'**
+  String get activityFinishAndStart;
+
   /// No description provided for @activityRecoverTitle.
   ///
   /// In pt_BR, this message translates to:
@@ -15417,6 +15472,12 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Exercício {current} de {total}'**
   String liveStrengthProgress(int current, int total);
+
+  /// No description provided for @liveStrengthSaveQuestion.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Salvar o treino?'**
+  String get liveStrengthSaveQuestion;
 
   /// No description provided for @liveStrengthComplete.
   ///

@@ -9,8 +9,9 @@ import '../../data/workout_template_catalog_api.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../domain/models/activity_type.dart';
 import '../localization/activity_type_localizations.dart';
-import 'activity_type_icon.dart';
+
 import 'workout_builder_sheet.dart';
+import 'workout_plan_row.dart';
 import 'workout_delete_confirmation_sheet.dart';
 import 'activity_frosted_sheet_header.dart';
 
@@ -277,25 +278,33 @@ class _StrengthWorkoutSheetState extends State<StrengthWorkoutSheet> {
           media.viewPadding.bottom -
           media.viewInsets.bottom,
     );
-    final local = _plans
-        .where((p) => p.origin != WorkoutPlanOrigin.catalog)
+    // Match modelos(): personal edits first, followed by visible catalog
+    // entries. Keep distinct user records manageable even when names match.
+    final personal = _plans
+        .where(
+          (plan) =>
+              plan.origin != WorkoutPlanOrigin.catalog ||
+              !_hidden.contains(plan.id),
+        )
         .toList();
     final overrides = {
-      for (final plan in _plans.where(
-        (p) => p.origin == WorkoutPlanOrigin.catalog,
-      ))
-        plan.id: plan,
+      for (final plan in personal)
+        if (plan.origin == WorkoutPlanOrigin.catalog) plan.id,
     };
+    final names = {for (final plan in personal) plan.name.trim().toLowerCase()};
     final demos = [
       for (final plan in _demoPlans)
-        if (!_hidden.contains(plan.id)) overrides[plan.id] ?? plan,
+        if (!_hidden.contains(plan.id) &&
+            !overrides.contains(plan.id) &&
+            names.add(plan.name.trim().toLowerCase()))
+          plan,
     ];
-    final savedCount =
-        local.length +
-        overrides.keys.where((id) => !_hidden.contains(id)).length;
-    final hasUnsyncedPlans =
-        local.any((plan) => plan.origin == WorkoutPlanOrigin.device) ||
-        overrides.isNotEmpty;
+    final visiblePlans = [...personal, ...demos];
+    final hasUnsyncedPlans = personal.any(
+      (plan) =>
+          plan.origin == WorkoutPlanOrigin.device ||
+          plan.origin == WorkoutPlanOrigin.catalog,
+    );
     return SizedBox(
       height: height,
       child: Column(
@@ -306,14 +315,10 @@ class _StrengthWorkoutSheetState extends State<StrengthWorkoutSheet> {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              padding: const EdgeInsets.fromLTRB(20, 0, 0, 24),
               children: [
-                _WorkoutRow(
-                  icon: const Icon(
-                    Icons.play_circle_outline,
-                    size: 20,
-                    color: AppColors.textSecondary,
-                  ),
+                WorkoutPlanRow(
+                  icon: const WorkoutRowIcon.play(),
                   title: s.startWithoutPlan,
                   subtitle: s.exercisesCanBeAddedLater,
                   onTap: () => Navigator.pop(
@@ -323,9 +328,7 @@ class _StrengthWorkoutSheetState extends State<StrengthWorkoutSheet> {
                 ),
                 _SectionLabel(
                   label: s.yourWorkouts,
-                  // The count is for saved, user-owned templates. Public demo
-                  // catalog rows vary with each device's local hide preference.
-                  count: savedCount,
+                  count: visiblePlans.length,
                 ),
                 if (widget.loadFailed || _catalogFailed)
                   Text(
@@ -369,41 +372,9 @@ class _StrengthWorkoutSheetState extends State<StrengthWorkoutSheet> {
                       fontSize: 11,
                     ),
                   ),
-                for (final plan in local)
-                  _WorkoutRow(
-                    icon: ActivityTypeIcon(
-                      type: widget.activity,
-                      fallback: Icons.fitness_center,
-                      size: 20,
-                    ),
-                    title: plan.name,
-                    subtitle: s.strengthExerciseCount(
-                      plan.exercises.length,
-                      plan.setCount,
-                    ),
-                    onTap: () => Navigator.pop(
-                      context,
-                      _StrengthAction(_StrengthActionKind.start, plan),
-                    ),
-                    optionsLabel: s.strengthOptions(plan.name),
-                    onOptions: (anchor) =>
-                        _showOptions(anchor, plan, demoPlans: demos),
-                  ),
-                // 提醒示例来源，避免将原型模板误认为账号中的真实训练。
-                Text(
-                  s.strengthDemoNote,
-                  style: AppTypography.caption.copyWith(
-                    color: AppColors.textMuted,
-                    fontSize: 11,
-                  ),
-                ),
-                for (final plan in demos)
-                  _WorkoutRow(
-                    icon: ActivityTypeIcon(
-                      type: widget.activity,
-                      fallback: Icons.fitness_center,
-                      size: 20,
-                    ),
+                for (final plan in visiblePlans)
+                  WorkoutPlanRow(
+                    icon: const WorkoutRowIcon.plan(),
                     title: plan.name,
                     subtitle: s.strengthExerciseCount(
                       plan.exercises.length,
@@ -432,7 +403,7 @@ class _StrengthWorkoutSheetState extends State<StrengthWorkoutSheet> {
                     ),
                   ),
                 _SectionLabel(label: s.otherWays),
-                _WorkoutRow(
+                WorkoutPlanRow(
                   icon: const Icon(
                     Icons.add,
                     size: 20,
@@ -462,7 +433,7 @@ class _SectionLabel extends StatelessWidget {
   final int? count;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 24, bottom: 10),
+    padding: const EdgeInsets.only(top: 24, right: 26, bottom: 10),
     child: Row(
       children: [
         Expanded(
@@ -470,6 +441,7 @@ class _SectionLabel extends StatelessWidget {
             label.toUpperCase(),
             style: AppTypography.caption.copyWith(
               color: AppColors.textHalf,
+              fontFamily: 'Urbanist',
               fontSize: 11,
               letterSpacing: 1.54,
             ),
@@ -488,82 +460,4 @@ class _SectionLabel extends StatelessWidget {
   );
 }
 
-class _WorkoutRow extends StatelessWidget {
-  const _WorkoutRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.optionsLabel,
-    this.onOptions,
-  });
-  final Widget icon;
-  final String title, subtitle;
-  final VoidCallback onTap;
-  final String? optionsLabel;
-  final ValueChanged<BuildContext>? onOptions;
-  @override
-  Widget build(BuildContext context) => Container(
-    height: 72,
-    decoration: const BoxDecoration(
-      border: Border(bottom: BorderSide(color: Color(0x14ffffff))),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: InkWell(
-            onTap: onTap,
-            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-            child: Row(
-              children: [
-                SizedBox(width: 24, child: Center(child: icon)),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.listItem.copyWith(fontSize: 15),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.caption.copyWith(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (onOptions != null)
-          Semantics(
-            label: optionsLabel,
-            button: true,
-            child: Builder(
-              builder: (buttonContext) => IconButton(
-                onPressed: () => onOptions!(buttonContext),
-                icon: const Icon(
-                  Icons.more_horiz,
-                  size: 18,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ),
-          )
-        else
-          const Icon(Icons.chevron_right, size: 16, color: AppColors.textMuted),
-      ],
-    ),
-  );
-}
+// bynd-app P.play / P.peso. Plans share a glyph across strength activities.

@@ -53,10 +53,10 @@ class ActivityLiveSessionPage extends StatefulWidget {
 
   @override
   State<ActivityLiveSessionPage> createState() =>
-      _ActivityLiveSessionPageState();
+      ActivityLiveSessionPageState();
 }
 
-class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
+class ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
     with WidgetsBindingObserver {
   final _clock = ActivityElapsedClock();
   Timer? _timer;
@@ -65,6 +65,14 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
   int _count = 3;
   bool _showGo = false;
   bool _running = false;
+  late final bool _startedAsFreeStrength =
+      widget.initialSession?['startedAsFreeStrength'] as bool? ??
+      widget.workout == null;
+  bool _pausedAtCompletion = false;
+
+  double? get _recordedDistance => widget.recordRoute
+      ? widget.location.distanceMeters
+      : (_activityProgress['distanceMeters'] as num?)?.toDouble();
   bool _foreground = true;
   bool _pausedInBackground = false;
   LocalWorkoutPlan? _sessionWorkout;
@@ -115,6 +123,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         );
       }
       _heartRateSamples.sort((a, b) => a.measuredAt.compareTo(b.measuredAt));
+      _pausedAtCompletion = restored['pausedAtCompletion'] == true;
       final savedProgress = restored['activityProgress'];
       if (savedProgress is Map) {
         _activityProgress = Map<String, dynamic>.from(savedProgress);
@@ -355,9 +364,7 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       isTraining: _isTraining,
       elapsed: _clock.elapsed,
       heartRateSamples: _heartRateSamples,
-      distanceMeters: widget.recordRoute
-          ? widget.location.distanceMeters
-          : null,
+      distanceMeters: _recordedDistance,
       onSave: _saveSession,
     );
     if (!mounted || discarded == null) return;
@@ -368,7 +375,30 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
     await _leaveSession();
   }
 
-  Future<void> _saveSession(int? effort) async {
+  /// Called only after the user confirms replacing a minimized workout.
+  Future<bool> finishForReplacement() async {
+    if (_showingEndSheet ||
+        _finished ||
+        _count > 0 ||
+        _startedAt == null ||
+        _clock.elapsed.inSeconds < 1) {
+      return false;
+    }
+    _showingEndSheet = true;
+    try {
+      await _saveSession(null, backgroundUpload: true);
+      if (!mounted || !_finished) return false;
+      await _leaveSession();
+      return true;
+    } finally {
+      _showingEndSheet = false;
+    }
+  }
+
+  Future<void> _saveSession(
+    int? effort, {
+    bool backgroundUpload = false,
+  }) async {
     final wasRunning = _running;
     final endedAt = DateTime.now();
     final completedBeforeSave = _completedTimingSegments.length;
@@ -437,15 +467,15 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       if (mounted &&
           ownerUserId != null &&
           AuthScope.maybeOf(context)?.userId == ownerUserId) {
-        try {
-          await ActivityWorkoutUploadService().syncOne(ownerUserId, saved);
-          final persisted = await _sessionStore.load();
-          final matches = persisted.where(
-            (row) => row['sessionId'] == saved['sessionId'],
-          );
-          if (matches.length == 1) _savedSnapshot = matches.single;
-        } catch (_) {
-          // The local save is already durable; keep showing it if sync fails.
+        final upload = _syncSaved(
+          ownerUserId,
+          saved,
+          refresh: !backgroundUpload,
+        );
+        if (backgroundUpload) {
+          unawaited(upload);
+        } else {
+          await upload;
         }
       }
     } catch (_) {
@@ -465,6 +495,24 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         widget.onSessionChanged?.call(_clock.elapsed, _running);
       }
       rethrow;
+    }
+  }
+
+  Future<void> _syncSaved(
+    String owner,
+    Map<String, dynamic> saved, {
+    required bool refresh,
+  }) async {
+    try {
+      await ActivityWorkoutUploadService().syncOne(owner, saved);
+      if (!refresh || !mounted) return;
+      final persisted = await _sessionStore.load();
+      final matches = persisted.where(
+        (row) => row['sessionId'] == saved['sessionId'],
+      );
+      if (matches.length == 1) _savedSnapshot = matches.single;
+    } catch (_) {
+      // The durable local row remains in the retry queue.
     }
   }
 
@@ -506,6 +554,8 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         activity: widget.activity,
         workout: _sessionWorkout ?? widget.workout,
         initialCompletedSets: _sessionCompletedSets,
+        startedAsFreeStrength: _startedAsFreeStrength,
+        pausedAtCompletion: _pausedAtCompletion,
         initialActivityProgress: _activityProgress,
         location: widget.location,
         recordRoute: widget.recordRoute,
@@ -518,33 +568,55 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         onTrainingChanged: (workout, completed) {
           _sessionWorkout = workout;
           _sessionCompletedSets = completed;
+          if (!_startedAsFreeStrength &&
+              workout != null &&
+              workout.setCount > 0) {
+            if (_running && completed >= workout.setCount) {
+              _togglePause(completion: true);
+              return;
+            }
+            if (_pausedAtCompletion && completed < workout.setCount) {
+              _togglePause();
+              return;
+            }
+          }
           unawaited(_persistActiveSession());
         },
         onActivityProgressChanged: (progress) {
           _activityProgress = Map<String, dynamic>.from(progress);
-          unawaited(_persistActiveSession());
-        },
-        onPause: () {
-          setState(() {
-            if (_running) {
-              _clock.pause();
-              _closeTimingSegment(DateTime.now(), 'pause');
-              widget.location.pauseRecording();
-              _running = false;
-            } else {
-              _resumeSession();
-            }
-          });
-          if (_running) {
-            unawaited(_syncHeartRateMonitor());
-          } else {
-            unawaited(_stopHeartRateMonitor());
+          final activity = widget.activity;
+          if (_running &&
+              activity?.livePageFamily == ActivityLivePageFamily.eventStages &&
+              progress['stageIndex'] == activity!.eventStageKeys.length) {
+            _togglePause(completion: true);
+            return;
           }
           unawaited(_persistActiveSession());
-          widget.onSessionChanged?.call(_clock.elapsed, _running);
         },
+        onPause: _togglePause,
       ),
     );
+  }
+
+  void _togglePause({bool completion = false}) {
+    setState(() {
+      _pausedAtCompletion = completion;
+      if (_running) {
+        _clock.pause();
+        _closeTimingSegment(DateTime.now(), 'pause');
+        widget.location.pauseRecording();
+        _running = false;
+      } else {
+        _resumeSession();
+      }
+    });
+    if (_running) {
+      unawaited(_syncHeartRateMonitor());
+    } else {
+      unawaited(_stopHeartRateMonitor());
+    }
+    unawaited(_persistActiveSession());
+    widget.onSessionChanged?.call(_clock.elapsed, _running);
   }
 
   String _newSessionId() {
@@ -606,6 +678,8 @@ class _ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       'activityName': widget.activityName,
       'isTraining': _isTraining,
       'recordRoute': widget.recordRoute,
+      'startedAsFreeStrength': _startedAsFreeStrength,
+      'pausedAtCompletion': _pausedAtCompletion,
       'phase': _count > 0 ? 'countdown' : (_running ? 'running' : 'paused'),
       'countdown': _count,
       'startedAt': _startedAt?.toUtc().toIso8601String(),

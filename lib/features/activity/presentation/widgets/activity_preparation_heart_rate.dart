@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -5,20 +6,97 @@ import 'package:flutter/material.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
 
-/// 心率尚未接入设备读数时显示的缺数状态。
-class ActivityPreparationHeartRate extends StatelessWidget {
+import '../../../../core/network/api_client.dart';
+import '../../../../core/network/api_endpoints.dart';
+import '../../domain/models/activity_workout_heart_rate_sample.dart';
+
+/// Recent synced reading only. The live workout owns the BLE measurement.
+class ActivityPreparationHeartRate extends StatefulWidget {
   const ActivityPreparationHeartRate({
     this.compactUnavailable = false,
+    this.deviceSerial,
+    this.client,
     super.key,
   });
 
   final bool compactUnavailable;
+  final String? deviceSerial;
+  final ApiClient? client;
+
+  @override
+  State<ActivityPreparationHeartRate> createState() => _PreviewState();
+}
+
+class _PreviewState extends State<ActivityPreparationHeartRate> {
+  ActivityWorkoutHeartRateSample? _reading;
+  Timer? _expiry;
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  @override
+  void didUpdateWidget(ActivityPreparationHeartRate oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.deviceSerial != oldWidget.deviceSerial) {
+      _expiry?.cancel();
+      _reading = null;
+      unawaited(_load());
+    }
+  }
+
+  Future<void> _load() async {
+    final generation = ++_generation;
+    final serial = widget.deviceSerial;
+    if (serial == null || serial.isEmpty) return;
+    try {
+      final data = await (widget.client ?? ApiClient.configured()).request(
+        'GET',
+        ApiEndpoints.latestHeartRate,
+        responseTimeout: const Duration(seconds: 5),
+      );
+      if (!mounted || generation != _generation) return;
+      final raw = data['sample'];
+      if (raw is! Map ||
+          raw['deviceSerial'] != serial ||
+          raw['context'] != 'continuous') {
+        return;
+      }
+      final sample = ActivityWorkoutHeartRateSample.fromJson(raw);
+      if (sample == null) return;
+      final age = DateTime.now().toUtc().difference(sample.measuredAt);
+      const window = Duration(minutes: 5);
+      if (age.isNegative || age >= window) return;
+      setState(() => _reading = sample);
+      _expiry = Timer(window - age, () => setState(() => _reading = null));
+    } catch (_) {
+      // A missing preview never blocks starting a workout.
+    }
+  }
+
+  @override
+  void dispose() {
+    _expiry?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = context.l10n;
+    final compactUnavailable = widget.compactUnavailable;
+    final sample = _reading;
+    final label = sample == null
+        ? s.activityHeartUnavailable
+        : MaterialLocalizations.of(context).formatTimeOfDay(
+            TimeOfDay.fromDateTime(sample.measuredAt.toLocal()),
+          );
     return Semantics(
-      label: s.activityHeartUnavailable,
+      label: sample == null
+          ? label
+          : '${s.liveHeart} ${sample.bpm} bpm · $label',
       child: ExcludeSemantics(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -52,7 +130,7 @@ class ActivityPreparationHeartRate extends StatelessWidget {
                               if (!compactUnavailable) const SizedBox(width: 6),
                               if (!compactUnavailable)
                                 Text(
-                                  s.activityHeartUnavailable,
+                                  s.liveHeart,
                                   style: AppTypography.kicker.copyWith(
                                     fontSize: 11,
                                     color: AppColors.textSecondary,
@@ -61,7 +139,7 @@ class ActivityPreparationHeartRate extends StatelessWidget {
                             ],
                           ),
                           Text(
-                            '—',
+                            sample?.bpm.toString() ?? '—',
                             style: AppTypography.signalValue.copyWith(
                               fontSize: compactUnavailable ? 72 : 104,
                               letterSpacing: -3.1,
@@ -69,7 +147,7 @@ class ActivityPreparationHeartRate extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            s.activityHeartUnavailable,
+                            sample == null ? label : 'bpm · $label',
                             style: AppTypography.caption.copyWith(
                               fontSize: 13,
                               color: AppColors.textMuted,

@@ -80,11 +80,13 @@ class _LoadPageState extends State<_LoadPage>
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    todayLoad == null ? '—' : number.format(todayLoad.load),
+                    widget.target?.toString() ?? '—',
                     style: AppTypography.page.copyWith(fontSize: 48),
                   ),
                   Text(
-                    todayLoad == null ? s.liveNoLoad : s.liveDayLoad,
+                    widget.target == null
+                        ? s.liveNoLoad
+                        : s.preparationLoadChosen,
                     style: AppTypography.caption.copyWith(
                       color: AppColors.textMuted,
                     ),
@@ -103,16 +105,10 @@ class _LoadPageState extends State<_LoadPage>
                     unavailable: _unavailable,
                     onRetry: _loadTrend,
                   ),
-                  if (widget.target != null)
-                    _ActivityMetricRow(
-                      label: s.preparationLoadTitle,
-                      subtitle: '${s.preparationLoadChosen} · 0–100',
-                      value: '${widget.target}',
-                    ),
                   const Spacer(),
                   _ActivityMetricRow(
                     label: s.liveDayLoad,
-                    subtitle: s.liveWithWorkout,
+                    subtitle: today,
                     value: todayLoad == null
                         ? '—'
                         : number.format(todayLoad.load),

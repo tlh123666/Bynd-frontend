@@ -3,6 +3,11 @@ import 'dart:convert';
 import 'package:new_jcvital/features/activity/data/workout_template_catalog_api.dart';
 
 const _templateTranslations = <String, Map<String, String>>{
+  'strengthDemoName1': {
+    'en': 'Demonstration',
+    'pt': 'Demonstração',
+    'pt-BR': 'Demonstração',
+  },
   'strengthDemoName2': {
     'en': 'Legs and glutes',
     'pt': 'Pernas e glúteos',
@@ -38,7 +43,19 @@ void removeWorkoutTemplateCatalogTestLoader() {
   WorkoutTemplateCatalogApi.testLoader = null;
 }
 
+void installFullTemplateCatalog() {
+  WorkoutTemplateCatalogApi.testLoader =
+      ({String? cursor, required int pageSize, required String locale}) =>
+          _loadWorkoutTemplateCatalog(
+            cursor: cursor,
+            pageSize: pageSize,
+            locale: locale,
+            includeDemo: true,
+          );
+}
+
 Future<Map<String, dynamic>> _loadWorkoutTemplateCatalog({
+  bool includeDemo = false,
   String? cursor,
   required int pageSize,
   required String locale,
@@ -50,6 +67,13 @@ Future<Map<String, dynamic>> _loadWorkoutTemplateCatalog({
             ) ??
             0;
   final templates = <Map<String, Object?>>[
+    if (includeDemo)
+      _plan('catalog-demo-4', 'Demonstração', 'strengthDemoName1', [
+        ('supino', 3, 8, 30.0),
+        ('flexao', 3, 12, 0.0),
+        ('prancha', 2, 45, 0.0),
+        ('bike-ergometrica', 1, 10, 0.0),
+      ]),
     _plan('catalog-legs-glutes', 'Pernas e glúteos', 'strengthDemoName2', [
       ('agachamento', 4, 10, 40.0),
       ('terra-romeno', 3, 10, 35.0),

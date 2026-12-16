@@ -145,6 +145,26 @@ class LocalActivitySessionStore {
     );
   }
 
+  // The history detail comes from the API even when this device uploaded it.
+  Future<void> removeUploadedCopy(String remoteId) => _mutate(
+    (rows) => rows.removeWhere(
+      (row) =>
+          row['syncStatus'] == 'uploaded' && row['remoteWorkoutId'] == remoteId,
+    ),
+  );
+
+  /// Synced snapshots are offline fallbacks, not extra rows for a successful page.
+  static bool showLocal(
+    Map<String, dynamic> row, {
+    required bool remoteAvailable,
+  }) {
+    final id = row['remoteWorkoutId'];
+    return !remoteAvailable ||
+        row['syncStatus'] != 'uploaded' ||
+        id is! String ||
+        id.isEmpty;
+  }
+
   Future<void> delete(Map<String, dynamic> original) {
     final before = jsonEncode(original);
     return _mutate((rows) => rows.removeAt(_findUnique(rows, before)));

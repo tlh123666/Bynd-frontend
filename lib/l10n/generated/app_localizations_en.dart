@@ -715,7 +715,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String strengthExerciseCount(int exercises, int sets) {
-    return '$exercises exercises · $sets sets';
+    String _temp0 = intl.Intl.pluralLogic(
+      exercises,
+      locale: localeName,
+      other: '$exercises exercises',
+      one: '1 exercise',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      sets,
+      locale: localeName,
+      other: '$sets sets',
+      one: '1 set',
+    );
+    return '$_temp0 · $_temp1';
   }
 
   @override
@@ -798,6 +810,15 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get registrationUnavailable =>
       'Demo only: activity saving is not connected yet.';
+
+  @override
+  String get registrationOverlap => 'Another workout overlaps this time.';
+
+  @override
+  String get registrationConfirm => 'Confirm duration and effort to save.';
+
+  @override
+  String get registrationVolume => 'kg lifted';
 
   @override
   String get registrationInvalid =>
@@ -1693,8 +1714,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get preparationLoadTitle => 'Workout load';
 
   @override
-  String preparationLoadPreset(Object level, Object value) {
-    return 'Suggested load: $value ($level). This is an adjustable preset, independent of your recovery.';
+  String get preparationLoadUnavailable => 'No suggestion · adjust';
+
+  @override
+  String get preparationLoadMissing =>
+      'Recovery or workout data is missing today. Choose a load or start without a goal.';
+
+  @override
+  String get preparationLoadFailed => 'Suggestion unavailable';
+
+  @override
+  String preparationLoadPlan(
+    Object current,
+    Object goal,
+    Object high,
+    Object low,
+    Object projected,
+    Object score,
+  ) {
+    return 'Recovery $score · Today $current → $projected · Daily target $low–$high. Suggested load $goal.';
   }
 
   @override
@@ -8295,6 +8333,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'The session and route will be discarded.';
 
   @override
+  String get activityInProgress => 'Workout in progress';
+
+  @override
+  String get activityFinishAndStart => 'Save and start new workout';
+
+  @override
   String get activityRecoverTitle => 'Resume your workout?';
 
   @override
@@ -8378,6 +8422,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String liveStrengthProgress(int current, int total) {
     return 'Exercise $current of $total';
   }
+
+  @override
+  String get liveStrengthSaveQuestion => 'Save workout?';
 
   @override
   String get liveStrengthComplete => 'Workout complete';

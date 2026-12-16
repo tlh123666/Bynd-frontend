@@ -103,6 +103,14 @@ class _ActivityEndSessionSheetState extends State<ActivityEndSessionSheet> {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
               child: Column(
                 children: [
+                  if (widget.distanceMeters case final double distance
+                      when widget.isTraining) ...[
+                    Text(
+                      '${s.activityDistance} · ${NumberFormat.decimalPattern(s.localeName).format(distance.round())} m',
+                      style: AppTypography.caption,
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   if (widget.isTraining) ...[
                     Text(
                       s.registrationEffort,

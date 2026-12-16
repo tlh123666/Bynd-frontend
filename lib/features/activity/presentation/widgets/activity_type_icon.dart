@@ -47,6 +47,12 @@ class ActivityTypeIcon extends StatelessWidget {
     'musculacao' || 'powerlifting' || 'strongman' => 'dumbbell',
     'natacao' || 'natacao-aberta' || 'hidroginastica' => 'swimming',
     'sauna' => 'flame',
+    'crossfit' => 'kettlebell',
+    'trilha' => 'mountain',
+    'triatlo' => 'runner',
+    'futebol' => 'ball',
+    'respiracao' || 'yoga' || 'yoga-quente' || 'meditacao' => 'lotus',
+    'pilates' => 'stretch',
     _ => null,
   };
 }

@@ -63,6 +63,7 @@ class ActivityFrostedSheetHeader extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
                         style: AppTypography.title.copyWith(
+                          fontFamily: 'Urbanist',
                           fontSize: 17,
                           fontWeight: FontWeight.w500,
                         ),

@@ -17,6 +17,55 @@ void main() {
     installActivityTypeDirectoryTestLoader();
   });
   tearDown(removeActivityTypeDirectoryTestLoader);
+  testWidgets('远程心率预览只用于绘图，不把抽稀值当成统计值', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ActivitySavedSessionSheet(
+            session: {
+              'activityName': 'Yoga',
+              'activityId': 'yoga',
+              'durationMilliseconds': 1200000,
+              'heartRatePreview': [
+                {'measuredAt': '2026-12-01T10:00:00Z', 'bpm': 145},
+                {'measuredAt': '2026-12-01T10:19:59Z', 'bpm': 115},
+              ],
+            },
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(const ValueKey('heart-chart-trace')), findsOneWidget);
+    expect(find.text('130 bpm'), findsNothing);
+    expect(find.text('145 bpm'), findsNothing);
+  });
+  testWidgets('骑行结果使用平均速度和完整心率历史，统计优先使用服务端数值', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ActivitySavedSessionSheet(
+            session: {
+              'activityId': 'ciclismo',
+              'activityName': 'Ciclismo',
+              'distanceMeters': 10000,
+              'durationMilliseconds': 1800000,
+              'avgHeartRate': 124,
+              'heartRateSamples': [
+                {'measuredAt': '2026-12-01T10:00:00Z', 'bpm': 145},
+                {'measuredAt': '2026-12-01T10:29:59Z', 'bpm': 110},
+                {'measuredAt': 'invalid', 'bpm': 220},
+              ],
+            },
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('km/h'), findsOneWidget);
+    expect(find.text('124 bpm'), findsOneWidget);
+    expect(find.text('145 bpm'), findsOneWidget);
+    expect(find.byKey(const ValueKey('heart-chart-trace')), findsOneWidget);
+    expect(find.text('Histórico cardíaco indisponível'), findsNothing);
+  });
   testWidgets('已保存会话通过玻璃菜单打开真实数据分享面板', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

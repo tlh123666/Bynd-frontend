@@ -24,6 +24,7 @@ int _lastActivitySplitElapsed(List splits) {
 
 class _ThirdPage extends StatelessWidget {
   const _ThirdPage({
+    required this.running,
     required this.activity,
     required this.name,
     required this.heartRateSamples,
@@ -32,6 +33,7 @@ class _ThirdPage extends StatelessWidget {
     required this.activityProgress,
     required this.onActivityProgressChanged,
   });
+  final bool running;
   final ActivityType? activity;
   final String name;
   final List<ActivityWorkoutHeartRateSample> heartRateSamples;
@@ -47,6 +49,7 @@ class _ThirdPage extends StatelessWidget {
         (family == ActivityLivePageFamily.pool ||
             family == ActivityLivePageFamily.eventStages)) {
       return _SpecializedActivityPage(
+        running: running,
         activity: type,
         elapsed: elapsed,
         progress: activityProgress,
@@ -55,6 +58,7 @@ class _ThirdPage extends StatelessWidget {
     }
     if (match != null && match!.format != ActivityMatchFormat.continuous) {
       return _MatchPage(
+        running: running,
         name: name,
         structure: match!,
         elapsed: elapsed,
@@ -154,6 +158,8 @@ class _ThirdPage extends StatelessWidget {
                       : '8 intervalos concluídos · tempo livre'))
           : game
           ? s.liveMatchInPlay
+          : recovery || family == ActivityLivePageFamily.calm
+          ? '${s.liveTime} · ${s.liveHeart}'
           : type?.description ?? s.liveTime,
       steps: guided
           ? [
@@ -186,7 +192,7 @@ class _ThirdPage extends StatelessWidget {
           : '${(block + 1) * 10} min ${zh ? "剩余" : "em"} $next',
       action: game || cardio
           ? TextButton.icon(
-              onPressed: seconds > _lastActivitySplitElapsed(splits)
+              onPressed: running && seconds > _lastActivitySplitElapsed(splits)
                   ? mark
                   : null,
               icon: const Icon(Icons.flag_outlined),
@@ -383,7 +389,9 @@ class _ManualCardioPage extends StatelessWidget {
 /// 专项进度页：泳池逐趟记录，以及两项/三项/Hyrox 的阶段切换。
 /// 只记录用户明确点击的数据；不会从计时器推算距离或完成阶段。
 class _SpecializedActivityPage extends StatelessWidget {
+  final bool running;
   const _SpecializedActivityPage({
+    required this.running,
     required this.activity,
     required this.elapsed,
     required this.progress,
@@ -418,6 +426,9 @@ class _SpecializedActivityPage extends StatelessWidget {
     if (_isPool) {
       final length = (progress['poolLengthMeters'] as num?)?.toInt() ?? 25;
       final laps = (progress['laps'] as num?)?.toInt() ?? 0;
+      final raw = progress['lapSplits'];
+      final splits = raw is List ? raw : const [];
+      final previous = _lastActivitySplitElapsed(splits);
       final distance = laps * length;
       final pace = distance == 0 || elapsed.inSeconds == 0
           ? '—'
@@ -476,25 +487,24 @@ class _SpecializedActivityPage extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: () {
-                  final raw = progress['lapSplits'];
-                  final splits = raw is List ? raw : const [];
-                  final previous = _lastActivitySplitElapsed(splits);
-                  final at = elapsed.inSeconds;
-                  _update({
-                    'poolLengthMeters': length,
-                    'laps': laps + 1,
-                    'lapSplits': [
-                      ...splits,
-                      {
-                        'lap': laps + 1,
-                        'distanceMeters': length,
-                        'elapsedSeconds': at,
-                        'durationSeconds': (at - previous).clamp(0, at),
+                onPressed: !running || elapsed.inSeconds <= previous
+                    ? null
+                    : () {
+                        final at = elapsed.inSeconds;
+                        _update({
+                          'poolLengthMeters': length,
+                          'laps': laps + 1,
+                          'lapSplits': [
+                            ...splits,
+                            {
+                              'lap': laps + 1,
+                              'distanceMeters': length,
+                              'elapsedSeconds': at,
+                              'durationSeconds': (at - previous).clamp(0, at),
+                            },
+                          ],
+                        });
                       },
-                    ],
-                  });
-                },
                 icon: const Icon(Icons.add),
                 label: Text(zh ? '记录一趟' : 'Registrar volta'),
               ),
@@ -599,9 +609,6 @@ class _SpecializedActivityPage extends StatelessWidget {
             children: [
               for (var i = 0; i < stageNames.length; i++)
                 Container(
-                  width:
-                      (MediaQuery.sizeOf(context).width - 80) /
-                      math.min(stageNames.length, 4),
                   padding: const EdgeInsets.symmetric(
                     vertical: 8,
                     horizontal: 5,
@@ -616,8 +623,6 @@ class _SpecializedActivityPage extends StatelessWidget {
                   child: Text(
                     stageNames[i],
                     textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: AppTypography.caption,
                   ),
                 ),
@@ -650,7 +655,10 @@ class _SpecializedActivityPage extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: complete
+              onPressed:
+                  complete ||
+                      !running ||
+                      elapsed.inSeconds <= _lastActivitySplitElapsed(splits)
                   ? null
                   : () {
                       final nextSplits = [
@@ -696,7 +704,9 @@ class _SpecializedActivityPage extends StatelessWidget {
 /// 三种赛制共用同一套版式（kicker · 图标标题 · 分段条 · 大计时 · 进度 · 两行说明），
 /// 差别只在数据来源，避免为 48 个活动各写一份页面。
 class _MatchPage extends StatelessWidget {
+  final bool running;
   const _MatchPage({
+    required this.running,
     required this.name,
     required this.structure,
     required this.elapsed,
@@ -715,14 +725,14 @@ class _MatchPage extends StatelessWidget {
       ActivityMatchFormat.rounds => _Rounds(
         name: name,
         elapsed: elapsed,
-        mark: _markCurrentSegment,
+        mark: running && elapsed.inSeconds > 0 ? _markCurrentSegment : null,
         marked: _currentSegmentMarked,
       ),
       ActivityMatchFormat.periods => _Periods(
         name: name,
         structure: structure,
         elapsed: elapsed,
-        mark: _markCurrentSegment,
+        mark: running && elapsed.inSeconds > 0 ? _markCurrentSegment : null,
         marked: _currentSegmentMarked,
       ),
       ActivityMatchFormat.continuous => _MatchClock(
@@ -1045,7 +1055,7 @@ class _Rounds extends StatelessWidget {
   });
   final String name;
   final Duration elapsed;
-  final VoidCallback mark;
+  final VoidCallback? mark;
   final bool marked;
   @override
   Widget build(BuildContext context) {
@@ -1095,7 +1105,7 @@ class _Periods extends StatelessWidget {
   final String name;
   final ActivityMatchStructure structure;
   final Duration elapsed;
-  final VoidCallback mark;
+  final VoidCallback? mark;
   final bool marked;
 
   @override

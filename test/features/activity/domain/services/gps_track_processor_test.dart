@@ -60,6 +60,22 @@ void main() {
     },
   );
 
+  test('approximate consent accepts 80m but keeps freshness and 100m limit', () {
+    feed(fix(0, 0, 0, accuracy: 80), recording: false);
+    expect(gps.position, isNull);
+    gps.acceptApproximateWebLocation = true;
+    for (var i = 1; i <= 3; i++) {
+      feed(fix(0, 0, i, accuracy: 80), recording: false);
+    }
+    expect(gps.ready, isTrue);
+    expect(gps.lastKnownPosition!.accuracy, 80);
+    feed(fix(0, 0, 4, accuracy: 101), recording: false);
+    expect(gps.lastRejection, 'poor_accuracy');
+    now = _epoch.add(const Duration(seconds: 60));
+    gps.ingest(fix(0, 0, 5, accuracy: 80), recording: false);
+    expect(gps.lastRejection, 'stale_timestamp');
+  });
+
   test('five minutes stationary jitter adds no false mileage', () {
     feed(fix(0, 0, 0));
     for (var i = 1; i <= 300; i++) {

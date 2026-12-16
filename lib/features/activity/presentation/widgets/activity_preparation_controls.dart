@@ -7,11 +7,8 @@ import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../application/activity_weather_controller.dart';
 
+import '../../data/training_goal.dart';
 import '../../domain/models/activity_type.dart';
-
-// A starter goal on the design's 0–100 scale. Session RPE history uses
-// different units and cannot be substituted for a recovery score.
-const _preset = 24;
 
 String _level(BuildContext context, int value) {
   final s = context.l10n;
@@ -22,20 +19,19 @@ String _level(BuildContext context, int value) {
       : s.registrationHigh.toUpperCase();
 }
 
-String _presetNote(BuildContext context) => context.l10n.preparationLoadPreset(
-  _level(context, _preset).toLowerCase(),
-  '$_preset',
-);
-
 class ActivityPreparationControls extends StatefulWidget {
   const ActivityPreparationControls({
     required this.activity,
     required this.owner,
     required this.onStart,
+    this.revision = 0,
+    this.loadGoal = TrainingGoal.fetch,
     super.key,
   });
   final ActivityType activity;
   final String? owner;
+  final int revision;
+  final Future<TrainingGoal?> Function() loadGoal;
   final ValueChanged<int?> onStart;
 
   @override
@@ -53,20 +49,69 @@ class _ActivityPreparationControlsState
   );
   final _contentKey = GlobalKey();
 
-  int _goal = _preset;
+  TrainingGoal? _plan;
+  int? _manual;
   bool _enabled = true;
+  bool _loading = false;
+  bool _failed = false;
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  @override
+  void didUpdateWidget(ActivityPreparationControls oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.owner != widget.owner) {
+      _manual = null;
+      _enabled = true;
+    }
+    if (oldWidget.owner != widget.owner ||
+        oldWidget.revision != widget.revision ||
+        oldWidget.activity.isTraining != widget.activity.isTraining) {
+      _refresh();
+    }
+  }
+
+  Future<void> _refresh() async {
+    final request = ++_generation;
+    final owner = widget.owner;
+    _plan = null;
+    _failed = false;
+    _loading = owner != null && owner.isNotEmpty && widget.activity.isTraining;
+    if (!_loading) return;
+    try {
+      final plan = await widget.loadGoal();
+      if (!mounted || request != _generation) return;
+      setState(() {
+        _plan = plan;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted || request != _generation) return;
+      setState(() {
+        _failed = true;
+        _loading = false;
+      });
+    }
+  }
 
   Future<void> _chooseGoal() async {
+    final owner = widget.owner;
     final result = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xff14191f),
       showDragHandle: true,
-      builder: (_) => _GoalEditor(initial: _goal),
+      builder: (_) =>
+          _GoalEditor(initial: _manual ?? _plan?.suggested ?? 0, plan: _plan),
     );
-    if (!mounted || result == null) return;
+    if (!mounted || result == null || owner != widget.owner) return;
     setState(() {
-      _goal = result;
+      _manual = result;
       _enabled = true;
     });
   }
@@ -85,6 +130,8 @@ class _ActivityPreparationControlsState
   @override
   Widget build(BuildContext context) {
     final strings = context.l10n;
+    final goal = _manual ?? _plan?.suggested;
+    final enabled = _enabled && goal != null;
     return AppFrostedSurface.modalSheet(
       key: const ValueKey('activity-preparation-controls'),
       borderRadius: const BorderRadius.vertical(
@@ -166,10 +213,10 @@ class _ActivityPreparationControlsState
                                 dimension: 26,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  value: _goal / 100,
+                                  value: (goal ?? 0) / 100,
                                   strokeCap: StrokeCap.round,
                                   backgroundColor: Colors.white12,
-                                  color: _enabled
+                                  color: enabled
                                       ? AppColors.textPrimary
                                       : Colors.white30,
                                 ),
@@ -180,7 +227,7 @@ class _ActivityPreparationControlsState
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      _enabled ? '$_goal' : '–',
+                                      enabled ? '$goal' : '–',
                                       style: AppTypography.signalValue.copyWith(
                                         fontSize: 24,
                                       ),
@@ -189,28 +236,36 @@ class _ActivityPreparationControlsState
                                       TextSpan(
                                         children: [
                                           TextSpan(
-                                            text: _goal == _preset
-                                                ? (_enabled
+                                            text: goal == null
+                                                ? (_loading
+                                                      ? strings.loading
+                                                      : _failed
+                                                      ? strings
+                                                            .preparationLoadFailed
+                                                      : strings
+                                                            .preparationLoadUnavailable)
+                                                : _manual == null
+                                                ? (enabled
                                                       ? strings
                                                             .preparationLoadBase
                                                       : strings
                                                             .preparationLoadOff)
-                                                : (_enabled
+                                                : (enabled
                                                       ? strings
                                                             .preparationLoadChosen
                                                       : strings
                                                             .preparationLoadChosenOff),
                                           ),
-                                          if (_enabled) ...[
+                                          if (enabled) ...[
                                             const TextSpan(text: ' · '),
                                             TextSpan(
-                                              text: _level(context, _goal),
+                                              text: _level(context, goal),
                                               style: TextStyle(
                                                 fontSize: 11,
                                                 letterSpacing: 1.2,
-                                                color: _goal < 35
+                                                color: goal < 35
                                                     ? const Color(0xff88d4a7)
-                                                    : _goal < 55
+                                                    : goal < 55
                                                     ? const Color(0xfff3cc84)
                                                     : const Color(0xffff9386),
                                               ),
@@ -231,12 +286,27 @@ class _ActivityPreparationControlsState
                           ),
                         ),
                       ),
+                      if (_failed && _manual == null)
+                        IconButton(
+                          tooltip: strings.workoutHistoryRetry,
+                          icon: const Icon(Icons.refresh),
+                          onPressed: () {
+                            _refresh();
+                            setState(() {});
+                          },
+                        ),
                       Semantics(
                         label: strings.preparationLoadTitle,
                         child: ActivityPreparationSwitch(
                           key: const ValueKey('load-goal-switch'),
-                          value: _enabled,
-                          onChanged: (v) => setState(() => _enabled = v),
+                          value: enabled,
+                          onChanged: (v) {
+                            if (goal == null) {
+                              _chooseGoal();
+                            } else {
+                              setState(() => _enabled = v);
+                            }
+                          },
                         ),
                       ),
                     ],
@@ -250,7 +320,7 @@ class _ActivityPreparationControlsState
               height: 48,
               child: AppButton(
                 label: strings.startActivityButton,
-                onPressed: () => widget.onStart(_enabled ? _goal : null),
+                onPressed: () => widget.onStart(enabled ? goal : null),
               ),
             ),
           ],
@@ -288,7 +358,8 @@ class ActivityPreparationSwitch extends StatelessWidget {
 }
 
 class _GoalEditor extends StatefulWidget {
-  const _GoalEditor({required this.initial});
+  const _GoalEditor({required this.initial, required this.plan});
+  final TrainingGoal? plan;
   final int initial;
 
   @override
@@ -333,7 +404,9 @@ class _GoalEditorState extends State<_GoalEditor> {
                 ),
                 IconButton(
                   tooltip: s.preparationLoadBase,
-                  onPressed: () => setState(() => value = _preset),
+                  onPressed: widget.plan == null
+                      ? null
+                      : () => setState(() => value = widget.plan!.suggested),
                   icon: const Icon(Icons.restore),
                 ),
               ],
@@ -384,7 +457,17 @@ class _GoalEditorState extends State<_GoalEditor> {
               onChanged: (v) => setState(() => value = v.round()),
             ),
             Text(
-              _presetNote(context),
+              switch (widget.plan) {
+                final plan? => s.preparationLoadPlan(
+                  plan.current,
+                  plan.suggested,
+                  plan.high,
+                  plan.low,
+                  plan.projected(value),
+                  plan.recovery,
+                ),
+                null => s.preparationLoadMissing,
+              },
               textAlign: TextAlign.center,
               style: AppTypography.caption,
             ),
@@ -535,7 +618,6 @@ class _PreparationWeatherCardState extends State<_PreparationWeatherCard> {
                     strings.preparationIndoor
                   else
                     '${strings.preparationWeatherFeelsLike(weather.feelsLikeC.round())} · ${strings.preparationWeatherHumidity(weather.humidityPercent)} · ${weather.windSpeedKph.round()} km/h',
-                  _presetNote(context),
                 ].join(' '),
                 style: style,
               ),

@@ -142,6 +142,7 @@ class ApiEndpoints {
       '/api/v1/me/journals/${Uri.encodeComponent(id)}';
 
   // ── Health ──
+  static const String latestHeartRate = '/api/v1/me/heart-rate/latest';
   static const String heartRateSamples = '/api/v1/me/heart-rate/samples';
   static const String heartRateTrend = '/api/v1/me/heart-rate/trend';
   static const String heartRateSettings = '/api/v1/me/heart-rate/settings';
@@ -167,6 +168,10 @@ class ApiEndpoints {
   /// 幂等键是请求体里的 `clientRequestId`，重试必须复用同一个。
   static const String workouts = '/api/v1/me/workouts';
   static const String workoutPreview = '/api/v1/me/workouts/preview';
+
+  /// 根据用户所在时区、恢复情况和当日运动记录推荐本次训练负荷。
+  static const String workoutLoadRecommendation =
+      '/api/v1/me/workouts/load-recommendation';
 
   /// 登记面板顶部「负荷/负荷带」的权威估算（纯计算，不写库）。
   ///

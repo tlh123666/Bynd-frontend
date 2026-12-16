@@ -79,15 +79,16 @@ class _ActivityCaloriesDetailPageState
     final rawLocal = results[1] is List<Map<String, dynamic>>
         ? results[1] as List<Map<String, dynamic>>
         : const <Map<String, dynamic>>[];
-    final remoteIds = metric?.workouts.map((w) => w.id).toSet() ?? <String>{};
     final local = rawLocal.where((row) {
       final at = DateTime.tryParse('${row['startedAt'] ?? ''}')?.toLocal();
       return at != null &&
           at.year == date.year &&
           at.month == date.month &&
           at.day == date.day &&
-          (row['syncStatus'] != 'uploaded' ||
-              !remoteIds.contains(row['remoteWorkoutId']));
+          LocalActivitySessionStore.showLocal(
+            row,
+            remoteAvailable: metric != null,
+          );
     }).toList();
     return _PageData(
       metric: metric,

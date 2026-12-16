@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -141,6 +142,31 @@ void main() {
     final cached = await ActivityDirectoryStore.instance.cachedFor('pt-BR');
     expect(cached, isNotNull);
     expect(cached!.types.single.id, 'escalada');
+  });
+
+  test('相同语言合并请求，切换语言后迟到的旧请求不能覆盖新目录', () async {
+    final first = Completer<ActivityTypeDirectoryData>();
+    var loads = 0;
+    ActivityTypeDirectoryData data(String locale) =>
+        ActivityTypeDirectoryData.fromJson(
+          _payload(id: 'corrida', name: locale, isTraining: true)
+            ..['locale'] = locale,
+        );
+    ActivityTypeDirectoryService.testLoader = ({required locale}) async {
+      loads++;
+      if (locale == 'pt') return first.future;
+      return data(locale);
+    };
+    final store = ActivityDirectoryStore.instance;
+    final pt = store.loadChecked(locale: 'pt_BR');
+    final same = store.loadChecked(locale: 'pt');
+    final en = await store.loadChecked(locale: 'en');
+    expect(en.locale, 'en');
+    first.complete(data('pt'));
+    expect((await pt).locale, 'pt');
+    expect(identical(await same, await pt), isTrue);
+    expect(store.snapshot?.locale, 'en');
+    expect(loads, 2);
   });
 
   test('版本未变时只发轻量版本查询，不重拉完整目录', () async {

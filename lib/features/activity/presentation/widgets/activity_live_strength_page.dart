@@ -154,7 +154,20 @@ class _StrengthPage extends StatelessWidget {
                           ),
                         ],
                       ),
-                      if (item != null) ...[
+                      if (item == null) ...[
+                        const SizedBox(height: 24),
+                        Text(
+                          s.liveStrengthSaveQuestion,
+                          style: AppTypography.page,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '${plan.name} · ${s.strengthExerciseCount(plan.exercises.length, completedSets)}',
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ] else ...[
                         const SizedBox(height: 18),
                         Row(
                           children: [
@@ -284,7 +297,9 @@ class _StrengthPage extends StatelessWidget {
 
 /// 固定在第三页底部的训练面板；只有手柄接管竖向拖动。
 class _TrainingPanelBody extends StatefulWidget {
+  final SessionPulse pulse;
   const _TrainingPanelBody({
+    required this.pulse,
     required this.plan,
     required this.completedSets,
     required this.exerciseIndex,
@@ -364,6 +379,7 @@ class _TrainingPanelBodyState extends State<_TrainingPanelBody>
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: _TrainingSummaryCard(
+                pulse: widget.pulse,
                 plan: widget.plan,
                 completedSets: widget.completedSets,
                 exerciseIndex: widget.exerciseIndex,
@@ -383,9 +399,11 @@ class _TrainingPanelBodyState extends State<_TrainingPanelBody>
   }
 }
 
-/// 只展示会话实际记录的数据；尚未接入的心率和热量保留占位。
+/// 展示本次会话的实测心率和训练量。
 class _TrainingSummaryCard extends StatelessWidget {
+  final SessionPulse pulse;
   const _TrainingSummaryCard({
+    required this.pulse,
     required this.plan,
     required this.completedSets,
     required this.exerciseIndex,
@@ -441,11 +459,11 @@ class _TrainingSummaryCard extends StatelessWidget {
                 size: 16,
               ),
               const SizedBox(width: 6),
-              Text('— bpm', style: AppTypography.body),
+              Text(pulse.bpm, style: AppTypography.body),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  s.liveNoSensor,
+                  pulse.reading(context),
                   textAlign: TextAlign.end,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -458,27 +476,11 @@ class _TrainingSummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Row(
-            children: List.generate(
-              5,
-              (index) => Expanded(
-                child: Container(
-                  height: 4,
-                  margin: EdgeInsets.only(right: index == 4 ? 0 : 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white12,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
             children: [
               Expanded(
                 child: Text(
                   plan == null
-                      ? s.liveNoSensor
+                      ? s.liveHeart
                       : next == null
                       ? s.liveStrengthNoNext
                       : '${s.liveStrengthNext}: ${next.exercise.name}',
@@ -497,7 +499,7 @@ class _TrainingSummaryCard extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    nextSummary ?? '${s.liveAverage} — · ${s.liveMaximum} —',
+                    nextSummary ?? pulse.stats(context),
                     maxLines: 1,
                     textAlign: TextAlign.end,
                     style: AppTypography.caption.copyWith(

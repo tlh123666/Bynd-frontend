@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../../l10n/app_localizations_context.dart';
 import '../../../../design_system/components/app_bottom_action_visibility.dart';
 import '../../../../design_system/tokens/app_dimensions.dart';
 import '../../application/activity_location_controller.dart';
@@ -19,6 +20,79 @@ class ActivitySessionOverlay {
   static GlobalKey<_SessionOverlayState>? _key;
 
   static bool get isActive => _entry != null;
+
+  /// Only the session shown in the confirmation may be closed.
+  static Future<bool> confirmReplacement(
+    BuildContext context,
+    String? owner, {
+    required bool Function() canStart,
+  }) async {
+    final current = _key?.currentState;
+    if (current == null ||
+        current._open ||
+        current.widget.ownerUserId != owner ||
+        current._replacing) {
+      return false;
+    }
+    final strings = context.l10n;
+    final replace = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        backgroundColor: const Color(0xff14191f),
+        title: Text(
+          strings.activityInProgress,
+          style: const TextStyle(color: Colors.white),
+        ),
+        content: Text(
+          '${current.widget.activityName} · ${formatActivityTime(current._elapsed)}',
+          style: const TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(strings.activityResume),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(strings.activityFinishAndStart),
+          ),
+        ],
+      ),
+    );
+    if (replace == null ||
+        !context.mounted ||
+        !current.mounted ||
+        !identical(_key?.currentState, current) ||
+        current._open ||
+        current._replacing) {
+      return false;
+    }
+    if (!replace) {
+      if (ModalRoute.of(context)?.isCurrent == true &&
+          Navigator.canPop(context)) {
+        Navigator.pop(context);
+      }
+      current.restore();
+      return false;
+    }
+    if (!canStart()) return false;
+    current._replacing = true;
+    try {
+      if (await current._liveKey.currentState?.finishForReplacement() == true) {
+        return true;
+      }
+    } catch (_) {
+      // The live page resumes timing if the local save failed.
+    } finally {
+      current._replacing = false;
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(strings.activitySaveError)));
+    }
+    return false;
+  }
 
   static void restore() => _key?.currentState?.restore();
 
@@ -151,6 +225,8 @@ class _SessionOverlay extends StatefulWidget {
 }
 
 class _SessionOverlayState extends State<_SessionOverlay> {
+  final _liveKey = GlobalKey<ActivityLiveSessionPageState>();
+  bool _replacing = false;
   final _navigatorKey = GlobalKey<NavigatorState>();
   Route<void>? _backRoute;
   bool _open = true;
@@ -200,7 +276,7 @@ class _SessionOverlayState extends State<_SessionOverlay> {
   }
 
   void restore() {
-    if (_open) return;
+    if (_open || _replacing) return;
     AppBottomActionVisibility.replaced.value = false;
     setState(() => _open = true);
     _installBackRoute();
@@ -239,6 +315,7 @@ class _SessionOverlayState extends State<_SessionOverlay> {
                 key: _navigatorKey,
                 onGenerateRoute: (_) => MaterialPageRoute<void>(
                   builder: (_) => ActivityLiveSessionPage(
+                    key: _liveKey,
                     location: widget.location,
                     recordRoute: widget.recordRoute,
                     activityName: widget.activityName,

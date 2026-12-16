@@ -29,6 +29,53 @@ void main() {
     removeActivityTypeDirectoryTestLoader();
     resetExerciseCatalogTestItems();
   });
+  testWidgets('pending workout overlap clears when changing day', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final begin = DateTime(now.year, now.month, now.day - 1, 7, 20);
+    await LocalActivitySessionStore(null).save({
+      'activityId': 'corrida',
+      'source': 'manual',
+      'startedAt': begin.toUtc().toIso8601String(),
+      'endedAt': begin
+          .add(const Duration(minutes: 10))
+          .toUtc()
+          .toIso8601String(),
+      'durationMilliseconds': 600000,
+    });
+    tester.view.physicalSize = const Size(375, 812);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  ActivityRegistrationSheet.show(context, initialDay: 1),
+              child: const Text('Abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    final warning = find.text('Já existe outra atividade nesse horário.');
+    expect(warning, findsOneWidget);
+    await tester.tap(find.text('Hoje'));
+    await tester.pumpAndSettle();
+    expect(warning, findsNothing);
+    await tester.tap(find.text('Ontem'));
+    await tester.pumpAndSettle();
+    expect(warning, findsOneWidget);
+  });
+
   testWidgets('persists a manual activity and opens its saved detail', (
     tester,
   ) async {
@@ -58,16 +105,17 @@ void main() {
     expect(find.text('Registrar atividade'), findsOneWidget);
     // 未登录或接口不可用时用本地同公式兜底：6 × 45 = 270，档位按 effort=6 取 moderate。
     expect(find.text('270'), findsOneWidget);
+    expect(find.text('Distância'), findsOneWidget);
     expect(find.text('MODERADA'), findsOneWidget);
     expect(find.text('CARGA ESTIMADA'), findsOneWidget);
     final save = find.widgetWithText(AppButton, 'Salvar');
-    expect(tester.widget<AppButton>(save).onPressed, isNotNull);
+    expect(tester.widget<AppButton>(save).onPressed, isNull);
     await tester.ensureVisible(find.text('Duração'));
     await tester.tap(find.text('Duração'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Concluído'));
     await tester.pumpAndSettle();
-    expect(tester.widget<AppButton>(save).onPressed, isNotNull);
+    expect(tester.widget<AppButton>(save).onPressed, isNull);
     await tester.scrollUntilVisible(
       find.byKey(const Key('registration-effort')),
       250,
@@ -77,6 +125,7 @@ void main() {
     await tester.tapAt(tester.getTopLeft(scale) + const Offset(10, 40));
     await tester.pumpAndSettle();
     expect(tester.widget<ActivityEffortScale>(scale).value, 1);
+    expect(tester.widget<AppButton>(save).onPressed, isNotNull);
     final scaleBounds = tester.getRect(scale);
     await tester.tapAt(
       Offset(scaleBounds.left + scaleBounds.width * .45, scaleBounds.center.dy),
@@ -113,6 +162,7 @@ void main() {
     expect(record.containsKey('distanceMeters'), isFalse);
     expect(record['durationMilliseconds'], 45 * 60000);
     expect(record['effort'], 5);
+    expect(find.text('225'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Abrir'), findsOneWidget);

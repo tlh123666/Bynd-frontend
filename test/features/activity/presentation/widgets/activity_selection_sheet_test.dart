@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_jcvital/design_system/tokens/app_colors.dart';
 import '../../fixtures/activity_type_catalog.dart';
@@ -12,7 +13,10 @@ import 'package:new_jcvital/features/activity/presentation/widgets/activity_sele
 import '../../activity_type_directory_test_support.dart';
 
 void main() {
-  setUp(installActivityTypeDirectoryTestLoader);
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    installActivityTypeDirectoryTestLoader();
+  });
   tearDown(removeActivityTypeDirectoryTestLoader);
 
   test('pt-BR 标签覆盖目录中的每个活动 ID', () {
@@ -98,7 +102,7 @@ void main() {
     expect(tester.getSize(find.byType(TextField)).height, closeTo(44, 4));
     final searchField = tester.widget<TextField>(find.byType(TextField));
     expect(searchField.decoration?.prefixIconConstraints?.minWidth, 38);
-    expect(searchField.decoration?.hintStyle?.color, AppColors.textSecondary);
+    expect(searchField.decoration?.hintStyle?.color, AppColors.textPrimary);
     final searchIcon = tester.widget<Icon>(find.byIcon(Icons.search));
     expect(searchIcon.size, 18);
     expect(searchIcon.color, AppColors.textPrimary);
@@ -114,6 +118,21 @@ void main() {
       lessThan(1),
     );
     expect(activityTypeNamesPtBr['barrys'], "Barry's (corrida + força)");
+  });
+
+  testWidgets('重复打开面板复用刚加载的目录', (tester) async {
+    var calls = 0;
+    ActivityTypeDirectoryService.testLoader = ({required locale}) async {
+      calls++;
+      return testActivityTypeDirectory(locale: locale);
+    };
+    await _pumpSelectionSheet(tester);
+    await tester.tap(find.text('Corrida').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Corrida'), findsWidgets);
+    expect(calls, 1);
   });
 
   testWidgets('目录接口失败时不展示内置目录，重试成功后展示服务端目录', (tester) async {

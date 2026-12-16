@@ -5,6 +5,21 @@ import 'package:new_jcvital/features/activity/domain/models/activity_type.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_type_icon.dart';
 
 void main() {
+  testWidgets('旧版目录缺少图标时 Crossfit 仍使用线性图标', (tester) async {
+    const type = ActivityType(
+      id: 'crossfit',
+      category: ActivityCategory.strength,
+      livePageFamily: ActivityLivePageFamily.strength,
+    );
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: ActivityTypeIcon(type: type, fallback: Icons.fitness_center),
+      ),
+    );
+    expect(find.byType(SvgPicture), findsOneWidget);
+    expect(find.byIcon(Icons.fitness_center), findsNothing);
+  });
+
   testWidgets('图标优先使用后端 iconKey，而不是根据 activityId 推断', (tester) async {
     const type = ActivityType(
       id: 'server-managed-type',

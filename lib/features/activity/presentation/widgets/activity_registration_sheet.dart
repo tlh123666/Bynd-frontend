@@ -27,6 +27,7 @@ import 'activity_type_icon.dart';
 import 'activity_effort_scale.dart';
 import 'exercise_selection_sheet.dart';
 import 'workout_exercise_row.dart';
+import 'workout_plan_row.dart';
 
 class ActivityRegistrationSheet extends StatefulWidget {
   const ActivityRegistrationSheet({
@@ -112,8 +113,36 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   Timer? _loadEstimateDebounce;
   int _loadEstimateSeq = 0;
 
-  bool get _canSave => !_saving && !_manualProgressInvalid;
-  bool get _hasDistance => type.supportedMetrics.contains('distance');
+  bool _durationConfirmed = false;
+  bool _effortConfirmed = false;
+  bool _remoteOverlap = false;
+  List<(DateTime, DateTime)> _pendingTimes = const [];
+  final _openedAt = DateTime.now();
+
+  bool get _confirmed => _durationConfirmed && _effortConfirmed;
+  bool get _canSave =>
+      !_saving && _confirmed && !invalid && !_manualProgressInvalid;
+  DateTime get _startedAt => DateTime(
+    _openedAt.year,
+    _openedAt.month,
+    _openedAt.day - day,
+    start ~/ 60,
+    start % 60,
+  );
+  bool get _overlaps {
+    final begin = _startedAt;
+    final end = begin.add(Duration(minutes: duration));
+    return _remoteOverlap ||
+        _pendingTimes.any(
+          (row) => row.$1.isBefore(end) && row.$2.isAfter(begin),
+        );
+  }
+
+  bool get _hasDistance =>
+      type.supportedMetrics.contains('distance') ||
+      (type.supportedMetrics.isEmpty &&
+          type.hasRouteToggle &&
+          type.livePageFamily == ActivityLivePageFamily.map);
   bool get _isPool => type.livePageFamily == ActivityLivePageFamily.pool;
   bool get _isEventStages =>
       type.livePageFamily == ActivityLivePageFamily.eventStages;
@@ -128,9 +157,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     }
     if (structure.format == ActivityMatchFormat.periods) {
       final unit = structure.segmentUnit!.name;
-      return [
-        for (var i = 1; i <= structure.segmentCount; i++) '${unit}_$i',
-      ];
+      return [for (var i = 1; i <= structure.segmentCount; i++) '${unit}_$i'];
     }
     return [for (var i = 1; i <= _customMatchSegmentCount; i++) 'segment_$i'];
   }
@@ -140,8 +167,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   bool get _manualProgressInvalid {
     if (!_manualProgressHasAny) return false;
     final keys = _manualStageKeys;
-    if (keys.isEmpty ||
-        !keys.every(_manualSegmentDurationEntered.contains)) {
+    if (keys.isEmpty || !keys.every(_manualSegmentDurationEntered.contains)) {
       return true;
     }
     final totalMinutes = keys.fold<int>(
@@ -173,10 +199,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
       splits.add({
         'stage': index + 1,
         if (_isEventStages) 'stageKey': keys[index],
-        if (_isMatch) ...{
-          'segmentIndex': index,
-          'segmentKey': keys[index],
-        },
+        if (_isMatch) ...{'segmentIndex': index, 'segmentKey': keys[index]},
         'elapsedSeconds': elapsed,
         'durationSeconds': seconds,
       });
@@ -197,6 +220,8 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     if (_initialized && ownerId == _ownerId) return;
     _initialized = true;
     _ownerId = ownerId;
+    _pendingTimes = const [];
+    _recentIds = [];
     _templates = [];
     _templatesRequested = false;
     unawaited(_loadRecent(ownerId));
@@ -261,6 +286,18 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   Future<List<String>> _localRecentIds(String? ownerId) async {
     try {
       final rows = await LocalActivitySessionStore(ownerId).load();
+      if (mounted && ownerId == _ownerId) {
+        final intervals = <(DateTime, DateTime)>[];
+        for (final row in rows) {
+          if (row['syncStatus'] == 'uploaded') continue;
+          final begin = DateTime.tryParse("${row['startedAt']}");
+          final end = DateTime.tryParse("${row['endedAt']}");
+          if (begin != null && end != null && end.isAfter(begin)) {
+            intervals.add((begin, end));
+          }
+        }
+        setState(() => _pendingTimes = intervals);
+      }
       final sorted = [...rows]
         ..sort((a, b) {
           final left = DateTime.tryParse('${a['startedAt'] ?? ''}');
@@ -340,8 +377,9 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     // may not start for another 320 ms.
     _loadEstimateSeq++;
     _loadEstimateDebounce?.cancel();
-    if (_remoteLoad != null || _remoteBand != null) {
+    if (_remoteLoad != null || _remoteBand != null || _remoteOverlap) {
       setState(() {
+        _remoteOverlap = false;
         _remoteLoad = null;
         _remoteBand = null;
       });
@@ -364,6 +402,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
         ApiEndpoints.workoutLoadEstimate,
         queryParameters: {
           'effort': '$effortValue',
+          'startAt': _startedAt.toUtc().toIso8601String(),
           'durationMinutes': '$durationValue',
         },
         expectedAccessToken: token,
@@ -384,6 +423,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
       final remoteBand = data['band'];
       if (remoteLoad is! int && remoteBand is! String) return;
       setState(() {
+        _remoteOverlap = data['hasOverlap'] == true;
         if (remoteLoad is int) _remoteLoad = remoteLoad;
         if (remoteBand is String) _remoteBand = remoteBand;
       });
@@ -399,23 +439,8 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   }
 
   Future<void> _save() async {
-    if (_saving) return;
-    if (invalid) {
-      AppNotice.show(
-        context,
-        kind: AppNoticeKind.warning,
-        message: context.l10n.registrationInvalid,
-      );
-      return;
-    }
-    final now = DateTime.now();
-    final startedAt = DateTime(
-      now.year,
-      now.month,
-      now.day - day,
-      start ~/ 60,
-      start % 60,
-    );
+    if (!_canSave) return;
+    final startedAt = _startedAt;
     final elapsed = Duration(minutes: duration);
     final ownerUserId = AuthScope.maybeOf(context)?.userId;
     final activityName = activityTypeLocalizedName(type, context.l10n);
@@ -478,14 +503,16 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
   int get start {
     if (startOverride case final value?) return value;
     if (day != 0) return 7 * 60 + 15;
-    final now = DateTime.now();
-    return math.max(0, now.hour * 60 + now.minute - duration);
+    return math.max(0, _openedAt.hour * 60 + _openedAt.minute - duration);
   }
 
-  bool get invalid {
-    final now = DateTime.now();
-    return start + duration > 24 * 60 ||
-        (day == 0 && start + duration > now.hour * 60 + now.minute);
+  bool get invalid =>
+      start + duration > 1440 ||
+      _startedAt.add(Duration(minutes: duration)).isAfter(DateTime.now());
+
+  void _changeDay(int value) {
+    setState(() => day = value);
+    _scheduleLoadEstimate();
   }
 
   String get startText =>
@@ -525,12 +552,14 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
       // 与登记面板使用同一个 Navigator，避免日历被面板遮住。
       useRootNavigator: false,
     );
-    if (mounted && selected != null) setState(() => day = selected);
+    if (mounted && selected != null) _changeDay(selected);
   }
 
   Future<void> chooseStart() async {
     final result = await ActivityEditWheels.time(context, start);
-    if (mounted && result != null) setState(() => startOverride = result);
+    if (!mounted || result == null) return;
+    setState(() => startOverride = result);
+    _scheduleLoadEstimate();
   }
 
   Future<void> chooseDuration() async {
@@ -549,6 +578,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     );
     if (!mounted || result == null) return;
     setState(() {
+      _durationConfirmed = true;
       duration = math.max(5, result[0] * 60 + result[1]);
     });
     _scheduleLoadEstimate();
@@ -600,8 +630,11 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     final s = context.l10n;
     if (offset == 0) return s.today;
     if (offset == 1) return s.yesterday;
-    final now = DateTime.now();
-    final date = DateTime(now.year, now.month, now.day - offset);
+    final date = DateTime(
+      _openedAt.year,
+      _openedAt.month,
+      _openedAt.day - offset,
+    );
     final locale = Localizations.localeOf(context).toString();
     return DateFormat.MMMEd(locale).format(date);
   }
@@ -621,9 +654,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
                 ChoiceChip(
                   label: Text('$meters m'),
                   selected: _poolLengthMeters == meters,
-                  onSelected: (_) => setState(
-                    () => _poolLengthMeters = meters,
-                  ),
+                  onSelected: (_) => setState(() => _poolLengthMeters = meters),
                 ),
             ],
           ),
@@ -654,7 +685,8 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
 
     final keys = _manualStageKeys;
     final isContinuousMatch =
-        _isMatch && type.matchStructure.format == ActivityMatchFormat.continuous;
+        _isMatch &&
+        type.matchStructure.format == ActivityMatchFormat.continuous;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -766,8 +798,9 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     };
     final label = labels[key];
     if (label != null) return zh ? label.$1 : label.$2;
-    final match = RegExp(r'^(round|half|quarter|period|chukker)_(\d+)$')
-        .firstMatch(key);
+    final match = RegExp(
+      r'^(round|half|quarter|period|chukker)_(\d+)$',
+    ).firstMatch(key);
     if (match != null) {
       final number = int.tryParse(match.group(2)!) ?? index;
       final type = match.group(1)!;
@@ -803,12 +836,21 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (_exercises.isEmpty && _templates.isNotEmpty) ...[
-          _label(s.registrationUseSavedWorkout),
+          Row(
+            children: [
+              Expanded(child: _label(s.registrationUseSavedWorkout)),
+              _label('${_templates.length}'),
+            ],
+          ),
           for (final plan in _templates)
-            _field(
-              plan.name,
-              '${plan.setCount}',
-              () => setState(() {
+            WorkoutPlanRow(
+              icon: const WorkoutRowIcon.plan(),
+              title: plan.name,
+              subtitle: s.strengthExerciseCount(
+                plan.exercises.length,
+                plan.setCount,
+              ),
+              onTap: () => setState(() {
                 _exercises = plan.copy().exercises;
                 _expandedExercise = null;
               }),
@@ -823,6 +865,13 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
           icon: const Icon(Icons.add, size: AppSizes.iconSmall),
           label: Text(s.workoutBuilderAdd),
         ),
+        if (_exercises.isNotEmpty)
+          Text(
+            '${s.registrationSets(_exercises.fold<int>(0, (sum, e) => sum + e.sets.length))} · ${NumberFormat.decimalPattern(s.localeName).format(_exercises.fold<double>(0, (sum, e) => sum + e.liftedWeight))} ${s.registrationVolume}',
+            style: AppTypography.caption.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
       ],
     );
   }
@@ -961,7 +1010,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
                           child: _dayChip(
                             dayLabel(offset),
                             day == offset,
-                            () => setState(() => day = offset),
+                            () => _changeDay(offset),
                           ),
                         ),
                       _dayChip(
@@ -997,6 +1046,20 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
                         ? '—'
                         : '${NumberFormat.decimalPattern(Localizations.localeOf(context).toString()).format(distanceMeters! / 1000)} km',
                     chooseDistance,
+                  ),
+                if (invalid || _overlaps)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      invalid ? s.registrationInvalid : s.registrationOverlap,
+                      style: AppTypography.caption.copyWith(
+                        fontSize: 13,
+                        height: 1.45,
+                        color: invalid
+                            ? const Color(0xfff1d98c)
+                            : AppColors.textSecondary,
+                      ),
+                    ),
                   ),
                 if (_isPool || _isEventStages || _isMatch) ...[
                   const SizedBox(height: 25),
@@ -1047,6 +1110,20 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
                 ],
               ],
             ),
+          ),
+          SizedBox(
+            height: 20,
+            child: !_confirmed
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      s.registrationConfirm,
+                      style: AppTypography.caption.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  )
+                : null,
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -1159,6 +1236,7 @@ class _ActivityRegistrationSheetState extends State<ActivityRegistrationSheet> {
     scaleHeight: 72,
     onChanged: (value) {
       setState(() {
+        _effortConfirmed = true;
         effort = value;
       });
       _scheduleLoadEstimate();

@@ -1,3 +1,5 @@
+import 'package:new_jcvital/features/activity/domain/models/activity_workout_heart_rate_sample.dart';
+import 'package:new_jcvital/features/activity/presentation/widgets/activity_session_metrics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/design_system/components/app_number_wheel.dart';
@@ -16,6 +18,75 @@ import '../../exercise_catalog_test_support.dart';
 
 void main() {
   setUp(installExerciseCatalogTestItems);
+
+  for (final (id, tab, button, splitKey) in [
+    ('natacao', 'Piscina', 'Registrar volta', 'lapSplits'),
+    ('triatlo', 'Etapa', 'Concluir etapa e avançar', 'stageSplits'),
+  ]) {
+    testWidgets(
+      '$id records only positive active splits and preserves target',
+      (tester) async {
+        tester.view.physicalSize = const Size(375, 760);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final location = ActivityLocationController();
+        addTearDown(location.dispose);
+        var changes = 0;
+        Map<String, Object?> progress = {};
+        Future<void> render(int seconds, bool running) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: ActivityLiveDashboard(
+                activityName: id,
+                activity: ActivityTypeCatalog.findById(id),
+                location: location,
+                recordRoute: false,
+                elapsed: Duration(seconds: seconds),
+                running: running,
+                pausedInBackground: false,
+                onFinish: () {},
+                onPause: () {},
+                initialActivityProgress: const {'targetLoad': 33},
+                onActivityProgressChanged: (value) {
+                  changes++;
+                  progress = value;
+                },
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        await render(30, true);
+        await tester.tap(find.bySemanticsLabel(tab).last);
+        await tester.pumpAndSettle();
+        Future<void> mark() async {
+          await tester.ensureVisible(find.text(button));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(button));
+          await tester.pumpAndSettle();
+        }
+
+        await mark();
+        await mark();
+        expect(changes, 1);
+        await render(50, false);
+        await mark();
+        expect(changes, 1);
+        await render(50, true);
+        await mark();
+        expect(changes, 2);
+        expect(progress['targetLoad'], 33);
+        expect(
+          ((progress[splitKey] as List).last as Map)['durationSeconds'],
+          20,
+        );
+        if (id == 'natacao') expect(progress['distanceMeters'], 50);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
   Future<List<ExerciseCatalogItem>> loadExerciseCatalog(
     WidgetTester tester,
   ) async {
@@ -128,6 +199,8 @@ void main() {
     await tester.tap(find.text('Concluir série'));
     await tester.pumpAndSettle();
     expect(find.text('TREINO CONCLUÍDO'), findsOneWidget);
+    expect(find.text('Salvar o treino?'), findsOneWidget);
+    expect(find.text('Local · 2 exercícios · 2 séries'), findsOneWidget);
     expect(find.text('2/2'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
@@ -470,6 +543,61 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  for (final (id, tab) in [('musculacao', 'Séries'), ('ciclismo', 'Mapa')]) {
+    testWidgets('$id 滑到第三屏后仍使用会话心率', (tester) async {
+      tester.view.physicalSize = const Size(375, 812);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final location = ActivityLocationController();
+      addTearDown(location.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ActivityLiveDashboard(
+            activityName: id,
+            activity: ActivityTypeCatalog.findById(id),
+            location: location,
+            recordRoute: id == 'ciclismo',
+            elapsed: const Duration(minutes: 5),
+            running: true,
+            pausedInBackground: false,
+            onPause: () {},
+            onFinish: () {},
+            heartRateSamples: [
+              ActivityWorkoutHeartRateSample(
+                measuredAt: DateTime.now().subtract(
+                  const Duration(seconds: 10),
+                ),
+                bpm: 122,
+              ),
+              ActivityWorkoutHeartRateSample(
+                measuredAt: DateTime.now(),
+                bpm: 134,
+              ),
+            ],
+          ),
+        ),
+      );
+      final context = tester.element(find.byType(ActivityLiveDashboard));
+      expect(
+        routeRate(context, 'ciclismo', const Duration(minutes: 5), 1000).$2,
+        endsWith('km/h'),
+      );
+      expect(
+        routeRate(context, 'corrida', const Duration(minutes: 5), 1000).$2,
+        '5:00 /km',
+      );
+      await tester.drag(find.byType(PageView).first, const Offset(-320, 0));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(PageView).first, const Offset(-320, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('134 bpm'), findsOneWidget);
+      expect(find.textContaining('128'), findsOneWidget);
+      expect(find.text('— bpm'), findsNothing);
+      expect(find.bySemanticsLabel(tab), findsWidgets);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
   testWidgets('自由训练面板可收起、展开并在暂停和切页后保留', (tester) async {
     tester.view.physicalSize = const Size(400, 840);
     tester.view.devicePixelRatio = 1;
@@ -638,7 +766,8 @@ void main() {
     expect(find.text('Carga da atividade indisponível'), findsOneWidget);
     expect(find.text('Tendência de carga indisponível.'), findsOneWidget);
     await tester.ensureVisible(find.text('de treino'));
-    expect(find.text('com este treino'), findsOneWidget);
+    expect(find.text('com este treino'), findsNothing);
+    expect(find.text('Carga do dia'), findsOneWidget);
     expect(find.text('Alvo indisponível'), findsOneWidget);
     expect(find.text('01:23'), findsOneWidget);
     expect(find.byKey(const ValueKey('heart-chart-trace')), findsNothing);
