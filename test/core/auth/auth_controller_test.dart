@@ -28,6 +28,25 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
   tearDown(() => AuthTokenStore.instance.clear());
+  test('foreground activity is sent only for the authenticated session', () async {
+    var opens = 0;
+    final h = AuthHarness(handler: (request) async {
+      if (request.url.path.endsWith('/me/activity/open')) {
+        expect(request.method, 'POST');
+        expect(request.headers['Authorization'], 'Bearer access-a');
+        opens++;
+      }
+      return response({'recorded': true});
+    });
+    addTearDown(h.dispose);
+    await h.auth.recordAppOpen();
+    expect(opens, 0);
+    h.store.value = loginTokens();
+    await h.auth.restore();
+    await h.auth.recordAppOpen();
+    expect(opens, 1);
+  });
+
   test(
     'protected saved session requires Face ID before publishing a token',
     () async {

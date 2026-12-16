@@ -252,6 +252,14 @@ class AtlasRepository {
         : AtlasMemoryList.fromJson(data);
   }
 
+  Future<void> setMemoryActive(String id, bool active) async {
+    await _client.request(
+      'PATCH',
+      '${ApiEndpoints.assistantMemory(id)}/active',
+      body: {'active': active},
+    );
+  }
+
   /// 删除一条记忆。后端留墓碑阻止晚到的提取任务把它写回。
   Future<void> deleteMemory(String id) async {
     await _client.request('DELETE', ApiEndpoints.assistantMemory(id));

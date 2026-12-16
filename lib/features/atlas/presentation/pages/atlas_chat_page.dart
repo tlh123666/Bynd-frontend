@@ -535,6 +535,12 @@ class _AtlasChatPageState extends State<AtlasChatPage> {
                                 onDragMove: _memoryDragMove,
                                 onDragEnd: _memoryDragEnd,
                                 repository: AtlasScope.of(context),
+                                onShare: () =>
+                                    setState(() => _memoryOpen = false),
+                                onOpenConversation: (id) async {
+                                  setState(() => _memoryOpen = false);
+                                  await _controller.openConversation(id);
+                                },
                               ),
                             ),
                           ),

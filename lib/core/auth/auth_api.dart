@@ -24,6 +24,14 @@ class AuthApi {
   AuthApi(this._client);
 
   final ApiClient _client;
+  Future<void> recordAppOpen(String token) async {
+    await _client.request(
+      'POST',
+      '/me/activity/open',
+      expectedAccessToken: token,
+    );
+  }
+
   static const _accountEmail = '/me/account/email';
 
   Future<String> accountEmail(String token) async =>

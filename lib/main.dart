@@ -44,6 +44,28 @@ class ByndApp extends StatefulWidget {
 
 class _ByndAppState extends State<ByndApp> with WidgetsBindingObserver {
   late final AuthController _auth;
+  Timer? _openRetry;
+  int? _reportedSession;
+
+  void _reportOpen() {
+    if (!mounted ||
+        !_auth.isAuthenticated ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+        _reportedSession == _auth.sessionRevision) {
+      return;
+    }
+    final revision = _auth.sessionRevision;
+    _reportedSession = revision;
+    _openRetry?.cancel();
+    unawaited(
+      _auth.recordAppOpen().catchError((Object _) {
+        if (!mounted || _reportedSession != revision) return;
+        _reportedSession = null;
+        _openRetry = Timer(const Duration(minutes: 1), _reportOpen);
+      }),
+    );
+  }
+
   late final legacy_l10n.AppLocaleController _legacyLocale;
 
   final GlobalKey<ScaffoldMessengerState> _messengerKey =
@@ -62,11 +84,14 @@ class _ByndAppState extends State<ByndApp> with WidgetsBindingObserver {
     _legacyLocale.addListener(_syncApiLocale);
     _syncApiLocale();
     // 恢复会话元数据；不阻塞首帧，进程被杀后重进也能带回登录态。
-    unawaited(_auth.restore());
+    _auth.addListener(_reportOpen);
+    unawaited(_auth.restore().then((_) => _reportOpen()));
   }
 
   @override
   void dispose() {
+    _openRetry?.cancel();
+    _auth.removeListener(_reportOpen);
     WidgetsBinding.instance.removeObserver(this);
     if (widget.authController == null) _auth.dispose();
     _legacyLocale.removeListener(_syncApiLocale);
@@ -77,6 +102,8 @@ class _ByndAppState extends State<ByndApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _reportedSession = null;
+      _reportOpen();
       unawaited(_auth.checkAppleAuthorization());
     }
   }
