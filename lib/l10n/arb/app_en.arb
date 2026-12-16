@@ -251,7 +251,7 @@
   "strengthDemoNote": "Demo templates · not saved workouts",
   "workoutLoadMore": "Load more workouts",
   "strengthDemoUnavailable": "Workout templates and the editor are not connected yet.",
-  "strengthExerciseCount": "{exercises} exercises · {sets} sets",
+  "strengthExerciseCount": "{exercises, plural, =1{1 exercise} other{{exercises} exercises}} · {sets, plural, =1{1 set} other{{sets} sets}}",
   "@strengthExerciseCount": {
     "placeholders": {
       "exercises": {
@@ -619,7 +619,10 @@
   "preparationLoadChosen": "Selected load",
   "preparationLoadChosenOff": "Selected load · off",
   "preparationLoadTitle": "Workout load",
-  "preparationLoadPreset": "Suggested load: {value} ({level}). This is an adjustable preset, independent of your recovery.",
+  "preparationLoadUnavailable": "No suggestion · adjust",
+  "preparationLoadMissing": "Recovery or workout data is missing today. Choose a load or start without a goal.",
+  "preparationLoadFailed": "Suggestion unavailable",
+  "preparationLoadPlan": "Recovery {score} · Today {current} → {projected} · Daily target {low}–{high}. Suggested load {goal}.",
   "preparationIndoor": "Outdoor weather has less impact indoors.",
   "preparationLoadLevel": "LIGHT",
   "preparationWeatherOk": "Weather OK",
@@ -2906,6 +2909,8 @@
   "activityEndHeartRateUnavailable": "Heart rate unavailable",
   "activityEndZoneUnavailable": "Heart-rate zone unavailable",
   "activityDiscardMessage": "The session and route will be discarded.",
+  "activityInProgress": "Workout in progress",
+  "activityFinishAndStart": "Save and start new workout",
   "activityRecoverTitle": "Resume your workout?",
   "activityRecoverMessage": "An unfinished workout from this account is saved on this device. It will resume paused at your last saved progress.",
   "activityRecoverContinue": "Resume",
@@ -2933,6 +2938,7 @@
   "liveCompleteSet": "Complete set",
   "liveStrengthProgress": "Exercise {current} of {total}",
   "@liveStrengthProgress": {"placeholders": {"current": {"type": "int"}, "total": {"type": "int"}}},
+  "liveStrengthSaveQuestion": "Save workout?",
   "liveStrengthComplete": "Workout complete",
   "liveStrengthNext": "Next",
   "liveStrengthNoNext": "No more exercises",

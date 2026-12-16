@@ -720,7 +720,19 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String strengthExerciseCount(int exercises, int sets) {
-    return '$exercises exercícios · $sets séries';
+    String _temp0 = intl.Intl.pluralLogic(
+      exercises,
+      locale: localeName,
+      other: '$exercises exercícios',
+      one: '1 exercício',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      sets,
+      locale: localeName,
+      other: '$sets séries',
+      one: '1 série',
+    );
+    return '$_temp0 · $_temp1';
   }
 
   @override
@@ -1704,8 +1716,25 @@ class AppLocalizationsPt extends AppLocalizations {
   String get preparationLoadTitle => 'Carga deste treino';
 
   @override
-  String preparationLoadPreset(Object level, Object value) {
-    return 'Carga sugerida: $value ($level). Valor inicial ajustável, sem dados de recuperação.';
+  String get preparationLoadUnavailable => 'Sem sugestão · ajustar';
+
+  @override
+  String get preparationLoadMissing =>
+      'Faltam dados de recuperação ou de treino de hoje. Escolha uma carga ou comece sem meta.';
+
+  @override
+  String get preparationLoadFailed => 'Sugestão indisponível';
+
+  @override
+  String preparationLoadPlan(
+    Object current,
+    Object goal,
+    Object high,
+    Object low,
+    Object projected,
+    Object score,
+  ) {
+    return 'Recuperação $score · Hoje $current → $projected · Alvo do dia $low–$high. Carga sugerida $goal.';
   }
 
   @override
@@ -1810,7 +1839,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get startWithoutPlan => 'Começar sem plano';
 
   @override
-  String get exercisesCanBeAddedLater => 'Os exercícios podem entrar depois';
+  String get exercisesCanBeAddedLater => 'os exercícios podem entrar depois';
 
   @override
   String get yourWorkouts => 'Seus treinos';
@@ -8196,6 +8225,12 @@ class AppLocalizationsPt extends AppLocalizations {
       'A sessão e o percurso serão descartados.';
 
   @override
+  String get activityInProgress => 'Treino em andamento';
+
+  @override
+  String get activityFinishAndStart => 'Encerrar e começar';
+
+  @override
   String get activityRecoverTitle => 'Retomar o treino?';
 
   @override
@@ -8279,6 +8314,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String liveStrengthProgress(int current, int total) {
     return 'Exercício $current de $total';
   }
+
+  @override
+  String get liveStrengthSaveQuestion => 'Salvar o treino?';
 
   @override
   String get liveStrengthComplete => 'Treino concluído';
@@ -10038,7 +10076,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String strengthExerciseCount(int exercises, int sets) {
-    return '$exercises exercícios · $sets séries';
+    String _temp0 = intl.Intl.pluralLogic(
+      exercises,
+      locale: localeName,
+      other: '$exercises exercícios',
+      one: '1 exercício',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      sets,
+      locale: localeName,
+      other: '$sets séries',
+      one: '1 série',
+    );
+    return '$_temp0 · $_temp1';
   }
 
   @override
@@ -11022,8 +11072,25 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get preparationLoadTitle => 'Carga deste treino';
 
   @override
-  String preparationLoadPreset(Object level, Object value) {
-    return 'Carga sugerida: $value ($level). Valor inicial ajustável, sem dados de recuperação.';
+  String get preparationLoadUnavailable => 'Sem sugestão · ajustar';
+
+  @override
+  String get preparationLoadMissing =>
+      'Faltam dados de recuperação ou de treino de hoje. Escolha uma carga ou comece sem meta.';
+
+  @override
+  String get preparationLoadFailed => 'Sugestão indisponível';
+
+  @override
+  String preparationLoadPlan(
+    Object current,
+    Object goal,
+    Object high,
+    Object low,
+    Object projected,
+    Object score,
+  ) {
+    return 'Recuperação $score · Hoje $current → $projected · Alvo do dia $low–$high. Carga sugerida $goal.';
   }
 
   @override
@@ -11128,7 +11195,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get startWithoutPlan => 'Começar sem plano';
 
   @override
-  String get exercisesCanBeAddedLater => 'Os exercícios podem entrar depois';
+  String get exercisesCanBeAddedLater => 'os exercícios podem entrar depois';
 
   @override
   String get yourWorkouts => 'Seus treinos';
@@ -17513,6 +17580,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'A sessão e o percurso serão descartados.';
 
   @override
+  String get activityInProgress => 'Treino em andamento';
+
+  @override
+  String get activityFinishAndStart => 'Encerrar e começar';
+
+  @override
   String get activityRecoverTitle => 'Retomar o treino?';
 
   @override
@@ -17596,6 +17669,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String liveStrengthProgress(int current, int total) {
     return 'Exercício $current de $total';
   }
+
+  @override
+  String get liveStrengthSaveQuestion => 'Salvar o treino?';
 
   @override
   String get liveStrengthComplete => 'Treino concluído';

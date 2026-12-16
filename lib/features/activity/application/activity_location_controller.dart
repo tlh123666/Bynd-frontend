@@ -96,6 +96,34 @@ class ActivityLocationController extends ChangeNotifier {
   Position? get position => _processor.position;
   // 仅用于保留地图视野；过期坐标不能用于就绪判断、定位标记或轨迹累计。
   Position? get lastKnownPosition => _processor.lastKnownPosition;
+  Position? _latestFix;
+  bool get approximateLocationAccepted =>
+      _processor.acceptApproximateWebLocation;
+  double? get reportedAccuracy => _latestFix?.accuracy;
+  bool get canAcceptApproximateLocation {
+    final fix = _latestFix;
+    if (!kIsWeb || _recording || approximateLocationAccepted || fix == null) {
+      return false;
+    }
+    final age = _now().difference(fix.timestamp);
+    return fix.latitude.isFinite &&
+        fix.longitude.isFinite &&
+        fix.latitude.abs() <= 90 &&
+        fix.longitude.abs() <= 180 &&
+        fix.accuracy.isFinite &&
+        fix.accuracy > policy.goodAccuracyMeters &&
+        fix.accuracy <= 100 &&
+        age <= policy.maxAge &&
+        age >= -policy.futureTolerance;
+  }
+
+  void acceptApproximateLocation() {
+    if (!canAcceptApproximateLocation) return;
+    _processor.acceptApproximateWebLocation = true;
+    _onPosition(_latestFix!);
+    _update();
+  }
+
   ActivityGpsStatus status = ActivityGpsStatus.off;
   List<List<Position>> get segments => _processor.segments;
   List<List<Position>> get displaySegments => _processor.displaySegments;
@@ -115,7 +143,8 @@ class ActivityLocationController extends ChangeNotifier {
         value.longitude.abs() <= 180 &&
         value.accuracy.isFinite &&
         value.accuracy >= 0 &&
-        value.accuracy <= policy.goodAccuracyMeters &&
+        value.accuracy <=
+            (approximateLocationAccepted ? 100 : policy.goodAccuracyMeters) &&
         age <= policy.maxAge &&
         age >= -policy.futureTolerance;
   }
@@ -201,6 +230,7 @@ class ActivityLocationController extends ChangeNotifier {
   }
 
   void _onPosition(Position value) {
+    _latestFix = value;
     final previousStatus = status;
     final rejectedBefore = _processor.rejectedCount;
     final wasStationary = _processor.stationaryDetector.isStationary;
@@ -210,7 +240,10 @@ class ActivityLocationController extends ChangeNotifier {
       recording: _recording,
       startedAt: _recordingStartedAt,
     );
-    if (_processor.rejectedCount != rejectedBefore) return;
+    if (_processor.rejectedCount != rejectedBefore) {
+      _update();
+      return;
+    }
     if (_processor.position == null) return;
     status = _processor.ready
         ? ActivityGpsStatus.ready

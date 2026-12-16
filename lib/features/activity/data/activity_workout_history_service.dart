@@ -299,6 +299,7 @@ class ActivityWorkoutHistoryService {
   }
 
   Future<List<ActivityRecentWorkoutType>> fetchRecentActivities({
+    bool frequent = false,
     int limit = 5,
     String? locale,
   }) async {
@@ -306,6 +307,7 @@ class ActivityWorkoutHistoryService {
       'GET',
       ApiEndpoints.recentWorkoutActivities,
       queryParameters: {
+        if (frequent) 'order': 'frequent',
         'limit': '$limit',
         if (locale != null && locale.trim().isNotEmpty) 'locale': locale.trim(),
       },

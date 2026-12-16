@@ -20,6 +20,7 @@ import '../localization/activity_gps_localizations.dart';
 import 'activity_heart_rate_chart.dart';
 import 'activity_preparation_heart_rate.dart';
 import 'activity_route_map.dart';
+import 'activity_session_metrics.dart';
 import 'activity_workout_load_trend_card.dart';
 import '../format_activity_time.dart';
 
@@ -52,6 +53,8 @@ class ActivityLiveDashboard extends StatefulWidget {
     required this.running,
     required this.pausedInBackground,
     this.initialCompletedSets = 0,
+    this.startedAsFreeStrength,
+    this.pausedAtCompletion = false,
     this.initialActivityProgress = const {},
     this.heartRateSamples = const [],
     required this.onFinish,
@@ -70,6 +73,8 @@ class ActivityLiveDashboard extends StatefulWidget {
   final bool running;
   final bool pausedInBackground;
   final int initialCompletedSets;
+  final bool? startedAsFreeStrength;
+  final bool pausedAtCompletion;
   final Map<String, dynamic> initialActivityProgress;
   final List<ActivityWorkoutHeartRateSample> heartRateSamples;
   final VoidCallback onFinish;
@@ -87,7 +92,8 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
   late LocalWorkoutPlan? _liveWorkout = widget.workout?.copy();
   // 自由训练追加动作后仍属于自由训练，不能以当前计划是否为空判断。
   late final bool _startedAsFreeStrength =
-      widget.activity?.usesStrengthSets == true && widget.workout == null;
+      widget.activity?.usesStrengthSets == true &&
+      (widget.startedAsFreeStrength ?? widget.workout == null);
   int _page = 0;
   final GlobalKey _runningFooterKey = GlobalKey();
   double _runningFooterHeight = 200;
@@ -293,6 +299,8 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                       Padding(
                         padding: EdgeInsets.only(top: top, bottom: bottom),
                         child: _HeartPage(
+                          activity: widget.activity,
+                          elapsed: widget.elapsed,
                           time: time,
                           recordRoute: widget.recordRoute,
                           location: widget.location,
@@ -371,6 +379,8 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                             children: [
                               if (_page == 2)
                                 _RunningSummary(
+                                  pulse: SessionPulse(widget.heartRateSamples),
+                                  activity: widget.activity,
                                   location: widget.location,
                                   elapsed: widget.elapsed,
                                 ),
@@ -548,6 +558,8 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                   onPageChanged: (index) => setState(() => _page = index),
                   children: [
                     _HeartPage(
+                      activity: widget.activity,
+                      elapsed: widget.elapsed,
                       time: time,
                       recordRoute: _map,
                       location: widget.location,
@@ -575,10 +587,13 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                         setIndex: _strengthSet,
                         completedSets: _completedSets,
                         onEditSet: _editStrengthSet,
-                        onAdd: widget.running ? _addStrengthExercises : null,
+                        onAdd: widget.running || widget.pausedAtCompletion
+                            ? _addStrengthExercises
+                            : null,
                       )
                     else
                       _ThirdPage(
+                        running: widget.running,
                         activity: widget.activity,
                         name: widget.activityName,
                         heartRateSamples: widget.heartRateSamples,
@@ -610,6 +625,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                   children: [
                     if (_page == 2 && (_freeStrength || _hasStrengthPlan))
                       _TrainingPanelBody(
+                        pulse: SessionPulse(widget.heartRateSamples),
                         plan: _hasStrengthPlan ? _liveWorkout : null,
                         completedSets: _completedSets,
                         exerciseIndex: _strengthExercise,
@@ -723,10 +739,13 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                                         _liveWorkout!.exercises.length
                               ? Row(
                                   children: [
-                                    if (widget.running) ...[
+                                    if (widget.running ||
+                                        widget.pausedAtCompletion) ...[
                                       Expanded(
                                         child: AppButton(
                                           label: s.exerciseAddMore,
+                                          horizontalPadding: 8,
+                                          wrapLabel: true,
                                           variant: AppButtonVariant.secondary,
                                           onPressed: _addStrengthExercises,
                                         ),
@@ -819,15 +838,7 @@ class _LiveHeartStatsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final zh = Localizations.localeOf(context).languageCode == 'zh';
-    final latest = samples.isEmpty ? null : samples.last.bpm;
-    final average = samples.isEmpty
-        ? null
-        : (samples.fold<int>(0, (sum, sample) => sum + sample.bpm) /
-                  samples.length)
-              .round();
-    final maximum = samples.isEmpty
-        ? null
-        : samples.fold<int>(0, (value, sample) => math.max(value, sample.bpm));
+    final pulse = SessionPulse(samples);
     final foreground = AppColors.textPrimary;
     final muted = AppColors.textMuted;
     return Container(
@@ -868,7 +879,7 @@ class _LiveHeartStatsPanel extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      latest == null ? '— bpm' : '$latest bpm',
+                      pulse.bpm,
                       style: AppTypography.body.copyWith(
                         color: foreground,
                         fontSize: 18,
@@ -876,11 +887,7 @@ class _LiveHeartStatsPanel extends StatelessWidget {
                     ),
                     Expanded(
                       child: Text(
-                        latest == null
-                            ? (zh
-                                  ? '心率不可用'
-                                  : 'Frequência cardíaca indisponível')
-                            : (zh ? '心率区间不可用' : 'Zona cardíaca indisponível'),
+                        pulse.reading(context),
                         textAlign: TextAlign.right,
                         style: AppTypography.caption.copyWith(color: muted),
                       ),
@@ -888,53 +895,9 @@ class _LiveHeartStatsPanel extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: List.generate(
-                    5,
-                    (index) => Expanded(
-                      child: Container(
-                        height: 4,
-                        margin: EdgeInsets.only(right: index == 4 ? 0 : 5),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .12),
-                          borderRadius: AppRadii.pillBorder,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        latest == null
-                            ? (zh
-                                  ? '心率数据等待设备连接'
-                                  : 'Aguardando dados da pulseira')
-                            : (zh
-                                  ? '${samples.length} 个样本'
-                                  : '${samples.length} amostras'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.caption.copyWith(color: muted),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      flex: 2,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          zh
-                              ? '均值 ${average ?? '—'} · 最大 ${maximum ?? '—'}'
-                              : 'média ${average ?? '—'} · máx ${maximum ?? '—'}',
-                          maxLines: 1,
-                          style: AppTypography.caption.copyWith(color: muted),
-                        ),
-                      ),
-                    ),
-                  ],
+                Text(
+                  pulse.stats(context),
+                  style: AppTypography.caption.copyWith(color: muted),
                 ),
                 const SizedBox(height: 10),
                 Row(
@@ -1060,25 +1023,30 @@ class _CaptionValue extends StatelessWidget {
   final String label, value;
   final CrossAxisAlignment align;
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: align,
-    children: [
-      Text(
-        label,
-        style: AppTypography.kicker.copyWith(
-          color: AppColors.textMuted,
-          fontSize: 10,
-        ),
+  Widget build(BuildContext context) => Flexible(
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Column(
+        crossAxisAlignment: align,
+        children: [
+          Text(
+            label,
+            style: AppTypography.kicker.copyWith(
+              color: AppColors.textMuted,
+              fontSize: 10,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: AppTypography.page.copyWith(
+              fontSize: 25,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
       ),
-      const SizedBox(height: 4),
-      Text(
-        value,
-        style: AppTypography.page.copyWith(
-          fontSize: 25,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
-      ),
-    ],
+    ),
   );
 }
 

@@ -15,17 +15,22 @@ class ActivityHeartRateChart extends StatelessWidget {
   const ActivityHeartRateChart({
     required this.samples,
     required this.now,
+    this.historyStart,
     this.maxGap = const Duration(seconds: 30),
     super.key,
   });
   final List<ActivityHeartRateSample> samples;
   final DateTime now;
+  final DateTime? historyStart;
   final Duration maxGap;
   static const window = Duration(minutes: 10);
 
   @override
   Widget build(BuildContext context) {
-    final start = now.subtract(window);
+    final start = historyStart ?? now.subtract(window);
+    final span = now.difference(start);
+    String stamp(DateTime t) =>
+        TimeOfDay.fromDateTime(t.toLocal()).format(context);
     final points =
         samples
             .where(
@@ -90,6 +95,7 @@ class ActivityHeartRateChart extends StatelessWidget {
                           lower,
                           upper,
                           maxGap,
+                          span,
                         ),
                       ),
                   ],
@@ -129,9 +135,14 @@ class ActivityHeartRateChart extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(context.l10n.liveTenMinutesAgo, style: labelStyle),
               Text(
-                context.l10n.liveChartNow,
+                historyStart == null
+                    ? context.l10n.liveTenMinutesAgo
+                    : stamp(start),
+                style: labelStyle,
+              ),
+              Text(
+                historyStart == null ? context.l10n.liveChartNow : stamp(now),
                 style: labelStyle.copyWith(color: AppColors.textSecondary),
               ),
             ],
@@ -177,17 +188,19 @@ class _HeartTracePainter extends CustomPainter {
     this.lower,
     this.upper,
     this.maxGap,
+    this.span,
   );
   final List<ActivityHeartRateSample> points;
   final ActivityHeartRateSample latest;
   final DateTime start;
+  final Duration span;
   final double lower, upper;
   final Duration maxGap;
   @override
   void paint(Canvas canvas, Size size) {
     Offset position(ActivityHeartRateSample p) => Offset(
       p.time.difference(start).inMicroseconds /
-              ActivityHeartRateChart.window.inMicroseconds *
+              math.max(1, span.inMicroseconds) *
               math.max(0, size.width - 10) +
           5,
       (1 - (p.bpm - lower) / (upper - lower)) * math.max(0, size.height - 24) +
@@ -205,6 +218,17 @@ class _HeartTracePainter extends CustomPainter {
         end: Alignment.bottomCenter,
         colors: [Colors.white.withValues(alpha: .10), Colors.transparent],
       ).createShader(Offset.zero & size);
+    // 单个孤立样本也要可见，断连区间不插值。
+    final dot = Paint()..color = const Color(0xffeeece8);
+    for (var i = 0; i < points.length - 1; i++) {
+      final p = points[i];
+      if (p.bpm.isFinite &&
+          p.bpm > 0 &&
+          (i == 0 || p.time.difference(points[i - 1].time) > maxGap) &&
+          points[i + 1].time.difference(p.time) > maxGap) {
+        canvas.drawCircle(position(p), 2, dot);
+      }
+    }
     // 保留采样点的真实变化，时间间隔过大时断开，避免虚构缺失数据。
     for (var i = 1; i < points.length; i++) {
       if (!points[i].bpm.isFinite ||
@@ -248,5 +272,6 @@ class _HeartTracePainter extends CustomPainter {
       oldDelegate.start != start ||
       oldDelegate.lower != lower ||
       oldDelegate.upper != upper ||
+      oldDelegate.span != span ||
       oldDelegate.maxGap != maxGap;
 }

@@ -40,6 +40,15 @@ void main() {
 
     expect(requestedUri?.queryParameters['locale'], 'pt_BR');
     expect(recent.single.name, 'Corrida');
+    expect(requestedUri?.queryParameters.containsKey('order'), isFalse);
+    await ActivityWorkoutHistoryService(
+      client: client,
+    ).fetchRecentActivities(locale: 'pt_BR', limit: 4, frequent: true);
+    expect(requestedUri?.queryParameters, {
+      'order': 'frequent',
+      'limit': '4',
+      'locale': 'pt_BR',
+    });
   });
 
   test('负荷趋势按本地时区请求，并解析基线区间', () async {

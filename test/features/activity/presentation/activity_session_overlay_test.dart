@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_jcvital/design_system/components/app_bottom_nav.dart';
 import 'package:new_jcvital/design_system/components/app_bottom_action_visibility.dart';
 import 'package:new_jcvital/features/activity/application/activity_location_controller.dart';
+import 'package:new_jcvital/features/activity/data/local_activity_session_store.dart';
 import '../fixtures/activity_type_catalog.dart';
 import 'package:new_jcvital/features/activity/presentation/format_activity_time.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/activity_preparation_page.dart';
@@ -141,6 +142,71 @@ void main() {
     location.dispose();
     await source.stream.close();
   });
+  testWidgets('新训练需先确认，取消保留原会话，确认后仅保存一次再开始', (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ActivityPreparationPage(
+                    initialActivity: ActivityTypeCatalog.findById(
+                      'musculacao',
+                    )!,
+                  ),
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    Future<void> start() async {
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Iniciar atividade'));
+      await tester.pump();
+    }
+
+    await start();
+    await tester.pump(const Duration(milliseconds: 2700));
+    await tester.pump(const Duration(milliseconds: 800));
+    final original = tester.state(find.byType(ActivityLiveDashboard));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await start();
+    await tester.pumpAndSettle();
+    expect(find.text('Treino em andamento'), findsOneWidget);
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(tester.state(find.byType(ActivityLiveDashboard)), same(original));
+    final store = LocalActivitySessionStore(null);
+    expect(await store.load(), isEmpty);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 1100)),
+    );
+    await start();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Encerrar e começar'));
+    await tester.pumpAndSettle();
+    final saved = await store.load();
+    expect(saved.single['activityId'], 'musculacao');
+    expect((saved.single['activityProgress'] as Map?)?['targetLoad'], isNull);
+    expect(ActivitySessionOverlay.isActive, isTrue);
+    expect(find.byKey(const ValueKey('activity-session-bubble')), findsNothing);
+    ActivitySessionOverlay.dismiss();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('最小化回原页面并恢复同一会话，结束后移除悬浮入口', (tester) async {
     tester.view.physicalSize = const Size(400, 840);
     tester.view.devicePixelRatio = 1;

@@ -22,7 +22,6 @@ import '../widgets/activity_selection_sheet.dart';
 import '../widgets/activity_preparation_controls.dart';
 import '../widgets/activity_preparation_heart_rate.dart';
 import '../widgets/activity_type_icon.dart';
-import '../widgets/strength_workout_sheet.dart';
 import 'breathing_page.dart';
 
 /// 活动准备页：共享运动配置，并按需启用定位预览。
@@ -49,6 +48,10 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
   late LocalWorkoutPlan? _workout = widget.initialWorkout?.copy();
   bool _routeRecordingEnabled = false;
   bool _locationTransferred = false;
+  int _previewRevision = 0;
+  bool _starting = false;
+  GlobalKey _controlsKey = GlobalKey();
+  String? _controlsOwner;
   bool _disposed = false;
   late ActivityLocationController _location = ActivityLocationController(
     source: widget.locationSource,
@@ -97,17 +100,46 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
   }
 
   Future<void> _startActivity(int? targetLoad) async {
-    if (ActivitySessionOverlay.isActive) {
-      ActivitySessionOverlay.restore();
-      return;
+    if (_starting || _locationTransferred) return;
+    _starting = true;
+    try {
+      final owner = AuthScope.maybeOf(context)?.userId;
+      final activity = _activity;
+      final recordRoute = activity.hasRouteToggle && _routeRecordingEnabled;
+      bool canStart() {
+        if (!mounted ||
+            ModalRoute.of(context)?.isCurrent != true ||
+            AuthScope.maybeOf(context)?.userId != owner ||
+            activity != _activity ||
+            recordRoute !=
+                (_activity.hasRouteToggle && _routeRecordingEnabled)) {
+          return false;
+        }
+        if (recordRoute && !_location.hasFreshPosition) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.l10n.activityGpsRequired)),
+          );
+          return false;
+        }
+        return true;
+      }
+
+      if (ActivitySessionOverlay.isActive) {
+        final saved = await ActivitySessionOverlay.confirmReplacement(
+          context,
+          owner,
+          canStart: canStart,
+        );
+        if (!saved || !mounted || ActivitySessionOverlay.isActive) return;
+      }
+      if (!canStart()) return;
+      _launchActivity(targetLoad, recordRoute);
+    } finally {
+      _starting = false;
     }
-    final recordRoute = _activity.hasRouteToggle && _routeRecordingEnabled;
-    if (recordRoute && !_location.hasFreshPosition) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.activityGpsRequired)));
-      return;
-    }
+  }
+
+  void _launchActivity(int? targetLoad, bool recordRoute) {
     _locationTransferred = true;
     ActivitySessionOverlay.show(
       context,
@@ -157,24 +189,21 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
     if (selected.launchMode == ActivityLaunchMode.breathing) {
       await _location.disable();
       if (!mounted) return;
-      await BreathingPage.show(context, activity: selected);
-      if (mounted && _routeRecordingEnabled) unawaited(_location.enable());
+      await Navigator.of(context).pushReplacement<void, void>(
+        MaterialPageRoute<void>(
+          builder: (_) => BreathingPage(activity: selected),
+        ),
+      );
       return;
     }
 
-    LocalWorkoutPlan? workout;
-    if (selected.usesStrengthSets) {
-      final start = await StrengthWorkoutSheet.show(context, selected);
-      if (!mounted || start == null) return;
-      workout = start.plan;
-    }
-
+    // Changing modality inside preparation never opens a template sheet.
     await _location.disable();
     if (!mounted) return;
     _location.dispose();
     setState(() {
       _activity = selected;
-      _workout = workout?.copy();
+      _workout = null;
       _routeRecordingEnabled = selected.hasRouteToggle;
       _location = ActivityLocationController(
         source: widget.locationSource,
@@ -188,7 +217,7 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
   Widget build(BuildContext context) {
     final strings = context.l10n;
     final activityName = activityTypeLocalizedName(_activity, strings);
-    // 没有实际地图时显示心率缺数状态；路线预览开启时保留地图区域。
+    final owner = AuthScope.maybeOf(context)?.userId;
     final showHeartRate = !(_activity.hasRouteToggle && _routeRecordingEnabled);
     final deviceController = DeviceScope.maybeOf(context);
     final device = deviceController?.device;
@@ -202,7 +231,20 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
       children: [
         Expanded(
           child: showHeartRate
-              ? const ActivityPreparationHeartRate()
+              ? ActivityPreparationHeartRate(
+                  key: ValueKey((
+                    owner,
+                    device?.serialNumber,
+                    _previewRevision,
+                  )),
+                  deviceSerial:
+                      owner != null &&
+                          device != null &&
+                          device.connected &&
+                          deviceController?.isDemo == false
+                      ? device.serialNumber.trim()
+                      : null,
+                )
               : const SizedBox(),
         ),
         Padding(
@@ -233,9 +275,15 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
         ),
       ],
     );
-    final owner = AuthScope.maybeOf(context)?.userId;
+    // The GPS and indoor layouts have different parents. Keep the goal and
+    // weather state across layout changes, but never across accounts.
+    if (_controlsOwner != owner) {
+      _controlsOwner = owner;
+      _controlsKey = GlobalKey();
+    }
     final controls = ActivityPreparationControls(
-      key: ValueKey((owner, _activity.id)),
+      key: _controlsKey,
+      revision: _previewRevision,
       owner: owner,
       activity: _activity,
       onStart: _startActivity,
@@ -295,6 +343,9 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
                       // 仅恢复本地空状态并不代表已读取设备数据。
                       if (deviceController.device?.transportId == null) {
                         throw StateError('No paired device to refresh');
+                      }
+                      if (mounted) {
+                        setState(() => _previewRevision++);
                       }
                     },
                     child: Column(
@@ -518,14 +569,50 @@ class _RouteRecordingToggle extends StatelessWidget {
                     final canRetry =
                         location.status != ActivityGpsStatus.ready &&
                         location.status != ActivityGpsStatus.locating;
-                    return InkWell(
-                      onTap: canRetry ? location.enable : null,
-                      child: Text(
-                        canRetry ? '$label · ${s.activityRetryGps}' : label,
-                        style: AppTypography.caption.copyWith(
-                          color: AppColors.textMuted,
+                    final english = s.localeName.startsWith('en');
+                    final accuracy = location.reportedAccuracy;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        InkWell(
+                          onTap: canRetry ? location.enable : null,
+                          child: Text(
+                            canRetry ? '$label · ${s.activityRetryGps}' : label,
+                            style: AppTypography.caption.copyWith(
+                              color: AppColors.textMuted,
+                            ),
+                          ),
                         ),
-                      ),
+                        if (accuracy != null &&
+                            accuracy.isFinite &&
+                            accuracy >= 0)
+                          Text(
+                            english
+                                ? 'Location accuracy: about ${accuracy.ceil()} m'
+                                : 'Precisão da localização: cerca de ${accuracy.ceil()} m',
+                            style: AppTypography.caption.copyWith(
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        if (location.canAcceptApproximateLocation)
+                          TextButton(
+                            onPressed: location.acceptApproximateLocation,
+                            child: Text(
+                              english
+                                  ? 'Use approximate location (route and distance may be inaccurate)'
+                                  : 'Usar localização aproximada (percurso e distância podem ser imprecisos)',
+                            ),
+                          ),
+                        if (location.approximateLocationAccepted)
+                          Text(
+                            english
+                                ? 'Approximate location enabled for this activity'
+                                : 'Localização aproximada ativada para esta atividade',
+                            style: AppTypography.caption.copyWith(
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                      ],
                     );
                   },
                 ),

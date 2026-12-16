@@ -19,6 +19,7 @@ class ActivitySelectionSheet extends StatefulWidget {
     this.title,
     this.selectedId,
     this.recentIds,
+    this.preferredActivityId,
     this.help,
     super.key,
   });
@@ -26,6 +27,7 @@ class ActivitySelectionSheet extends StatefulWidget {
   final String? title;
   final String? selectedId;
   final List<String>? recentIds;
+  final String? preferredActivityId;
   final String? help;
 
   /// 展示可拖动的全高活动面板，选中后将稳定活动类型返回调用方。
@@ -34,6 +36,7 @@ class ActivitySelectionSheet extends StatefulWidget {
     String? title,
     String? selectedId,
     List<String>? recentIds,
+    String? preferredActivityId,
     String? help,
     bool waitForExit = false,
   }) async {
@@ -41,6 +44,7 @@ class ActivitySelectionSheet extends StatefulWidget {
       title: title,
       selectedId: selectedId,
       recentIds: recentIds,
+      preferredActivityId: preferredActivityId,
       help: help,
       routeBarrierLabel: MaterialLocalizations.of(
         context,
@@ -65,6 +69,8 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
   bool _isLoadingDirectory = true;
   bool _directorySessionExpired = false;
   String? _requestedLocale;
+  int _directoryRequest = 0;
+  int _recentRequest = 0;
   String _query = '';
   double _dragOffset = 0;
   bool _isDragging = false;
@@ -90,7 +96,11 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
     }
   }
 
-  Future<void> _loadActivityDirectory(String locale) async {
+  Future<void> _loadActivityDirectory(
+    String locale, {
+    bool force = false,
+  }) async {
+    final request = ++_directoryRequest;
     setState(() {
       _searchIndex.clear();
       _directory = null;
@@ -98,16 +108,17 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
       _directorySessionExpired = false;
     });
     try {
-      final directory = await ActivityTypeDirectoryService().load(
+      final directory = await ActivityDirectoryStore.instance.loadChecked(
+        force: force,
         locale: locale,
       );
-      if (!mounted || _requestedLocale != locale) return;
+      if (!mounted || request != _directoryRequest) return;
       setState(() {
         _directory = directory;
         _isLoadingDirectory = false;
       });
     } catch (error) {
-      if (!mounted || _requestedLocale != locale) return;
+      if (!mounted || request != _directoryRequest) return;
       if (kDebugMode) {
         debugPrint('[Activity directory] load failed: $error');
       }
@@ -117,14 +128,16 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
       // The error state is published first so the loading spinner stops before
       // the (async) local cache read; the snapshot replaces it when found.
       final sessionExpired =
-          error is ApiException && error.code == 'authentication_required';
+          error is ApiException &&
+          (error.code == 'authentication_required' ||
+              error.code == 'account_changed');
       setState(() {
         _isLoadingDirectory = false;
         _directorySessionExpired = sessionExpired;
       });
       if (sessionExpired) return;
       final cached = await ActivityDirectoryStore.instance.cachedFor(locale);
-      if (!mounted || _requestedLocale != locale) return;
+      if (!mounted || request != _directoryRequest) return;
       if (cached != null && cached.types.isNotEmpty) {
         setState(() => _directory = cached);
       }
@@ -132,10 +145,11 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
   }
 
   Future<void> _loadRecentActivities(String locale) async {
+    final request = ++_recentRequest;
     try {
       final recent = await ActivityWorkoutHistoryService()
-          .fetchRecentActivities(locale: locale, limit: 4);
-      if (!mounted || widget.recentIds != null || _requestedLocale != locale) {
+          .fetchRecentActivities(locale: locale, limit: 4, frequent: true);
+      if (!mounted || widget.recentIds != null || request != _recentRequest) {
         return;
       }
       setState(() {
@@ -302,7 +316,10 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
                 onPressed: () {
                   final locale = _requestedLocale;
                   if (locale != null) {
-                    unawaited(_loadActivityDirectory(locale));
+                    unawaited(_loadActivityDirectory(locale, force: true));
+                    if (widget.recentIds == null) {
+                      unawaited(_loadRecentActivities(locale));
+                    }
                   }
                 },
                 child: Text(context.l10n.workoutHistoryRetry),
@@ -328,76 +345,85 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
   }
 
   Widget _buildGroupedList(Set<String>? matches) {
-    final recentIds = matches != null
-        ? const <String>[]
-        : (widget.recentIds ?? _recentActivityIds)
-              .where((id) => _typeById(id) != null)
+    final recentTypes = matches != null
+        ? const <ActivityType>[]
+        : (widget.recentIds ??
+                  [
+                    ?widget.preferredActivityId,
+                    ..._recentActivityIds,
+                  ])
               .toSet()
+              .map(_typeById)
+              .whereType<ActivityType>()
               .take(4)
-              .toList();
-    return ListView(
+              .toList(growable: false);
+    final sections =
+        <({String label, List<ActivityType> items, bool recent})>[];
+    if (recentTypes.isNotEmpty) {
+      sections.add((
+        label: context.l10n.recent,
+        items: recentTypes,
+        recent: true,
+      ));
+    }
+    for (final section in _directory!.categories) {
+      final items = matches == null
+          ? section.items
+          : section.items
+                .where((item) => matches.contains(item.id))
+                .toList(growable: false);
+      if (items.isEmpty) continue;
+      sections.add((
+        label: activityCategoryLocalizedName(section.category, context.l10n),
+        items: items,
+        recent: false,
+      ));
+    }
+    return CustomScrollView(
       key: ValueKey(_query.trim()),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, AppSpacing.xl),
-      children: [
-        if (recentIds.isNotEmpty) ...[
-          _SectionHeading(label: context.l10n.recent, topSpacing: 10),
-          const SizedBox(height: 4),
-        ],
-        for (var index = 0; index < recentIds.length; index++)
-          if (_typeById(recentIds[index]) case final type?)
-            _ActivityOption(
-              type: type,
-              title: _recentTitle(type.id),
-              iconKey: _recentIconKey(type.id),
-              subtitle: type.description ?? '',
-              selected: type.id == widget.selectedId,
-              showTopDivider: index > 0,
-              onTap: () => Navigator.of(context).pop(type),
+      slivers: [
+        for (final section in sections)
+          SliverPadding(
+            padding: const EdgeInsets.only(left: 20),
+            sliver: SliverList.builder(
+              itemCount: section.items.length + 1,
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return Padding(
+                    padding: EdgeInsets.only(bottom: section.recent ? 4 : 2),
+                    child: section.recent
+                        ? _SectionHeading(label: section.label, topSpacing: 10)
+                        : _SectionHeading(
+                            label: section.label,
+                            count: section.items.length,
+                          ),
+                  );
+                }
+                final type = section.items[index - 1];
+                final recent = section.recent
+                    ? _recentActivityTypes
+                          .where((item) => item.activityId == type.id)
+                          .firstOrNull
+                    : null;
+                return _ActivityOption(
+                  type: type,
+                  title: recent?.name,
+                  iconKey: type.iconKey ?? recent?.iconKey,
+                  subtitle: type.description ?? '',
+                  selected: type.id == widget.selectedId,
+                  showTopDivider: index > 1,
+                  onTap: () => Navigator.of(context).pop(type),
+                );
+              },
             ),
-        ..._buildCategorySections(matches),
+          ),
+        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xl)),
       ],
     );
   }
 
   ActivityType? _typeById(String id) => _directory?.findById(id);
-
-  String? _recentTitle(String id) => _recentActivityTypes
-      .where((item) => item.activityId == id)
-      .firstOrNull
-      ?.name;
-
-  String? _recentIconKey(String id) => _recentActivityTypes
-      .where((item) => item.activityId == id)
-      .firstOrNull
-      ?.iconKey;
-
-  Iterable<Widget> _buildCategorySections(Set<String>? matches) sync* {
-    for (final section in _directory!.categories) {
-      final activities = matches == null
-          ? section.items
-          : section.items
-                .where((item) => matches.contains(item.id))
-                .toList(growable: false);
-      if (activities.isEmpty) continue;
-
-      yield _SectionHeading(
-        label: activityCategoryLocalizedName(section.category, context.l10n),
-        count: activities.length,
-      );
-      yield const SizedBox(height: 2);
-      for (var index = 0; index < activities.length; index++) {
-        final type = activities[index];
-        yield _ActivityOption(
-          type: type,
-          subtitle: type.description ?? '',
-          selected: type.id == widget.selectedId,
-          showTopDivider: index > 0,
-          onTap: () => Navigator.of(context).pop(type),
-        );
-      }
-    }
-  }
 
   String _normalize(String value) {
     const replacements = {
@@ -429,12 +455,14 @@ class _ActivitySelectionRoute extends PopupRoute<ActivityType> {
     this.title,
     this.selectedId,
     this.recentIds,
+    this.preferredActivityId,
     this.help,
   });
 
   final String? title;
   final String? selectedId;
   final List<String>? recentIds;
+  final String? preferredActivityId;
   final String? help;
 
   final String routeBarrierLabel;
@@ -480,6 +508,7 @@ class _ActivitySelectionRoute extends PopupRoute<ActivityType> {
           title: title,
           selectedId: selectedId,
           recentIds: recentIds,
+          preferredActivityId: preferredActivityId,
           help: help,
         ),
       ),
@@ -631,11 +660,13 @@ class _ActivitySearchField extends StatelessWidget {
       ),
       decoration: InputDecoration(
         constraints: const BoxConstraints(minHeight: 44, maxHeight: 44),
-        hintText: context.l10n.searchActivities(activityCount),
+        hintText: activityCount == 0
+            ? MaterialLocalizations.of(context).searchFieldLabel
+            : context.l10n.searchActivities(activityCount),
         hintStyle: AppTypography.body.copyWith(
           fontFamily: 'Urbanist',
           fontSize: 15,
-          color: AppColors.textSecondary,
+          color: AppColors.textPrimary,
         ),
         prefixIcon: const Icon(
           Icons.search,
@@ -647,7 +678,7 @@ class _ActivitySearchField extends StatelessWidget {
         filled: true,
         fillColor: const Color(0x12FFFFFF),
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: const BorderRadius.all(Radius.circular(14)),
           borderSide: BorderSide.none,
@@ -671,7 +702,7 @@ class _SectionHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(0, topSpacing, 6, 10),
+      padding: EdgeInsets.fromLTRB(0, topSpacing, 26, 10),
       child: Row(
         children: [
           Expanded(
@@ -737,6 +768,7 @@ class _ActivityOption extends StatelessWidget {
         }),
         child: Container(
           constraints: const BoxConstraints(minHeight: 72),
+          padding: const EdgeInsets.only(right: 14),
           decoration: showTopDivider
               ? const BoxDecoration(
                   border: Border(top: BorderSide(color: Color(0x12FFFFFF))),
@@ -752,7 +784,7 @@ class _ActivityOption extends StatelessWidget {
                     type: type,
                     iconKey: resolvedIconKey,
                     fallback: _iconForType(type),
-                    size: 19,
+                    size: 20,
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -768,6 +800,7 @@ class _ActivityOption extends StatelessWidget {
                         style: AppTypography.listItem.copyWith(
                           fontFamily: 'Urbanist',
                           fontSize: 15,
+                          height: 1.2,
                           color: AppColors.textPrimary,
                         ),
                       ),
@@ -779,7 +812,8 @@ class _ActivityOption extends StatelessWidget {
                         style: AppTypography.caption.copyWith(
                           fontFamily: 'Urbanist',
                           fontSize: 13,
-                          color: AppColors.textSecondary,
+                          height: 1.2,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                     ],

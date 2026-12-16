@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../workout_template_catalog_test_support.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -218,14 +219,14 @@ void main() {
   });
 
   testWidgets('选择肌肉训练先进入无计划/计划入口', (tester) async {
-    await tester.runAsync(ExerciseCatalogItem.load);
+    installFullTemplateCatalog();
     await tester.runAsync(ExerciseCatalogItem.load);
     await pumpHome(tester);
-
     await tester.tap(find.bySemanticsLabel('Ações rápidas'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Iniciar\natividade'));
     await tester.pumpAndSettle();
+    expect(find.text('Musculação').first.hitTestable(), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Musculação'),
       200,
@@ -247,15 +248,9 @@ void main() {
 
     expect(find.text('SEUS TREINOS'), findsOneWidget);
     expect(find.text('Pernas e glúteos'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Modelos de demonstração · não são treinos salvos'),
-      120,
-      scrollable: find.byType(Scrollable).last,
-    );
-    expect(
-      find.text('Modelos de demonstração · não são treinos salvos'),
-      findsOneWidget,
-    );
+    expect(find.text('Demonstração'), findsOneWidget);
+    expect(find.text('4 exercícios · 9 séries'), findsOneWidget);
+    expect(find.text('7'), findsWidgets);
     await tester.scrollUntilVisible(
       find.text('Montar treino novo'),
       200,

@@ -329,6 +329,8 @@ class GpsTrackProcessor {
     position = null;
   }
 
+  bool acceptApproximateWebLocation = false;
+
   bool ingest(Position sample, {required bool recording, DateTime? startedAt}) {
     rawCount++;
     lastRawAccuracyMeters = sample.accuracy;
@@ -349,8 +351,12 @@ class GpsTrackProcessor {
     } else if (_lastRaw != null &&
         !sample.timestamp.isAfter(_lastRaw!.timestamp)) {
       reason = 'duplicate_or_out_of_order';
-    } else if (accuracyFilter.grade(sample.accuracy) ==
-        GpsAccuracyGrade.rejected) {
+    } else if ((accuracyFilter.grade(sample.accuracy) ==
+            GpsAccuracyGrade.rejected &&
+        !(acceptApproximateWebLocation &&
+            sample.accuracy.isFinite &&
+            sample.accuracy >= 0 &&
+            sample.accuracy <= 100))) {
       reason = 'poor_accuracy';
     } else if (!sample.speed.isFinite ||
         sample.speed < -1 ||
@@ -396,7 +402,8 @@ class GpsTrackProcessor {
       _outlierCount = 0;
     }
     _lastGood = sample;
-    if (sample.accuracy <= policy.goodAccuracyMeters) {
+    if (sample.accuracy <=
+        (acceptApproximateWebLocation ? 100 : policy.goodAccuracyMeters)) {
       _qualityCount = math.min(policy.readySampleCount, _qualityCount + 1);
     } else {
       _qualityCount = 0;

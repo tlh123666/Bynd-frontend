@@ -21,6 +21,9 @@ import 'activity_compact_confirmation_sheet.dart';
 import 'activity_edit_sheet.dart';
 import 'activity_map_tiles.dart';
 import 'activity_share_sheet.dart';
+import 'activity_session_metrics.dart';
+import 'activity_heart_rate_chart.dart';
+import '../../domain/models/activity_workout_heart_rate_sample.dart';
 import 'activity_detail_options.dart';
 import 'exercise_selection_sheet.dart';
 
@@ -117,12 +120,9 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
         : const <ActivityRouteSplit>[];
     final id = session['activityId'];
     final erg = id == 'ski-erg' || id == 'remo-ergometro';
-    final machineSpeed = const {
-      'esteira',
-      'eliptico',
-      'spinning',
-      'assault-bike',
-    }.contains(id);
+    final showSpeed =
+        useRouteSpeed(id, resolveActivityType('$id')?.speedDisplay) ||
+        const {'esteira', 'eliptico', 'spinning', 'assault-bike'}.contains(id);
     final zh = Localizations.localeOf(context).languageCode == 'zh';
     final distanceValue = session['distanceMeters'];
     final distance =
@@ -159,7 +159,7 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
         : distance != null && distance > 50 && seconds != null
         ? (seconds / (distance / 1000)).round()
         : 0;
-    final pace = machineSpeed
+    final pace = showSpeed
         ? (distance != null && distance > 0 && seconds != null && seconds > 0
               ? '${formatter.format(distance * 3.6 / seconds)} km/h'
               : '—')
@@ -176,12 +176,35 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
     final calories = session['calories'] is num
         ? '${session['calories']} kcal'
         : '—';
-    final averageHeartRate = session['avgHeartRate'] is num
-        ? '${session['avgHeartRate']} bpm'
-        : '—';
-    final maximumHeartRate = session['maxHeartRate'] is num
-        ? '${session['maxHeartRate']} bpm'
-        : '—';
+    final raw = session['heartRateSamples'];
+    final preview = raw is! List || raw.isEmpty;
+    final rawSamples = preview ? session['heartRatePreview'] : raw;
+    final samples = rawSamples is List
+        ? rawSamples
+              .map(ActivityWorkoutHeartRateSample.fromJson)
+              .whereType<ActivityWorkoutHeartRateSample>()
+              .toList()
+        : <ActivityWorkoutHeartRateSample>[];
+    final pulse = SessionPulse(samples);
+    final avg = session['avgHeartRate'] is num
+        ? session['avgHeartRate']
+        : preview
+        ? null
+        : pulse.average;
+    final peak = session['maxHeartRate'] is num
+        ? session['maxHeartRate']
+        : preview
+        ? null
+        : pulse.maximum;
+    final averageHeartRate = avg == null ? '—' : '$avg bpm';
+    final maximumHeartRate = peak == null ? '—' : '$peak bpm';
+    final points = [
+      for (final sample in samples)
+        ActivityHeartRateSample(sample.measuredAt, sample.bpm.toDouble()),
+    ];
+    final first = points.isEmpty
+        ? null
+        : points.map((p) => p.time).reduce((a, b) => a.isBefore(b) ? a : b);
     final rawZones = session['zones'];
     final activityProgress = session['activityProgress'] is Map
         ? Map<String, dynamic>.from(session['activityProgress'] as Map)
@@ -309,8 +332,8 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                           const SizedBox(height: 24),
                           _SavedMetricRow(
                             leftLabel: hasDistance
-                                ? (machineSpeed
-                                      ? (zh ? '平均速度' : 'Velocidade média')
+                                ? (showSpeed
+                                      ? speedLabel(context, average: true)
                                       : s.activitySavedAveragePace)
                                 : s.activityDetailAverageHeartRate,
                             leftValue: hasDistance ? pace : averageHeartRate,
@@ -323,28 +346,37 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                           ),
                           const SizedBox(height: 24),
                           _SavedMetricRow(
-                            leftLabel: hasRoute
+                            leftLabel: hasDistance
                                 ? s.activityDetailCalories
                                 : s.activityDetailHighIntensity,
-                            leftValue: hasRoute ? calories : '—',
-                            rightLabel: hasRoute
+                            leftValue: hasDistance ? calories : '—',
+                            rightLabel: hasDistance
                                 ? s.activityDetailMaximumHeartRate
                                 : s.activityDetailEffortPeaks,
-                            rightValue: hasRoute ? maximumHeartRate : '—',
+                            rightValue: hasDistance ? maximumHeartRate : '—',
                           ),
                           const SizedBox(height: 30),
-                          SizedBox(
-                            height: hasRoute ? 60 : 145,
-                            child: Center(
-                              child: Text(
-                                s.liveNoChart,
-                                textAlign: TextAlign.center,
-                                style: AppTypography.caption.copyWith(
-                                  color: AppColors.textMuted,
+                          if (first != null)
+                            RepaintBoundary(
+                              child: ActivityHeartRateChart(
+                                samples: points,
+                                now: pulse.latest!.measuredAt,
+                                historyStart: first,
+                              ),
+                            )
+                          else
+                            SizedBox(
+                              height: 60,
+                              child: Center(
+                                child: Text(
+                                  s.liveNoChart,
+                                  textAlign: TextAlign.center,
+                                  style: AppTypography.caption.copyWith(
+                                    color: AppColors.textMuted,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
                           const SizedBox(height: 24),
                           Row(
                             children: [

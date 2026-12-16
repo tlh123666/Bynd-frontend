@@ -1,7 +1,11 @@
 part of 'activity_live_dashboard.dart';
 
 class _HeartPage extends StatelessWidget {
+  final ActivityType? activity;
+  final Duration elapsed;
   const _HeartPage({
+    required this.activity,
+    required this.elapsed,
     required this.time,
     required this.recordRoute,
     required this.location,
@@ -39,7 +43,7 @@ class _HeartPage extends StatelessWidget {
         child: SizedBox(
           height: math.max(
             constraints.maxHeight,
-            560 * MediaQuery.textScalerOf(context).scale(1),
+            480 * MediaQuery.textScalerOf(context).scale(1),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -76,61 +80,9 @@ class _HeartPage extends StatelessWidget {
                   const SizedBox(height: 8),
                   SizedBox(
                     height: math.min(260, constraints.maxWidth * .7),
-                    child: ActivityHeartRateChart(
-                      samples: points,
-                      now: now,
-                      maxGap: const Duration(minutes: 6),
-                    ),
+                    child: ActivityHeartRateChart(samples: points, now: now),
                   ),
                 ],
-                const Spacer(flex: 2),
-                Container(
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: Colors.white12,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: List.generate(
-                    6,
-                    (i) => Expanded(
-                      child: Column(
-                        children: [
-                          Text(
-                            '$i',
-                            style: AppTypography.caption.copyWith(
-                              color: AppColors.textMuted,
-                              fontSize: 14,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Container(
-                            width: 18,
-                            height: 3,
-                            color: const [
-                              Color(0xffa3a8b0),
-                              Color(0xff8fc4f0),
-                              Color(0xff8fd6ab),
-                              Color(0xfff1d98c),
-                              Color(0xfff3b98b),
-                              Color(0xffef9a98),
-                            ][i],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '—',
-                            style: AppTypography.caption.copyWith(
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
                 const Spacer(flex: 2),
                 ListenableBuilder(
                   listenable: location,
@@ -146,7 +98,16 @@ class _HeartPage extends StatelessWidget {
                         )
                       else
                         (s.liveLoadShort, '—'),
-                      (s.liveTime, time),
+                      if (recordRoute)
+                        routeRate(
+                          context,
+                          activity?.id,
+                          elapsed,
+                          location.distanceMeters,
+                          speedDisplay: activity?.speedDisplay,
+                        )
+                      else
+                        (s.liveTime, time),
                       (s.liveCalories, '—'),
                     ],
                   ),

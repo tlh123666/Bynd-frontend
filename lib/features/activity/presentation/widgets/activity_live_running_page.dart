@@ -46,9 +46,15 @@ class _RunningMapPageState extends State<_RunningMapPage>
   }
 }
 
-/// 心率、热量未接入会话数据源时保持空态，距离与配速使用现有定位数据。
 class _RunningSummary extends StatelessWidget {
-  const _RunningSummary({required this.location, required this.elapsed});
+  final SessionPulse pulse;
+  final ActivityType? activity;
+  const _RunningSummary({
+    required this.pulse,
+    required this.activity,
+    required this.location,
+    required this.elapsed,
+  });
   final ActivityLocationController location;
   final Duration elapsed;
   @override
@@ -84,11 +90,11 @@ class _RunningSummary extends StatelessWidget {
                       size: 16,
                     ),
                     const SizedBox(width: 6),
-                    Text('— bpm', style: AppTypography.body),
+                    Text(pulse.bpm, style: AppTypography.body),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        s.liveNoSensor,
+                        pulse.reading(context),
                         textAlign: TextAlign.end,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -100,57 +106,16 @@ class _RunningSummary extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: List.generate(
-                    5,
-                    (index) => Expanded(
-                      child: Container(
-                        height: 4,
-                        margin: EdgeInsets.only(right: index == 4 ? 0 : 4),
-                        decoration: BoxDecoration(
-                          color: Colors.white12,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                    ),
+                Text(
+                  pulse.stats(context),
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.textMuted,
                   ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        s.liveNoSensor,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.caption.copyWith(
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        '${s.liveAverage} — · ${s.liveMaximum} —',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.end,
-                        style: AppTypography.caption.copyWith(
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
                 const SizedBox(height: 12),
                 ListenableBuilder(
                   listenable: location,
                   builder: (context, _) {
-                    final km = location.distanceMeters / 1000;
-                    final seconds = km > .05 ? elapsed.inSeconds / km : 0.0;
-                    final pace = seconds > 0
-                        ? '${seconds ~/ 60}:${(seconds.toInt() % 60).toString().padLeft(2, '0')} /km'
-                        : '—';
                     return _Metrics(
                       items: [
                         (
@@ -160,7 +125,13 @@ class _RunningSummary extends StatelessWidget {
                             location.distanceMeters,
                           ),
                         ),
-                        (s.livePace, pace),
+                        routeRate(
+                          context,
+                          activity?.id,
+                          elapsed,
+                          location.distanceMeters,
+                          speedDisplay: activity?.speedDisplay,
+                        ),
                         (s.liveCalories, '—'),
                       ],
                     );

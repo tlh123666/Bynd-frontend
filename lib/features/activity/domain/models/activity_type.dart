@@ -78,6 +78,7 @@ class ActivityType {
     required this.livePageFamily,
     this.hasRouteToggle = false,
     this.usesStrengthSets = false,
+    this.workoutPickerOverride,
     this.launchMode = ActivityLaunchMode.preparation,
     this.matchStructure = const ActivityMatchStructure.continuous(),
     this.displayName,
@@ -92,6 +93,14 @@ class ActivityType {
     this.defaultMet,
     this.isTrainingOverride,
   });
+
+  // Older cached directories predate this flag. Set tracking alone never
+  // implies that the user has to select a workout before preparation.
+  final bool? workoutPickerOverride;
+  bool get showWorkoutPicker =>
+      launchMode == ActivityLaunchMode.preparation &&
+      usesStrengthSets &&
+      (workoutPickerOverride ?? id == 'musculacao');
 
   final String id;
   final ActivityCategory category;

@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'package:new_jcvital/features/activity/data/local_workout_store.dart';
+import 'package:new_jcvital/features/activity/presentation/models/workout_draft_exercise.dart';
+import 'package:new_jcvital/features/activity/presentation/widgets/activity_live_dashboard.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,6 +34,58 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'planned strength stops at completion and resumes only after adding an exercise',
+    (tester) async {
+      final location = ActivityLocationController();
+      addTearDown(location.dispose);
+      await tester.runAsync(ExerciseCatalogItem.load);
+      final exercises = await ExerciseCatalogItem.load();
+      final exercise = exercises.firstWhere((item) => item.id == 'supino');
+      final plan = LocalWorkoutPlan(
+        name: 'Plan',
+        exercises: [
+          WorkoutDraftExercise.withSets(exercise, [
+            WorkoutDraftSet(amount: 8, weight: 30),
+          ]),
+        ],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ActivityLiveSessionPage(
+            location: location,
+            recordRoute: false,
+            activityName: 'Musculação',
+            workout: plan,
+            activity: ActivityTypeCatalog.findById('musculacao'),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 2700));
+      await tester.pump(const Duration(milliseconds: 750));
+      await tester.tap(find.bySemanticsLabel('Séries').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Concluir série'));
+      await tester.pumpAndSettle();
+      ActivityLiveDashboard dashboard() => tester.widget<ActivityLiveDashboard>(
+        find.byType(ActivityLiveDashboard),
+      );
+      expect(dashboard().running, isFalse);
+      expect(dashboard().pausedAtCompletion, isTrue);
+      expect(find.text('Plan · 1 exercício · 1 série'), findsOneWidget);
+      await tester.tap(find.text('Adicionar exercício'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Supino inclinado com barra'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Adicionar (1)'));
+      await tester.pumpAndSettle();
+      expect(dashboard().running, isTrue);
+      expect(dashboard().pausedAtCompletion, isFalse);
+      expect(dashboard().initialCompletedSets, 1);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('倒计时结束后进入本地会话，结束前需要确认', (tester) async {
     final location = ActivityLocationController();
@@ -134,6 +189,92 @@ void main() {
     expect(find.text('Abrir'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  for (final id in [
+    'ciclismo',
+    'futebol',
+    'natacao',
+    'yoga',
+    'sauna',
+    'esteira',
+  ]) {
+    testWidgets(
+      'restore, confirm and persist $id without counting paused time',
+      (tester) async {
+        final location = ActivityLocationController();
+        addTearDown(location.dispose);
+        final type = ActivityTypeCatalog.findById(id)!;
+        final manual = id == 'natacao' || id == 'esteira';
+        final progress = <String, dynamic>{
+          if (manual) 'distanceMeters': 250,
+          if (id == 'natacao') ...{
+            'kind': 'pool',
+            'laps': 10,
+            'poolLengthMeters': 25,
+          },
+          if (id == 'futebol') ...{
+            'kind': 'match',
+            'stageSplits': [
+              {'stage': 1, 'elapsedSeconds': 30},
+            ],
+          },
+        };
+        final start = DateTime.now().toUtc().subtract(
+          const Duration(minutes: 2),
+        );
+        final end = start.add(const Duration(seconds: 60));
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ActivityLiveSessionPage(
+              location: location,
+              recordRoute: false,
+              activityName: id,
+              activity: type,
+              initialSession: {
+                'sessionId': 'restore-$id',
+                'startedAt': start.toIso8601String(),
+                'updatedAt': end.toIso8601String(),
+                'elapsedMilliseconds': 60000,
+                'activityProgress': progress,
+                'segments': [
+                  {
+                    'index': 0,
+                    'startAt': start.toIso8601String(),
+                    'endAt': end.toIso8601String(),
+                    'startReason': 'start',
+                    'endReason': 'pause',
+                  },
+                ],
+              },
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text('Encerrar'));
+        await tester.pumpAndSettle();
+        if (manual) expect(find.textContaining('250 m'), findsOneWidget);
+        final save = find.text(type.isTraining ? 'Salvar treino' : 'Salvar');
+        await tester.ensureVisible(save);
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        await flushPendingWork(tester);
+        final prefs = await SharedPreferences.getInstance();
+        final key = prefs.getKeys().singleWhere(
+          (key) => key.startsWith('activity.sessions.v1.'),
+        );
+        final saved = (jsonDecode(prefs.getString(key)!) as List).single as Map;
+        expect(saved['activityId'], id);
+        expect(saved['durationMilliseconds'], 60000);
+        if (progress.isNotEmpty) expect(saved['activityProgress'], progress);
+        if (manual) {
+          expect(saved['distanceMeters'], 250);
+          expect(saved['distanceSource'], 'manual');
+        }
+        if (!type.isTraining) expect(saved['effort'], isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
 
   testWidgets('完成恢复的 GPS 会话时保留路线精度、海拔和速度', (tester) async {
     SharedPreferences.setMockInitialValues({});

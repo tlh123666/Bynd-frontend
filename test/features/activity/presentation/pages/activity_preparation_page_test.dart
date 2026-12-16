@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:new_jcvital/features/activity/data/training_goal.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -68,6 +69,50 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('失败可重试，迟到的推荐不会覆盖手动目标', (tester) async {
+    final pending = Completer<TrainingGoal?>();
+    final starts = <int?>[];
+    var calls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ActivityPreparationControls(
+            activity: ActivityDirectoryStore.instance.findById('corrida')!,
+            owner: 'u',
+            onStart: starts.add,
+            loadGoal: () async {
+              if (++calls == 1) throw StateError('offline');
+              return pending.future;
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Iniciar atividade'));
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('load-goal-editor')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Slider));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    pending.complete(
+      const TrainingGoal(
+        suggested: 65,
+        current: 0,
+        recovery: 80,
+        low: 55,
+        high: 75,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Iniciar atividade'));
+    expect(starts, [null, 50]);
+    expect(calls, 2);
+  });
+
   testWidgets('负荷开关不弹窗，停用传空值，恢复时保留自选目标', (tester) async {
     final starts = <int?>[];
     await tester.pumpWidget(
@@ -75,7 +120,14 @@ void main() {
         home: Scaffold(
           body: ActivityPreparationControls(
             activity: ActivityDirectoryStore.instance.findById('corrida')!,
-            owner: null,
+            owner: 'owner',
+            loadGoal: () async => const TrainingGoal(
+              suggested: 45,
+              current: 0,
+              recovery: 60,
+              low: 35,
+              high: 55,
+            ),
             onStart: starts.add,
           ),
         ),
@@ -87,7 +139,12 @@ void main() {
     await tester.tap(start);
     await tester.tap(find.byKey(const ValueKey('load-goal-editor')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('24 (leve)'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'Recuperação 60 · Hoje 0 → 45 · Alvo do dia 35–55. Carga sugerida 45.',
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.byType(Slider));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Salvar'));
@@ -108,7 +165,7 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.byType(Slider), findsNothing);
     await tester.tap(start);
-    expect(starts, [24, null, 50]);
+    expect(starts, [45, null, 50]);
   });
 
   for (final bottomInset in [0.0, 24.0, 34.0]) {
@@ -311,7 +368,7 @@ void main() {
     expect(find.text('26°'), findsNothing);
     expect(find.text('Brasília'), findsNothing);
     expect(
-      find.text('Carga sugerida · LEVE', findRichText: true),
+      find.text('Sem sugestão · ajustar', findRichText: true),
       findsOneWidget,
     );
     expect(find.text('Preparação'), findsNothing);
@@ -344,7 +401,7 @@ void main() {
     expect(find.byType(Scrollable), findsWidgets);
     await tester.ensureVisible(find.text('Obter clima local'));
     expect(
-      find.text('Carga sugerida · LEVE', findRichText: true),
+      find.text('Sem sugestão · ajustar', findRichText: true),
       findsOneWidget,
     );
     expect(find.text('26°'), findsNothing);
@@ -374,8 +431,18 @@ void main() {
       find.text('Aguarde o GPS ou desative o registro do percurso.'),
       findsOneWidget,
     );
+    final goal = find.byKey(const ValueKey('load-goal-switch'));
+    await tester.ensureVisible(goal);
+    await tester.tap(goal);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Slider));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
     await tester.tap(routeSwitch);
     await tester.pumpAndSettle();
+    expect(tester.widget<ActivityPreparationSwitch>(goal).value, isTrue);
+    expect(find.text('50'), findsOneWidget);
     expect(
       tester.widget<ActivityPreparationSwitch>(routeSwitch).value,
       isFalse,

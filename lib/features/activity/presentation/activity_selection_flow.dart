@@ -12,6 +12,7 @@ Future<void> openActivitySelection(BuildContext context) async {
   final selected = await ActivitySelectionSheet.show(
     context,
     waitForExit: true,
+    preferredActivityId: 'musculacao',
   );
   if (!context.mounted || selected == null) return;
 
@@ -31,7 +32,7 @@ Future<void> openActivityType(
   }
 
   LocalWorkoutPlan? plan;
-  if (selected.usesStrengthSets) {
+  if (selected.showWorkoutPicker) {
     final start = await StrengthWorkoutSheet.show(context, selected);
     if (!context.mounted || start == null) return;
     plan = start.plan;

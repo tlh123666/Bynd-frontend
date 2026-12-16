@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:new_jcvital/features/activity/presentation/widgets/activity_type_icon.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:new_jcvital/design_system/components/app_frosted_modal_sheet.dart';
@@ -44,7 +46,7 @@ void main() {
     await tester.tap(option);
   }
 
-  void expectSavedWorkoutCount(WidgetTester tester, String count) {
+  void expectVisibleWorkoutCount(WidgetTester tester, String count) {
     final heading = find.text('SEUS TREINOS');
     expect(heading, findsOneWidget);
     final row = find.ancestor(of: heading, matching: find.byType(Row)).first;
@@ -87,12 +89,13 @@ void main() {
     expect(find.byType(StrengthWorkoutSheet), findsOneWidget);
     expect(find.byType(AppFrostedModalSheet), findsOneWidget);
     expect(find.text('Começar sem plano'), findsOneWidget);
-    // The section count is saved templates only; catalog demos are examples.
-    expectSavedWorkoutCount(tester, '0');
-    expect(
-      find.text('Modelos de demonstração · não são treinos salvos'),
-      findsOneWidget,
+    expect(find.byType(ActivityTypeIcon), findsNothing);
+    expect(find.byType(SvgPicture), findsAtLeastNWidgets(2));
+    final strings = AppLocalizations.of(
+      tester.element(find.byType(StrengthWorkoutSheet)),
     );
+    expect(strings.strengthExerciseCount(1, 1), '1 exercício · 1 série');
+    expectVisibleWorkoutCount(tester, '6');
     expect(find.text('Pernas e glúteos'), findsOneWidget);
     expect(find.text('5 exercícios · 17 séries').first, findsOneWidget);
     await tester.tap(find.byIcon(Icons.more_horiz).first);
@@ -461,14 +464,14 @@ void main() {
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();
     expect(find.text('Modelo alterado'), findsOneWidget);
-    expectSavedWorkoutCount(tester, '1');
+    expectVisibleWorkoutCount(tester, '6');
     expect(find.text('Demonstração'), findsNothing);
     await tester.tap(find.byIcon(Icons.more_horiz).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Duplicar'));
     await tester.pumpAndSettle();
     expect(find.text('Modelo alterado (2)'), findsOneWidget);
-    expectSavedWorkoutCount(tester, '2');
+    expectVisibleWorkoutCount(tester, '7');
     await tester.tap(find.byIcon(Icons.more_horiz).at(1));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Apagar'));
@@ -477,7 +480,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Modelo alterado'), findsNothing);
     expect(find.text('Modelo alterado (2)'), findsOneWidget);
-    expectSavedWorkoutCount(tester, '1');
+    expectVisibleWorkoutCount(tester, '6');
     expect(
       await LocalWorkoutStore(null).hiddenDemoIds(),
       contains('catalog-legs-glutes'),
@@ -842,7 +845,7 @@ void main() {
         .first;
     // 列表是懒构建的：一页 12 条撑出视口，按钮要滚到底才创建。
     await tester.scrollUntilVisible(
-      find.text('Carregar mais treinos'),
+      find.text('Carregar mais treinos').hitTestable(),
       180,
       scrollable: list,
     );
