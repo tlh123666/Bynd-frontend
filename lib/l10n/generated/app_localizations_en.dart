@@ -812,6 +812,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Demo only: activity saving is not connected yet.';
 
   @override
+  String get registrationOverlap => 'Another workout overlaps this time.';
+
+  @override
+  String get registrationConfirm => 'Confirm duration and effort to save.';
+
+  @override
+  String get registrationVolume => 'kg lifted';
+
+  @override
   String get registrationInvalid =>
       'The activity cannot end in the future or after midnight.';
 

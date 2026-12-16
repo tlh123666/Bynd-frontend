@@ -353,6 +353,7 @@ class ActivityWorkoutUploadService {
       ApiEndpoints.workout(remoteId),
       expectedAccessToken: token,
     );
+    await LocalActivitySessionStore(ownerUserId).removeUploadedCopy(remoteId);
   });
 
   Future<void> _uploadOne(

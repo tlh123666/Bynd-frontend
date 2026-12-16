@@ -80,6 +80,19 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
         milliseconds is num && milliseconds.isFinite && milliseconds >= 0
         ? milliseconds.toInt() ~/ 1000
         : null;
+    final effort = session['effort'];
+    final load = session['load'];
+    // Manual saves open before the upload response. Match history's sRPE.
+    final loadText = load is num && load.isFinite
+        ? load.round().toString()
+        : session['source'] == 'manual' &&
+              seconds != null &&
+              seconds > 0 &&
+              effort is int &&
+              effort >= 1 &&
+              effort <= 10
+        ? (effort * seconds / 60).round().toString()
+        : '—';
     final time = seconds == null
         ? '—'
         : '${(seconds ~/ 3600).toString().padLeft(2, '0')}:${(seconds ~/ 60 % 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
@@ -320,9 +333,7 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                             const SizedBox(height: 24),
                             _SavedMetricRow(
                               leftLabel: s.activityDetailLoad,
-                              leftValue: session['load'] is num
-                                  ? '${(session['load'] as num).round()}'
-                                  : '—',
+                              leftValue: loadText,
                               rightLabel: s.activityDetailEffortShort,
                               rightValue: session['effort'] is int
                                   ? '${session['effort']} / 10'
@@ -579,9 +590,7 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                               const SizedBox(height: 12),
                               _SavedMetricRow(
                                 leftLabel: s.activityDetailLoad,
-                                leftValue: session['load'] is num
-                                    ? '${(session['load'] as num).round()}'
-                                    : '—',
+                                leftValue: loadText,
                                 rightLabel: s.activityDetailEffortShort,
                                 rightValue: session['effort'] is num
                                     ? '${session['effort']} / 10'

@@ -1455,6 +1455,24 @@ abstract class AppLocalizations {
   /// **'Demonstração: o registro de atividades ainda não está conectado.'**
   String get registrationUnavailable;
 
+  /// No description provided for @registrationOverlap.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Já existe outra atividade nesse horário.'**
+  String get registrationOverlap;
+
+  /// No description provided for @registrationConfirm.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Confirme a duração e o esforço para salvar.'**
+  String get registrationConfirm;
+
+  /// No description provided for @registrationVolume.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'kg de peso levantado'**
+  String get registrationVolume;
+
   /// No description provided for @registrationInvalid.
   ///
   /// In pt_BR, this message translates to:

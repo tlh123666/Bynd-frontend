@@ -817,6 +817,16 @@ class AppLocalizationsPt extends AppLocalizations {
       'Demonstração: o registro de atividades ainda não está conectado.';
 
   @override
+  String get registrationOverlap => 'Já existe outra atividade nesse horário.';
+
+  @override
+  String get registrationConfirm =>
+      'Confirme a duração e o esforço para salvar.';
+
+  @override
+  String get registrationVolume => 'kg de peso levantado';
+
+  @override
   String get registrationInvalid =>
       'A atividade não pode terminar no futuro ou depois da meia-noite.';
 
@@ -10171,6 +10181,16 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get registrationUnavailable =>
       'Demonstração: o registro de atividades ainda não está conectado.';
+
+  @override
+  String get registrationOverlap => 'Já existe outra atividade nesse horário.';
+
+  @override
+  String get registrationConfirm =>
+      'Confirme a duração e o esforço para salvar.';
+
+  @override
+  String get registrationVolume => 'kg de peso levantado';
 
   @override
   String get registrationInvalid =>

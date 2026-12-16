@@ -16,6 +16,55 @@ void main() {
   });
   tearDown(() => AuthTokenStore.instance.clear());
 
+  test(
+    'remote deletion removes only the signed-in owner’s uploaded copy',
+    () async {
+      final client = ApiClient(
+        baseUrl: Uri.parse('http://localhost/api/v1'),
+        tokenProvider: () async => 'test-token',
+        client: MockClient((request) async {
+          expect(request.method, 'DELETE');
+          expect(request.url.path.endsWith('/workouts/server-1'), isTrue);
+          return http.Response(
+            '{"code":200,"data":{}}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      final store = LocalActivitySessionStore('alice');
+      final other = LocalActivitySessionStore('bob');
+      final row = {
+        'activityId': 'crossfit',
+        'syncStatus': 'uploaded',
+        'remoteWorkoutId': 'server-1',
+        'startedAt': '2026-12-16T15:28:00Z',
+        'endedAt': '2026-12-16T15:33:00Z',
+        'durationMilliseconds': 300000,
+      };
+      await store.save(row);
+      await other.save(row);
+      await store.save({
+        ...row,
+        'syncStatus': 'pending',
+        'remoteWorkoutId': 'server-2',
+      });
+      expect(
+        LocalActivitySessionStore.showLocal(row, remoteAvailable: true),
+        isFalse,
+      );
+      expect(
+        LocalActivitySessionStore.showLocal(row, remoteAvailable: false),
+        isTrue,
+      );
+      await ActivityWorkoutUploadService(
+        client: client,
+      ).deleteRemoteSession('alice', row);
+      expect((await store.load()).single['syncStatus'], 'pending');
+      expect((await other.load()).single['remoteWorkoutId'], 'server-1');
+    },
+  );
+
   test('手动补录上传时保留 manual 来源', () async {
     Map<String, dynamic>? requestBody;
     final client = ApiClient(

@@ -248,7 +248,6 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
   }
 
   List<_HistoryEntry> get _entries {
-    final remoteIds = _remote.map((item) => item.id).toSet();
     final entries = <_HistoryEntry>[
       for (final item in _remote)
         _HistoryEntry.remote(
@@ -256,9 +255,10 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
           _local.where((row) => row['remoteWorkoutId'] == item.id).firstOrNull,
         ),
       for (final session in _local)
-        if (session['syncStatus'] != 'uploaded' ||
-            session['remoteWorkoutId'] is! String ||
-            !remoteIds.contains(session['remoteWorkoutId']))
+        if (LocalActivitySessionStore.showLocal(
+          session,
+          remoteAvailable: _remoteError == null || _remote.isNotEmpty,
+        ))
           _HistoryEntry.local(session),
     ];
     entries.sort((a, b) => b.startedAt.compareTo(a.startedAt));
