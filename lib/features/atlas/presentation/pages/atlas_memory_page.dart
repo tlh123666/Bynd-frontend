@@ -35,12 +35,16 @@ class AtlasMemoryLayer extends StatefulWidget {
     this.onDragMove,
     this.onDragEnd,
     this.repository,
+    this.onOpenConversation,
+    this.onShare,
     super.key,
   });
 
   /// 显式注入仓储；测试或从非 AtlasScope 的子树打开时传入。
   /// 正常由宿主从 AtlasScope 取同一份实例。
   final AtlasRepository? repository;
+  final ValueChanged<String>? onOpenConversation;
+  final VoidCallback? onShare;
 
   /// 返回对话（‹ 按钮）。
   final VoidCallback onClose;
@@ -257,6 +261,43 @@ class _AtlasMemoryLayerState extends State<AtlasMemoryLayer> {
 
   Future<void> _remove(AtlasMemory item) async {
     if (_pending.contains(item.id)) return;
+    final language = Localizations.localeOf(context).languageCode;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          language == 'zh'
+              ? '删除记忆？'
+              : language == 'en'
+              ? 'Delete memory?'
+              : 'Excluir memória?',
+        ),
+        content: Text(
+          language == 'zh'
+              ? '这条记忆将被移除，不再影响你的洞察。此操作无法撤销。'
+              : language == 'en'
+              ? "This memory will be removed and will no longer influence your insights. It can't be restored."
+              : 'Esta memória será removida e não influenciará mais seus insights. Não será possível restaurá-la.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(
+              language == 'zh'
+                  ? '删除'
+                  : language == 'en'
+                  ? 'Delete'
+                  : 'Excluir',
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() => _pending.add(item.id));
     try {
       await _repository.deleteMemory(item.id);
@@ -283,6 +324,21 @@ class _AtlasMemoryLayerState extends State<AtlasMemoryLayer> {
     } catch (_) {
       if (!mounted) return;
       // 删除失败不静默假装成功：条目保留，用户可重试。
+      setState(() => _pending.remove(item.id));
+      AppNotice.error(context, context.l10n.memoriaLoadError);
+    }
+  }
+
+  Future<void> _setActive(AtlasMemory item, bool active) async {
+    if (_pending.contains(item.id)) return;
+    setState(() => _pending.add(item.id));
+    try {
+      await _repository.setMemoryActive(item.id, active);
+      if (!mounted) return;
+      setState(() => _pending.remove(item.id));
+      await _load();
+    } catch (_) {
+      if (!mounted) return;
       setState(() => _pending.remove(item.id));
       AppNotice.error(context, context.l10n.memoriaLoadError);
     }
@@ -360,6 +416,75 @@ class _AtlasMemoryLayerState extends State<AtlasMemoryLayer> {
                           ),
                         ),
                       ),
+                      if (widget.onShare != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 18),
+                          child: OutlinedButton.icon(
+                            onPressed: widget.onShare,
+                            icon: const Icon(Icons.add, size: 18),
+                            label: Text(
+                              strings.localeName.startsWith('zh')
+                                  ? '分享新信息'
+                                  : strings.localeName.startsWith('en')
+                                  ? 'Share something new'
+                                  : 'Compartilhar algo novo',
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: _MemCss.textFull,
+                              side: const BorderSide(color: _MemCss.text42),
+                              shape: const StadiumBorder(),
+                            ),
+                          ),
+                        ),
+                      if (_data.items.any(
+                        (item) =>
+                            item.status == 'confirmed' &&
+                            item.displayState == 'current',
+                      ))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: ExpansionTile(
+                            tilePadding: EdgeInsets.zero,
+                            iconColor: _MemCss.textFull,
+                            collapsedIconColor: _MemCss.text2,
+                            title: Text(
+                              strings.localeName.startsWith('zh')
+                                  ? '我的记忆摘要'
+                                  : strings.localeName.startsWith('en')
+                                  ? 'My memory summary'
+                                  : 'Resumo da minha memória',
+                              style: const TextStyle(
+                                color: _MemCss.textFull,
+                                fontSize: 15,
+                              ),
+                            ),
+                            children: [
+                              for (final item in _data.items.where(
+                                (item) =>
+                                    item.status == 'confirmed' &&
+                                    item.displayState == 'current',
+                              ))
+                                ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(
+                                    item.title,
+                                    style: const TextStyle(
+                                      color: _MemCss.textFull,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    item.detail,
+                                    style: const TextStyle(
+                                      color: _MemCss.text2,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                       // kicker：O QUE ELE GUARDOU
                       Padding(
                         padding: const EdgeInsets.only(top: 26),
@@ -409,6 +534,14 @@ class _AtlasMemoryLayerState extends State<AtlasMemoryLayer> {
                             item: item,
                             pending: _pending.contains(item.id),
                             onDelete: () => _remove(item),
+                            onToggle: (value) => _setActive(item, value),
+                            onSource:
+                                item.conversationId == null ||
+                                    widget.onOpenConversation == null
+                                ? null
+                                : () => widget.onOpenConversation!(
+                                    item.conversationId!,
+                                  ),
                             onConfirm: item.isCandidate
                                 ? () => _confirm(item)
                                 : null,
@@ -641,13 +774,17 @@ class _MemoryCard extends StatelessWidget {
   const _MemoryCard({
     required this.item,
     required this.onDelete,
+    required this.onToggle,
     this.onConfirm,
+    this.onSource,
     this.pending = false,
   });
 
   final AtlasMemory item;
   final VoidCallback onDelete;
+  final ValueChanged<bool> onToggle;
   final VoidCallback? onConfirm;
+  final VoidCallback? onSource;
   final bool pending;
 
   @override
@@ -708,7 +845,13 @@ class _MemoryCard extends StatelessWidget {
               style: const TextStyle(fontSize: 12, color: _MemCss.text42),
               children: [
                 TextSpan(
-                  text: item.isCandidate
+                  text: item.status == 'inactive'
+                      ? (strings.localeName.startsWith('zh')
+                            ? '已停用'
+                            : strings.localeName.startsWith('en')
+                            ? 'Inactive'
+                            : 'Inativa')
+                      : item.isCandidate
                       ? strings.memoriaCandidate
                       : item.isScheduled
                       ? strings.memoriaScheduled
@@ -717,7 +860,7 @@ class _MemoryCard extends StatelessWidget {
                             : strings.memoriaCurrent),
                   style: TextStyle(
                     fontWeight: FontWeight.w500,
-                    color: item.isPast
+                    color: item.isPast || item.status == 'inactive'
                         ? _MemCss.text42
                         : const Color(0xFF86D4A3),
                   ),
@@ -742,6 +885,48 @@ class _MemoryCard extends StatelessWidget {
               height: 1.5,
             ),
           ),
+          if (onSource != null)
+            TextButton.icon(
+              onPressed: onSource,
+              icon: const Icon(Icons.forum_outlined, size: 16),
+              label: Text(
+                strings.localeName.startsWith('zh')
+                    ? '查看来源对话'
+                    : strings.localeName.startsWith('en')
+                    ? 'View source conversation'
+                    : 'Ver conversa de origem',
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: _MemCss.text2,
+                padding: EdgeInsets.zero,
+              ),
+            ),
+          if (item.status == 'confirmed' || item.status == 'inactive')
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    item.status == 'inactive'
+                        ? (strings.localeName.startsWith('zh')
+                              ? '已停用'
+                              : strings.localeName.startsWith('en')
+                              ? 'Inactive'
+                              : 'Inativa')
+                        : (strings.localeName.startsWith('zh')
+                              ? '已启用'
+                              : strings.localeName.startsWith('en')
+                              ? 'Active'
+                              : 'Ativa'),
+                    style: const TextStyle(fontSize: 13, color: _MemCss.text2),
+                  ),
+                ),
+                Switch(
+                  value: item.status == 'confirmed',
+                  onChanged: pending ? null : onToggle,
+                  activeThumbColor: const Color(0xFF86D4A3),
+                ),
+              ],
+            ),
           // 候选记忆不是已确认事实：给出显式确认入口，不把它当成事实呈现。
           if (onConfirm != null)
             Padding(

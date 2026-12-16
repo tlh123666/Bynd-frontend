@@ -68,6 +68,11 @@ class AuthController extends ChangeNotifier {
   AuthTokens? get tokens => _tokens;
   String? get email => _tokens?.email;
   String? get userId => _tokens?.userId;
+  Future<void> recordAppOpen() async {
+    final token = accessToken;
+    if (isAuthenticated && token != null) await _api.recordAppOpen(token);
+  }
+
   bool get isAuthenticated => _status == AuthStatus.authenticated;
   bool get supportsGoogle => google?.supported ?? false;
   bool get supportsApple => apple?.supported ?? false;

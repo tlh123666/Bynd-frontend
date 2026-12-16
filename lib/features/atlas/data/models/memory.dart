@@ -89,6 +89,7 @@ class AtlasMemory {
     this.type = '',
     this.key = '',
     this.confidence = 0,
+    this.conversationId,
   });
 
   final String id;
@@ -111,6 +112,7 @@ class AtlasMemory {
   final String type;
   final String key;
   final double confidence;
+  final String? conversationId;
 
   bool get isPast => displayState == 'past';
   bool get isCandidate => displayState == 'candidate' || requiresConfirmation;
@@ -133,6 +135,7 @@ class AtlasMemory {
       type: readString(json, 'type'),
       key: readString(json, 'key'),
       confidence: readDouble(json, 'confidence'),
+      conversationId: readNullableString(json, 'conversationId'),
     );
   }
 }

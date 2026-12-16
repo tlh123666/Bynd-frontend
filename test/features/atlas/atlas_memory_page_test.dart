@@ -183,6 +183,9 @@ void main() {
     await tester.tap(closeButtons.first);
     await tester.pumpAndSettle();
 
+    expect(seen.any((r) => r.method == 'DELETE'), isFalse);
+    await tester.tap(find.text('Excluir').last);
+    await tester.pumpAndSettle();
     expect(seen.any((r) => r.method == 'DELETE'), isTrue);
     expect(tester.takeException(), isNull);
   });
