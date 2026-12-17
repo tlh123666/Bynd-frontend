@@ -181,6 +181,57 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
+  testWidgets('骑行使用原始分段速度，地图不跨坏点连线', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ActivitySavedSessionSheet(
+            session: {
+              'activityId': 'ciclismo',
+              'activityName': 'Ciclismo',
+              'durationMilliseconds': 200000,
+              'distanceMeters': 1000,
+              'avgSpeedMps': 5.0,
+              'hasRoute': true,
+              'routeSampled': true,
+              'routeSplits': [
+                {'distanceMeters': 1000, 'seconds': 180},
+              ],
+              'routeSegments': [
+                [
+                  for (var i = 0; i < 5; i++)
+                    {
+                      'latitude': 0,
+                      'longitude': i * .001,
+                      'qualityFlag': i == 2 ? 'inaccurate' : 'accepted',
+                    },
+                ],
+              ],
+            },
+          ),
+        ),
+      ),
+    );
+    expect(find.text('18.00 km/h'), findsOneWidget);
+    final scroll = find.descendant(
+      of: find.byKey(const ValueKey('saved-session-scroll')),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('saved-route-map')),
+      250,
+      scrollable: scroll,
+    );
+    await tester.pump();
+    expect(
+      tester.widget<PolylineLayer>(find.byType(PolylineLayer)).polylines,
+      hasLength(2),
+    );
+    await tester.scrollUntilVisible(find.text('Km 1'), 250, scrollable: scroll);
+    expect(find.text('20.00 km/h'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets('缺失或无效的路线数据展示空态', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

@@ -329,9 +329,12 @@ class GpsTrackProcessor {
     position = null;
   }
 
-  bool acceptApproximateWebLocation = false;
-
-  bool ingest(Position sample, {required bool recording, DateTime? startedAt}) {
+  bool ingest(
+    Position sample, {
+    required bool recording,
+    bool requireReady = false,
+    DateTime? startedAt,
+  }) {
     rawCount++;
     lastRawAccuracyMeters = sample.accuracy;
     lastRawSpeedMetersPerSecond = sample.speed;
@@ -341,7 +344,13 @@ class GpsTrackProcessor {
     }
     String? reason;
     final age = now().difference(sample.timestamp);
-    if (!sample.latitude.isFinite ||
+    // A delayed pre-start/pause sample must not seed the new filter or
+    // become the outlier reference for the first post-resume position.
+    if (recording &&
+        startedAt != null &&
+        sample.timestamp.isBefore(startedAt)) {
+      reason = 'before_active_segment';
+    } else if (!sample.latitude.isFinite ||
         !sample.longitude.isFinite ||
         sample.latitude.abs() > 90 ||
         sample.longitude.abs() > 180) {
@@ -351,12 +360,13 @@ class GpsTrackProcessor {
     } else if (_lastRaw != null &&
         !sample.timestamp.isAfter(_lastRaw!.timestamp)) {
       reason = 'duplicate_or_out_of_order';
-    } else if ((accuracyFilter.grade(sample.accuracy) ==
-            GpsAccuracyGrade.rejected &&
-        !(acceptApproximateWebLocation &&
-            sample.accuracy.isFinite &&
-            sample.accuracy >= 0 &&
-            sample.accuracy <= 100))) {
+    } else if (!sample.accuracy.isFinite || sample.accuracy < 0) {
+      reason = 'invalid_accuracy';
+    } else if (accuracyFilter.grade(sample.accuracy) ==
+            GpsAccuracyGrade.rejected ||
+        sample.accuracy > policy.goodAccuracyMeters) {
+      _lastRaw = sample;
+      loseSignal();
       reason = 'poor_accuracy';
     } else if (!sample.speed.isFinite ||
         sample.speed < -1 ||
@@ -370,7 +380,10 @@ class GpsTrackProcessor {
     final previousRaw = _lastRaw;
     _lastRaw = sample;
     if (previousRaw != null &&
-        sample.timestamp.difference(previousRaw.timestamp) > policy.signalGap) {
+        (sample.timestamp.difference(previousRaw.timestamp) >
+                policy.signalGap ||
+            sample.timestamp.difference(previousRaw.timestamp) >
+                policy.maxAge)) {
       loseSignal();
     }
     final previousGood = _lastGood;
@@ -402,20 +415,14 @@ class GpsTrackProcessor {
       _outlierCount = 0;
     }
     _lastGood = sample;
-    if (sample.accuracy <=
-        (acceptApproximateWebLocation ? 100 : policy.goodAccuracyMeters)) {
-      _qualityCount = math.min(policy.readySampleCount, _qualityCount + 1);
-    } else {
-      _qualityCount = 0;
-    }
+    _qualityCount = math.min(policy.readySampleCount, _qualityCount + 1);
     final filtered = kalmanFilter.update(sample);
     validCount++;
     lastKnownPosition = filtered;
     final previous = _segments.isNotEmpty && _segments.last.isNotEmpty
         ? _segments.last.last
         : null;
-    if (recording &&
-        (startedAt == null || !sample.timestamp.isBefore(startedAt))) {
+    if (recording && (!requireReady || ready)) {
       if (_newSegment) {
         _segments.add([filtered]);
         _displaySegments.add([]);

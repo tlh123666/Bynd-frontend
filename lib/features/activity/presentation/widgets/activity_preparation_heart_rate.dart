@@ -110,7 +110,7 @@ class _PreviewState extends State<ActivityPreparationHeartRate> {
                 width: width,
                 height: width * 300 / 320,
                 child: CustomPaint(
-                  painter: const _HeartRateRingPainter(),
+                  painter: const HeartRateRingPainter(),
                   child: Center(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -167,8 +167,13 @@ class _PreviewState extends State<ActivityPreparationHeartRate> {
   }
 }
 
-class _HeartRateRingPainter extends CustomPainter {
-  const _HeartRateRingPainter();
+class HeartRateRingPainter extends CustomPainter {
+  const HeartRateRingPainter({
+    this.progress,
+    this.marker = AppColors.textSecondary,
+  });
+  final double? progress;
+  final Color marker;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -189,9 +194,16 @@ class _HeartRateRingPainter extends CustomPainter {
       false,
       ring,
     );
+    if (progress != null) {
+      final angle = (135 + 270 * progress!.clamp(0, 1)) * math.pi / 180;
+      final point = center + Offset.fromDirection(angle, radius);
+      canvas.drawCircle(point, 5.5, Paint()..color = AppColors.textPrimary);
+      canvas.drawCircle(point, 4, Paint()..color = marker);
+    }
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant _HeartRateRingPainter oldDelegate) => false;
+  bool shouldRepaint(covariant HeartRateRingPainter oldDelegate) =>
+      oldDelegate.progress != progress || oldDelegate.marker != marker;
 }

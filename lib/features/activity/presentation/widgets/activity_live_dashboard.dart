@@ -7,7 +7,9 @@ import 'package:intl/intl.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
+import '../../application/activity_weather_controller.dart';
 import '../../application/activity_location_controller.dart';
+import '../../data/training_goal.dart';
 import '../../data/activity_workout_history_service.dart';
 import '../../data/local_workout_store.dart';
 import 'exercise_anatomy.dart';
@@ -18,17 +20,23 @@ import '../../domain/models/activity_type.dart';
 import '../../domain/models/activity_workout_heart_rate_sample.dart';
 import '../localization/activity_gps_localizations.dart';
 import 'activity_heart_rate_chart.dart';
+import 'activity_effort_scale.dart';
+import '../../../../core/network/api_client.dart';
+import '../../../../core/network/api_endpoints.dart';
 import 'activity_preparation_heart_rate.dart';
 import 'activity_route_map.dart';
+import 'activity_weather_badge.dart';
 import 'activity_session_metrics.dart';
 import 'activity_workout_load_trend_card.dart';
 import '../format_activity_time.dart';
 
 part 'activity_live_heart_page.dart';
+part 'activity_live_gps_metrics.dart';
 part 'activity_live_load_page.dart';
 part 'activity_live_third_page.dart';
 part 'activity_live_strength_page.dart';
 part 'activity_live_running_page.dart';
+part 'activity_live_panel.dart';
 
 /// 活动时长统一显示：一小时内为分秒，超过一小时保留小时。
 String _formatActivityTime(Duration value) {
@@ -36,9 +44,13 @@ String _formatActivityTime(Duration value) {
 }
 
 /// 按当前语言格式化距离，避免葡语界面显示英文小数点。
-String _formatActivityDistance(BuildContext context, double meters) {
+String _formatActivityDistance(
+  BuildContext context,
+  double meters, {
+  int digits = 2,
+}) {
   final locale = Localizations.localeOf(context).toString();
-  return '${NumberFormat.decimalPatternDigits(locale: locale, decimalDigits: 2).format(meters / 1000)} km';
+  return '${NumberFormat.decimalPatternDigits(locale: locale, decimalDigits: digits).format(meters / 1000)} km';
 }
 
 /// 原型的前三屏共享同一个会话和操作区；不可测量的指标保持缺失状态。
@@ -56,6 +68,11 @@ class ActivityLiveDashboard extends StatefulWidget {
     this.startedAsFreeStrength,
     this.pausedAtCompletion = false,
     this.initialActivityProgress = const {},
+    this.plan,
+    this.weather,
+    this.periodEnds = const [],
+    this.maxHeartRate,
+    this.clock = DateTime.now,
     this.heartRateSamples = const [],
     required this.onFinish,
     this.onClose,
@@ -64,6 +81,11 @@ class ActivityLiveDashboard extends StatefulWidget {
     this.onActivityProgressChanged,
     super.key,
   });
+  final TrainingGoal? plan;
+  final ActivityWeatherController? weather;
+  final List<DateTime> periodEnds;
+  final int? maxHeartRate;
+  final DateTime Function() clock;
   final String activityName;
   final ActivityType? activity;
   final LocalWorkoutPlan? workout;
@@ -95,8 +117,34 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
       widget.activity?.usesStrengthSets == true &&
       (widget.startedAsFreeStrength ?? widget.workout == null);
   int _page = 0;
+  int? _maxHeartRate;
+  bool _requestedMax = false;
+
+  Future<void> _resolveMaximum() async {
+    if (!_map ||
+        widget.heartRateSamples.isEmpty ||
+        widget.maxHeartRate != null ||
+        _requestedMax) {
+      return;
+    }
+    _requestedMax = true;
+    try {
+      final data = await ApiClient.configured().request(
+        'GET',
+        ApiEndpoints.heartRateSettings,
+        responseTimeout: const Duration(seconds: 5),
+      );
+      final max = data['maxHeartRate'];
+      if (mounted && max is int && max > 50 && max <= 250) {
+        setState(() => _maxHeartRate = max);
+      }
+    } catch (_) {
+      // Current bpm remains available without a personalized zone scale.
+    }
+  }
+
   final GlobalKey _runningFooterKey = GlobalKey();
-  double _runningFooterHeight = 200;
+  final _runningFooterHeight = ValueNotifier<double>(200);
   int _strengthExercise = 0;
   int _strengthSet = 0;
   late int _completedSets = widget.initialCompletedSets;
@@ -112,6 +160,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
   @override
   void initState() {
     super.initState();
+    unawaited(_resolveMaximum());
     var remaining = _completedSets;
     final plan = _liveWorkout;
     if (plan == null) return;
@@ -131,6 +180,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
   @override
   void didUpdateWidget(covariant ActivityLiveDashboard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    unawaited(_resolveMaximum());
     if (_restDeadline != null && widget.elapsed >= _restDeadline!) {
       _restDeadline = null;
     }
@@ -250,6 +300,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
   @override
   void dispose() {
     _setTapCooldown?.cancel();
+    _runningFooterHeight.dispose();
     _pages.dispose();
     super.dispose();
   }
@@ -260,8 +311,9 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
       final box = _runningFooterKey.currentContext?.findRenderObject();
       if (box is RenderBox &&
           box.hasSize &&
-          (box.size.height - _runningFooterHeight).abs() > .5) {
-        setState(() => _runningFooterHeight = box.size.height);
+          (box.size.height - _runningFooterHeight.value).abs() > .5) {
+        _runningFooterHeight.value = box.size.height;
+        if (_page != 2) setState(() {});
       }
     });
   }
@@ -271,6 +323,13 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
     final time = _formatActivityTime(widget.elapsed);
     final insets = MediaQuery.paddingOf(context);
     final titles = [s.liveHeart, s.liveLoad, s.liveMap];
+    final reading = _GpsPulse(
+      widget.heartRateSamples,
+      widget.maxHeartRate ?? _maxHeartRate,
+      widget.periodEnds,
+      widget.running,
+      widget.clock(),
+    );
     _measureRunningFooter();
     return Scaffold(
       backgroundColor: const Color(0xff171b1f),
@@ -286,7 +345,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
           builder: (context, constraints) {
             final top = insets.top + 58;
             final bottom = math.min(
-              _runningFooterHeight,
+              _runningFooterHeight.value,
               constraints.maxHeight * .7,
             );
             return Stack(
@@ -299,6 +358,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                       Padding(
                         padding: EdgeInsets.only(top: top, bottom: bottom),
                         child: _HeartPage(
+                          gps: reading,
                           activity: widget.activity,
                           elapsed: widget.elapsed,
                           time: time,
@@ -309,15 +369,23 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                       ),
                       Padding(
                         padding: EdgeInsets.only(top: top, bottom: bottom),
-                        child: _LoadPage(
+                        child: _GpsLoadPage(
+                          pulse: reading,
+                          plan: widget.plan,
                           time: time,
                           target: _activityProgress['targetLoad'] as int?,
                         ),
                       ),
-                      _RunningMapPage(
-                        location: widget.location,
-                        time: time,
-                        footerHeight: bottom,
+                      ValueListenableBuilder<double>(
+                        valueListenable: _runningFooterHeight,
+                        builder: (_, height, _) => _RunningMapPage(
+                          location: widget.location,
+                          time: time,
+                          footerHeight: math.min(
+                            height,
+                            constraints.maxHeight * .7,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -358,7 +426,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                     key: _runningFooterKey,
                     decoration: _page == 2
                         ? BoxDecoration(
-                            color: const Color(0xff14191f),
+                            color: AppColors.surfaceDock.withValues(alpha: .96),
                             borderRadius: const BorderRadius.vertical(
                               top: Radius.circular(28),
                             ),
@@ -378,11 +446,22 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (_page == 2)
-                                _RunningSummary(
-                                  pulse: SessionPulse(widget.heartRateSamples),
-                                  activity: widget.activity,
-                                  location: widget.location,
-                                  elapsed: widget.elapsed,
+                                NotificationListener<
+                                  SizeChangedLayoutNotification
+                                >(
+                                  onNotification: (_) {
+                                    _measureRunningFooter();
+                                    return false;
+                                  },
+                                  child: SizeChangedLayoutNotifier(
+                                    child: _RunningSummary(
+                                      weather: widget.weather,
+                                      pulse: reading,
+                                      activity: widget.activity,
+                                      location: widget.location,
+                                      elapsed: widget.elapsed,
+                                    ),
+                                  ),
                                 ),
                               if (widget.pausedInBackground)
                                 Padding(
@@ -397,13 +476,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                                     ),
                                   ),
                                 ),
-                              Text(
-                                s.liveLocalOnly,
-                                style: AppTypography.caption.copyWith(
-                                  color: AppColors.textMuted,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 10),
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: List.generate(
@@ -421,7 +494,10 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                                         curve: Curves.easeOut,
                                       ),
                                       child: Padding(
-                                        padding: const EdgeInsets.all(7),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 5,
+                                          vertical: 12,
+                                        ),
                                         child: Container(
                                           width: 6,
                                           height: 6,
@@ -443,13 +519,14 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                                 constraints: BoxConstraints(
                                   maxWidth: math.min(
                                     328,
-                                    constraints.maxWidth * .75,
+                                    constraints.maxWidth * .73,
                                   ),
                                 ),
                                 child: Row(
                                   children: [
                                     Expanded(
                                       child: AppButton(
+                                        height: 48,
                                         label: s.liveEnd,
                                         variant: AppButtonVariant.secondary,
                                         onPressed: widget.onFinish,
@@ -458,6 +535,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: AppButton(
+                                        height: 48,
                                         label: widget.running
                                             ? s.activityPause
                                             : s.activityResume,
@@ -552,6 +630,8 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                 ),
                 trailing: _LiveStatus(running: widget.running),
               ),
+              if (widget.weather case final weather?)
+                ActivityWeatherBadge(controller: weather),
               Expanded(
                 child: PageView(
                   controller: _pages,
@@ -1099,7 +1179,9 @@ class _MetricValue extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final unit = value.endsWith(' kg')
+    final unit = value.endsWith(' km/h')
+        ? ' km/h'
+        : value.endsWith(' kg')
         ? ' kg'
         : value.endsWith(' kcal')
         ? ' kcal'

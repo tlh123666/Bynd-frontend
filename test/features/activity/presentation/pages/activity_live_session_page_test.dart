@@ -698,7 +698,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('定位未就绪时停在最后一秒，不开始会话', (tester) async {
+  testWidgets('定位未就绪时倒计时结束正常计时，不生成虚假轨迹', (tester) async {
     final location = ActivityLocationController();
     addTearDown(location.dispose);
     await tester.pumpWidget(
@@ -711,14 +711,15 @@ void main() {
         ),
       ),
     );
-    await tester.pump(const Duration(milliseconds: 900));
-    await tester.pump(const Duration(milliseconds: 900));
-    await tester.pump(const Duration(milliseconds: 900));
-    await tester.pump(const Duration(milliseconds: 900));
-    expect(find.text('1'), findsOneWidget);
-    expect(find.text('Vai!'), findsNothing);
-    expect(find.text('Cancelar'), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 900));
+    }
+    expect(find.text('Vai!'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('live-heart-dial')), findsOneWidget);
     expect(find.text('Sessão local · não salva'), findsNothing);
+    expect(location.route, isEmpty);
+    expect(location.distanceMeters, 0);
     await tester.pumpWidget(const SizedBox());
   });
 

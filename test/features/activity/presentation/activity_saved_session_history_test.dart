@@ -299,6 +299,10 @@ void main() {
                     'qualityFlag': 'accepted',
                   },
                 ],
+                'splits': List.generate(
+                  8,
+                  (_) => {'distanceMeters': 1000, 'seconds': 337.5},
+                ),
                 'totalPoints': 3000,
                 'sampled': true,
               },
@@ -341,6 +345,7 @@ void main() {
       find.byType(ActivitySavedSessionSheet),
     );
     expect(sheet.session['routeSampled'], isTrue);
+    expect(sheet.session['routeSplits'], hasLength(8));
     // 编辑回写要用全量，所以 loader 必须跟着传下去。
     expect(sheet.routeLoader, isNotNull);
     expect(tester.takeException(), isNull);

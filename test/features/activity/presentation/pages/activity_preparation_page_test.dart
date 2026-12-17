@@ -409,6 +409,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final id in ['corrida', 'ciclismo']) {
+    testWidgets(
+      '$id starts countdown without a GPS sheet even with low accuracy',
+      (tester) async {
+        final source = FakeLocationSource();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ActivityPreparationPage(
+              initialActivity: ActivityDirectoryStore.instance.findById(id)!,
+              locationSource: source,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        source.stream.add(point(0, 0, accuracy: 79, timestamp: DateTime.now()));
+        await tester.pump();
+        expect(find.textContaining('Baixa precisão do GPS'), findsOneWidget);
+        final start = find.text('Iniciar atividade');
+        await tester.ensureVisible(start);
+        await tester.tap(start);
+        await tester.pump();
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.byType(SnackBar), findsNothing);
+        expect(ActivitySessionOverlay.isActive, isTrue);
+        expect(source.stream.hasListener, isTrue);
+        expect(find.text('3'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+        await source.stream.close();
+      },
+    );
+  }
+
   testWidgets('GPS 运动默认启用路线，关闭后恢复心率预览', (tester) async {
     final source = FakeLocationSource()..enabled = false;
     await tester.pumpWidget(
@@ -424,13 +456,6 @@ void main() {
     expect(tester.widget<ActivityPreparationSwitch>(routeSwitch).value, isTrue);
     expect(find.byKey(const ValueKey('route-background')), findsOneWidget);
     expect(find.byKey(const ValueKey('preparation-heart-rate')), findsNothing);
-    await tester.ensureVisible(find.text('Iniciar atividade'));
-    await tester.tap(find.text('Iniciar atividade'));
-    await tester.pump();
-    expect(
-      find.text('Aguarde o GPS ou desative o registro do percurso.'),
-      findsOneWidget,
-    );
     final goal = find.byKey(const ValueKey('load-goal-switch'));
     await tester.ensureVisible(goal);
     await tester.tap(goal);

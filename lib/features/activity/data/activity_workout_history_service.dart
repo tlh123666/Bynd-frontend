@@ -167,10 +167,12 @@ class ActivityWorkoutRoute {
     required this.points,
     required this.sampled,
     required this.totalPoints,
+    this.splits = const [],
   });
   final List<Map<String, dynamic>> points;
   final bool sampled;
   final int totalPoints;
+  final List<Map<String, dynamic>> splits;
 }
 
 class ActivityWorkoutHistoryService {
@@ -289,9 +291,14 @@ class ActivityWorkoutHistoryService {
         .map((item) => Map<String, dynamic>.from(item))
         .toList(growable: false);
     final total = data['totalPoints'];
+    final splits = data['splits'];
     return ActivityWorkoutRoute(
       points: List.unmodifiable(points),
-      sampled: data['sampled'] == true,
+      splits: splits is List
+          ? splits.whereType<Map<String, dynamic>>().toList(growable: false)
+          : const [],
+      sampled:
+          data['sampled'] == true || (total is num && total > points.length),
       totalPoints: total is num && total >= points.length
           ? total.toInt()
           : points.length,

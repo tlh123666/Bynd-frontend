@@ -98,7 +98,7 @@ void main() {
     expect(source.stream.hasListener, isTrue);
     source.stream.addError(StateError('GPS unavailable'));
     await tester.pump();
-    expect(location.status, ActivityGpsStatus.unavailable);
+    expect(location.status, ActivityGpsStatus.signalLost);
     expect(location.hasFreshPosition, isFalse);
     expect(find.byType(FlutterMap), findsOneWidget);
     expect(tester.state(find.byType(FlutterMap)), same(mapState));
@@ -128,6 +128,11 @@ void main() {
       ),
     );
     expect(find.byType(FlutterMap), findsNothing);
+    source.stream.add(point(0, 9, accuracy: 79));
+    await tester.pump();
+    expect(find.byType(FlutterMap), findsOneWidget);
+    expect(find.byKey(const ValueKey('map-approximate-fix')), findsOneWidget);
+    expect(location.status, ActivityGpsStatus.lowAccuracy);
     source.stream.add(point(0, 10));
     await tester.pump();
     expect(find.byType(FlutterMap), findsOneWidget);
@@ -135,6 +140,65 @@ void main() {
     await tester.pump();
     expect(find.byType(FlutterMap), findsOneWidget);
     expect(find.byType(MarkerLayer), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    location.dispose();
+    await source.stream.close();
+  });
+
+  testWidgets('运动中近似定位可见，精度恢复分段绘制，计时栏不遮挡当前位置', (tester) async {
+    final source = FakeLocationSource();
+    var now = DateTime.utc(2026);
+    final location = ActivityLocationController(source: source, now: () => now);
+    await location.enable();
+    location.startRecording();
+    void feed(int seconds, double lon, {double accuracy = 4}) {
+      final sample = point(lon, seconds, accuracy: accuracy, speed: 5);
+      now = sample.timestamp;
+      source.stream.add(sample);
+    }
+
+    feed(0, 0, accuracy: 79);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ActivityRouteMap(location: location, footerHeight: 300),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final coarse = find.byKey(const ValueKey('map-approximate-fix'));
+    final precise = find.byKey(const ValueKey('map-current-fix'));
+    expect(tester.getCenter(coarse).dy, closeTo(150, 2));
+    expect(location.distanceMeters, 0);
+    expect(location.displaySegments, isEmpty);
+    for (int i = 1; i <= 7; i++) {
+      feed(i, i * .00005);
+    }
+    await tester.pumpAndSettle();
+    expect(coarse, findsNothing);
+    expect(tester.getCenter(precise).dy, closeTo(150, 2));
+    final distance = location.distanceMeters;
+    expect(distance, greaterThan(10));
+    final lines = find.byWidgetPredicate((w) => w is PolylineLayer);
+    int count() => (tester.widget(lines) as PolylineLayer).polylines.length;
+    expect(count(), 1);
+    feed(8, .001, accuracy: 79);
+    await tester.pumpAndSettle();
+    expect(coarse, findsOneWidget);
+    expect(location.distanceMeters, distance);
+    expect(count(), 1);
+    for (int i = 9; i <= 15; i++) {
+      feed(i, .001 + i * .00005);
+    }
+    await tester.pumpAndSettle();
+    expect(count(), 2);
+    expect(location.distanceMeters, greaterThan(distance));
+    expect(location.distanceMeters, lessThan(distance + 40));
+    source.stream.addError(StateError('GPS unavailable'));
+    await tester.pump();
+    expect(precise, findsNothing);
+    expect(coarse, findsNothing);
+    expect(count(), 2);
     await tester.pumpWidget(const SizedBox());
     location.dispose();
     await source.stream.close();

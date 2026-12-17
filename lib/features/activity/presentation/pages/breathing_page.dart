@@ -13,6 +13,8 @@ import '../../../../shared/widgets/app_sheet_controls.dart';
 import '../../data/local_activity_session_store.dart';
 import '../../domain/models/activity_type.dart';
 import '../../data/activity_workout_upload_service.dart';
+import '../../application/activity_weather_controller.dart';
+import '../widgets/activity_weather_badge.dart';
 import '../widgets/activity_saved_session_sheet.dart';
 
 const _hills = 'assets/images/resp-colinas.webp';
@@ -300,6 +302,7 @@ class _BreathingSessionState extends State<_BreathingSession>
     duration: Duration(seconds: widget.mode.totalSeconds),
     animationBehavior: AnimationBehavior.preserve,
   );
+  final _weather = ActivityWeatherController();
   late final _startedAt = _timestamp();
   DateTime? _activeSegmentStartedAt;
   String _activeSegmentStartReason = 'start';
@@ -336,6 +339,11 @@ class _BreathingSessionState extends State<_BreathingSession>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _weather.start(Localizations.localeOf(context).toLanguageTag());
+      }
+    });
     _activeSegmentStartedAt = _startedAt;
     WidgetsBinding.instance.addObserver(this);
     _timer.addListener(() {
@@ -397,6 +405,7 @@ class _BreathingSessionState extends State<_BreathingSession>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _weather.dispose();
     _timer.dispose();
     super.dispose();
   }
@@ -685,6 +694,7 @@ class _BreathingSessionState extends State<_BreathingSession>
                     );
                   },
                 ),
+                ActivityWeatherBadge(controller: _weather),
                 const Spacer(),
                 if (!_finishing)
                   SizedBox(

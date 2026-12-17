@@ -9,5 +9,8 @@ String activityGpsLabel(AppLocalizations s, ActivityGpsStatus status) =>
       ActivityGpsStatus.serviceDisabled => s.activityGpsDisabled,
       ActivityGpsStatus.denied => s.activityGpsDenied,
       ActivityGpsStatus.deniedForever => s.activityGpsDeniedForever,
-      _ => s.activityGpsError,
+      ActivityGpsStatus.timedOut => s.activityGpsTimedOut,
+      ActivityGpsStatus.lowAccuracy => s.activityGpsLowAccuracy,
+      ActivityGpsStatus.signalLost => s.activityGpsSignalLost,
+      ActivityGpsStatus.off => s.activityGpsError,
     };

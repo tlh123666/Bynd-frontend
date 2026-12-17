@@ -10,13 +10,23 @@ class _HeartPage extends StatelessWidget {
     required this.recordRoute,
     required this.location,
     required this.samples,
+    this.gps,
   });
+  final _GpsPulse? gps;
   final String time;
   final bool recordRoute;
   final ActivityLocationController location;
   final List<ActivityWorkoutHeartRateSample> samples;
   @override
   Widget build(BuildContext context) {
+    if (gps != null) {
+      return _GpsHeartPage(
+        pulse: gps!,
+        location: location,
+        activity: activity,
+        elapsed: elapsed,
+      );
+    }
     final s = context.l10n;
     final now = DateTime.now();
     final start = now.subtract(ActivityHeartRateChart.window);

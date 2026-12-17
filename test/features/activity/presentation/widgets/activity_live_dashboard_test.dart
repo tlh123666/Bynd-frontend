@@ -1,3 +1,4 @@
+import 'package:new_jcvital/features/activity/data/training_goal.dart';
 import 'package:new_jcvital/features/activity/domain/models/activity_workout_heart_rate_sample.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_session_metrics.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,68 @@ import '../../exercise_catalog_test_support.dart';
 
 void main() {
   setUp(installExerciseCatalogTestItems);
+
+  for (final id in ['corrida', 'ciclismo']) {
+    testWidgets('$id live heart, load and map share samples', (tester) async {
+      tester.view.physicalSize = const Size(375, 812);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final location = ActivityLocationController();
+      addTearDown(location.dispose);
+      final now = tester.binding.clock.now();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ActivityLiveDashboard(
+            activityName: id,
+            activity: ActivityTypeCatalog.findById(id),
+            location: location,
+            recordRoute: true,
+            elapsed: const Duration(seconds: 10),
+            running: true,
+            pausedInBackground: false,
+            initialActivityProgress: const {'targetLoad': 24},
+            plan: const TrainingGoal(
+              suggested: 24,
+              current: 28,
+              low: 35,
+              high: 55,
+              recovery: 80,
+            ),
+            clock: tester.binding.clock.now,
+            maxHeartRate: 186,
+            heartRateSamples: [
+              ActivityWorkoutHeartRateSample(
+                measuredAt: now.subtract(const Duration(seconds: 6)),
+                bpm: 75,
+              ),
+              ActivityWorkoutHeartRateSample(
+                measuredAt: now.subtract(const Duration(seconds: 1)),
+                bpm: 100,
+              ),
+            ],
+            onFinish: () {},
+            onPause: () {},
+          ),
+        ),
+      );
+      expect(find.text('ZONA 1'), findsOneWidget);
+      expect(find.byKey(const ValueKey('live-heart-dial')), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Carga da atividade').last);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('heart-chart-trace')), findsOneWidget);
+      expect(find.textContaining('de 24'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Mapa').last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Zona 1'), findsWidgets);
+      await tester.pump(const Duration(seconds: 12));
+      await tester.tap(find.bySemanticsLabel('Frequência cardíaca').last);
+      await tester.pumpAndSettle();
+      expect(find.text('ZONA 1'), findsNothing);
+      expect(find.byKey(const ValueKey('live-heart-dial')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 
   for (final (id, tab, button, splitKey) in [
     ('natacao', 'Piscina', 'Registrar volta', 'lapSplits'),
@@ -591,7 +654,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.drag(find.byType(PageView).first, const Offset(-320, 0));
       await tester.pumpAndSettle();
-      expect(find.text('134 bpm'), findsOneWidget);
+      if (id == 'ciclismo') {
+        expect(find.text('134'), findsOneWidget);
+        expect(find.text('bpm'), findsOneWidget);
+      } else {
+        expect(find.text('134 bpm'), findsOneWidget);
+      }
       expect(find.textContaining('128'), findsOneWidget);
       expect(find.text('— bpm'), findsNothing);
       expect(find.bySemanticsLabel(tab), findsWidgets);
@@ -853,10 +921,28 @@ void main() {
     expect(tester.getSize(map).height, 600);
     final mapState = tester.state(map);
     expect(find.text('00:47'), findsOneWidget);
+    final handle = find.byKey(const ValueKey('map-panel-handle'));
+    final top = tester.getTopLeft(handle).dy;
+    final timer = tester.getCenter(find.text('00:47')).dy;
+    await tester.drag(handle, const Offset(0, 110));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(handle).dy, greaterThan(top + 80));
+    expect(tester.getCenter(find.text('00:47')).dy, greaterThan(timer + 80));
+    expect(find.text('Distância'), findsNothing);
+    expect(find.text('Encerrar').hitTestable(), findsOneWidget);
+    expect(tester.state(map), same(mapState));
+    await tester.drag(handle, const Offset(0, -110));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(handle).dy, closeTo(top, 1));
+    expect(find.text('Distância'), findsOneWidget);
+    await tester.tap(handle);
+    await tester.pumpAndSettle();
+    expect(find.text('Distância'), findsNothing);
     await tester.tap(find.text('Pausar'));
     expect(pauses, 1);
     await tester.pumpWidget(dashboard(false));
     await tester.pumpAndSettle();
+    expect(find.text('Distância'), findsNothing);
     expect(find.text('Continuar'), findsOneWidget);
     expect(tester.state(map), same(mapState));
     await tester.tap(find.bySemanticsLabel('Frequência cardíaca').last);
@@ -864,6 +950,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Mapa').last);
     await tester.pumpAndSettle();
     expect(tester.state(map), same(mapState));
+    expect(find.text('Distância'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     location.dispose();

@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:geolocator/geolocator.dart';
 import '../domain/services/gps_track_processor.dart';
+import 'activity_location_permission.dart';
 
 export '../domain/services/gps_track_processor.dart'
     show ActivityLocationPolicy;
@@ -24,7 +26,7 @@ class GeolocatorActivityLocationSource implements ActivityLocationSource {
   Future<LocationPermission> checkPermission() => Geolocator.checkPermission();
   @override
   Future<LocationPermission> requestPermission() =>
-      Geolocator.requestPermission();
+      ActivityLocationPermission.requestOnce();
   @override
   Stream<Position> positions() {
     final LocationSettings settings;
@@ -68,7 +70,9 @@ enum ActivityGpsStatus {
   serviceDisabled,
   denied,
   deniedForever,
-  unavailable,
+  timedOut,
+  lowAccuracy,
+  signalLost,
 }
 
 /// 准备阶段只预览位置；会话开始后才累计轨迹和距离。
@@ -96,32 +100,79 @@ class ActivityLocationController extends ChangeNotifier {
   Position? get position => _processor.position;
   // 仅用于保留地图视野；过期坐标不能用于就绪判断、定位标记或轨迹累计。
   Position? get lastKnownPosition => _processor.lastKnownPosition;
-  Position? _latestFix;
-  bool get approximateLocationAccepted =>
-      _processor.acceptApproximateWebLocation;
-  double? get reportedAccuracy => _latestFix?.accuracy;
-  bool get canAcceptApproximateLocation {
-    final fix = _latestFix;
-    if (!kIsWeb || _recording || approximateLocationAccepted || fix == null) {
-      return false;
-    }
-    final age = _now().difference(fix.timestamp);
-    return fix.latitude.isFinite &&
-        fix.longitude.isFinite &&
-        fix.latitude.abs() <= 90 &&
-        fix.longitude.abs() <= 180 &&
-        fix.accuracy.isFinite &&
-        fix.accuracy > policy.goodAccuracyMeters &&
-        fix.accuracy <= 100 &&
-        age <= policy.maxAge &&
-        age >= -policy.futureTolerance;
+  // Never feed weather coordinates into the GPS processor. The last preview
+  // can keep a map centered after expiry, but is not a live location.
+  Position? _preview;
+  Timer? _retryTimer;
+  int _retryCount = 0;
+  bool _authorized = false;
+  bool _hadFix = false;
+  Position? get mapCenter => _preview ?? lastKnownPosition;
+  Position? get freshPreview {
+    final fix = _preview;
+    return _authorized && fix != null && _validPreview(fix) ? fix : null;
   }
 
-  void acceptApproximateLocation() {
-    if (!canAcceptApproximateLocation) return;
-    _processor.acceptApproximateWebLocation = true;
-    _onPosition(_latestFix!);
+  // A fresh coarse fix may locate the user visually, never seed a route.
+  // Keep stale coordinates for the basemap only after a timeout or loss.
+  Position? get mapMarker => switch (status) {
+    ActivityGpsStatus.lowAccuracy => freshPreview,
+    ActivityGpsStatus.ready ||
+    ActivityGpsStatus.locating => freshPreview == null ? null : position,
+    _ => null,
+  };
+
+  double? get reportedAccuracy => freshPreview?.accuracy;
+
+  void _clearPreview() {
+    _authorized = false;
+    _hadFix = false;
+    _preview = null;
+    _processor.lastKnownPosition = null;
+  }
+
+  /// Give the active GPS stream first chance to satisfy the weather request.
+  /// Only a one-shot fallback may supply a map center, never a track point.
+  Future<Position?> weatherPosition(
+    Future<Position> Function() fallback,
+  ) async {
+    if (_disposed || status == ActivityGpsStatus.off) return null;
+    final generation = _generation;
+    bool active() =>
+        !_disposed &&
+        generation == _generation &&
+        status != ActivityGpsStatus.denied &&
+        status != ActivityGpsStatus.deniedForever &&
+        status != ActivityGpsStatus.serviceDisabled;
+    if (!active()) return null;
+    if (freshPreview == null) {
+      final pending = Completer<void>();
+      void check() {
+        if ((!active() || freshPreview != null) && !pending.isCompleted) {
+          pending.complete();
+        }
+      }
+
+      addListener(check);
+      try {
+        await pending.future.timeout(
+          const Duration(seconds: 2),
+          onTimeout: () {},
+        );
+      } finally {
+        removeListener(check);
+      }
+    }
+    if (!active() || !_authorized) return null;
+    final current = freshPreview;
+    if (current != null) return current;
+    final fix = await fallback();
+    if (!active() || !_authorized) return null;
+    if (freshPreview != null) return freshPreview;
+    if (!_validPreview(fix)) return null;
+    _preview = fix;
     _update();
+    return fix;
   }
 
   ActivityGpsStatus status = ActivityGpsStatus.off;
@@ -135,7 +186,7 @@ class ActivityLocationController extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  bool _valid(Position value) {
+  bool _validPreview(Position value) {
     final age = _now().difference(value.timestamp);
     return value.latitude.isFinite &&
         value.longitude.isFinite &&
@@ -143,8 +194,7 @@ class ActivityLocationController extends ChangeNotifier {
         value.longitude.abs() <= 180 &&
         value.accuracy.isFinite &&
         value.accuracy >= 0 &&
-        value.accuracy <=
-            (approximateLocationAccepted ? 100 : policy.goodAccuracyMeters) &&
+        value.accuracy <= 5000 &&
         age <= policy.maxAge &&
         age >= -policy.futureTolerance;
   }
@@ -152,15 +202,41 @@ class ActivityLocationController extends ChangeNotifier {
   bool get hasFreshPosition =>
       status == ActivityGpsStatus.ready &&
       position != null &&
-      _valid(position!) &&
+      _validPreview(position!) &&
+      position!.accuracy <= policy.goodAccuracyMeters &&
       _processor.ready;
 
-  void _invalidate(int generation) {
+  void _invalidate(int generation, [Object? error]) {
     if (_disposed || generation != _generation) return;
     _expiryTimer?.cancel();
     _processor.loseSignal();
-    status = ActivityGpsStatus.unavailable;
-    if (kDebugMode) debugPrint('GPS status: unavailable');
+    if (error is PermissionDeniedException ||
+        error is LocationServiceDisabledException ||
+        error is MissingPluginException ||
+        error is UnsupportedError) {
+      _generation++;
+      _retryTimer?.cancel();
+      _clearPreview();
+      status = error is PermissionDeniedException
+          ? ActivityGpsStatus.denied
+          : ActivityGpsStatus.serviceDisabled;
+      unawaited(_cancelSubscription());
+    } else {
+      status = _hadFix
+          ? ActivityGpsStatus.signalLost
+          : ActivityGpsStatus.timedOut;
+      // Keep listening during backoff. A new fix cancels the restart.
+      if (_retryTimer?.isActive != true) {
+        const delays = [3, 6, 12, 24, 30];
+        final delay = delays[_retryCount];
+        if (_retryCount < delays.length - 1) _retryCount++;
+        _retryTimer = Timer(Duration(seconds: delay), () {
+          if (!_disposed && generation == _generation) {
+            unawaited(_enable(restart: true, automatic: true));
+          }
+        });
+      }
+    }
     _update();
   }
 
@@ -172,24 +248,34 @@ class ActivityLocationController extends ChangeNotifier {
     );
   }
 
-  Future<void> enable() async {
-    if (_subscription != null &&
+  Future<void> retry() => _enable(restart: true);
+
+  Future<void> enable() => _enable(restart: false);
+
+  Future<void> _enable({required bool restart, bool automatic = false}) async {
+    if (_disposed) return;
+    if (!restart &&
+        _subscription != null &&
         (status == ActivityGpsStatus.locating ||
             status == ActivityGpsStatus.ready)) {
       return;
     }
     _expiryTimer?.cancel();
+    _retryTimer?.cancel();
+    if (!automatic) _retryCount = 0;
+    _authorized = false;
     _processor.loseSignal();
     final generation = ++_generation;
     final oldSubscription = _subscription;
     _subscription = null;
-    await oldSubscription?.cancel();
-    if (_disposed || generation != _generation) return;
-    status = ActivityGpsStatus.locating;
+    if (!automatic) status = ActivityGpsStatus.locating;
     _update();
     try {
+      await oldSubscription?.cancel();
+      if (_disposed || generation != _generation) return;
       if (!await _source.serviceEnabled()) {
         if (generation == _generation && !_disposed) {
+          _clearPreview();
           status = ActivityGpsStatus.serviceDisabled;
           _update();
         }
@@ -197,19 +283,23 @@ class ActivityLocationController extends ChangeNotifier {
       }
       var permission = await _source.checkPermission();
       if (generation != _generation || _disposed) return;
-      if (permission == LocationPermission.denied) {
+      if (!automatic &&
+          (permission == LocationPermission.denied ||
+              (kIsWeb && permission == LocationPermission.unableToDetermine))) {
         permission = await _source.requestPermission();
       }
       if (generation != _generation || _disposed) return;
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever ||
           permission == LocationPermission.unableToDetermine) {
+        _clearPreview();
         status = permission == LocationPermission.deniedForever
             ? ActivityGpsStatus.deniedForever
             : ActivityGpsStatus.denied;
         _update();
         return;
       }
+      _authorized = true;
       _setExpiry(policy.acquisitionTimeout, generation);
       _subscription = _source.positions().listen(
         (position) {
@@ -217,20 +307,19 @@ class ActivityLocationController extends ChangeNotifier {
         },
         onError: (Object error) {
           if (!_disposed && generation == _generation) {
-            _invalidate(generation);
+            _invalidate(generation, error);
           }
         },
         onDone: () => _invalidate(generation),
       );
-    } catch (_) {
+    } catch (error) {
       if (!_disposed && generation == _generation) {
-        _invalidate(generation);
+        _invalidate(generation, error);
       }
     }
   }
 
   void _onPosition(Position value) {
-    _latestFix = value;
     final previousStatus = status;
     final rejectedBefore = _processor.rejectedCount;
     final wasStationary = _processor.stationaryDetector.isStationary;
@@ -238,13 +327,28 @@ class ActivityLocationController extends ChangeNotifier {
     final changed = _processor.ingest(
       value,
       recording: _recording,
+      requireReady: true,
       startedAt: _recordingStartedAt,
     );
     if (_processor.rejectedCount != rejectedBefore) {
+      if (_processor.lastRejection == 'poor_accuracy') {
+        if (_validPreview(value)) _preview = value;
+        _hadFix = true;
+        _retryTimer?.cancel();
+        status = ActivityGpsStatus.lowAccuracy;
+        _setExpiry(
+          policy.maxAge - _now().difference(value.timestamp),
+          _generation,
+        );
+      }
       _update();
       return;
     }
     if (_processor.position == null) return;
+    _retryTimer?.cancel();
+    _retryCount = 0;
+    _hadFix = true;
+    _preview = value;
     status = _processor.ready
         ? ActivityGpsStatus.ready
         : ActivityGpsStatus.locating;
@@ -352,13 +456,26 @@ class ActivityLocationController extends ChangeNotifier {
     _expiryTimer?.cancel();
     _recording = false;
     _recordingStartedAt = null;
+    _retryTimer?.cancel();
+    _clearPreview();
     _processor.loseSignal();
-    _processor.lastKnownPosition = null;
     status = ActivityGpsStatus.off;
     _update();
+    await _cancelSubscription();
+  }
+
+  Future<void> _cancelSubscription() async {
     final subscription = _subscription;
     _subscription = null;
-    await subscription?.cancel();
+    try {
+      await subscription?.cancel();
+    } catch (error) {
+      // The generation is already invalid. A platform teardown failure must
+      // not prevent starting a session without location access.
+      if (kDebugMode) {
+        debugPrint('GPS cancellation failed: ${error.runtimeType}');
+      }
+    }
   }
 
   @override
@@ -366,7 +483,8 @@ class ActivityLocationController extends ChangeNotifier {
     _disposed = true;
     _expiryTimer?.cancel();
     ++_generation;
-    _subscription?.cancel();
+    _retryTimer?.cancel();
+    unawaited(_cancelSubscription());
     super.dispose();
   }
 }

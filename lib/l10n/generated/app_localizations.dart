@@ -3192,10 +3192,22 @@ abstract class AppLocalizations {
   /// **'Informações sobre o clima'**
   String get preparationWeatherInfo;
 
+  /// No description provided for @weatherCredit.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Weather data: {provider}'**
+  String weatherCredit(String provider);
+
+  /// No description provided for @weatherBrief.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Apenas informativo · consulte fontes oficiais para sua segurança.'**
+  String get weatherBrief;
+
   /// No description provided for @preparationWeatherDisclaimer.
   ///
   /// In pt_BR, this message translates to:
-  /// **'As informações meteorológicas exibidas aqui são apenas para fins gerais. As condições atuais e previsões são probabilísticas e podem não ser precisas para sua localização ou horário. Não use esses dados como única base para decisões de segurança ou emergências. Consulte os serviços meteorológicos oficiais quando a precisão for importante.'**
+  /// **'O clima pode variar conforme a hora e o local. Previsões e condições são estimativas para informação geral. Não dependa somente delas para decisões de segurança pessoal, aviação, navegação marítima, emergências ou outras situações críticas. Consulte os serviços meteorológicos oficiais e as autoridades competentes quando a precisão for essencial.'**
   String get preparationWeatherDisclaimer;
 
   /// No description provided for @preparationWeatherFeelsLike.
@@ -15137,6 +15149,12 @@ abstract class AppLocalizations {
   /// **'Dados de elevação indisponíveis'**
   String get activitySavedElevationUnavailable;
 
+  /// No description provided for @activitySplitSpeed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'velocidade por km'**
+  String get activitySplitSpeed;
+
   /// No description provided for @activitySplitPace.
   ///
   /// In pt_BR, this message translates to:
@@ -15395,11 +15413,29 @@ abstract class AppLocalizations {
   /// **'Finalizar'**
   String get activityConfirm;
 
-  /// No description provided for @activityGpsRequired.
+  /// No description provided for @activityGpsTimedOut.
   ///
   /// In pt_BR, this message translates to:
-  /// **'Aguarde o GPS ou desative o registro do percurso.'**
-  String get activityGpsRequired;
+  /// **'Tempo de localização esgotado'**
+  String get activityGpsTimedOut;
+
+  /// No description provided for @activityGpsLowAccuracy.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Baixa precisão do GPS'**
+  String get activityGpsLowAccuracy;
+
+  /// No description provided for @activityGpsSignalLost.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Sinal de GPS perdido'**
+  String get activityGpsSignalLost;
+
+  /// No description provided for @activityGpsAccuracy.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Precisão da localização: cerca de {meters} m'**
+  String activityGpsAccuracy(int meters);
 
   /// No description provided for @activityRecenter.
   ///
@@ -15766,6 +15802,54 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Sessão local · não salva'**
   String get liveLocalOnly;
+
+  /// No description provided for @liveZoneDuration.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Há {seconds} s na zona {zone}'**
+  String liveZoneDuration(int seconds, int zone);
+
+  /// No description provided for @liveBelowGoal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'ABAIXO DO ALVO'**
+  String get liveBelowGoal;
+
+  /// No description provided for @liveAboveGoal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'ACIMA DO ALVO'**
+  String get liveAboveGoal;
+
+  /// No description provided for @liveInGoal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'NO ALVO'**
+  String get liveInGoal;
+
+  /// No description provided for @liveEstimate.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Carga estimada'**
+  String get liveEstimate;
+
+  /// No description provided for @liveGoalReached.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Meta alcançada'**
+  String get liveGoalReached;
+
+  /// No description provided for @liveRemainingLoad.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'faltam {points}'**
+  String liveRemainingLoad(int points);
+
+  /// No description provided for @liveOfGoal.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'de {points}'**
+  String liveOfGoal(int points);
 
   /// No description provided for @liveZone.
   ///

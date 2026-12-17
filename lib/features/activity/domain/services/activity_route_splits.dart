@@ -84,3 +84,29 @@ List<ActivityRouteSplit> calculateActivityRouteSplits(
   }
   return result;
 }
+
+List<ActivityRouteSplit> readActivityRouteSplits(Object? raw) {
+  if (raw is! List) return const [];
+  final result = <ActivityRouteSplit>[];
+  for (final item in raw) {
+    if (item is! Map) return const [];
+    final distance = item['distanceMeters'];
+    final seconds = item['seconds'];
+    if (distance is! num ||
+        !distance.isFinite ||
+        distance <= 0 ||
+        distance > 1000.001 ||
+        seconds is! num ||
+        !seconds.isFinite ||
+        seconds <= 0) {
+      return const [];
+    }
+    result.add(
+      ActivityRouteSplit(
+        distanceMeters: distance.toDouble(),
+        seconds: seconds.toDouble(),
+      ),
+    );
+  }
+  return result;
+}

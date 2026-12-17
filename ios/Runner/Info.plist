@@ -37,7 +37,7 @@
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>BYND uses Bluetooth to sync steps, heart rate, sleep, and blood oxygen from your wristband.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>BYND uses your location to track outdoor workouts, record routes, and calculate distance and pace.</string>
+	<string>BYND uses your approximate location for local weather and precise location for outdoor routes, distance and pace. Indoor workouts do not track your route.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>BYND needs background location access to continue tracking your workout when the screen is locked.</string>
 	<key>NSMicrophoneUsageDescription</key>
