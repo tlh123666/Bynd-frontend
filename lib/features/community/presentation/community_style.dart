@@ -90,15 +90,15 @@ abstract final class CommunityStyle {
 
   // `.cmm2 { --vidro: rgba(20,24,30,.34) }`，用于目标条 `.cmm-fixo`；
   // 模糊由顶层统一玻璃提供，卡片只保留这层略深的玻璃色与 1px 边。
-  static const Color chatGlass = Color(0xED282D32);
+  static const Color chatGlass = Color(0xDA24292F);
   static const Color chatGlassEdge = Color(0x1AFFFFFF); // inset 0 1px 0 / .1
 
-  static const Color chatField = Color(0xF222272D);
+  static const Color chatField = Color(0xFF171C22);
   static const Color chatFieldEdge = Color(0x24FFFFFF);
   static const LinearGradient chatFieldGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xE6252A30), Color(0xC2181E23), Color(0xE6252A30)],
+    colors: [Color(0xFF181D23), Color(0xFF161B21)],
   );
   static const LinearGradient composerFade = LinearGradient(
     begin: Alignment.topCenter,

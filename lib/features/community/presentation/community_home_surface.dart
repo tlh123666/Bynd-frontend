@@ -125,7 +125,7 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             stops: [0, .45, 1],
-            colors: [Color(0xFF182026), Color(0xFF151B20), Color(0xFF111519)],
+            colors: [Color(0xFF1A2025), Color(0xFF161B20), Color(0xFF121518)],
           ),
         ),
         child: Stack(
@@ -138,7 +138,7 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.only(
                   top: headerHeight + 52,
-                  bottom: 120 + MediaQuery.paddingOf(context).bottom,
+                  bottom: 108 + MediaQuery.paddingOf(context).bottom,
                 ),
                 children: [
                   if (widget.loading &&
@@ -330,8 +330,8 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
   Widget _tabs() => Center(
     child: Container(
       key: const Key('community-home-tabs'),
-      constraints: const BoxConstraints(maxWidth: 280),
-      height: 52,
+      constraints: const BoxConstraints(maxWidth: 277),
+      height: 44,
       padding: const EdgeInsets.all(4),
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
@@ -448,7 +448,7 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
       )
     else ...[
       SizedBox(
-        height: 344,
+        height: 342,
         child: PageView.builder(
           key: const Key('community-group-carousel'),
           controller: _pages,
@@ -666,6 +666,10 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
     final entries = widget.rankings[g.id] ?? const <CommunityRankingEntry>[];
     final mine = entries.where((r) => r.isMe).firstOrNull;
     final visibleEntries = entries.take(4).toList();
+    final leader = entries.fold<double>(
+      0,
+      (max, r) => r.currentValue > max ? r.currentValue : max,
+    );
     if (mine != null && !visibleEntries.contains(mine)) {
       visibleEntries[visibleEntries.length - 1] = mine;
     }
@@ -719,6 +723,8 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
                     '与群组保持联系',
                   )
                 : goal.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: font(13, color: _muted),
           ),
           const SizedBox(height: 16),
@@ -781,7 +787,9 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
                                 : 70,
                             child: LinearProgressIndicator(
                               minHeight: 2,
-                              value: (r.progressPercent / 100).clamp(0, 1),
+                              value: leader > 0
+                                  ? (r.currentValue / leader).clamp(0.0, 1.0)
+                                  : 0.0,
                               backgroundColor: const Color(0xFF30363B),
                               color: r.isMe
                                   ? const Color(0xFFFF6900)

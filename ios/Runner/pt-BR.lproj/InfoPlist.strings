@@ -1,0 +1,6 @@
+"NSMicrophoneUsageDescription" = "A BYND usa o microfone para gravar mensagens de voz nos grupos e permitir que você fale com o Atlas ou dite anotações no diário.";
+"NSLocationWhenInUseUsageDescription" = "A BYND usa sua localização para registrar o trajeto dos treinos ao ar livre e calcular a distância e o ritmo.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "A BYND usa sua localização em segundo plano para continuar registrando o trajeto do treino quando a tela está bloqueada.";
+"NSCameraUsageDescription" = "A BYND usa a câmera para tirar fotos para o diário, compartilhar com o Atlas ou enviar aos seus grupos.";
+"NSPhotoLibraryUsageDescription" = "A BYND usa as fotos que você seleciona para o perfil, o diário ou para compartilhar com o Atlas e seus grupos.";
+"NSSpeechRecognitionUsageDescription" = "A BYND converte sua fala em texto para o Atlas e o diário.";
