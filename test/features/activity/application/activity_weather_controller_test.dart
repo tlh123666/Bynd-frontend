@@ -37,7 +37,7 @@ void main() {
   for (final id in ['corrida', 'caminhada', 'ciclismo']) {
     for (final small in [false, true]) {
       testWidgets(
-        'live map $id compact=$small keeps controls clear of metrics',
+        'live map $id compact=$small keeps map clear without weather or separate GPS badge',
         (tester) async {
           tester.view.physicalSize = small
               ? const Size(320, 480)
@@ -86,9 +86,13 @@ void main() {
           final center = find.byKey(const ValueKey('activity-recenter-map'));
           void checkLayout({bool precise = false}) {
             final top = tester.getTopLeft(handle).dy;
+            expect(find.byType(ActivityWeatherBadge), findsNothing);
+            expect(credit, findsNothing);
+            expect(retry, findsNothing);
+            final gap =
+                top - tester.getBottomRight(find.text('Powered by Esri')).dy;
+            expect(gap, inInclusiveRange(0, 8));
             final targets = [
-              find.byType(ActivityWeatherBadge),
-              if (!precise) retry,
               center,
               find.text('Powered by Esri'),
               find.byKey(
@@ -112,8 +116,6 @@ void main() {
               }
             }
             for (final action in [
-              credit,
-              if (!precise) retry,
               center,
               handle,
               find.text('Pausar'),
@@ -141,9 +143,6 @@ void main() {
           expect(retry, findsNothing);
           checkLayout(precise: true);
           expect(find.textContaining('Sunny'), findsNothing);
-          await tester.tap(credit);
-          await tester.pumpAndSettle();
-          expect(find.textContaining('Sunny'), findsOneWidget);
           await tester.pumpWidget(const SizedBox());
           weather.dispose();
           location.dispose();

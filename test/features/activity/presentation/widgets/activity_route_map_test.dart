@@ -70,6 +70,41 @@ void main() {
     await source.stream.close();
   });
 
+  testWidgets('live map can retry before the first fix and recover tracking', (
+    tester,
+  ) async {
+    final source = FakeLocationSource()..enabled = false;
+    final location = ActivityLocationController(source: source);
+    await location.enable();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ActivityRouteMap(
+            location: location,
+            controlsTop: 66,
+            footerHeight: 300,
+          ),
+        ),
+      ),
+    );
+    expect(location.status, ActivityGpsStatus.serviceDisabled);
+    expect(find.byType(FlutterMap), findsNothing);
+    source.enabled = true;
+    await tester.tap(find.byIcon(Icons.my_location));
+    await tester.pumpAndSettle();
+    expect(location.status, ActivityGpsStatus.locating);
+    source.stream.add(point(0, 0, timestamp: DateTime.now().toUtc()));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('map-current-fix')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('activity-recenter-map')).hitTestable(),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox());
+    location.dispose();
+    await source.stream.close();
+  });
+
   testWidgets('拖动地图停止跟随，点击定位恢复跟随且不停止定位', (tester) async {
     final source = FakeLocationSource();
     final location = ActivityLocationController(

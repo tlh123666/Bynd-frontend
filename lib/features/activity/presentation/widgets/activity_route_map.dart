@@ -81,7 +81,7 @@ class _ActivityRouteMapState extends State<ActivityRouteMap> {
         0,
         footer == null
             ? -height * .1
-            : ((top == null ? 0 : top - 62) - footer) / 2,
+            : ((top == null ? 0 : top - 74) - footer) / 2,
       );
       final zoom = position.accuracy > 1000
           ? 11.0
@@ -101,10 +101,39 @@ class _ActivityRouteMapState extends State<ActivityRouteMap> {
     super.dispose();
   }
 
+  bool get _needsRetry => !const {
+    ActivityGpsStatus.off,
+    ActivityGpsStatus.locating,
+    ActivityGpsStatus.ready,
+  }.contains(widget.location.status);
+
   @override
   Widget build(BuildContext context) {
     final position = widget.location.mapCenter;
-    if (position == null) return const ColoredBox(color: activityMapBackground);
+    if (position == null) {
+      return ColoredBox(
+        color: activityMapBackground,
+        child: widget.controlsTop == null
+            ? null
+            : ListenableBuilder(
+                listenable: widget.location,
+                builder: (context, _) => Stack(
+                  children: [
+                    if (_needsRetry)
+                      Positioned(
+                        right: 12,
+                        top: widget.controlsTop,
+                        child: IconButton(
+                          tooltip: context.l10n.activityRecenter,
+                          onPressed: widget.location.retry,
+                          icon: const Icon(Icons.my_location),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+      );
+    }
     final point = LatLng(position.latitude, position.longitude);
     return FlutterMap(
       mapController: _map,
@@ -236,6 +265,9 @@ class _ActivityRouteMapState extends State<ActivityRouteMap> {
               onPressed: () {
                 setState(() => _following = true);
                 _follow();
+                if (widget.controlsTop != null && _needsRetry) {
+                  widget.location.retry();
+                }
               },
               icon: Icon(
                 _following ? Icons.my_location : Icons.location_searching,
@@ -245,7 +277,10 @@ class _ActivityRouteMapState extends State<ActivityRouteMap> {
         ),
         Positioned(
           right: 6,
-          top: widget.controlsTop == null ? 165 : widget.controlsTop! + 52,
+          top: widget.controlsTop == null ? 165 : null,
+          bottom: widget.controlsTop == null
+              ? null
+              : (widget.footerHeight ?? 0) + 3,
           child: SizedBox(
             width: 96,
             height: 16,

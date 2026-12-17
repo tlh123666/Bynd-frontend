@@ -18,7 +18,6 @@ import 'workout_set_picker_sheet.dart';
 import '../models/workout_draft_exercise.dart';
 import '../../domain/models/activity_type.dart';
 import '../../domain/models/activity_workout_heart_rate_sample.dart';
-import '../localization/activity_gps_localizations.dart';
 import 'activity_heart_rate_chart.dart';
 import 'activity_effort_scale.dart';
 import '../../../../core/network/api_client.dart';
@@ -344,11 +343,11 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final top = insets.top + 58;
-            // Reserve the toolbar, map controls and clock before sizing the sheet.
-            final controlsTop = top + 48;
+            // Keep the map controls, clock and attribution above the sheet.
+            final controlsTop = top + 8;
             final maxFooter = math.min(
               constraints.maxHeight * .7,
-              math.max(0.0, constraints.maxHeight - controlsTop - 136),
+              math.max(0.0, constraints.maxHeight - controlsTop - 148),
             );
             final bottom = math.min(
               _runningFooterHeight.value,
@@ -386,7 +385,6 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                         valueListenable: _runningFooterHeight,
                         builder: (_, height, _) => _RunningMapPage(
                           controlsTop: controlsTop,
-                          weather: widget.weather,
                           location: widget.location,
                           time: time,
                           footerHeight: math.min(height, maxFooter),

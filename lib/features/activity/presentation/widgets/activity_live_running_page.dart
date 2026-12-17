@@ -6,13 +6,11 @@ class _RunningMapPage extends StatefulWidget {
   const _RunningMapPage({
     required this.location,
     required this.time,
-    required this.weather,
     required this.controlsTop,
     required this.footerHeight,
   });
   final ActivityLocationController location;
   final String time;
-  final ActivityWeatherController? weather;
   final double footerHeight;
   final double controlsTop;
   @override
@@ -36,53 +34,9 @@ class _RunningMapPageState extends State<_RunningMapPage>
           ),
         ),
         Positioned(
-          top: widget.controlsTop - 48,
-          left: 16,
-          right: 16,
-          child: Row(
-            children: [
-              if (widget.weather case final controller?)
-                Flexible(
-                  flex: 4,
-                  child: Material(
-                    color: AppColors.surfaceDock,
-                    shape: const StadiumBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: ActivityWeatherBadge(
-                      controller: controller,
-                      compact: true,
-                    ),
-                  ),
-                ),
-              const Spacer(),
-              ListenableBuilder(
-                listenable: widget.location,
-                builder: (context, _) {
-                  final status = widget.location.status;
-                  if (status == ActivityGpsStatus.ready ||
-                      status == ActivityGpsStatus.locating ||
-                      status == ActivityGpsStatus.off) {
-                    return const SizedBox.shrink();
-                  }
-                  return IconButton.filled(
-                    key: const ValueKey('map-gps-retry'),
-                    tooltip: activityGpsLabel(context.l10n, status),
-                    style: IconButton.styleFrom(
-                      backgroundColor: AppColors.surfaceDock,
-                      foregroundColor: AppColors.textPrimary,
-                    ),
-                    icon: const Icon(Icons.gps_off_outlined, size: 19),
-                    onPressed: widget.location.retry,
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-        Positioned(
           left: 0,
           right: 0,
-          bottom: widget.footerHeight + 10,
+          bottom: widget.footerHeight + 22,
           height: 52,
           child: IgnorePointer(
             child: FittedBox(
