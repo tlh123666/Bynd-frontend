@@ -108,7 +108,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 900));
     expect(find.text('Vai!'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 750));
-    expect(find.text('Sessão local · não salva'), findsOneWidget);
+    expect(find.text('Sessão local · não salva'), findsNothing);
     await tester.tap(find.text('Pausar'));
     await tester.pump();
     expect(find.text('Continuar'), findsOneWidget);
@@ -128,7 +128,7 @@ void main() {
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Sessão local · não salva'), findsOneWidget);
+    expect(find.text('Sessão local · não salva'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets('保存训练后持久化真实时长与主观努力并显示本地保存结果', (tester) async {

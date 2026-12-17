@@ -1,3 +1,4 @@
+import '../../domain/services/activity_route_splits.dart';
 import '../../domain/models/activity_type.dart';
 import '../../data/activity_type_directory_service.dart';
 import '../../../../core/utils/local_timezone.dart';
@@ -220,13 +221,11 @@ class ActivityEditDraft {
       );
     }
 
-    var activeDurationChanged = false;
     if (targetActiveMilliseconds != null) {
       if (targetActiveMilliseconds <= 0) {
         throw const FormatException('Invalid activity duration');
       }
       final difference = targetActiveMilliseconds - activeMilliseconds;
-      activeDurationChanged = difference != 0;
       if (difference > 0) {
         final last = segments.last;
         final endAt = DateTime.parse('${last['endAt']}');
@@ -271,8 +270,6 @@ class ActivityEditDraft {
 
     final routes = next['routeSegments'];
     var removedRoutePoints = false;
-    final hadRoutePoints =
-        routes is List && routes.any((part) => part is List && part.isNotEmpty);
     final activeWindows = [
       for (final segment in segments)
         (
@@ -330,10 +327,18 @@ class ActivityEditDraft {
       if (adjustedPart.isNotEmpty) adjustedRoutes.add(adjustedPart);
     }
     next['routeSegments'] = adjustedRoutes;
-    if ((removedRoutePoints || (activeDurationChanged && hadRoutePoints)) &&
-        original['distanceMeters'] != null) {
-      next['distanceMeters'] = null;
-      next['distanceSource'] = null;
+    if (removedRoutePoints) {
+      next.remove('routeSplits');
+      next.remove('elevationGainMeters');
+      next['hasRoute'] = adjustedRoutes.isNotEmpty;
+      if (original['distanceSource'] == 'manual') return;
+      final splits = calculateActivityRouteSplits(adjustedRoutes);
+      final meters = splits.fold<double>(
+        0,
+        (sum, split) => sum + split.distanceMeters,
+      );
+      next['distanceMeters'] = meters > 0 ? meters : null;
+      if (meters == 0) next['distanceSource'] = null;
     }
   }
 

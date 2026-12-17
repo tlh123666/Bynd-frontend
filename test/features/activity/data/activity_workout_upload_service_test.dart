@@ -477,6 +477,7 @@ void main() {
             'data': {
               'updatedAt': '2026-12-10T05:00:00Z',
               'load': 21,
+              'hrSampleCount': 0,
               'strengthVolumeKgReps': 360,
               'durationSeconds': 200,
               'completedSets': 3,
@@ -494,6 +495,9 @@ void main() {
       'remoteOnly': true,
     };
     final next = <String, Object?>{
+      'heartRatePreview': [
+        {'bpm': 111},
+      ],
       'activityId': 'crossfit',
       'startedAt': '2026-12-10T04:44:24.678Z',
       'endedAt': '2026-12-10T04:47:33.494Z',
@@ -531,6 +535,7 @@ void main() {
     expect(next['syncStatus'], 'uploaded');
     expect(next['remoteWorkoutId'], 'remote-only-strength-workout');
     expect(next['load'], 21);
+    expect(next['heartRatePreview'], isNull);
     expect(next['strengthVolumeKgReps'], 360);
     expect(next['durationSeconds'], 200);
     expect(next['completedSets'], 3);

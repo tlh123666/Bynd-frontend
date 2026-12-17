@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:new_jcvital/features/activity/presentation/widgets/activity_weather_badge.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/features/activity/data/local_activity_session_store.dart';
 import 'package:new_jcvital/features/activity/presentation/pages/breathing_page.dart';
@@ -34,10 +35,20 @@ void main() {
     );
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
+    expect(find.byType(ActivityWeatherBadge), findsOneWidget);
     await tester.tap(find.text('Equilíbrio do dia'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
+    expect(find.text('Encerrar'), findsOneWidget);
+    expect(
+      find.byElementPredicate(
+        (element) =>
+            element.widget is ActivityWeatherBadge &&
+            ModalRoute.isCurrentOf(element) == true,
+      ),
+      findsNothing,
+    );
     now = start.add(const Duration(milliseconds: 1700));
     await tester.tap(find.text('Encerrar'));
     await tester.pumpAndSettle();

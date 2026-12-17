@@ -59,7 +59,7 @@ class _RunningMapPageState extends State<_RunningMapPage>
 }
 
 class _RunningSummary extends StatelessWidget {
-  final _GpsPulse pulse;
+  final _LivePulse pulse;
   final ActivityType? activity;
   const _RunningSummary({
     required this.maxFooter,

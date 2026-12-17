@@ -16,7 +16,8 @@ Future<void> _tapShareAction(WidgetTester tester, Finder target) async {
   await tester.tap(target);
   await tester.pump();
   final elapsed = Stopwatch()..start();
-  while (tester.widget<InkWell>(control).onTap == null) {
+  while (target.evaluate().isNotEmpty &&
+      tester.widget<InkWell>(control).onTap == null) {
     if (elapsed.elapsed > const Duration(seconds: 10)) {
       fail('Share action did not finish within ten seconds');
     }
@@ -29,6 +30,48 @@ Future<void> _tapShareAction(WidgetTester tester, Finder target) async {
 
 void main() {
   const channel = MethodChannel('com.bynd.activity/share_image');
+  testWidgets(
+    'three templates use distance, heart trace and load from the same workout',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ActivityShareSheet(
+                data: ActivityShareData.fromSession(context, {
+                  'activityName': 'Trilha / caminhada com mochila',
+                  'durationMilliseconds': 300000,
+                  'distanceMeters': 1000,
+                  'load': 52,
+                  'heartRateSamples': [
+                    {'measuredAt': '2026-01-01T10:00:00Z', 'bpm': 90},
+                    {'measuredAt': '2026-01-01T10:00:02Z', 'bpm': 120},
+                  ],
+                }),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Distância'), findsOneWidget);
+      expect(find.text('5:00'), findsOneWidget);
+      expect(find.text('Ritmo'), findsOneWidget);
+      await tester.drag(find.byType(PageView), const Offset(-180, 0));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('share-heart-trace')), findsOneWidget);
+      expect(find.textContaining('105 bpm'), findsOneWidget);
+      await tester.drag(find.byType(PageView), const Offset(-180, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('52'), findsOneWidget);
+      expect(find.text('MODERADA'), findsOneWidget);
+      await tester.tap(find.text('Remover o fundo da imagem'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('更多应用及 iOS 社交入口把 PNG 交给系统分享接口', (tester) async {
     tester.view.physicalSize = const Size(400, 850);
     tester.view.devicePixelRatio = 1;
@@ -220,6 +263,8 @@ void main() {
     final alpha = await tester.runAsync(() async {
       final codec = await ui.instantiateImageCodec(png!);
       final frame = await codec.getNextFrame();
+      expect(frame.image.width, 1080);
+      expect(frame.image.height, 1440);
       final pixels = await frame.image.toByteData(
         format: ui.ImageByteFormat.rawRgba,
       );
@@ -277,6 +322,8 @@ void main() {
     final alpha = await tester.runAsync(() async {
       final codec = await ui.instantiateImageCodec(png!);
       final frame = await codec.getNextFrame();
+      expect(frame.image.width, 1080);
+      expect(frame.image.height, 1440);
       final pixels = await frame.image.toByteData(
         format: ui.ImageByteFormat.rawRgba,
       );

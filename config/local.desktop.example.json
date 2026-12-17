@@ -2,6 +2,7 @@
   "APP_ENV": "development",
   "API_BASE_URL": "http://localhost:8081",
   "DEVICE_DEMO": false,
+  "ESRI_BASEMAP_API_KEY": "",
   "MAPA_USE_DEMO_DATA": false,
   "ENABLE_NETWORK_LOGS": true
 }

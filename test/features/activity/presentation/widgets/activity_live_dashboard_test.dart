@@ -20,6 +20,68 @@ import '../../exercise_catalog_test_support.dart';
 void main() {
   setUp(installExerciseCatalogTestItems);
 
+  testWidgets('all 140 sports use the same live dial and load trace', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(384, 710);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final location = ActivityLocationController();
+    addTearDown(location.dispose);
+    expect(ActivityTypeCatalog.all.map((a) => a.id).toSet(), hasLength(140));
+    for (final activity in ActivityTypeCatalog.all) {
+      final now = tester.binding.clock.now();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ActivityLiveDashboard(
+            key: ValueKey(activity.id),
+            activityName: activity.id,
+            activity: activity,
+            location: location,
+            recordRoute: activity.hasRouteToggle,
+            elapsed: const Duration(seconds: 7),
+            running: true,
+            pausedInBackground: false,
+            clock: () => now,
+            maxHeartRate: 186,
+            heartRateSamples: [
+              ActivityWorkoutHeartRateSample(
+                measuredAt: now.subtract(const Duration(seconds: 6)),
+                bpm: 74,
+              ),
+              ActivityWorkoutHeartRateSample(
+                measuredAt: now.subtract(const Duration(seconds: 1)),
+                bpm: 75,
+              ),
+            ],
+            onFinish: () {},
+            onPause: () {},
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('ZONA 0'), findsOneWidget, reason: activity.id);
+      expect(find.text('0:06'), findsOneWidget, reason: activity.id);
+      expect(find.text('0:00'), findsNWidgets(5), reason: activity.id);
+      expect(find.text('Sessão local · não salva'), findsNothing);
+      expect(find.byKey(const ValueKey('live-heart-dial')), findsOneWidget);
+      expect(
+        tester.getBottomLeft(find.text('Calorias')).dy,
+        lessThan(tester.getTopLeft(find.text('Pausar')).dy),
+        reason: activity.id,
+      );
+      await tester.tap(find.bySemanticsLabel('Carga da atividade').last);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('heart-chart-trace')),
+        findsOneWidget,
+        reason: activity.id,
+      );
+      expect(tester.takeException(), isNull, reason: activity.id);
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final id in ['corrida', 'ciclismo']) {
     testWidgets('$id live heart, load and map share samples', (tester) async {
       tester.view.physicalSize = const Size(375, 812);
@@ -240,7 +302,7 @@ void main() {
     expect(find.text(first.name), findsOneWidget);
     expect(find.text('0/2'), findsOneWidget);
     expect(find.textContaining('1 × 12'), findsOneWidget);
-    expect(find.text('Sessão local · não salva'), findsOneWidget);
+    expect(find.text('Sessão local · não salva'), findsNothing);
     await tester.tap(find.text('Ver exercícios'));
     await tester.pumpAndSettle();
     expect(find.text(second.name), findsWidgets);
@@ -388,7 +450,7 @@ void main() {
     await tester.tap(find.text('Adicionar (1)'));
     await tester.pumpAndSettle();
     expect(find.text('1/6'), findsOneWidget);
-    expect(find.text('Sessão local · não salva'), findsOneWidget);
+    expect(find.text('Sessão local · não salva'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -435,7 +497,7 @@ void main() {
     expect(find.text('3/3'), findsOneWidget);
     expect(find.text('300 kg'), findsOneWidget);
     expect(find.text('Adicionar exercício'), findsOneWidget);
-    expect(find.text('Sessão local · não salva'), findsOneWidget);
+    expect(find.text('Sessão local · não salva'), findsNothing);
     await tester.tap(find.bySemanticsLabel('Carga da atividade').last);
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Séries').last);
@@ -713,7 +775,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Continuar'), findsOneWidget);
     expect(find.byKey(const ValueKey('training-summary')), findsOneWidget);
-    expect(find.text('Sessão local · não salva'), findsOneWidget);
+    expect(find.text('Sessão local · não salva'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -780,19 +842,21 @@ void main() {
       ),
     );
     final header = tester.getCenter(find.text('Musculação'));
-    final gauge = tester.getRect(
-      find.byKey(const ValueKey('preparation-heart-rate')),
-    );
+    final gauge = tester.getRect(find.byKey(const ValueKey('live-heart-dial')));
     final load = tester.getRect(find.text('Carga'));
     final time = tester.getRect(find.text('Tempo'));
     final end = tester.getRect(find.text('Encerrar'));
     final pause = tester.getRect(find.text('Pausar'));
     expect(header.dx, closeTo(195, 1));
     expect(gauge.width, greaterThan(300));
+    expect(find.text('0:00'), findsNothing);
+    for (var zone = 0; zone < 6; zone++) {
+      expect(find.text('$zone'), findsOneWidget);
+    }
     expect(load.top, greaterThan(gauge.top));
     expect(time.top, closeTo(load.top, 1));
     expect(end.center.dx, lessThan(pause.center.dx));
-    expect(find.text('Sessão local · não salva'), findsOneWidget);
+    expect(find.text('Sessão local · não salva'), findsNothing);
     expect(
       find.text('Pausado em segundo plano · toque em Continuar'),
       findsNothing,
@@ -832,7 +896,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Carga da atividade').last);
     await tester.pumpAndSettle();
     expect(find.text('Carga da atividade indisponível'), findsOneWidget);
-    expect(find.text('Tendência de carga indisponível.'), findsOneWidget);
+    expect(find.text('Tendência de carga indisponível.'), findsNothing);
     await tester.ensureVisible(find.text('de treino'));
     expect(find.text('com este treino'), findsNothing);
     expect(find.text('Carga do dia'), findsOneWidget);

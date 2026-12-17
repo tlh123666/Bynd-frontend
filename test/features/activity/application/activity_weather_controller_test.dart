@@ -68,7 +68,6 @@ void main() {
                 activityName: id,
                 activity: ActivityTypeCatalog.findById(id),
                 location: location,
-                weather: weather,
                 recordRoute: true,
                 elapsed: const Duration(seconds: 17),
                 running: true,

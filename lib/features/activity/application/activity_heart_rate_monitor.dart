@@ -44,7 +44,8 @@ class ActivityHeartRateMonitor {
     try {
       _events ??= gateway.events.listen(
         (event) => unawaited(_onEvent(event)),
-        onError: (Object _) => _onStreamError(generation),
+        // This subscription survives pause/resume. Use the active generation.
+        onError: (Object _) => _onStreamError(_generation),
       );
       await _capture(generation);
     } catch (_) {
@@ -131,6 +132,7 @@ class ActivityHeartRateMonitor {
           _pendingMeasuredAt = _clock().toUtc();
         }
       case 'ecg_completed':
+        final generation = _generation;
         // Ignore duplicate completion events while the sample is being saved.
         // Some band SDKs can emit the terminal event more than once.
         if (!_capturing) return;
@@ -146,7 +148,8 @@ class ActivityHeartRateMonitor {
             // A local persistence failure is retried by the session checkpoint.
           }
         }
-        _finishCapture();
+        // Persistence can complete after the user has resumed a new capture.
+        if (_generation == generation) _finishCapture();
       case 'ecg_failed' || 'ecg_cancelled':
         _finishCapture();
     }
@@ -163,7 +166,7 @@ class ActivityHeartRateMonitor {
   }
 
   void _onStreamError(int generation) {
-    if (!_running || generation != _generation) return;
+    if (!_running || !_capturing || generation != _generation) return;
     _capturing = false;
     _captureWatchdog?.cancel();
     _captureWatchdog = null;

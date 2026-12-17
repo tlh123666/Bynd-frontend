@@ -7,10 +7,8 @@ import 'package:intl/intl.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
-import '../../application/activity_weather_controller.dart';
 import '../../application/activity_location_controller.dart';
 import '../../data/training_goal.dart';
-import '../../data/activity_workout_history_service.dart';
 import '../../data/local_workout_store.dart';
 import 'exercise_anatomy.dart';
 import 'exercise_selection_sheet.dart';
@@ -24,9 +22,7 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_endpoints.dart';
 import 'activity_preparation_heart_rate.dart';
 import 'activity_route_map.dart';
-import 'activity_weather_badge.dart';
 import 'activity_session_metrics.dart';
-import 'activity_workout_load_trend_card.dart';
 import '../format_activity_time.dart';
 
 part 'activity_live_heart_page.dart';
@@ -68,7 +64,6 @@ class ActivityLiveDashboard extends StatefulWidget {
     this.pausedAtCompletion = false,
     this.initialActivityProgress = const {},
     this.plan,
-    this.weather,
     this.periodEnds = const [],
     this.maxHeartRate,
     this.clock = DateTime.now,
@@ -81,7 +76,6 @@ class ActivityLiveDashboard extends StatefulWidget {
     super.key,
   });
   final TrainingGoal? plan;
-  final ActivityWeatherController? weather;
   final List<DateTime> periodEnds;
   final int? maxHeartRate;
   final DateTime Function() clock;
@@ -120,8 +114,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
   bool _requestedMax = false;
 
   Future<void> _resolveMaximum() async {
-    if (!_map ||
-        widget.heartRateSamples.isEmpty ||
+    if (widget.heartRateSamples.isEmpty ||
         widget.maxHeartRate != null ||
         _requestedMax) {
       return;
@@ -289,6 +282,14 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
     return activity.matchStructure;
   }
 
+  _LivePulse get _reading => _LivePulse(
+    widget.heartRateSamples,
+    widget.maxHeartRate ?? _maxHeartRate,
+    widget.periodEnds,
+    widget.running,
+    widget.clock(),
+  );
+
   bool get _map =>
       widget.activity?.resolveLivePageFamily(
             routeRecordingEnabled: widget.recordRoute,
@@ -322,13 +323,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
     final time = _formatActivityTime(widget.elapsed);
     final insets = MediaQuery.paddingOf(context);
     final titles = [s.liveHeart, s.liveLoad, s.liveMap];
-    final reading = _GpsPulse(
-      widget.heartRateSamples,
-      widget.maxHeartRate ?? _maxHeartRate,
-      widget.periodEnds,
-      widget.running,
-      widget.clock(),
-    );
+    final reading = _reading;
     _measureRunningFooter();
     return Scaffold(
       backgroundColor: const Color(0xff171b1f),
@@ -363,18 +358,16 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                       Padding(
                         padding: EdgeInsets.only(top: top, bottom: bottom),
                         child: _HeartPage(
-                          gps: reading,
+                          pulse: reading,
                           activity: widget.activity,
                           elapsed: widget.elapsed,
-                          time: time,
-                          recordRoute: widget.recordRoute,
+                          recordRoute: true,
                           location: widget.location,
-                          samples: widget.heartRateSamples,
                         ),
                       ),
                       Padding(
                         padding: EdgeInsets.only(top: top, bottom: bottom),
-                        child: _GpsLoadPage(
+                        child: _LoadPage(
                           pulse: reading,
                           plan: widget.plan,
                           time: time,
@@ -406,6 +399,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.title.copyWith(
+                        fontFamily: AppFontFamilies.urbanist,
                         fontSize: 17,
                         fontWeight: FontWeight.w400,
                       ),
@@ -568,6 +562,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
   @override
   Widget build(BuildContext context) {
     if (_map) return _buildRunningDashboard(context);
+    final reading = _reading;
     final s = context.l10n;
     final time = _formatActivityTime(widget.elapsed);
     final pt = s.localeName.startsWith('pt');
@@ -624,6 +619,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.title.copyWith(
+                    fontFamily: AppFontFamilies.urbanist,
                     fontSize: 17,
                     fontWeight: FontWeight.w400,
                   ),
@@ -635,22 +631,21 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                 ),
                 trailing: _LiveStatus(running: widget.running),
               ),
-              if (widget.weather case final weather?)
-                ActivityWeatherBadge(controller: weather),
               Expanded(
                 child: PageView(
                   controller: _pages,
                   onPageChanged: (index) => setState(() => _page = index),
                   children: [
                     _HeartPage(
+                      pulse: reading,
                       activity: widget.activity,
                       elapsed: widget.elapsed,
-                      time: time,
-                      recordRoute: _map,
+                      recordRoute: false,
                       location: widget.location,
-                      samples: widget.heartRateSamples,
                     ),
                     _LoadPage(
+                      pulse: reading,
+                      plan: widget.plan,
                       time: time,
                       target: _activityProgress['targetLoad'] as int?,
                     ),
@@ -737,13 +732,6 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                             samples: widget.heartRateSamples,
                           ),
                         ),
-                      )
-                    else
-                      Text(
-                        s.liveLocalOnly,
-                        style: AppTypography.caption.copyWith(
-                          color: AppColors.textMuted,
-                        ),
                       ),
                     const SizedBox(height: 8),
                     Row(
@@ -787,7 +775,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                           constraints: BoxConstraints(
                             maxWidth: math.min(
                               328,
-                              MediaQuery.sizeOf(context).width * .75,
+                              MediaQuery.sizeOf(context).width * .73,
                             ),
                           ),
                           child:
@@ -874,13 +862,14 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                                     constraints: BoxConstraints(
                                       maxWidth: math.min(
                                         328,
-                                        MediaQuery.sizeOf(context).width * .75,
+                                        MediaQuery.sizeOf(context).width * .73,
                                       ),
                                     ),
                                     child: Row(
                                       children: [
                                         Expanded(
                                           child: AppButton(
+                                            height: 48,
                                             label: s.liveEnd,
                                             variant: AppButtonVariant.secondary,
                                             onPressed: widget.onFinish,
@@ -889,6 +878,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                                         const SizedBox(width: 10),
                                         Expanded(
                                           child: AppButton(
+                                            height: 48,
                                             label: widget.running
                                                 ? s.activityPause
                                                 : s.activityResume,
@@ -1118,7 +1108,7 @@ class _CaptionValue extends StatelessWidget {
             label,
             style: AppTypography.kicker.copyWith(
               color: AppColors.textMuted,
-              fontSize: 10,
+              fontSize: 11,
             ),
           ),
           const SizedBox(height: 4),
@@ -1228,7 +1218,7 @@ class _ActivityMetricRow extends StatelessWidget {
   });
 
   final String label;
-  final String subtitle;
+  final String? subtitle;
   final String value;
   final bool showDivider;
 
@@ -1245,13 +1235,15 @@ class _ActivityMetricRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(label, style: AppTypography.body),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: AppTypography.caption.copyWith(
-                      color: AppColors.textMuted,
+                  if (subtitle case final detail?) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      detail,
+                      style: AppTypography.caption.copyWith(
+                        color: AppColors.textMuted,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

@@ -563,7 +563,6 @@ class ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         if (!didPop) (widget.onMinimize ?? _finish)();
       },
       child: ActivityLiveDashboard(
-        weather: _weather,
         activityName: widget.activityName,
         activity: widget.activity,
         workout: _sessionWorkout ?? widget.workout,
