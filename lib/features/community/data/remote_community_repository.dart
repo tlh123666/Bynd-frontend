@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'group_metric_consent.dart';
 import '../domain/community_story.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_endpoints.dart';
@@ -465,6 +466,30 @@ class RemoteCommunityRepository {
   //
   // December 7 home reference uses the existing goal standings endpoint.
 
+  Future<({bool premium, String? answer})> askAtlas(
+    String groupId, {
+    required String locale,
+    String? question,
+    String? replyTo,
+  }) async {
+    final result = await client.request(
+      'POST',
+      '${ApiEndpoints.communityGroupAtlas(groupId)}/reply',
+      expectedAccessToken: expectedAccessToken,
+      responseTimeout: const Duration(seconds: 35),
+      body: {
+        'locale': locale,
+        'checkOnly': question == null,
+        'question': ?question,
+        'replyTo': ?replyTo,
+      },
+    );
+    return (
+      premium: result['premium'] as bool,
+      answer: result['answer'] as String?,
+    );
+  }
+
   Future<List<CommunityAtlasInsight>> groupAtlas(String groupId) async {
     final data = await _call('GET', ApiEndpoints.communityGroupAtlas(groupId));
     return (data['items'] as List<Object?>? ?? const [])
@@ -623,4 +648,30 @@ class RemoteCommunityRepository {
     ApiEndpoints.communityChallengeSyncWorkouts(challengeId),
     body: const {},
   );
+}
+
+class RemoteGroupMetricConsentStore implements GroupMetricConsentStore {
+  const RemoteGroupMetricConsentStore(this.repository);
+  final RemoteCommunityRepository repository;
+  @override
+  bool get isDeviceOnly => false;
+  @override
+  Future<GroupMetricConsent> load(String groupId) async {
+    final result = await repository._call(
+      'GET',
+      '${ApiEndpoints.communityGroup(groupId)}/metric-consents',
+    );
+    return GroupMetricConsent.fromKeys(
+      (result['metrics'] as List).cast<String>(),
+    );
+  }
+
+  @override
+  Future<void> save(String groupId, GroupMetricConsent consent) async {
+    await repository._call(
+      'PUT',
+      '${ApiEndpoints.communityGroup(groupId)}/metric-consents',
+      body: {'metrics': consent.keys},
+    );
+  }
 }

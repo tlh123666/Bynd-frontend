@@ -12,6 +12,7 @@ import '../../../l10n/app_localizations_context.dart';
 import '../data/checkin_card.dart';
 import '../data/group_audio_capture.dart';
 import 'group_audio_message.dart';
+import '../../membership/presentation/pages/subscription_page.dart';
 import '../data/checkin_metrics_source.dart';
 import '../data/group_metric_consent.dart';
 import '../data/remote_community_repository.dart';
@@ -32,8 +33,7 @@ import 'team_metric_consent_sheet.dart';
 /// 目标玻璃条、日期分组气泡和双层玻璃输入框。
 /// 文字、语音和照片消息由后端持久化；健康卡片保持可读文本兼容。
 ///
-/// **零游戏化**：`Ver ranking` / 记分板 / 名次已按客户书面口径移除，
-/// 目标条与群资料面板改为「Resumo do time」+「O que o time vê」。
+/// Atlas replies are private and never posted to the group feed.
 class GroupChatPage extends StatefulWidget {
   const GroupChatPage({
     required this.groupId,
@@ -55,7 +55,7 @@ class GroupChatPage extends StatefulWidget {
   final CheckinMetricsSource? metricsSource;
   final GroupAudioCapture? audioCapture;
 
-  /// 可注入以便测试；默认把逐指标偏好保存在本机。
+  /// 可注入以便测试；默认按小组同步授权。
   final GroupMetricConsentStore? consentStore;
 
   @override
@@ -141,63 +141,194 @@ class _GroupChatPageState extends State<GroupChatPage>
         .trim();
   }
 
-  Future<void> _refreshScores({bool atlas = false}) async {
-    if (_goals.isEmpty || _atlasLoading) return;
+  Future<void> _refreshScores() async {
+    if (_goals.isEmpty) return;
     final goal = _goals.first;
     final request = ++_scoreRequest;
-    if (atlas) {
+    try {
+      final rows = await _repo.goalRanking(widget.groupId, goal.id);
+      if (mounted &&
+          request == _scoreRequest &&
+          _goals.firstOrNull?.id == goal.id) {
+        setState(() => _scores = rows);
+      }
+    } catch (_) {
+      /* Keep the previous standings during temporary failures. */
+    }
+  }
+
+  bool _checkingAtlas = false;
+  int _atlasVisibilityRevision = 0;
+  String? _atlasQuestion;
+  static final _atlasTag = RegExp(
+    r'(^|\s|[，。！？：\u3400-\u9fff])@atlas(?=\s|[.,!?:，。！？：\u3400-\u9fff]|$)',
+    caseSensitive: false,
+  );
+
+  void _insertAt() {
+    final value = _draft.value;
+    final start = value.selection.isValid
+        ? value.selection.start
+        : value.text.length;
+    final end = value.selection.isValid ? value.selection.end : start;
+    if (_mentionMatch == null) {
+      final token = start > 0 && value.text[start - 1].trim().isNotEmpty
+          ? ' @'
+          : '@';
+      _draft.value = TextEditingValue(
+        text: value.text.replaceRange(start, end, token),
+        selection: TextSelection.collapsed(offset: start + token.length),
+      );
+    }
+    _draftFocus.requestFocus();
+  }
+
+  Future<void> _premiumAtlas() async {
+    _draftFocus.unfocus();
+    final plans = await AppFrostedModalSheet.show<bool>(
+      context,
+      waitForExit: true,
+      surfaceTint: const Color(0xF2161B21),
+      builder: (ctx) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircleAvatar(
+              radius: 28,
+              backgroundColor: Color(0x28ff6900),
+              child: AppSvgIcon(
+                AppSvgAssets.atlas,
+                size: 28,
+                color: Color(0xffff8737),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              text('Atlas no grupo', 'Atlas in group chat', '群聊 Atlas'),
+              style: const TextStyle(
+                fontFamily: 'Urbanist',
+                fontSize: 24,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              text(
+                'Assine o BYND Premium para perguntar ao Atlas sobre as conversas, os treinos e o sono compartilhados no grupo. Só você vê a resposta.',
+                'Unlock Atlas with BYND Premium. Ask about group messages, shared workouts and sleep. Only you see the answer.',
+                '开通 BYND Premium 会员，即可向 Atlas 询问群聊内容、成员分享的运动和睡眠数据。回答仅你可见。',
+              ),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: 'Urbanist',
+                height: 1.45,
+                color: CommunityStyle.text72,
+                fontSize: 15,
+              ),
+            ),
+            const SizedBox(height: 22),
+            FilledButton(
+              key: const Key('atlas-plans'),
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: Colors.black,
+                minimumSize: const Size(double.infinity, 48),
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(text('Ver planos', 'View plans', '查看会员方案')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(
+                text('Agora não', 'Not now', '暂不开通'),
+                style: const TextStyle(color: CommunityStyle.text72),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (mounted && plans == true) {
+      await Navigator.of(
+        context,
+      ).push<void>(MaterialPageRoute(builder: (_) => const SubscriptionPage()));
+    }
+  }
+
+  Future<void> _askAtlas({bool select = false, String? draft}) async {
+    if (_atlasLoading || _checkingAtlas || _sending) return;
+    final locale = text('pt', 'en', 'zh');
+    final quote = draft == null ? null : _replyingTo;
+    final question =
+        draft?.replaceFirstMapped(_atlasTag, (m) => m.group(1)!).trim() ?? '';
+    if (question.runes.length > 1500) {
+      AppNotice.error(
+        context,
+        text(
+          'Use até 1.500 caracteres.',
+          'Use up to 1,500 characters.',
+          '问题最多 1500 字。',
+        ),
+      );
+      return;
+    }
+    final previous = _draft.value;
+    final visibility = _atlasVisibilityRevision;
+    if (select) {
+      _checkingAtlas = true;
+    } else {
       setState(() {
         _atlasLoading = true;
-        _atlasAnswer = null;
       });
       _jumpToBottom();
     }
     try {
-      final rows = await _repo.goalRanking(widget.groupId, goal.id);
-      if (!mounted ||
-          request != _scoreRequest ||
-          _goals.firstOrNull?.id != goal.id) {
+      final result = await _repo.askAtlas(
+        widget.groupId,
+        locale: locale,
+        question: select ? null : question,
+        replyTo: quote?.id,
+      );
+      if (!mounted || visibility != _atlasVisibilityRevision) return;
+      if (!result.premium) {
+        setState(() => _atlasLoading = false);
+        await _premiumAtlas();
         return;
       }
-      final mine = rows.where((r) => r.isMe).firstOrNull;
-      final ahead = rows
-          .where((r) => r.rank == (mine?.rank ?? 0) - 1)
-          .firstOrNull;
+      if (select) {
+        if (_draft.value == previous) _selectMention(null, atlas: true);
+        return;
+      }
+      final answer = result.answer;
+      if (answer == null || answer.isEmpty) throw const FormatException();
       setState(() {
-        _scores = rows;
-        if (atlas) {
-          final gap = ahead != null && mine != null
-              ? (ahead.currentValue - mine.currentValue).abs()
-              : 0.0;
-          final headline = mine == null
-              ? goal.title
-              : text(
-                  'Você está em ${mine.rank}º de ${rows.length}.',
-                  'You rank ${mine.rank} of ${rows.length}.',
-                  '你目前排名 ${mine.rank}/${rows.length}。',
-                );
-          final detail = ahead != null && gap > 0
-              ? text(
-                  'Faltam ${_score(gap, goal)} para alcançar ${ahead.displayName}.',
-                  'The gap to ${ahead.displayName} is ${_score(gap, goal)}.',
-                  '距离 ${ahead.displayName} 还差 ${_score(gap, goal)}。',
-                )
-              : rows.isEmpty
-              ? text('Ainda sem resultados.', 'No results yet.', '暂无成绩。')
-              : '${rows.first.displayName} · ${_score(rows.first.currentValue, goal)}';
-          final label = text('Placar ao vivo: ', 'Live standings: ', '实时排名：');
-          _atlasAnswer = '$label$headline $detail';
+        _atlasAnswer = answer;
+        _atlasQuestion = draft;
+        _rating = null;
+        if (draft != null &&
+            _draft.text.trim() == draft &&
+            _replyingTo == quote) {
+          _draft.clear();
+          _mentioned.clear();
+          _mentionAll = false;
+          _replyingTo = null;
         }
       });
     } catch (_) {
-      if (mounted && atlas) {
+      if (mounted) {
         AppNotice.error(
           context,
-          text('Placar indisponível', 'Standings unavailable', '暂无排名数据'),
+          text(
+            'Atlas indisponível. Tente novamente.',
+            'Atlas unavailable. Try again.',
+            'Atlas 暂时不可用，请重试',
+          ),
         );
       }
     } finally {
-      if (mounted && atlas) {
+      _checkingAtlas = false;
+      if (mounted && !select) {
         setState(() => _atlasLoading = false);
         _jumpToBottom();
       }
@@ -349,16 +480,16 @@ class _GroupChatPageState extends State<GroupChatPage>
         .toList();
   }
 
-  void _selectMention(CommunityMember? member) {
+  void _selectMention(CommunityMember? member, {bool atlas = false}) {
     final match = _mentionMatch;
     if (match == null) return;
     final caret = _draft.selection.isValid
         ? _draft.selection.baseOffset
         : _draft.text.length;
     final start = match.start + match.group(1)!.length;
-    final inserted = '@${member?.displayName ?? 'Todos'} ';
+    final inserted = atlas ? '@Atlas ' : '@${member?.displayName ?? 'Todos'} ';
     if (member == null) {
-      _mentionAll = true;
+      if (!atlas) _mentionAll = true;
     } else {
       _mentioned[member.userId] = member.displayName;
     }
@@ -381,9 +512,8 @@ class _GroupChatPageState extends State<GroupChatPage>
   Future<void> _send() async {
     final content = _draft.text.trim();
     if (content.isEmpty || _sending) return;
-    if (_goals.isNotEmpty && content.toLowerCase() == '@atlas') {
-      _draft.clear();
-      await _refreshScores(atlas: true);
+    if (_isAtlasDraft) {
+      await _askAtlas(draft: content);
       return;
     }
     final reply = _replyingTo;
@@ -661,7 +791,7 @@ class _GroupChatPageState extends State<GroupChatPage>
   Future<void> _openConsent() => TeamMetricConsentSheet.show(
     context,
     groupId: widget.groupId,
-    store: widget.consentStore,
+    store: widget.consentStore ?? RemoteGroupMetricConsentStore(_repo),
   );
 
   @override
@@ -824,7 +954,7 @@ class _GroupChatPageState extends State<GroupChatPage>
             ),
             onSelected: (value) {
               if (value == 'atlas') {
-                _refreshScores(atlas: true);
+                _askAtlas();
               } else if (value == 'blocks') {
                 _manageBlocks();
               } else if (value == 'activities') {
@@ -1109,8 +1239,23 @@ class _GroupChatPageState extends State<GroupChatPage>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Atlas',
+                        if (!_atlasLoading && _atlasQuestion != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text(
+                              _atlasQuestion!,
+                              style: const TextStyle(
+                                color: CommunityStyle.text72,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                        Text(
+                          text(
+                            'Atlas · Só você',
+                            'Atlas · Only you',
+                            'Atlas · 仅你可见',
+                          ),
                           style: TextStyle(
                             color: Color(0xffff6900),
                             fontFamily: 'Urbanist',
@@ -1141,29 +1286,30 @@ class _GroupChatPageState extends State<GroupChatPage>
                                   ClipboardData(text: _atlasAnswer!),
                                 ),
                               ),
-                              for (final positive in [true, false])
-                                IconButton(
-                                  visualDensity: VisualDensity.compact,
-                                  tooltip: positive
-                                      ? text('Útil', 'Helpful', '有帮助')
-                                      : text(
-                                          'Não ajudou',
-                                          'Not helpful',
-                                          '没有帮助',
-                                        ),
-                                  icon: Icon(
-                                    positive
-                                        ? Icons.thumb_up_outlined
-                                        : Icons.thumb_down_outlined,
-                                    size: 15,
-                                    color: _rating == positive
-                                        ? const Color(0xffff6900)
-                                        : CommunityStyle.text50,
+                              if (_goals.isNotEmpty && _atlasQuestion == null)
+                                for (final positive in [true, false])
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: positive
+                                        ? text('Útil', 'Helpful', '有帮助')
+                                        : text(
+                                            'Não ajudou',
+                                            'Not helpful',
+                                            '没有帮助',
+                                          ),
+                                    icon: Icon(
+                                      positive
+                                          ? Icons.thumb_up_outlined
+                                          : Icons.thumb_down_outlined,
+                                      size: 15,
+                                      color: _rating == positive
+                                          ? const Color(0xffff6900)
+                                          : CommunityStyle.text50,
+                                    ),
+                                    onPressed: _ratingBusy
+                                        ? null
+                                        : () => _rate(positive),
                                   ),
-                                  onPressed: _ratingBusy
-                                      ? null
-                                      : () => _rate(positive),
-                                ),
                             ],
                           ),
                         ],
@@ -1323,6 +1469,9 @@ class _GroupChatPageState extends State<GroupChatPage>
         if (!mounted) return;
         _messageRevision++;
         setState(() {
+          _atlasVisibilityRevision++;
+          _atlasAnswer = null;
+          _atlasQuestion = null;
           _messages = _messages
               .where((row) => row.authorUserId != m.authorUserId)
               .toList();
@@ -1407,76 +1556,199 @@ class _GroupChatPageState extends State<GroupChatPage>
 
   Future<void> _messageActions(CommunityMessage message) async {
     if (message.isRecalled) return;
+    _draftFocus.unfocus();
+    final liked =
+        _likes[message.id]?['likedByMe'] as bool? ?? message.likedByMe;
     final action = await AppFrostedModalSheet.show<String>(
       context,
       waitForExit: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.reply_rounded),
-              title: Text(text('Responder', 'Reply', '回复')),
-              onTap: () => Navigator.pop(sheetContext, 'reply'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.copy_outlined),
-              title: Text(text('Copiar', 'Copy', '复制')),
-              onTap: () => Navigator.pop(sheetContext, 'copy'),
-            ),
-            if (!message.isMine)
-              ListTile(
-                leading: const Icon(Icons.favorite_border),
-                title: Text(text('Dar força', 'Like', '点赞')),
-                onTap: () => Navigator.pop(sheetContext, 'like'),
+      surfaceTint: const Color(0xF2161B21),
+      builder: (ctx) {
+        Widget shortcut(
+          String id,
+          IconData icon,
+          String label, {
+          bool active = false,
+        }) => Expanded(
+          child: Material(
+            color: const Color(0x0FFFFFFF),
+            borderRadius: BorderRadius.circular(18),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => Navigator.pop(ctx, id),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 14,
+                  horizontal: 2,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 22,
+                      color: active ? const Color(0xffff7829) : Colors.white,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontFamily: 'Urbanist',
+                        fontSize: 13,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            if (!message.isMine && message.authorUserId.isNotEmpty) ...[
-              ListTile(
-                leading: const Icon(Icons.flag_outlined),
-                title: Text(
-                  text('Denunciar mensagem', 'Report message', '举报消息'),
-                ),
-                onTap: () => Navigator.pop(sheetContext, 'report'),
+            ),
+          ),
+        );
+        Widget option(
+          String id,
+          IconData icon,
+          String label, {
+          bool danger = false,
+        }) {
+          final color = danger
+              ? const Color(0xffff9187)
+              : CommunityStyle.textBright;
+          return ListTile(
+            leading: Icon(icon, size: 20, color: color),
+            title: Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'Urbanist',
+                fontSize: 15,
+                color: color,
               ),
-              ListTile(
-                leading: const Icon(
-                  Icons.block_rounded,
-                  color: Color(0xffff9288),
+            ),
+            onTap: () => Navigator.pop(ctx, id),
+          );
+        }
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  CommunityAvatar(
+                    name: message.authorDisplayName,
+                    avatarUrl: message.authorAvatarUrl,
+                    size: 36,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          message.authorDisplayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontFamily: 'Urbanist',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          message.content,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: CommunityStyle.text50,
+                            fontFamily: 'Urbanist',
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: CommunityStyle.text72,
+                      size: 20,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  shortcut(
+                    'reply',
+                    Icons.reply_rounded,
+                    text('Responder', 'Reply', '回复'),
+                  ),
+                  const SizedBox(width: 8),
+                  shortcut(
+                    'copy',
+                    Icons.copy_outlined,
+                    text('Copiar', 'Copy', '复制'),
+                  ),
+                  if (!message.isMine) ...[
+                    const SizedBox(width: 8),
+                    shortcut(
+                      'like',
+                      liked ? Icons.favorite : Icons.favorite_border,
+                      text('Dar força', 'Like', '点赞'),
+                      active: liked,
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 12),
+              Material(
+                color: const Color(0x0FFFFFFF),
+                clipBehavior: Clip.antiAlias,
+                borderRadius: BorderRadius.circular(18),
+                child: Column(
+                  children: [
+                    if (!message.isMine && message.authorUserId.isNotEmpty) ...[
+                      option(
+                        'report',
+                        Icons.flag_outlined,
+                        text('Denunciar mensagem', 'Report message', '举报消息'),
+                      ),
+                      const Divider(
+                        indent: 54,
+                        height: 1,
+                        color: Color(0x16FFFFFF),
+                      ),
+                      option(
+                        'block',
+                        Icons.block_rounded,
+                        text('Bloquear pessoa', 'Block person', '屏蔽用户'),
+                        danger: true,
+                      ),
+                    ],
+                    if (message.canRecall)
+                      option(
+                        'recall',
+                        Icons.undo_rounded,
+                        text('Retirar mensagem', 'Recall message', '撤回消息'),
+                      ),
+                    if (message.isMine)
+                      option(
+                        'delete',
+                        Icons.delete_outline_rounded,
+                        text('Apagar', 'Delete', '删除'),
+                        danger: true,
+                      ),
+                  ],
                 ),
-                title: Text(
-                  text('Bloquear pessoa', 'Block person', '屏蔽用户'),
-                  style: const TextStyle(color: Color(0xffff9288)),
-                ),
-                onTap: () => Navigator.pop(sheetContext, 'block'),
               ),
             ],
-            if (message.canRecall)
-              ListTile(
-                leading: const Icon(
-                  Icons.undo_rounded,
-                  color: CommunityStyle.text72,
-                ),
-                title: const Text(
-                  'Retirar mensagem',
-                  style: TextStyle(color: CommunityStyle.textBright),
-                ),
-                onTap: () => Navigator.of(sheetContext).pop('recall'),
-              ),
-            if (message.isMine)
-              ListTile(
-                leading: const Icon(
-                  Icons.delete_outline_rounded,
-                  color: CommunityStyle.text72,
-                ),
-                title: const Text(
-                  'Apagar',
-                  style: TextStyle(color: CommunityStyle.textBright),
-                ),
-                onTap: () => Navigator.of(sheetContext).pop('delete'),
-              ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
     if (action == null || !mounted) return;
     if (action == 'block' || action == 'report') {
@@ -1808,6 +2080,9 @@ class _GroupChatPageState extends State<GroupChatPage>
 
   Widget _mentionPanel() {
     final members = _mentionMembers;
+    final atlas = 'atlas'.startsWith(
+      (_mentionMatch?.group(2) ?? '').toLowerCase(),
+    );
     final all =
         _canEditGroup &&
         'todos'.startsWith((_mentionMatch?.group(2) ?? '').toLowerCase());
@@ -1823,14 +2098,14 @@ class _GroupChatPageState extends State<GroupChatPage>
           constraints: BoxConstraints(
             maxHeight: MediaQuery.sizeOf(context).height * .24,
           ),
-          child: _membersFailed
+          child: _membersFailed && !atlas
               ? TextButton(
                   onPressed: _retryMembers,
                   child: Text(
                     text('Recarregar membros', 'Reload members', '重新加载成员'),
                   ),
                 )
-              : members.isEmpty && !all
+              : members.isEmpty && !all && !atlas
               ? Padding(
                   padding: const EdgeInsets.all(14),
                   child: Text(
@@ -1845,14 +2120,75 @@ class _GroupChatPageState extends State<GroupChatPage>
                   shrinkWrap: true,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   children: [
+                    if (atlas)
+                      ListTile(
+                        key: const Key('mention-atlas'),
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        leading: const CircleAvatar(
+                          radius: 16,
+                          backgroundColor: Color(0x22FF6900),
+                          child: AppSvgIcon(
+                            AppSvgAssets.atlas,
+                            size: 18,
+                            color: Color(0xffff8737),
+                          ),
+                        ),
+                        title: const Text(
+                          'Atlas',
+                          style: TextStyle(
+                            fontFamily: 'Urbanist',
+                            fontSize: 15,
+                            color: Colors.white,
+                          ),
+                        ),
+                        subtitle: Text(
+                          text('Resposta privada', 'Private reply', '仅你可见'),
+                          style: const TextStyle(
+                            fontFamily: 'Urbanist',
+                            color: CommunityStyle.text50,
+                            fontSize: 12,
+                          ),
+                        ),
+                        trailing: const Text(
+                          'PREMIUM',
+                          style: TextStyle(
+                            fontFamily: 'Urbanist',
+                            fontSize: 10,
+                            letterSpacing: 1.2,
+                            color: Color(0xffff9b58),
+                          ),
+                        ),
+                        onTap: () => _askAtlas(select: true),
+                      ),
+                    if (_membersFailed)
+                      TextButton(
+                        onPressed: _retryMembers,
+                        child: Text(
+                          text(
+                            'Recarregar membros',
+                            'Reload members',
+                            '重新加载成员',
+                          ),
+                        ),
+                      ),
                     if (all)
                       ListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.groups_outlined),
+                        leading: const CircleAvatar(
+                          radius: 16,
+                          backgroundColor: Color(0x12FFFFFF),
+                          child: Icon(
+                            Icons.groups_outlined,
+                            size: 18,
+                            color: CommunityStyle.textBright,
+                          ),
+                        ),
                         title: const Text(
                           'Todos',
                           style: TextStyle(
+                            color: CommunityStyle.textBright,
                             fontFamily: 'Urbanist',
                             fontSize: 15,
                           ),
@@ -1951,6 +2287,14 @@ class _GroupChatPageState extends State<GroupChatPage>
       ),
     ),
   );
+  bool get _isAtlasDraft =>
+      _atlasTag.hasMatch(_draft.text.trim()) &&
+      !_mentioned.values.any(
+        (name) =>
+            name.toLowerCase() == 'atlas' &&
+            _containsMention(_draft.text, name),
+      );
+
   Widget _composer() => Container(
     width: double.infinity,
     padding: EdgeInsets.fromLTRB(
@@ -1965,6 +2309,34 @@ class _GroupChatPageState extends State<GroupChatPage>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_mentionMatch != null) _mentionPanel(),
+        if (_isAtlasDraft && _mentionMatch == null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.lock_outline_rounded,
+                  size: 14,
+                  color: Color(0xffff934f),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    text(
+                      'Atlas · Pergunta e resposta só para você',
+                      'Atlas · Private question and answer',
+                      'Atlas · 提问和回复仅你可见',
+                    ),
+                    style: const TextStyle(
+                      fontFamily: 'Urbanist',
+                      fontSize: 12,
+                      color: CommunityStyle.text72,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (_replyingTo != null) _replyPreview(),
         AppFrostedSurface(
           fit: StackFit.loose,
@@ -2022,6 +2394,12 @@ class _GroupChatPageState extends State<GroupChatPage>
                               icon: Icons.photo_camera_outlined,
                               onPressed: _openPhotoCamera,
                             ),
+                            _ComposerAction(
+                              key: const Key('group-mention'),
+                              tooltip: text('Mencionar', 'Mention', '提及成员'),
+                              icon: Icons.alternate_email_rounded,
+                              onPressed: _insertAt,
+                            ),
                             const Spacer(),
                             _ComposerAction(
                               tooltip: _draft.text.trim().isNotEmpty
@@ -2032,6 +2410,7 @@ class _GroupChatPageState extends State<GroupChatPage>
                                   : Icons.mic_none_rounded,
                               filled: true,
                               loading:
+                                  _atlasLoading ||
                                   _sending ||
                                   _startingRecording ||
                                   _finishingRecording,
@@ -3212,7 +3591,11 @@ class _MessageRow extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: Icon(Icons.reply_rounded, color: CommunityStyle.text72),
               ),
-              child: GestureDetector(onLongPress: onLongPress, child: bubble),
+              child: GestureDetector(
+                onTap: onLongPress,
+                onLongPress: onLongPress,
+                child: bubble,
+              ),
             ),
           ),
         ],

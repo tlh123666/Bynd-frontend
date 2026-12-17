@@ -130,7 +130,13 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
   }
 
   void _openConsent() {
-    unawaited(TeamMetricConsentSheet.show(context, groupId: widget.groupId));
+    unawaited(
+      TeamMetricConsentSheet.show(
+        context,
+        groupId: widget.groupId,
+        store: RemoteGroupMetricConsentStore(_repo),
+      ),
+    );
   }
 
   @override

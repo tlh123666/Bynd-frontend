@@ -287,7 +287,9 @@ class _GroupSummarySheetState extends State<GroupSummarySheet> {
             onPressed: () => TeamMetricConsentSheet.show(
               context,
               groupId: widget.groupId,
-              store: widget.consentStore,
+              store:
+                  widget.consentStore ??
+                  RemoteGroupMetricConsentStore(widget.repository),
             ),
             style: OutlinedButton.styleFrom(
               foregroundColor: CommunityStyle.textBright,
@@ -436,7 +438,8 @@ class _Example extends StatelessWidget {
         copy.t('exampleBody', {
           'title': goal.title,
           'count': '${goal.participatingCount}',
-          'percent': goal.teamProgressPercent.clamp(0.0, 100.0)
+          'percent': goal.teamProgressPercent
+              .clamp(0.0, 100.0)
               .toStringAsFixed(0),
         }),
         style: const TextStyle(

@@ -44,7 +44,7 @@ Map<String, dynamic> message(String id, String content) => {
 
 class ChatServer {
   final requests = <http.Request>[];
-  bool standings = false;
+  bool standings = false, premium = true;
   bool failSend = false, liked = false, failAudio = false;
   late final api = ApiClient(
     baseUrl: Uri.parse('https://example.test/api/v1'),
@@ -53,7 +53,12 @@ class ChatServer {
       requests.add(r);
       final path = r.url.path;
       Object data;
-      if (path.endsWith('/like')) {
+      if (path.endsWith('/atlas/reply')) {
+        data = {
+          'premium': premium,
+          if (premium) 'answer': 'Placar ao vivo: Bruno 7h54',
+        };
+      } else if (path.endsWith('/like')) {
         liked = (jsonDecode(r.body) as Map)['liked'] == true;
         data = {
           'messageId': 'card',
@@ -173,17 +178,17 @@ Future<void> mount(
   addTearDown(server.api.close);
   await tester.pumpWidget(
     MaterialApp(
+      theme: ThemeData(fontFamily: 'Urbanist'),
       locale: const Locale('pt', 'BR'),
       supportedLocales: const [Locale('pt', 'BR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: RepaintBoundary(
-        key: const Key('chat-capture'),
-        child: GroupChatPage(
-          groupId: 'g1',
-          groupName: 'Família',
-          repository: RemoteCommunityRepository(server.api),
-          audioCapture: audio,
-        ),
+      builder: (_, child) =>
+          RepaintBoundary(key: const Key('chat-capture'), child: child!),
+      home: GroupChatPage(
+        groupId: 'g1',
+        groupName: 'Família',
+        repository: RemoteCommunityRepository(server.api),
+        audioCapture: audio,
       ),
     ),
   );
@@ -207,6 +212,9 @@ Future<void> capture(WidgetTester tester, String name) async {
 
 void main() {
   setUpAll(() async {
+    await (FontLoader(
+      'MaterialIcons',
+    )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
     await (FontLoader(
       "Urbanist",
     )..addFont(rootBundle.load("assets/fonts/Urbanist.ttf"))).load();
@@ -237,8 +245,13 @@ void main() {
       final server = ChatServer();
       await mount(tester, server);
       for (final action in ['Denunciar mensagem', 'Bloquear pessoa']) {
-        await tester.longPress(find.text('Bom dia'));
+        if (action.startsWith('Denunciar')) {
+          await tester.tap(find.text('Bom dia'));
+        } else {
+          await tester.longPress(find.text('Bom dia'));
+        }
         await tester.pumpAndSettle();
+        await capture(tester, 'chat-actions-preview');
         await tester.tap(find.text(action));
         await tester.pumpAndSettle();
         final reporting = action.startsWith('Denunciar');
@@ -262,13 +275,50 @@ void main() {
     },
   );
 
-  testWidgets('typing @ opens members without an @ button', (tester) async {
+  for (final paid in [true, false]) {
+    testWidgets('Atlas mention checks access without a goal, premium=$paid', (
+      tester,
+    ) async {
+      final server = ChatServer()..premium = paid;
+      await mount(tester, server);
+      await tester.tap(find.byKey(const Key('group-mention')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('mention-atlas')));
+      await tester.pumpAndSettle();
+      final field = find.byKey(const Key('group-message-draft'));
+      if (paid) {
+        expect(tester.widget<TextField>(field).controller!.text, '@Atlas ');
+      } else {
+        expect(find.byKey(const Key('atlas-plans')), findsOneWidget);
+        await capture(tester, 'chat-premium-preview');
+        await tester.tap(find.text('Agora não'));
+        await tester.pumpAndSettle();
+      }
+      await tester.enterText(field, '@Atlas Como foi o treino?');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Enviar'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Placar ao vivo:'),
+        paid ? findsOneWidget : findsNothing,
+      );
+      if (!paid) expect(find.byKey(const Key('atlas-plans')), findsOneWidget);
+      expect(
+        server.requests.any(
+          (r) => r.method == 'POST' && r.url.path.endsWith('/messages'),
+        ),
+        isFalse,
+      );
+    });
+  }
+  testWidgets('typing @ opens Atlas and members', (tester) async {
     final server = ChatServer();
     await mount(tester, server);
-    expect(find.byIcon(Icons.alternate_email_rounded), findsNothing);
+    expect(find.byIcon(Icons.alternate_email_rounded), findsOneWidget);
     expect(find.byKey(const ValueKey('mention-bruno')), findsNothing);
     await tester.enterText(find.byKey(const Key('group-message-draft')), '@');
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('mention-atlas')), findsOneWidget);
     expect(find.byKey(const ValueKey('mention-bruno')), findsOneWidget);
     await capture(tester, 'chat-mention-preview');
     await tester.tap(find.byKey(const ValueKey('mention-bruno')));
