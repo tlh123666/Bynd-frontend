@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../../../design_system/components/app_bottom_action_visibility.dart';
 import '../../../../design_system/tokens/app_dimensions.dart';
+import '../../application/activity_weather_controller.dart';
 import '../../application/activity_location_controller.dart';
+import '../../data/training_goal.dart';
 import '../../data/local_workout_store.dart';
 import '../../domain/models/activity_type.dart';
 import '../../data/activity_type_directory_service.dart';
@@ -25,7 +27,7 @@ class ActivitySessionOverlay {
   static Future<bool> confirmReplacement(
     BuildContext context,
     String? owner, {
-    required bool Function() canStart,
+    required Future<bool> Function() canStart,
   }) async {
     final current = _key?.currentState;
     if (current == null ||
@@ -75,7 +77,14 @@ class ActivitySessionOverlay {
       current.restore();
       return false;
     }
-    if (!canStart()) return false;
+    if (!await canStart() ||
+        !context.mounted ||
+        !current.mounted ||
+        !identical(_key?.currentState, current) ||
+        current._open ||
+        current._replacing) {
+      return false;
+    }
     current._replacing = true;
     try {
       if (await current._liveKey.currentState?.finishForReplacement() == true) {
@@ -137,6 +146,8 @@ class ActivitySessionOverlay {
     required LocalWorkoutPlan? workout,
     String? ownerUserId,
     int? targetLoad,
+    TrainingGoal? plan,
+    ActivityWeatherController? weather,
     Map<String, dynamic>? initialSession,
     required VoidCallback onMinimized,
     required VoidCallback onDisposed,
@@ -159,6 +170,8 @@ class ActivitySessionOverlay {
         workout: workout,
         ownerUserId: ownerUserId,
         targetLoad: targetLoad,
+        plan: plan,
+        weather: weather,
         initialSession: initialSession,
         rootNavigator: rootNavigator,
         raiseEntry: () {
@@ -203,6 +216,8 @@ class _SessionOverlay extends StatefulWidget {
     required this.ownerUserId,
     required this.initialSession,
     required this.targetLoad,
+    required this.plan,
+    required this.weather,
     required this.rootNavigator,
     required this.raiseEntry,
     required this.onMinimized,
@@ -216,6 +231,8 @@ class _SessionOverlay extends StatefulWidget {
   final LocalWorkoutPlan? workout;
   final String? ownerUserId;
   final int? targetLoad;
+  final TrainingGoal? plan;
+  final ActivityWeatherController? weather;
   final Map<String, dynamic>? initialSession;
   final NavigatorState rootNavigator;
   final VoidCallback raiseEntry;
@@ -324,6 +341,8 @@ class _SessionOverlayState extends State<_SessionOverlay> {
                     ownerUserId: widget.ownerUserId,
                     initialSession: widget.initialSession,
                     targetLoad: widget.targetLoad,
+                    plan: widget.plan,
+                    weather: widget.weather,
                     onMinimize: _minimize,
                     onSessionEnded: widget.onEnd,
                     onSessionChanged: (elapsed, running) {

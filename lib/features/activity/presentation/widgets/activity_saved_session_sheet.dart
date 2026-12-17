@@ -117,9 +117,11 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
     );
     final completed = session['completedSets'];
     final count = completed is int && completed >= 0 ? completed : null;
+    final rawRoute = session['routeSegments'];
+    final route = rawRoute is List ? rawRoute : const [];
     final hasRoute =
         session['hasRoute'] == true ||
-        (session['remoteOnly'] != true && session['routeSegments'] is List);
+        (session['remoteOnly'] != true && route.isNotEmpty);
     // "Séries" 只属于力量类训练：跑步记录里偶尔也带 completedSets，但它不是
     // 组数，拿它判断会把跑步的详情渲染成一块"0/0 组"。
     final usesStrengthSets =
@@ -128,9 +130,10 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
         session['workout'] is Map;
     final hasStrengthBlock =
         usesStrengthSets && (count != null || exercises.isNotEmpty);
-    final splitData = hasRoute
-        ? calculateActivityRouteSplits(session['routeSegments'] as List)
-        : const <ActivityRouteSplit>[];
+    // A sampled polyline cuts corners. Never infer kilometer times from it.
+    final splitData = session['routeSampled'] == true
+        ? readActivityRouteSplits(session['routeSplits'])
+        : calculateActivityRouteSplits(route);
     final id = session['activityId'];
     final erg = id == 'ski-erg' || id == 'remo-ergometro';
     final showSpeed =
@@ -172,10 +175,16 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
         : distance != null && distance > 50 && seconds != null
         ? (seconds / (distance / 1000)).round()
         : 0;
+    final speed = session['avgSpeedMps'];
     final pace = showSpeed
-        ? (distance != null && distance > 0 && seconds != null && seconds > 0
-              ? '${formatter.format(distance * 3.6 / seconds)} km/h'
-              : '—')
+        ? speed is num && speed.isFinite && speed > 0
+              ? '${formatter.format(speed * 3.6)} km/h'
+              : (distance != null &&
+                        distance > 0 &&
+                        seconds != null &&
+                        seconds > 0
+                    ? '${formatter.format(distance * 3.6 / seconds)} km/h'
+                    : '—')
         : paceSeconds > 0
         ? '${paceSeconds ~/ 60}:${(paceSeconds % 60).toString().padLeft(2, '0')} /${erg ? '500 m' : 'km'}'
         : '—';
@@ -439,11 +448,14 @@ class _ActivitySavedSessionSheetState extends State<ActivitySavedSessionSheet>
                           const SizedBox(height: 32),
                           if (hasRoute) ...[
                             _SavedRouteSection(
-                              rawSegments: session['routeSegments'] as List,
+                              rawSegments: route,
                               distance: distanceText,
                             ),
                             const SizedBox(height: 32),
-                            _SavedSplits(splits: splitData),
+                            _SavedSplits(
+                              splits: splitData,
+                              showSpeed: showSpeed,
+                            ),
                             const SizedBox(height: 32),
                             _SavedUnavailableSection(
                               icon: Icons.landscape_outlined,
@@ -927,7 +939,8 @@ class _SummaryAmbientBackground extends StatelessWidget {
 
 /// 根据真实轨迹的采样时间计算分公里配速，不把缺失数据当作零。
 class _SavedSplits extends StatelessWidget {
-  const _SavedSplits({required this.splits});
+  const _SavedSplits({required this.splits, required this.showSpeed});
+  final bool showSpeed;
   final List<ActivityRouteSplit> splits;
   @override
   Widget build(BuildContext context) {
@@ -957,7 +970,7 @@ class _SavedSplits extends StatelessWidget {
               child: Text(s.activitySavedSplits, style: AppTypography.section),
             ),
             Text(
-              s.activitySplitPace,
+              showSpeed ? s.activitySplitSpeed : s.activitySplitPace,
               style: AppTypography.caption.copyWith(color: AppColors.textMuted),
             ),
           ],
@@ -1031,7 +1044,9 @@ class _SavedSplits extends StatelessWidget {
                     ),
                     const SizedBox(width: 12),
                     Text(
-                      '${pace ~/ 60}:${(pace % 60).toString().padLeft(2, '0')} /km',
+                      showSpeed
+                          ? '${formatter.format(3600 / split.paceSecondsPerKm)} km/h'
+                          : '${pace ~/ 60}:${(pace % 60).toString().padLeft(2, '0')} /km',
                       style: AppTypography.caption,
                     ),
                   ],
@@ -1055,23 +1070,26 @@ class _SavedRouteSection extends StatelessWidget {
     final segments = <List<LatLng>>[];
     for (final raw in rawSegments) {
       if (raw is! List) continue;
-      final segment = <LatLng>[];
+      var segment = <LatLng>[];
       for (final item in raw) {
-        if (item is! Map) continue;
-        final quality = item['qualityFlag'];
-        if (quality is String && quality != 'accepted') continue;
-        final lat = item['latitude'];
-        final lon = item['longitude'];
-        if (lat is num &&
-            lon is num &&
-            lat.isFinite &&
-            lon.isFinite &&
-            lat.abs() <= 90 &&
-            lon.abs() <= 180) {
-          segment.add(LatLng(lat.toDouble(), lon.toDouble()));
+        if (item is Map) {
+          final quality = item['qualityFlag'];
+          final lat = item['latitude'];
+          final lon = item['longitude'];
+          if ((quality == null || quality == 'accepted') &&
+              lat is num &&
+              lon is num &&
+              lat.isFinite &&
+              lon.isFinite &&
+              lat.abs() <= 90 &&
+              lon.abs() <= 180) {
+            if (segment.isEmpty) segments.add(segment);
+            segment.add(LatLng(lat.toDouble(), lon.toDouble()));
+            continue;
+          }
         }
+        segment = <LatLng>[];
       }
-      if (segment.isNotEmpty) segments.add(segment);
     }
     final points = segments.expand((segment) => segment).toList();
     final distinct = points.any((point) => point != points.first);

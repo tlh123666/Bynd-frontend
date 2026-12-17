@@ -6,6 +6,8 @@ import '../../../core/network/api_client.dart';
 
 enum LoginStep { email, code }
 
+enum LoginAction { send, verify, google, apple }
+
 enum LoginFailure {
   email,
   code,
@@ -29,16 +31,25 @@ class LoginController extends ChangeNotifier {
   final DateTime Function() _clock;
   LoginStep step = LoginStep.email;
   String email = '';
-  bool newUser = false, busy = false;
+  bool newUser = false;
+  LoginAction? _action;
+  LoginAction? get pending => busy ? _action : null;
+  bool busy = false;
+  bool get retryable =>
+      failure == LoginFailure.connection || failure == LoginFailure.server;
+  bool get retrySend => retryable && _action == LoginAction.send;
+  bool get retryVerify => retryable && _action == LoginAction.verify;
   LoginFailure? failure;
   final Map<String, DateTime> _resendDeadlines = {};
+  final Map<String, DateTime> _verifyDeadlines = {};
   DateTime? _expiry;
+  int get verifySeconds => _secondsLeft(_verifyDeadlines[email]);
   Timer? _timer;
   bool _disposed = false;
   int _revision = 0;
-  int get resendSeconds =>
-      ((_resendDeadlines[email]?.difference(_clock()).inMilliseconds ?? 0) /
-              1000)
+  int get resendSeconds => _secondsLeft(_resendDeadlines[email]);
+  int _secondsLeft(DateTime? deadline) =>
+      ((deadline?.difference(_clock()).inMilliseconds ?? 0) / 1000)
           .ceil()
           .clamp(0, 3600);
   bool get codeExpired => _expiry != null && !_clock().isBefore(_expiry!);
@@ -57,6 +68,8 @@ class LoginController extends ChangeNotifier {
 
   void editEmail() {
     if (busy) return;
+    // Leave the per-address deadline intact, but stop ticking off the code screen.
+    _timer?.cancel();
     _revision++;
     step = LoginStep.email;
     failure = null;
@@ -75,11 +88,14 @@ class LoginController extends ChangeNotifier {
     }
     email = normalized;
     if (resendSeconds > 0) {
+      _action = LoginAction.send;
+      _startTimer();
       failure = LoginFailure.rateLimited;
       _emit();
       return false;
     }
     final revision = ++_revision;
+    _action = LoginAction.send;
     busy = true;
     failure = null;
     _emit();
@@ -125,6 +141,7 @@ class LoginController extends ChangeNotifier {
     bool termsAccepted = false,
   }) async {
     if (busy || step != LoginStep.code) return;
+    if (verifySeconds > 0) return;
     if (!validCode(code)) {
       failure = LoginFailure.code;
       _emit();
@@ -146,6 +163,7 @@ class LoginController extends ChangeNotifier {
       return;
     }
     final revision = ++_revision;
+    _action = LoginAction.verify;
     busy = true;
     failure = null;
     _emit();
@@ -160,6 +178,12 @@ class LoginController extends ChangeNotifier {
     } catch (error) {
       if (_current(revision)) {
         failure = _failure(error, verifying: true);
+        if (failure == LoginFailure.rateLimited &&
+            error is ApiException &&
+            error.retryAfter != null) {
+          _verifyDeadlines[email] = _clock().add(error.retryAfter!);
+          _startTimer();
+        }
       }
     } finally {
       if (_current(revision)) {
@@ -172,6 +196,7 @@ class LoginController extends ChangeNotifier {
   Future<void> googleSignIn({bool termsAccepted = false}) async {
     if (busy) return;
     final revision = ++_revision;
+    _action = LoginAction.google;
     busy = true;
     failure = null;
     _emit();
@@ -201,6 +226,7 @@ class LoginController extends ChangeNotifier {
   Future<void> appleSignIn({bool termsAccepted = false}) async {
     if (busy) return;
     final revision = ++_revision;
+    _action = LoginAction.apple;
     busy = true;
     failure = null;
     _emit();
@@ -224,6 +250,7 @@ class LoginController extends ChangeNotifier {
   }
 
   LoginFailure _failure(Object error, {bool verifying = false}) {
+    if (error is TimeoutException) return LoginFailure.connection;
     if (error is! ApiException) {
       return error is FormatException
           ? LoginFailure.server
@@ -243,8 +270,17 @@ class LoginController extends ChangeNotifier {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_disposed) return;
-      if (resendSeconds == 0 && (_expiry == null || codeExpired)) {
+      if (failure == LoginFailure.rateLimited &&
+          (_action == LoginAction.send ? resendSeconds : verifySeconds) == 0) {
+        failure = null;
+      }
+      if (resendSeconds == 0 && verifySeconds == 0) {
         _timer?.cancel();
+        // Once countdowns disappear, only expiry can change the view.
+        final remaining = _expiry?.difference(_clock());
+        if (remaining != null && remaining > Duration.zero) {
+          _timer = Timer(remaining, _emit);
+        }
       }
       _emit();
     });

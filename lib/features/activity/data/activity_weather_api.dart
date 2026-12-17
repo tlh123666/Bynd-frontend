@@ -11,6 +11,7 @@ class ActivityWeather {
     required this.windSpeedKph,
     required this.observedAt,
     required this.provider,
+    this.expiresAt,
   });
 
   final String locationName;
@@ -21,8 +22,16 @@ class ActivityWeather {
   final double windSpeedKph;
   final DateTime observedAt;
   final String provider;
+  final DateTime? expiresAt;
 
   factory ActivityWeather.fromJson(Map<String, dynamic> json) {
+    final provider = json['provider'];
+    final expiresAt = DateTime.tryParse('${json['expiresAt']}');
+    if (provider is! String ||
+        provider.trim().isEmpty ||
+        (json.containsKey('expiresAt') && expiresAt == null)) {
+      throw const FormatException('Invalid weather attribution or expiry');
+    }
     final locationName = json['locationName'];
     final conditionText = json['conditionText'];
     final observedAt = DateTime.tryParse('${json['observedAt']}');
@@ -43,7 +52,8 @@ class ActivityWeather {
       conditionText: conditionText,
       windSpeedKph: _readDouble(json['windSpeedKph']),
       observedAt: observedAt,
-      provider: '${json['provider'] ?? ''}',
+      expiresAt: expiresAt,
+      provider: provider,
     );
   }
 
@@ -74,11 +84,23 @@ class ActivityWeatherApi {
     required double longitude,
     required String locale,
   }) async {
+    if (!latitude.isFinite ||
+        !longitude.isFinite ||
+        latitude.abs() > 90 ||
+        longitude.abs() > 180) {
+      throw const FormatException('Invalid weather coordinates');
+    }
     final data = await _client.request(
       'POST',
       ApiEndpoints.currentWeather,
-      body: {'latitude': latitude, 'longitude': longitude, 'locale': locale},
+      body: {
+        'latitude': weatherGrid(latitude),
+        'longitude': weatherGrid(longitude),
+        'locale': locale,
+      },
     );
     return ActivityWeather.fromJson(data);
   }
 }
+
+double weatherGrid(double coordinate) => (coordinate * 100).round() / 100;

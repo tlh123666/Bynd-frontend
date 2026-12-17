@@ -1809,8 +1809,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get preparationWeatherInfo => 'Weather information';
 
   @override
+  String weatherCredit(String provider) {
+    return 'Weather data: $provider';
+  }
+
+  @override
+  String get weatherBrief =>
+      'For information only · check official sources for safety.';
+
+  @override
   String get preparationWeatherDisclaimer =>
-      'Weather information here is for general information only. Current conditions and forecasts are probabilistic and may not be accurate for your exact location or time. Do not use this as the only basis for personal-safety or emergency decisions. Consult official weather services when accuracy matters.';
+      'Weather is for general information. Conditions and forecasts are estimates and may differ at your location or time. Never rely on them alone for personal safety, aviation, marine navigation, emergency planning or other critical decisions. Check official weather services and relevant authorities when accuracy matters.';
 
   @override
   String preparationWeatherFeelsLike(int temperature) {
@@ -2523,9 +2532,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authCodeTitle => 'Check your email';
 
   @override
-  String authCodeBody(String email) {
-    return 'We sent a 6-digit code to $email.';
-  }
+  String get authCodeInstruction => 'We sent a 6-digit code to';
 
   @override
   String get authCodeLabel => 'Verification code';
@@ -2535,6 +2542,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authEditEmail => 'Change email';
+
+  @override
+  String get authSendingCode => 'Sending code…';
+
+  @override
+  String get authCheckingCode => 'Verifying code…';
+
+  @override
+  String get authRetrySend => 'Try sending again';
+
+  @override
+  String get authRetryVerify => 'Try verifying again';
+
+  @override
+  String authWaitSeconds(int seconds) {
+    return 'Try again in ${seconds}s';
+  }
 
   @override
   String get authSignIn => 'Sign in';
@@ -2551,8 +2575,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get authSpamHint =>
-      'Didn\'t arrive? Check your spam folder or request another code.';
+  String get authSpamHint => 'Didn\'t arrive? Check your spam folder.';
 
   @override
   String get authCodeSent => 'Code sent. Please check your spam folder too.';
@@ -2683,8 +2706,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Read the Terms of Use and Data Protection Policy before continuing.';
 
   @override
-  String get authLegalAgreementLabel =>
-      'I have read and agree to the Terms of Use and the Data Protection Policy.';
+  String authLegalAgreementLabel(String terms, String policy) {
+    return 'I have read and agree to the $terms and the $policy.';
+  }
 
   @override
   String get authRestore => 'Preparing your access…';
@@ -8219,6 +8243,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activitySavedElevationUnavailable => 'Elevation data unavailable';
 
   @override
+  String get activitySplitSpeed => 'speed per km';
+
+  @override
   String get activitySplitPace => 'pace per km';
 
   @override
@@ -8365,8 +8392,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityConfirm => 'Finish';
 
   @override
-  String get activityGpsRequired =>
-      'Wait for GPS before starting, or turn route recording off.';
+  String get activityGpsTimedOut => 'GPS timed out';
+
+  @override
+  String get activityGpsLowAccuracy => 'Low GPS accuracy';
+
+  @override
+  String get activityGpsSignalLost => 'GPS signal lost';
+
+  @override
+  String activityGpsAccuracy(int meters) {
+    return 'Location accuracy: about $meters m';
+  }
 
   @override
   String get activityRecenter => 'Recenter map';
@@ -8609,6 +8646,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get liveLocalOnly => 'Local session · not saved';
+
+  @override
+  String liveZoneDuration(int seconds, int zone) {
+    return '${seconds}s in zone $zone';
+  }
+
+  @override
+  String get liveBelowGoal => 'BELOW TARGET';
+
+  @override
+  String get liveAboveGoal => 'ABOVE TARGET';
+
+  @override
+  String get liveInGoal => 'ON TARGET';
+
+  @override
+  String get liveEstimate => 'Estimated load';
+
+  @override
+  String get liveGoalReached => 'Target reached';
+
+  @override
+  String liveRemainingLoad(int points) {
+    return '$points remaining';
+  }
+
+  @override
+  String liveOfGoal(int points) {
+    return 'of $points';
+  }
 
   @override
   String get liveZone => 'ZONE';

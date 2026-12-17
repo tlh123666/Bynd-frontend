@@ -8,8 +8,19 @@ import 'package:new_jcvital/core/network/api_client.dart';
 import 'package:new_jcvital/features/activity/data/activity_weather_api.dart';
 
 void main() {
+  test('invalid inputs are rejected before rounding or sending', () async {
+    final api = ActivityWeatherApi();
+    await expectLater(
+      api.current(latitude: 90.001, longitude: 0, locale: 'pt'),
+      throwsFormatException,
+    );
+    await expectLater(
+      api.current(latitude: 0, longitude: double.nan, locale: 'pt'),
+      throwsFormatException,
+    );
+  });
   test(
-    'posts device coordinates and parses normalized current weather',
+    'posts only rounded coordinates and parses normalized current weather',
     () async {
       late http.Request request;
       final client = ApiClient(
@@ -41,7 +52,7 @@ void main() {
 
       final weather = await ActivityWeatherApi(
         client: client,
-      ).current(latitude: -23.55, longitude: -46.63, locale: 'pt-BR');
+      ).current(latitude: -23.55052, longitude: -46.633308, locale: 'pt-BR');
 
       expect(request.method, 'POST');
       expect(request.url.path, '/api/v1/me/weather/current');

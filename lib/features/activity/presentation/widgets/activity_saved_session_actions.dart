@@ -64,7 +64,7 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
         try {
           final parts = await loader();
           if (!mounted || !_sameOwner) return;
-          if (parts == null) {
+          if (parts == null || parts.isEmpty) {
             _notice(s.activitySaveError);
             return;
           }

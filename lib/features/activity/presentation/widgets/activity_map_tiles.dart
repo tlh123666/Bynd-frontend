@@ -21,6 +21,7 @@ const activityMapBackground = Color(0xff171b1d);
 /// Shared by live and saved routes; retry replaces only the basemap layer.
 class ActivityMapTiles extends StatefulWidget {
   const ActivityMapTiles({
+    this.compactNotice = false,
     this.noticePadding = const EdgeInsets.all(8),
     this.httpClient,
     this.basemapKey,
@@ -28,6 +29,7 @@ class ActivityMapTiles extends StatefulWidget {
   });
 
   final EdgeInsets noticePadding;
+  final bool compactNotice;
   final http.Client? httpClient;
   final String? basemapKey;
 
@@ -116,7 +118,30 @@ class _ActivityMapTilesState extends State<ActivityMapTiles>
               _tileFailed(attempt, error);
             },
           ),
-        if (_failed || key.isEmpty)
+        if ((_failed || key.isEmpty) && widget.compactNotice)
+          Positioned(
+            top: widget.noticePadding.top,
+            left: widget.noticePadding.left,
+            child: Material(
+              shape: const CircleBorder(),
+              color: activityMapBackground,
+              child: key.isEmpty
+                  ? Tooltip(
+                      message: context.l10n.activityMapLoadFailed,
+                      child: const SizedBox.square(
+                        dimension: 48,
+                        child: Icon(Icons.map_outlined),
+                      ),
+                    )
+                  : IconButton(
+                      key: const ValueKey('activity-retry-map'),
+                      tooltip: context.l10n.activityRetryMap,
+                      onPressed: _retry,
+                      icon: const Icon(Icons.refresh),
+                    ),
+            ),
+          )
+        else if (_failed || key.isEmpty)
           Positioned(
             top: widget.noticePadding.top,
             left: widget.noticePadding.left,

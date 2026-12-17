@@ -28,8 +28,10 @@ class AuthSession extends ChangeNotifier {
   static final instance = AuthSession();
   final AccessTokenStorage _storage;
   final AuthTokenStore _tokens;
+  int _generation = 0;
   Future<void> _pending = Future.value();
   String? get accessToken => _tokens.accessToken;
+  int get revision => _tokens.revision;
   bool get isAuthenticated => accessToken != null;
 
   Future<void> _mutate(Future<void> Function() action) {
@@ -38,24 +40,41 @@ class AuthSession extends ChangeNotifier {
     return result;
   }
 
-  Future<void> restore() => _mutate(() async {
-    _tokens.setAccessToken(await _storage.read());
-    notifyListeners();
-  });
-  Future<void> setAccessToken(String token) => _mutate(() async {
-    final normalized = token.trim();
-    if (normalized.isEmpty) {
-      throw ArgumentError('Access token must not be empty');
-    }
-    await _storage.write(normalized);
-    _tokens.setAccessToken(normalized);
-    notifyListeners();
-  });
-  Future<void> signOut() => _mutate(() async {
+  Future<void> restore() {
+    final generation = _generation;
+    return _mutate(() async {
+      final stored = await _storage.read();
+      if (generation != _generation) return;
+      _tokens.setAccessToken(stored);
+      notifyListeners();
+    });
+  }
+
+  Future<void> setAccessToken(String token) {
+    final generation = _generation;
+    return _mutate(() async {
+      final normalized = token.trim();
+      if (normalized.isEmpty) {
+        throw ArgumentError('Access token must not be empty');
+      }
+      if (generation != _generation) return;
+      await _storage.write(normalized);
+      if (generation != _generation) return;
+      _tokens.setAccessToken(normalized);
+      notifyListeners();
+    });
+  }
+
+  Future<void> signOut() {
+    // Revoke in memory before yielding. Queue deletion before notifying listeners
+    // so a sign-in they initiate always persists after this deletion.
+    _generation++;
     _tokens.clear();
+    final deleted = _mutate(_storage.delete);
     notifyListeners();
-    await _storage.delete();
-  });
+    return deleted;
+  }
+
   Future<void> invalidate(String rejectedToken) => _mutate(() async {
     if (accessToken != rejectedToken) return;
     _tokens.clear();

@@ -86,6 +86,26 @@ class ApiClient {
           );
   }
 
+  // Check again after transport, before exposing private data to callers.
+  void _checkSession(String sent, String? current) {
+    if (sent != current) {
+      throw const ApiException('Account changed', code: 'account_changed');
+    }
+  }
+
+  Future<Never> _unauthorized(String token) async {
+    try {
+      await onUnauthorized?.call(token);
+    } catch (_) {
+      // Preserve the authentication error even if local cleanup fails.
+    }
+    throw const ApiException(
+      'Sua sessão expirou. Entre novamente.',
+      code: 'authentication_required',
+      statusCode: 401,
+    );
+  }
+
   Future<Map<String, dynamic>> request(
     String method,
     String path, {
@@ -121,19 +141,9 @@ class ApiClient {
       if (kDebugMode && enableLogging) {
         debugPrint('[BYND HTTP] $method ${url.path} -> ${response.statusCode}');
       }
-      if (response.statusCode == 401 && requiresAuth) {
-        if (token != null && onUnauthorized != null) {
-          try {
-            await onUnauthorized!(token);
-          } catch (_) {
-            /* Preserve the original authentication error. */
-          }
-        }
-        throw const ApiException(
-          'Sua sessão expirou. Entre novamente.',
-          code: 'authentication_required',
-          statusCode: 401,
-        );
+      if (token != null) {
+        if (response.statusCode == 401) await _unauthorized(token);
+        _checkSession(token, await tokenProvider());
       }
       final envelope =
           jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
@@ -206,20 +216,8 @@ class ApiClient {
       final response = await http.Response.fromStream(
         await _client.send(request).timeout(connectTimeout),
       ).timeout(receiveTimeout);
-      if (response.statusCode == 401) {
-        if (onUnauthorized != null) {
-          try {
-            await onUnauthorized!(token);
-          } catch (_) {
-            /* Preserve the original authentication error. */
-          }
-        }
-        throw const ApiException(
-          'Sua sessão expirou. Entre novamente.',
-          code: 'authentication_required',
-          statusCode: 401,
-        );
-      }
+      if (response.statusCode == 401) await _unauthorized(token);
+      _checkSession(token, await tokenProvider());
       final envelope =
           jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       if (response.statusCode < 200 ||
@@ -293,6 +291,8 @@ class ApiClient {
     final response = await _client.send(request);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final raw = await response.stream.bytesToString();
+      if (response.statusCode == 401) await _unauthorized(token);
+      _checkSession(token, await tokenProvider());
       var message = 'Não foi possível concluir. Tente novamente.';
       int? serverCode;
       try {
@@ -317,10 +317,14 @@ class ApiClient {
         serverCode: serverCode,
       );
     }
-    yield* response.stream
+    final lines = response.stream
         .cast<List<int>>()
         .transform(const Utf8Decoder())
         .transform(const LineSplitter());
+    await for (final line in lines) {
+      _checkSession(token, await tokenProvider());
+      yield line;
+    }
   }
 
   void close() => _client.close();

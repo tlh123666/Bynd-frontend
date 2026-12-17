@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
 import '../../application/activity_weather_controller.dart';
+import '../../application/activity_location_controller.dart';
 
+import 'activity_weather_badge.dart';
 import '../../data/training_goal.dart';
 import '../../domain/models/activity_type.dart';
 
@@ -24,15 +26,21 @@ class ActivityPreparationControls extends StatefulWidget {
     required this.activity,
     required this.owner,
     required this.onStart,
+    this.onPlan,
+    this.weather,
+    this.location,
     this.revision = 0,
     this.loadGoal = TrainingGoal.fetch,
     super.key,
   });
+  final ActivityWeatherController? weather;
+  final ActivityLocationController? location;
   final ActivityType activity;
   final String? owner;
   final int revision;
   final Future<TrainingGoal?> Function() loadGoal;
   final ValueChanged<int?> onStart;
+  final ValueChanged<TrainingGoal?>? onPlan;
 
   @override
   State<ActivityPreparationControls> createState() =>
@@ -198,7 +206,12 @@ class _ActivityPreparationControlsState
                 key: _contentKey,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _PreparationWeatherCard(activity: widget.activity),
+                  _PreparationWeatherCard(
+                    key: ObjectKey(widget.weather),
+                    controller: widget.weather,
+                    activity: widget.activity,
+                    location: widget.location,
+                  ),
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -320,7 +333,10 @@ class _ActivityPreparationControlsState
               height: 48,
               child: AppButton(
                 label: strings.startActivityButton,
-                onPressed: () => widget.onStart(enabled ? goal : null),
+                onPressed: () {
+                  widget.onPlan?.call(_plan);
+                  widget.onStart(enabled ? goal : null);
+                },
               ),
             ),
           ],
@@ -488,7 +504,14 @@ class _GoalEditorState extends State<_GoalEditor> {
 }
 
 class _PreparationWeatherCard extends StatefulWidget {
-  const _PreparationWeatherCard({required this.activity});
+  final ActivityWeatherController? controller;
+  const _PreparationWeatherCard({
+    super.key,
+    required this.controller,
+    required this.activity,
+    required this.location,
+  });
+  final ActivityLocationController? location;
   final ActivityType activity;
 
   @override
@@ -504,16 +527,18 @@ class _PreparationWeatherCardState extends State<_PreparationWeatherCard> {
       if (mounted) {
         _weather.loadIfAuthorized(
           Localizations.localeOf(context).toLanguageTag(),
+          location: widget.location,
         );
       }
     });
   }
 
-  late final ActivityWeatherController _weather = ActivityWeatherController();
+  late final ActivityWeatherController _weather =
+      widget.controller ?? ActivityWeatherController();
 
   @override
   void dispose() {
-    _weather.dispose();
+    if (widget.controller == null) _weather.dispose();
     super.dispose();
   }
 
@@ -528,6 +553,7 @@ class _PreparationWeatherCardState extends State<_PreparationWeatherCard> {
       final zh = locale.startsWith('zh');
       final pt = locale.startsWith('pt');
       final indoor =
+          !widget.activity.hasRouteToggle ||
           widget.activity.category == ActivityCategory.recovery ||
           const {
             'ski-erg',
@@ -539,6 +565,10 @@ class _PreparationWeatherCardState extends State<_PreparationWeatherCard> {
             'escada',
             'degraus',
           }.contains(widget.activity.id);
+      if (_weather.unavailableReason ==
+          ActivityWeatherUnavailableReason.permissionDenied) {
+        return const SizedBox.shrink();
+      }
       final message = switch (_weather.unavailableReason) {
         ActivityWeatherUnavailableReason.permissionDenied =>
           strings.preparationWeatherPermission,
@@ -622,36 +652,13 @@ class _PreparationWeatherCardState extends State<_PreparationWeatherCard> {
                 style: style,
               ),
               const SizedBox(height: 6),
-              InkWell(
-                onTap: () => showDialog<void>(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: Text(weather.provider),
-                    content: Text(
-                      [
-                        weather.conditionText,
-                        '${strings.preparationWeatherFeelsLike(weather.feelsLikeC.round())} · ${strings.preparationWeatherHumidity(weather.humidityPercent)} · ${weather.windSpeedKph.round()} km/h',
-                        strings.preparationWeatherDisclaimer,
-                      ].join('\n'),
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: Text(strings.close),
-                      ),
-                    ],
-                  ),
-                ),
-                child: Text(
-                  '${weather.provider} · ${strings.preparationWeatherInfo} ⓘ',
-                  style: style.copyWith(fontSize: 11),
-                ),
-              ),
+              WeatherNotice(weather: weather),
             ] else ...[
               if (status == ActivityWeatherStatus.unavailable)
                 Text(message, style: style),
               TextButton(
-                onPressed: () => _weather.load(locale),
+                onPressed: () =>
+                    _weather.load(locale, location: widget.location),
                 child: Text(
                   status == ActivityWeatherStatus.unavailable
                       ? strings.preparationWeatherRetry

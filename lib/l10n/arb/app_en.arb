@@ -649,7 +649,10 @@
   "preparationWeatherRetry": "Try again",
   "preparationWeatherAttribution": "WeatherAPI.com",
   "preparationWeatherInfo": "Weather information",
-  "preparationWeatherDisclaimer": "Weather information here is for general information only. Current conditions and forecasts are probabilistic and may not be accurate for your exact location or time. Do not use this as the only basis for personal-safety or emergency decisions. Consult official weather services when accuracy matters.",
+  "weatherCredit": "Weather data: {provider}",
+  "@weatherCredit": {"placeholders":{"provider":{"type":"String"}}},
+  "weatherBrief": "For information only · check official sources for safety.",
+  "preparationWeatherDisclaimer": "Weather is for general information. Conditions and forecasts are estimates and may differ at your location or time. Never rely on them alone for personal safety, aviation, marine navigation, emergency planning or other critical decisions. Check official weather services and relevant authorities when accuracy matters.",
   "preparationWeatherFeelsLike": "Feels like {temperature}°C",
   "@preparationWeatherFeelsLike": {
     "placeholders": {
@@ -890,15 +893,27 @@
   "authEmailHint": "you@example.com",
   "authSendCode": "Send code",
   "authCodeTitle": "Check your email",
-  "authCodeBody": "We sent a 6-digit code to {email}.",
+  "authCodeInstruction": "We sent a 6-digit code to",
   "authCodeLabel": "Verification code",
   "authCodeHint": "000000",
   "authEditEmail": "Change email",
+  "authSendingCode": "Sending code…",
+  "authCheckingCode": "Verifying code…",
+  "authRetrySend": "Try sending again",
+  "authRetryVerify": "Try verifying again",
+  "authWaitSeconds": "Try again in {seconds}s",
+  "@authWaitSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "authSignIn": "Sign in",
   "authCreateAccount": "Create account and sign in",
   "authResend": "Resend code",
   "authResendIn": "Resend in {seconds}s",
-  "authSpamHint": "Didn't arrive? Check your spam folder or request another code.",
+  "authSpamHint": "Didn't arrive? Check your spam folder.",
   "authCodeSent": "Code sent. Please check your spam folder too.",
   "authInvalidEmail": "Enter a valid email address.",
   "authInvalidCode": "Enter all 6 digits of the code.",
@@ -935,7 +950,7 @@
   "authPrivacyAccessTitle": "Your access",
   "authPrivacyAccess": "Email sign-in uses a temporary code. Keep that code to yourself. Your session stays on this device until you sign out or access expires.",
   "authLegalFootnote": "Read the Terms of Use and Data Protection Policy before continuing.",
-  "authLegalAgreementLabel": "I have read and agree to the Terms of Use and the Data Protection Policy.",
+  "authLegalAgreementLabel": "I have read and agree to the {terms} and the {policy}.",
   "authRestore": "Preparing your access…",
   "authSignOutTitle": "Sign out of your account?",
   "authSignOutBody": "You can sign in again with your email or Google.",
@@ -944,13 +959,6 @@
   "authSignOutFailed": "You signed out, but some local data couldn't be cleared. Please restart the app.",
   "authBackground": "Landscape {index} of {total}",
   "authChangeLanguage": "Change language",
-  "@authCodeBody": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
   "@authResendIn": {
     "placeholders": {
       "seconds": {
@@ -2874,6 +2882,7 @@
   "activitySavedRouteUnavailable": "Route unavailable",
   "activitySavedSplitsUnavailable": "Splits unavailable",
   "activitySavedElevationUnavailable": "Elevation data unavailable",
+  "activitySplitSpeed": "speed per km",
   "activitySplitPace": "pace per km",
   "activitySplitKm": "Km {number}",
   "@activitySplitKm": {"placeholders": {"number": {"type": "String"}}},
@@ -2922,7 +2931,10 @@
   "activityCountdownGo": "Go!",
   "activityCancel": "Cancel",
   "activityConfirm": "Finish",
-  "activityGpsRequired": "Wait for GPS before starting, or turn route recording off.",
+  "activityGpsTimedOut": "GPS timed out",
+  "activityGpsLowAccuracy": "Low GPS accuracy",
+  "activityGpsSignalLost": "GPS signal lost",
+  "activityGpsAccuracy": "Location accuracy: about {meters} m",
   "activityRecenter": "Recenter map",
   "activityRetryGps": "Retry",
   "activityPausedInBackground": "Paused in background · tap Resume to continue",
@@ -2996,6 +3008,17 @@
   "@liveMatchUnitsChukker": {"placeholders": {"count": {"type": "int"}}},
   "liveExerciseUnavailable": "Workout exercise tracking is not yet available",
   "liveLocalOnly": "Local session · not saved",
+  "liveZoneDuration": "{seconds}s in zone {zone}",
+  "liveBelowGoal": "BELOW TARGET",
+  "liveAboveGoal": "ABOVE TARGET",
+  "liveInGoal": "ON TARGET",
+  "liveEstimate": "Estimated load",
+  "liveGoalReached": "Target reached",
+  "liveRemainingLoad": "{points} remaining",
+  "liveOfGoal": "of {points}",
+  "@liveZoneDuration": {"placeholders": {"seconds": {"type": "int"}, "zone": {"type": "int"}}},
+  "@liveRemainingLoad": {"placeholders": {"points": {"type": "int"}}},
+  "@liveOfGoal": {"placeholders": {"points": {"type": "int"}}},
   "liveZone": "ZONE",
   "liveMinutes": "min",
   "liveGpsRetry": "Retry GPS",

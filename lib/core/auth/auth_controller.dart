@@ -100,9 +100,12 @@ class AuthController extends ChangeNotifier {
       stored = null;
     }
     if (!_current(epoch)) return;
-    if (stored == null ||
-        stored.isAccessTokenExpired(_clock()) ||
-        !await _appleAuthorizationValid(stored)) {
+    final authorized =
+        stored != null &&
+        !stored.isAccessTokenExpired(_clock()) &&
+        await _appleAuthorizationValid(stored);
+    if (!_current(epoch)) return;
+    if (!authorized || stored.isAccessTokenExpired(_clock())) {
       await _serialize(() async {
         if (!_current(epoch)) return;
         await _safeClear();
@@ -110,6 +113,11 @@ class AuthController extends ChangeNotifier {
       });
       if (_current(epoch)) {
         _tokens = null;
+        if (stored != null) {
+          exitReason = stored.isAccessTokenExpired(_clock())
+              ? AuthExitReason.expired
+              : AuthExitReason.unauthorized;
+        }
         _setStatus(AuthStatus.anonymous);
       }
       return;
@@ -297,6 +305,16 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  // A suspended app may resume before the expiry timer gets CPU time.
+  Future<void> resumeSession() async {
+    final current = _tokens ?? _lockedTokens;
+    if (current != null && current.isAccessTokenExpired(_clock())) {
+      await _endSession(AuthExitReason.expired);
+      return;
+    }
+    await checkAppleAuthorization();
+  }
+
   Future<void> checkAppleAuthorization() => _checkingApple ??=
       _checkAppleAuthorization().whenComplete(() => _checkingApple = null);
 
@@ -378,12 +396,12 @@ class AuthController extends ChangeNotifier {
     _tokens = null;
     _lockedTokens = null;
     exitReason = reason;
+    // Cleanup must run even if a new sign-in starts and then fails.
+    // A later successful commit is serialized behind this deletion.
+    final cleanup = _serialize(_safeClear);
+    final sessionCleanup = _clearSession();
     _setStatus(AuthStatus.anonymous, force: true);
-    await _serialize(() async {
-      if (!_current(epoch)) return;
-      await _safeClear();
-      await _clearSession();
-    });
+    await Future.wait([cleanup, sessionCleanup]);
     try {
       if (_current(epoch)) await google?.signOut();
     } catch (_) {}
@@ -401,17 +419,13 @@ class AuthController extends ChangeNotifier {
     if ((_status == AuthStatus.authenticated &&
             token != _tokens?.accessToken) ||
         (previous != null && token == null)) {
-      final epoch = ++_epoch;
+      _epoch++;
       _tokens = null;
       _lockedTokens = null;
       _expiryTimer?.cancel();
       exitReason = AuthExitReason.unauthorized;
+      unawaited(_serialize(_safeClear));
       _setStatus(AuthStatus.anonymous, force: true);
-      unawaited(
-        _serialize(() async {
-          if (_current(epoch)) await _safeClear();
-        }),
-      );
     }
   }
 

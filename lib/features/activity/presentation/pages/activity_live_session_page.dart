@@ -12,7 +12,9 @@ import '../../../heart/data/heart_band_gateway.dart';
 import '../../data/local_activity_session_store.dart';
 import '../../data/activity_workout_upload_service.dart';
 import '../../application/activity_heart_rate_monitor.dart';
+import '../../application/activity_weather_controller.dart';
 import '../../application/activity_location_controller.dart';
+import '../../data/training_goal.dart';
 import '../../data/local_workout_store.dart';
 import '../../domain/services/activity_elapsed_clock.dart';
 import '../../../../core/utils/local_timezone.dart';
@@ -34,6 +36,8 @@ class ActivityLiveSessionPage extends StatefulWidget {
     this.workout,
     this.initialSession,
     this.targetLoad,
+    this.plan,
+    this.weather,
     this.onMinimize,
     this.onSessionEnded,
     this.onSessionChanged,
@@ -43,6 +47,8 @@ class ActivityLiveSessionPage extends StatefulWidget {
   final bool recordRoute;
   final String activityName;
   final int? targetLoad;
+  final TrainingGoal? plan;
+  final ActivityWeatherController? weather;
   final String? ownerUserId;
   final ActivityType? activity;
   final LocalWorkoutPlan? workout;
@@ -65,13 +71,24 @@ class ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
   int _count = 3;
   bool _showGo = false;
   bool _running = false;
+  late final _weather = widget.weather ?? ActivityWeatherController();
+  void _startWeather() {
+    _weather.start(
+      Localizations.localeOf(context).toLanguageTag(),
+      location: widget.recordRoute ? widget.location : null,
+    );
+  }
+
   late final bool _startedAsFreeStrength =
       widget.initialSession?['startedAsFreeStrength'] as bool? ??
       widget.workout == null;
   bool _pausedAtCompletion = false;
 
   double? get _recordedDistance => widget.recordRoute
-      ? widget.location.distanceMeters
+      ? (widget.location.distanceMeters == 0 &&
+                widget.location.diagnostics.recordedCount == 0
+            ? null
+            : widget.location.distanceMeters)
       : (_activityProgress['distanceMeters'] as num?)?.toDouble();
   bool _foreground = true;
   bool _pausedInBackground = false;
@@ -191,14 +208,12 @@ class ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       if (_count > 1) {
         setState(() => _count--);
       } else if (_count == 1) {
-        // 倒计时期间丢失定位时等待恢复，避免开始后产生空轨迹。
-        if (widget.recordRoute && !widget.location.hasFreshPosition) {
-          return;
-        }
+        // 训练计时独立于定位，轨迹由定位处理器在精度达标后开始记录。
         _clock.start();
         _startedAt = DateTime.now();
         _activeSegmentStartedAt = _startedAt;
         if (widget.recordRoute) widget.location.startRecording();
+        _startWeather();
         setState(() {
           _count = 0;
           _showGo = true;
@@ -333,6 +348,7 @@ class ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
 
   @override
   void dispose() {
+    if (widget.weather == null) _weather.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _goTimer?.cancel();
@@ -433,9 +449,7 @@ class ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       ],
       if (_heartRateDeviceSerial != null)
         'heartRateDeviceSerial': _heartRateDeviceSerial,
-      'distanceMeters': widget.recordRoute
-          ? widget.location.distanceMeters
-          : _activityProgress['distanceMeters'],
+      'distanceMeters': _recordedDistance,
       if (!widget.recordRoute && _activityProgress['distanceMeters'] is num)
         'distanceSource': 'manual',
       'routeSegments': widget.recordRoute
@@ -451,7 +465,7 @@ class ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
                         'accuracyMeters': point.accuracy,
                       if (point.altitude.isFinite)
                         'altitudeMeters': point.altitude,
-                      if (point.speed.isFinite)
+                      if (point.speed.isFinite && point.speed >= 0)
                         'speedMetersPerSecond': point.speed,
                     },
                 ],
@@ -540,8 +554,6 @@ class ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       return ActivityCountdownView(
         count: _count,
         goLabel: s.activityCountdownGo,
-        location: widget.recordRoute && _count > 0 ? widget.location : null,
-        onCancel: _finish,
       );
     }
     return PopScope(
@@ -550,6 +562,7 @@ class ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         if (!didPop) (widget.onMinimize ?? _finish)();
       },
       child: ActivityLiveDashboard(
+        weather: _weather,
         activityName: widget.activityName,
         activity: widget.activity,
         workout: _sessionWorkout ?? widget.workout,
@@ -557,6 +570,11 @@ class ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         startedAsFreeStrength: _startedAsFreeStrength,
         pausedAtCompletion: _pausedAtCompletion,
         initialActivityProgress: _activityProgress,
+        plan: widget.plan,
+        periodEnds: [
+          for (final period in _completedTimingSegments)
+            ?DateTime.tryParse('${period['endAt']}'),
+        ],
         location: widget.location,
         recordRoute: widget.recordRoute,
         elapsed: _clock.elapsed,
@@ -638,6 +656,7 @@ class ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         : 'manual_resume';
     _recoveredFromInterruption = false;
     if (widget.recordRoute) widget.location.resumeRecording();
+    _startWeather();
     _running = true;
   }
 
@@ -702,9 +721,7 @@ class ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       ],
       if (_heartRateDeviceSerial != null)
         'heartRateDeviceSerial': _heartRateDeviceSerial,
-      'distanceMeters': widget.recordRoute
-          ? widget.location.distanceMeters
-          : _activityProgress['distanceMeters'],
+      'distanceMeters': _recordedDistance,
       if (!widget.recordRoute && _activityProgress['distanceMeters'] is num)
         'distanceSource': 'manual',
       'routeSegments': widget.recordRoute
@@ -720,7 +737,7 @@ class ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
                         'accuracyMeters': point.accuracy,
                       if (point.altitude.isFinite)
                         'altitudeMeters': point.altitude,
-                      if (point.speed.isFinite)
+                      if (point.speed.isFinite && point.speed >= 0)
                         'speedMetersPerSecond': point.speed,
                     },
                 ],

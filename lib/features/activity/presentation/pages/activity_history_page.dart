@@ -296,6 +296,7 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
     ActivityWorkoutSummary summary,
     Map<String, dynamic> detail,
   ) async {
+    final generation = _loadGeneration;
     final strings = context.l10n;
     final activity = resolveActivityType(summary.activityId);
     final title = activity == null
@@ -305,9 +306,16 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
     // 首屏只需要一张画得出来的轨迹：一次请求拿服务端抽稀后的副本。全量原始点
     // 留到用户真的要编辑时再按页拉（见 routeLoader），这样打开详情不再发几十个
     // 串行请求，而编辑保存时也不会把几千个点覆盖成几百个。
-    final routePreview = detail['hasRoute'] == true
-        ? await _service.fetchRoutePreview(summary.id)
-        : null;
+    ActivityWorkoutRoute? routePreview;
+    final expectsRoute = detail['hasRoute'] == true;
+    if (expectsRoute) {
+      try {
+        routePreview = await _service.fetchRoutePreview(summary.id);
+      } catch (_) {
+        // Keep summary metrics readable. Editing still requires all points.
+      }
+      if (!mounted || generation != _loadGeneration) return;
+    }
     final routeParts = _groupRouteParts(
       routePreview?.points ?? const <Map<String, dynamic>>[],
     );
@@ -325,13 +333,16 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
           ? (detail['durationMilliseconds'] as num).toInt()
           : summary.activeSeconds * 1000,
       'routeSegments': routeParts,
-      'routeSampled': routePreview?.sampled ?? false,
+      'routeSampled':
+          expectsRoute &&
+          (routePreview == null || routePreview.sampled || routeParts.isEmpty),
+      'routeSplits': routePreview?.splits,
     };
     if (!mounted) return;
     await ActivitySavedSessionSheet.show(
       context,
       remoteSession,
-      routeLoader: routePreview == null
+      routeLoader: !expectsRoute
           ? null
           : () async =>
                 _groupRouteParts(await _service.fetchRoutePoints(summary.id)),

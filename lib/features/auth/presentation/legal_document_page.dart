@@ -202,3 +202,24 @@ class _LegalDocumentPageState extends State<LegalDocumentPage> {
     );
   }
 }
+
+class AuthDocumentLink extends StatelessWidget {
+  const AuthDocumentLink(this.document, {required this.enabled, super.key});
+  final LegalDocument document;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    style: TextButton.styleFrom(
+      foregroundColor: AppColors.textPrimary,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      textStyle: AppTypography.body.copyWith(
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+      ),
+    ),
+    onPressed: enabled ? () => document.open(context) : null,
+    icon: const Icon(Icons.article_outlined, size: 18),
+    label: Text(document.title(context.l10n)),
+  );
+}

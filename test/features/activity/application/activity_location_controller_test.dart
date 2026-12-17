@@ -40,6 +40,167 @@ Position point(
 );
 
 void main() {
+  for (final id in ['corrida', 'ciclismo']) {
+    test(
+      '$id isolates GPS loss, delayed callbacks and pause from mileage',
+      () async {
+        final source = FakeLocationSource();
+        var now = DateTime.utc(2026);
+        final controller = ActivityLocationController(
+          source: source,
+          policy: ActivityLocationPolicy.forActivityId(id),
+          now: () => now,
+        );
+        await controller.enable();
+        controller.startRecording();
+        void feed(int sec, double lon, {double accuracy = 4}) {
+          final sample = point(lon, sec, accuracy: accuracy, speed: 5);
+          now = sample.timestamp;
+          source.stream.add(sample);
+        }
+
+        for (var i = 0; i <= 6; i++) {
+          feed(i, i * .00005);
+        }
+        final first = controller.distanceMeters;
+        expect(first, greaterThan(10));
+        feed(7, .1, accuracy: 79);
+        for (var i = 8; i <= 10; i++) {
+          feed(i, .2);
+        }
+        expect(controller.segments.length, 2);
+        expect(controller.distanceMeters, first);
+        feed(11, .2001);
+        final second = controller.distanceMeters;
+        expect(second, greaterThan(first));
+        // A suspended event loop can deliver the next fix before the expiry timer.
+        feed(24, .3);
+        expect(controller.hasFreshPosition, isFalse);
+        feed(25, .3);
+        feed(26, .3);
+        expect(controller.distanceMeters, second);
+        expect(controller.segments.length, 3);
+        controller.pauseRecording();
+        feed(27, .30005);
+        controller.resumeRecording(resumedAt: point(0, 29).timestamp);
+        feed(28, .30010);
+        feed(29, .4);
+        expect(controller.segments.length, 4);
+        expect(controller.distanceMeters, second);
+        feed(30, .4001);
+        expect(controller.distanceMeters, greaterThan(second));
+        expect(controller.distanceMeters, lessThan(40));
+        controller.dispose();
+        await source.stream.close();
+      },
+    );
+  }
+
+  testWidgets('weather fallback previews the map without making GPS ready', (
+    tester,
+  ) async {
+    final source = FakeLocationSource();
+    final controller = ActivityLocationController(
+      source: source,
+      now: () => DateTime.utc(2026),
+    );
+    await controller.enable();
+    final rough = point(.01, 0, accuracy: 79);
+    final result = controller.weatherPosition(() async => rough);
+    await tester.pump(const Duration(seconds: 2));
+    expect(await result, same(rough));
+    expect(controller.mapCenter, same(rough));
+    expect(controller.position, isNull);
+    expect(controller.hasFreshPosition, isFalse);
+    expect(controller.route, isEmpty);
+    controller.dispose();
+    await source.stream.close();
+  });
+  testWidgets('a late weather fix cannot restore the map after disabling GPS', (
+    tester,
+  ) async {
+    final source = FakeLocationSource();
+    final controller = ActivityLocationController(
+      source: source,
+      now: () => DateTime.utc(2026),
+    );
+    await controller.enable();
+    final lookup = Completer<Position>();
+    final result = controller.weatherPosition(() => lookup.future);
+    await tester.pump(const Duration(seconds: 2));
+    final stopping = controller.disable();
+    lookup.complete(point(0, 0));
+    await tester.pump();
+    expect(await result, isNull);
+    expect(controller.mapCenter, isNull);
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+    await stopping;
+    controller.dispose();
+    await source.stream.close();
+  });
+
+  test(
+    '79 m preview is shared with weather but never enters the route',
+    () async {
+      final source = FakeLocationSource();
+      var now = DateTime.utc(2026);
+      final controller = ActivityLocationController(
+        source: source,
+        now: () => now,
+      );
+      await controller.enable();
+      controller.startRecording();
+      final pending = controller.weatherPosition(
+        () async => fail('duplicate lookup'),
+      );
+      final rough = point(.001, 0, accuracy: 79);
+      source.stream.add(rough);
+      expect(await pending, same(rough));
+      expect(controller.mapCenter, same(rough));
+      expect(controller.position, isNull);
+      expect(controller.route, isEmpty);
+      expect(controller.hasFreshPosition, isFalse);
+      for (var i = 1; i <= 3; i++) {
+        now = point(0, i).timestamp;
+        source.stream.add(point(0, i));
+        expect(controller.hasFreshPosition, i == 3);
+        expect(controller.route.length, i == 3 ? 1 : 0);
+      }
+      expect(controller.distanceMeters, 0);
+      await controller.disable();
+      expect(controller.mapCenter, isNull);
+      controller.dispose();
+      await source.stream.close();
+    },
+  );
+  testWidgets(
+    'timeout automatically restarts GPS and stops on permission denial',
+    (tester) async {
+      final source = FakeLocationSource();
+      final controller = ActivityLocationController(
+        source: source,
+        policy: const ActivityLocationPolicy(
+          acquisitionTimeout: Duration(seconds: 5),
+        ),
+      );
+      await controller.enable();
+      await tester.pump(const Duration(seconds: 5));
+      expect(controller.status, ActivityGpsStatus.timedOut);
+      source.permission = LocationPermission.denied;
+      await tester.pump(const Duration(seconds: 3));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      expect(controller.status, ActivityGpsStatus.denied);
+      expect(source.stream.hasListener, isFalse);
+      source.permission = LocationPermission.whileInUse;
+      await tester.pump(const Duration(minutes: 1));
+      expect(source.stream.hasListener, isFalse);
+      controller.dispose();
+      await source.stream.close();
+    },
+  );
+
   test('关闭时取消异步权限请求，避免重新启动定位', () async {
     final source = FakeLocationSource()..serviceResult = Completer<bool>();
     final controller = ActivityLocationController(source: source);
@@ -144,19 +305,20 @@ void main() {
     await controller.enable();
     source.stream.add(point(0, 10));
     source.stream.add(point(0, 30, accuracy: 101));
-    expect(controller.status, ActivityGpsStatus.locating);
-    await tester.pump(const Duration(seconds: 5));
-    expect(controller.status, ActivityGpsStatus.unavailable);
-    source.stream.add(point(0, 30));
-    expect(controller.hasFreshPosition, isTrue);
-    now = now.add(const Duration(seconds: 11));
+    expect(controller.status, ActivityGpsStatus.lowAccuracy);
     await tester.pump(const Duration(seconds: 10));
+    expect(controller.status, ActivityGpsStatus.signalLost);
+    source.stream.add(point(0, 31));
+    expect(controller.hasFreshPosition, isTrue);
+    now = now.add(const Duration(seconds: 12));
+    await tester.pump(const Duration(seconds: 11));
     expect(controller.hasFreshPosition, isFalse);
     expect(controller.position, isNull);
+    expect(controller.reportedAccuracy, isNull);
     expect(controller.lastKnownPosition?.longitude, 0);
     controller.startRecording();
     expect(controller.route, isEmpty);
-    source.stream.add(point(.001, 41, speed: 2));
+    source.stream.add(point(.001, 42, speed: 2));
     expect(controller.status, ActivityGpsStatus.ready);
     expect(controller.route.length, 1);
     expect(controller.lastKnownPosition?.longitude, .001);
@@ -173,7 +335,7 @@ void main() {
     source.enabled = true;
     await controller.enable();
     await source.stream.close();
-    expect(controller.status, ActivityGpsStatus.unavailable);
+    expect(controller.status, ActivityGpsStatus.timedOut);
     controller.dispose();
   });
 
@@ -192,7 +354,7 @@ void main() {
     expect(controller.status, ActivityGpsStatus.ready);
     now = now.add(const Duration(seconds: 15));
     await tester.pump(const Duration(seconds: 15));
-    expect(controller.status, ActivityGpsStatus.unavailable);
+    expect(controller.status, ActivityGpsStatus.signalLost);
     source.stream.add(point(.0001, 15));
     expect(controller.status, ActivityGpsStatus.locating);
     source.stream.add(point(.0001, 16));

@@ -24,11 +24,15 @@ class WorkoutTemplateApi {
   /// Loads all pages for existing callers that need a full local snapshot.
   /// Each HTTP response remains bounded to [defaultPageSize] rows.
   Future<List<LocalWorkoutPlan>> list() async {
+    final revision = AuthSession.instance.revision;
     final items = <LocalWorkoutPlan>[];
     final seenCursors = <String>{};
     String? cursor;
     do {
       final page = await listPage(cursor: cursor);
+      if (AuthSession.instance.revision != revision) {
+        throw const ApiException('Account changed', code: 'account_changed');
+      }
       items.addAll(page.items);
       cursor = page.nextCursor;
       if (cursor != null && !seenCursors.add(cursor)) {

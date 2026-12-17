@@ -30,7 +30,7 @@ class HealthConsentContent extends StatelessWidget {
       children: [
         Text(
           s.authConsentTitle,
-          style: AppTypography.title.copyWith(fontSize: 18),
+          style: AppAuthStyle.title.copyWith(fontSize: 20),
         ),
         const SizedBox(height: 12),
         Text(
@@ -41,6 +41,8 @@ class HealthConsentContent extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
+        AuthDocumentLink(LegalDocument.dataProtection, enabled: enabled),
+        const Divider(height: 12, color: AppColors.glassBorderStrong),
         CheckboxListTile(
           key: const Key('auth-health-consent'),
           contentPadding: EdgeInsets.zero,
@@ -51,16 +53,11 @@ class HealthConsentContent extends StatelessWidget {
           checkColor: AppColors.onAction,
           title: Text(
             s.authConsentLabel,
-            style: AppTypography.caption.copyWith(
-              color: AppColors.textSecondary,
+            style: AppTypography.body.copyWith(
+              fontSize: 13,
+              color: AppColors.textPrimary,
             ),
           ),
-        ),
-        TextButton(
-          onPressed: enabled
-              ? () => LegalDocument.dataProtection.open(context)
-              : null,
-          child: Text(s.authDataProtection),
         ),
       ],
     );
@@ -76,27 +73,60 @@ class _HealthConsentSheet extends StatefulWidget {
 class _HealthConsentSheetState extends State<_HealthConsentSheet> {
   bool _accepted = false;
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      AppSheetHeader(title: context.l10n.authPrivacy),
-      Expanded(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: HealthConsentContent(
+  Widget build(BuildContext context) {
+    final s = context.l10n;
+    final header = AppSheetHeader(title: s.authPrivacy);
+    final content = Padding(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+      child: Column(
+        children: [
+          const Icon(Icons.shield_outlined, size: 36, color: AppColors.textPrimary),
+          const SizedBox(height: 20),
+          HealthConsentContent(
             accepted: _accepted,
             onChanged: (v) => setState(() => _accepted = v),
           ),
-        ),
+        ],
       ),
-      AppSheetSaveButton(
-        label: context.l10n.authConsentAccept,
-        onPressed: _accepted ? () => Navigator.pop(context, true) : null,
+    );
+    final actions = Padding(
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppButton(
+            label: s.authConsentAccept,
+            expanded: true,
+            wrapLabel: true,
+            onPressed: _accepted ? () => Navigator.pop(context, true) : null,
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(s.authConsentDecline),
+          ),
+        ],
       ),
-      TextButton(
-        onPressed: () => Navigator.pop(context, false),
-        child: Text(context.l10n.authConsentDecline),
+    );
+    return SafeArea(
+      top: false,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxHeight < 320 ||
+              MediaQuery.textScalerOf(context).scale(14) > 24) {
+            return SingleChildScrollView(
+              child: Column(children: [header, content, actions]),
+            );
+          }
+          return Column(
+            children: [
+              header,
+              Expanded(child: SingleChildScrollView(child: content)),
+              actions,
+            ],
+          );
+        },
       ),
-      const SizedBox(height: 12),
-    ],
-  );
+    );
+  }
 }

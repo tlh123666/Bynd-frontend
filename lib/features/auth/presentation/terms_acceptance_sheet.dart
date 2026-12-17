@@ -19,10 +19,8 @@ class TermsAcceptanceContent extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      TextButton(
-        onPressed: enabled ? () => LegalDocument.terms.open(context) : null,
-        child: Text(context.l10n.authTerms),
-      ),
+      AuthDocumentLink(LegalDocument.terms, enabled: enabled),
+      const Divider(height: 12, color: AppColors.glassBorderStrong),
       CheckboxListTile(
         key: const Key('auth-terms-acceptance'),
         contentPadding: EdgeInsets.zero,
@@ -33,7 +31,10 @@ class TermsAcceptanceContent extends StatelessWidget {
         checkColor: AppColors.onAction,
         title: Text(
           context.l10n.authTermsAcceptLabel,
-          style: AppTypography.caption.copyWith(color: AppColors.textSecondary),
+          style: AppTypography.body.copyWith(
+            fontSize: 13,
+            color: AppColors.textPrimary,
+          ),
         ),
       ),
     ],

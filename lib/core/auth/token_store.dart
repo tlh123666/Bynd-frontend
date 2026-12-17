@@ -35,7 +35,7 @@ class SecureTokenStore implements TokenStore {
   @override
   Future<AuthTokens?> read() async {
     final raw = await _storage.read(key: storageKey);
-    if (raw != null && raw.isNotEmpty) {
+    if (raw != null) {
       try {
         final decoded = jsonDecode(raw);
         if (decoded is! Map) {
@@ -45,7 +45,10 @@ class SecureTokenStore implements TokenStore {
       } on FormatException {
         // 旧版本写入的结构可能缺字段。宁可当成未登录，也不要把半份凭据
         // 拿去发请求——那会得到一串 401，用户看到的是「莫名被登出」。
-        await _storage.delete(key: storageKey);
+        // A damaged current record may contain a biometric lock. Never
+        // downgrade it to an unprotected legacy login on the next launch.
+        await clear();
+        return null;
       }
     }
     final legacy = await _storage.read(key: AuthStorageKeys.accessToken);
@@ -64,6 +67,7 @@ class SecureTokenStore implements TokenStore {
 
   @override
   Future<void> clear() async {
+    await _storage.delete(key: AuthStorageKeys.accessToken);
     await _storage.delete(key: storageKey);
     final prefs = await SharedPreferences.getInstance();
     for (final key in [

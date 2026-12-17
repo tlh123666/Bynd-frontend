@@ -77,6 +77,22 @@ void main() {
   LocalWorkoutStore makeStore(String? userId) =>
       LocalWorkoutStore(userId, api: _PassThroughTemplateApi());
 
+  test('an old template store cannot sync with the next account', () async {
+    final api = _RecordingTemplateApi();
+    final store = LocalWorkoutStore('alice', api: api);
+    final plan = LocalWorkoutPlan(
+      name: 'Private',
+      exercises: [
+        WorkoutDraftExercise((await ExerciseCatalogItem.load()).first),
+      ],
+    );
+    final pending = store.save(plan);
+    AuthTokenStore.instance.setAccessToken('bob-token');
+    await expectLater(pending, throwsStateError);
+    await expectLater(store.load(), throwsStateError);
+    expect(api.calls, isEmpty);
+  });
+
   test('本地模板按账号隔离，保存与读取保留每组数据', () async {
     final exercise = (await ExerciseCatalogItem.load()).first;
     final draft = WorkoutDraftExercise(exercise);

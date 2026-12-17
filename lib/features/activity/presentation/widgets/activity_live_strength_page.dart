@@ -295,8 +295,7 @@ class _StrengthPage extends StatelessWidget {
   }
 }
 
-/// 固定在第三页底部的训练面板；只有手柄接管竖向拖动。
-class _TrainingPanelBody extends StatefulWidget {
+class _TrainingPanelBody extends StatelessWidget {
   final SessionPulse pulse;
   const _TrainingPanelBody({
     required this.pulse,
@@ -309,94 +308,24 @@ class _TrainingPanelBody extends StatefulWidget {
   final int exerciseIndex;
 
   @override
-  State<_TrainingPanelBody> createState() => _TrainingPanelBodyState();
-}
-
-class _TrainingPanelBodyState extends State<_TrainingPanelBody>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _expansion = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 240),
-    value: 1,
+  Widget build(BuildContext context) => _LivePanel(
+    label: context.l10n.liveStrengthSets,
+    handleKey: const ValueKey('training-panel-handle'),
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * .25,
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: _TrainingSummaryCard(
+          pulse: pulse,
+          plan: plan,
+          completedSets: completedSets,
+          exerciseIndex: exerciseIndex,
+        ),
+      ),
+    ),
   );
-
-  @override
-  void dispose() {
-    _expansion.dispose();
-    super.dispose();
-  }
-
-  void _settle(bool expanded) {
-    _expansion.animateTo(expanded ? 1 : 0, curve: Curves.easeOutCubic);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Semantics(
-          button: true,
-          label: context.l10n.liveStrengthSets,
-          onTap: () => _settle(_expansion.value < .5),
-          child: GestureDetector(
-            key: const ValueKey('training-panel-handle'),
-            behavior: HitTestBehavior.opaque,
-            onTap: () => _settle(_expansion.value < .5),
-            onVerticalDragUpdate: (details) {
-              _expansion.value = (_expansion.value - details.delta.dy / 140)
-                  .clamp(0, 1);
-            },
-            onVerticalDragCancel: () => _settle(_expansion.value >= .5),
-            onVerticalDragEnd: (details) {
-              final velocity = details.primaryVelocity ?? 0;
-              _settle(
-                velocity.abs() > 150 ? velocity < 0 : _expansion.value >= .5,
-              );
-            },
-            child: SizedBox(
-              height: 22,
-              width: 90,
-              child: Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.textMuted,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        AnimatedBuilder(
-          animation: _expansion,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * .25,
-            ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _TrainingSummaryCard(
-                pulse: widget.pulse,
-                plan: widget.plan,
-                completedSets: widget.completedSets,
-                exerciseIndex: widget.exerciseIndex,
-              ),
-            ),
-          ),
-          builder: (context, child) => ClipRect(
-            child: Align(
-              alignment: Alignment.topCenter,
-              heightFactor: _expansion.value,
-              child: child,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 /// 展示本次会话的实测心率和训练量。

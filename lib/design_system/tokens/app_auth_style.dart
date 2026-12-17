@@ -7,26 +7,27 @@ abstract final class AppAuthStyle {
   static const headline = TextStyle(
     fontFamily: AppFontFamilies.urbanist,
     fontSize: 40,
-    fontWeight: FontWeight.w300,
+    letterSpacing: -1,
+    fontWeight: FontWeight.w600,
     height: 1.12,
     color: AppColors.textPrimary,
   );
   static const title = TextStyle(
     fontFamily: AppFontFamilies.urbanist,
-    fontSize: 30,
-    fontWeight: FontWeight.w300,
+    fontSize: 26,
+    fontWeight: FontWeight.w600,
     height: 1.18,
     color: AppColors.textPrimary,
   );
-  static const backdrop = LinearGradient(
+  static final backdrop = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [
-      Color(0x40121418),
-      Color(0x0D121418),
-      Color(0xD9121418),
+      AppColors.homeCanvas.withValues(alpha: .28),
+      AppColors.homeCanvas.withValues(alpha: .08),
+      AppColors.homeCanvas.withValues(alpha: .82),
       AppColors.homeCanvas,
     ],
-    stops: [0, .25, .65, 1],
+    stops: const [0, .25, .61, .94],
   );
 }

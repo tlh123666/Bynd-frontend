@@ -10,7 +10,9 @@ import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_dimensions.dart';
 import '../../../../design_system/tokens/app_typography.dart';
 import '../../domain/models/activity_type.dart';
+import '../../application/activity_weather_controller.dart';
 import '../../application/activity_location_controller.dart';
+import '../../data/training_goal.dart';
 import '../../../device/application/device_scope.dart';
 import '../../../device/presentation/widgets/band_battery_icon.dart';
 import '../widgets/activity_route_map.dart';
@@ -46,8 +48,10 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
     with WidgetsBindingObserver {
   late ActivityType _activity = widget.initialActivity;
   late LocalWorkoutPlan? _workout = widget.initialWorkout?.copy();
+  TrainingGoal? _currentPlan;
   bool _routeRecordingEnabled = false;
   bool _locationTransferred = false;
+  ActivityWeatherController _weather = ActivityWeatherController();
   int _previewRevision = 0;
   bool _starting = false;
   GlobalKey _controlsKey = GlobalKey();
@@ -86,7 +90,10 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _disposed = true;
-    if (!_locationTransferred) _location.dispose();
+    if (!_locationTransferred) {
+      _location.dispose();
+      _weather.dispose();
+    }
     super.dispose();
   }
 
@@ -106,33 +113,24 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
       final owner = AuthScope.maybeOf(context)?.userId;
       final activity = _activity;
       final recordRoute = activity.hasRouteToggle && _routeRecordingEnabled;
-      bool canStart() {
-        if (!mounted ||
-            ModalRoute.of(context)?.isCurrent != true ||
-            AuthScope.maybeOf(context)?.userId != owner ||
-            activity != _activity ||
-            recordRoute !=
-                (_activity.hasRouteToggle && _routeRecordingEnabled)) {
-          return false;
-        }
-        if (recordRoute && !_location.hasFreshPosition) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(context.l10n.activityGpsRequired)),
-          );
-          return false;
-        }
-        return true;
-      }
+      bool stillCurrent() =>
+          mounted &&
+          ModalRoute.of(context)?.isCurrent == true &&
+          AuthScope.maybeOf(context)?.userId == owner &&
+          activity == _activity &&
+          recordRoute == (_activity.hasRouteToggle && _routeRecordingEnabled);
 
       if (ActivitySessionOverlay.isActive) {
         final saved = await ActivitySessionOverlay.confirmReplacement(
           context,
           owner,
-          canStart: canStart,
+          canStart: () async => stillCurrent(),
         );
         if (!saved || !mounted || ActivitySessionOverlay.isActive) return;
       }
-      if (!canStart()) return;
+      if (!stillCurrent() || ActivitySessionOverlay.isActive) {
+        return;
+      }
       _launchActivity(targetLoad, recordRoute);
     } finally {
       _starting = false;
@@ -141,6 +139,7 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
 
   void _launchActivity(int? targetLoad, bool recordRoute) {
     _locationTransferred = true;
+    final sessionWeather = _weather;
     ActivitySessionOverlay.show(
       context,
       location: _location,
@@ -149,6 +148,8 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
       activity: _activity,
       workout: _workout?.copy(),
       targetLoad: targetLoad,
+      plan: _currentPlan,
+      weather: sessionWeather,
       ownerUserId: AuthScope.maybeOf(context)?.userId,
       onMinimized: () {
         // 准备页退出后由会话持有定位，悬浮入口回到开始运动前的页面。
@@ -162,11 +163,21 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
         // Overlay 的 dispose 发生在组件树卸载期间，此时通知准备页监听器会触发 tree locked。
         // 延至本帧结束再归还定位控制器，并重新检查准备页是否仍然存在。
         WidgetsBinding.instance.addPostFrameCallback((_) {
+          sessionWeather.dispose();
           if (_disposed) {
             _location.dispose();
           } else {
-            _locationTransferred = false;
+            setState(() {
+              _locationTransferred = false;
+              _weather = ActivityWeatherController();
+            });
             _location.clearRecording();
+            if (_routeRecordingEnabled &&
+                _location.status == ActivityGpsStatus.off &&
+                WidgetsBinding.instance.lifecycleState ==
+                    AppLifecycleState.resumed) {
+              setState(() => _routeRecordingEnabled = false);
+            }
           }
         });
       },
@@ -201,6 +212,8 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
     await _location.disable();
     if (!mounted) return;
     _location.dispose();
+    _weather.dispose();
+    _weather = ActivityWeatherController();
     setState(() {
       _activity = selected;
       _workout = null;
@@ -278,14 +291,21 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
     // The GPS and indoor layouts have different parents. Keep the goal and
     // weather state across layout changes, but never across accounts.
     if (_controlsOwner != owner) {
+      if (!_locationTransferred) {
+        _weather.dispose();
+        _weather = ActivityWeatherController();
+      }
       _controlsOwner = owner;
       _controlsKey = GlobalKey();
     }
     final controls = ActivityPreparationControls(
+      weather: _weather,
+      location: _routeRecordingEnabled ? _location : null,
       key: _controlsKey,
       revision: _previewRevision,
       owner: owner,
       activity: _activity,
+      onPlan: (plan) => _currentPlan = plan,
       onStart: _startActivity,
     );
 
@@ -569,13 +589,12 @@ class _RouteRecordingToggle extends StatelessWidget {
                     final canRetry =
                         location.status != ActivityGpsStatus.ready &&
                         location.status != ActivityGpsStatus.locating;
-                    final english = s.localeName.startsWith('en');
                     final accuracy = location.reportedAccuracy;
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         InkWell(
-                          onTap: canRetry ? location.enable : null,
+                          onTap: canRetry ? location.retry : null,
                           child: Text(
                             canRetry ? '$label · ${s.activityRetryGps}' : label,
                             style: AppTypography.caption.copyWith(
@@ -587,27 +606,7 @@ class _RouteRecordingToggle extends StatelessWidget {
                             accuracy.isFinite &&
                             accuracy >= 0)
                           Text(
-                            english
-                                ? 'Location accuracy: about ${accuracy.ceil()} m'
-                                : 'Precisão da localização: cerca de ${accuracy.ceil()} m',
-                            style: AppTypography.caption.copyWith(
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                        if (location.canAcceptApproximateLocation)
-                          TextButton(
-                            onPressed: location.acceptApproximateLocation,
-                            child: Text(
-                              english
-                                  ? 'Use approximate location (route and distance may be inaccurate)'
-                                  : 'Usar localização aproximada (percurso e distância podem ser imprecisos)',
-                            ),
-                          ),
-                        if (location.approximateLocationAccepted)
-                          Text(
-                            english
-                                ? 'Approximate location enabled for this activity'
-                                : 'Localização aproximada ativada para esta atividade',
+                            s.activityGpsAccuracy(accuracy.ceil()),
                             style: AppTypography.caption.copyWith(
                               color: AppColors.textMuted,
                             ),

@@ -67,7 +67,21 @@ class AuthGate extends StatelessWidget {
             devices: deviceController,
             atlas: atlasRepository,
             locale: localeController,
-            child: navigator,
+            // Animate only the incoming stack. Never retain a previous user's routes.
+            child: ColoredBox(
+              color: AppColors.homeCanvas,
+              child: TweenAnimationBuilder<double>(
+                key: const Key('auth-home-entry'),
+                tween: Tween(begin: 0, end: 1),
+                duration: AppMotion.enabled(context)
+                    ? AppMotion.veil
+                    : Duration.zero,
+                curve: Curves.easeOutCubic,
+                builder: (_, value, child) =>
+                    Opacity(opacity: value, child: child),
+                child: navigator,
+              ),
+            ),
           )
         : SleepReminderScope(
             config: config,

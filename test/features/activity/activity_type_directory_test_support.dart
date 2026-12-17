@@ -33,7 +33,11 @@ Future<ActivityTypeDirectoryData> testActivityTypeDirectory({
               ? const ['duration', 'distance']
               : type.supportedMetrics,
           usesStrengthSets: type.usesStrengthSets,
-          displayName: language == 'pt' ? portugueseName : type.id,
+          displayName: switch (language) {
+            'pt' => portugueseName,
+            'en' when type.id == 'corrida' => 'Running',
+            _ => type.id,
+          },
           description: language == 'pt' ? activityTypeHintPtBr(type) : null,
           searchAliases: [
             type.id,
