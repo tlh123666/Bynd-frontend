@@ -353,6 +353,42 @@ class RemoteCommunityRepository {
     return CommunityMessage.fromJson(data);
   }
 
+  Future<void> rateRanking(String groupId, String goalId, bool helpful) async {
+    await _call(
+      'PUT',
+      '${ApiEndpoints.communityGroupGoalRanking(groupId, goalId)}/feedback',
+      body: {'helpful': helpful},
+    );
+  }
+
+  Future<void> reportMessage(
+    String groupId,
+    String messageId,
+    String reason,
+  ) async {
+    await _call(
+      'POST',
+      '${ApiEndpoints.communityGroupMessage(groupId, messageId)}/report',
+      body: {'reason': reason},
+    );
+  }
+
+  Future<void> blockAuthor(String groupId, String messageId) async {
+    await _call(
+      'PUT',
+      '${ApiEndpoints.communityGroupMessage(groupId, messageId)}/block',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> blockedPeople() async {
+    final data = await _call('GET', '${ApiEndpoints.community}/blocks');
+    return (data['items'] as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<void> unblockPerson(String id) async {
+    await _call('DELETE', '${ApiEndpoints.community}/blocks/$id');
+  }
+
   Future<Map<String, dynamic>> setMessageLike(
     String groupId,
     String messageId,

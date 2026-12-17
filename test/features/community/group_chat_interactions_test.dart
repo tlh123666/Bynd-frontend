@@ -44,6 +44,7 @@ Map<String, dynamic> message(String id, String content) => {
 
 class ChatServer {
   final requests = <http.Request>[];
+  bool standings = false;
   bool failSend = false, liked = false, failAudio = false;
   late final api = ApiClient(
     baseUrl: Uri.parse('https://example.test/api/v1'),
@@ -88,6 +89,37 @@ class ChatServer {
               ...message('card', '✓ Check-in de hoje\nTreino · 35 min'),
               'likeCount': liked ? 2 : 1,
               'likedByMe': liked,
+            },
+          ],
+        };
+      } else if (standings && path.endsWith('/goals')) {
+        data = {
+          'items': [
+            {
+              'id': 'goal',
+              'groupId': 'g1',
+              'title': 'Sono',
+              'category': 'sleep',
+              'unit': 'min',
+              'participatingCount': 2,
+            },
+          ],
+        };
+      } else if (path.endsWith('/ranking')) {
+        data = {
+          'items': [
+            {
+              'userId': 'bruno',
+              'displayName': 'Bruno',
+              'currentValue': 474,
+              'rank': 1,
+            },
+            {
+              'userId': 'me',
+              'displayName': 'Camila',
+              'isMe': true,
+              'currentValue': 462,
+              'rank': 2,
             },
           ],
         };
@@ -179,6 +211,57 @@ void main() {
       "Urbanist",
     )..addFont(rootBundle.load("assets/fonts/Urbanist.ttf"))).load();
   });
+  testWidgets('live standings show real scores and send Atlas feedback', (
+    tester,
+  ) async {
+    final server = ChatServer()..standings = true;
+    await mount(tester, server);
+    expect(find.textContaining('7h54'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('group-chat-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Atlas · Placar ao vivo'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Placar ao vivo:'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.thumb_up_outlined));
+    await tester.pumpAndSettle();
+    expect(
+      server.requests.any(
+        (r) => r.url.path.endsWith('/ranking/feedback') && r.method == 'PUT',
+      ),
+      isTrue,
+    );
+  });
+  testWidgets(
+    'report and block require an explicit choice and target the pressed message',
+    (tester) async {
+      final server = ChatServer();
+      await mount(tester, server);
+      for (final action in ['Denunciar mensagem', 'Bloquear pessoa']) {
+        await tester.longPress(find.text('Bom dia'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(action));
+        await tester.pumpAndSettle();
+        final reporting = action.startsWith('Denunciar');
+        final suffix = reporting
+            ? '/messages/text/report'
+            : '/messages/text/block';
+        expect(
+          server.requests.where((r) => r.url.path.endsWith(suffix)),
+          isEmpty,
+        );
+        await tester.tap(find.text(reporting ? 'Spam ou golpe' : 'Bloquear'));
+        await tester.pumpAndSettle();
+        final request = server.requests.singleWhere(
+          (r) => r.url.path.endsWith(suffix),
+        );
+        expect(request.method, reporting ? 'POST' : 'PUT');
+        if (reporting) expect(jsonDecode(request.body), {'reason': 'spam'});
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
   testWidgets('typing @ opens members without an @ button', (tester) async {
     final server = ChatServer();
     await mount(tester, server);

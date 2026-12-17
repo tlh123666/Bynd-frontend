@@ -41,7 +41,7 @@
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>BYND needs background location access to continue tracking your workout when the screen is locked.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>BYND uses the microphone when you choose voice input.</string>
+	<string>BYND uses the microphone for group voice messages, Atlas voice input and diary dictation.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>BYND converts your speech into text for ATLAS and your diary.</string>
 	<key>CFBundleURLTypes</key>
@@ -64,7 +64,7 @@
 		<string>remote-notification</string>
 	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>BYND uses selected photos for your profile, diary meals, and attachments you share with Atlas.</string>
+	<string>BYND uses selected photos for your profile, diary, Atlas and group messages.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>BYND saves your workout card to your photo library when you tap Save image.</string>
 	<key>UIApplicationSceneManifest</key>
@@ -108,6 +108,6 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Take a photo to attach to your diary or share with Atlas.</string>
+	<string>Take photos for your diary or share them with Atlas or your groups.</string>
 </dict>
 </plist>
