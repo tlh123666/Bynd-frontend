@@ -35,6 +35,7 @@ class AppFrostedModalSheet extends StatelessWidget {
     bool enableDrag = true,
     bool barrierDismissible = true,
     double maxHeightFraction = .84,
+    double maxWidth = double.infinity,
     double? topInset,
     Color barrierColor = AppColors.menuVeil,
     double barrierBlurSigma = 14,
@@ -64,6 +65,7 @@ class AppFrostedModalSheet extends StatelessWidget {
             padding: EdgeInsets.only(bottom: bottomInset),
             child: ConstrainedBox(
               constraints: BoxConstraints(
+                maxWidth: maxWidth,
                 maxHeight: topInset == null
                     ? size.height * maxHeightFactor
                     : (size.height - topInset - bottomInset).clamp(

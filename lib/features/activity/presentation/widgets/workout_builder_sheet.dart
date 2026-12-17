@@ -19,11 +19,13 @@ class WorkoutBuilderSheet extends StatefulWidget {
   const WorkoutBuilderSheet._({
     required this._draft,
     required this._store,
+    this._saveActivity,
     this._initialId,
     this._initialClientRequestId,
     this._initialName,
     this._initialOrigin = WorkoutPlanOrigin.device,
   });
+  final Future<String?> Function(LocalWorkoutPlan)? _saveActivity;
   final _WorkoutDraft _draft;
   final LocalWorkoutStore _store;
   final String? _initialId;
@@ -34,10 +36,63 @@ class WorkoutBuilderSheet extends StatefulWidget {
   /// PUT。丢了它会把示例当成新模板 POST 到用户账号下。
   final WorkoutPlanOrigin _initialOrigin;
 
+  /// Edit a record without writing a template or starting another workout.
+  static Future<void> editActivity(
+    BuildContext context,
+    Map<String, dynamic> session,
+    Future<void> Function(Map<String, Object?> next) save,
+  ) async {
+    final raw = session['workout'];
+    final initial = await LocalWorkoutPlan.fromJson({
+      'name': session['activityName'] ?? '',
+      'exercises': const [],
+      if (raw is Map) ...raw,
+    });
+    if (!context.mounted || initial == null) return;
+    final sets = initial.exercises.expand((row) => row.sets);
+    final count = session['completedSets'];
+    // Anchor legacy prefix completions to exercises before reordering.
+    if (!sets.any((set) => set.completed) && count is int) {
+      for (final set in sets.take(count)) {
+        set.completed = true;
+      }
+    }
+    Map<String, int> completion(LocalWorkoutPlan plan) {
+      final result = <String, int>{};
+      for (final row in plan.exercises) {
+        final n = row.sets.where((set) => set.completed).length;
+        result.update(row.exercise.id, (old) => old + n, ifAbsent: () => n);
+      }
+      return result;
+    }
+
+    final before = completion(initial);
+    final message = context.l10n.activityDetailCompletedExercise;
+    await show(
+      context,
+      initialPlan: initial,
+      saveActivity: (plan) async {
+        final after = completion(plan);
+        if (before.entries.any(
+          (entry) => (after[entry.key] ?? 0) < entry.value,
+        )) {
+          return message;
+        }
+        await save({
+          ...session,
+          'workout': plan.toJson(includeCompletion: true),
+          'completedSets': after.values.fold<int>(0, (a, b) => a + b),
+        });
+        return null;
+      },
+    );
+  }
+
   static Future<LocalWorkoutPlan?> show(
     BuildContext context, {
     LocalWorkoutStore? store,
     LocalWorkoutPlan? initialPlan,
+    Future<String?> Function(LocalWorkoutPlan)? saveActivity,
   }) async {
     final draft = _WorkoutDraft();
     if (initialPlan != null) {
@@ -56,7 +111,8 @@ class WorkoutBuilderSheet extends StatefulWidget {
         builder: (_) => WorkoutBuilderSheet._(
           draft: draft,
           store: localStore,
-          initialId: initialPlan?.id,
+          saveActivity: saveActivity,
+          initialId: saveActivity == null ? initialPlan?.id : null,
           initialClientRequestId: initialPlan?.clientRequestId,
           initialName: initialPlan?.name,
           initialOrigin: initialPlan?.origin ?? WorkoutPlanOrigin.device,
@@ -141,7 +197,13 @@ class _WorkoutBuilderSheetState extends State<WorkoutBuilderSheet> {
       origin: widget._initialOrigin,
     );
     try {
-      if (widget._initialId == null) {
+      if (widget._saveActivity != null) {
+        final error = await widget._saveActivity!(plan);
+        if (error != null) {
+          if (mounted) setState(() => _errorMessage = error);
+          return;
+        }
+      } else if (widget._initialId == null) {
         await widget._store.add(plan);
       } else {
         await widget._store.update(plan);
@@ -253,7 +315,9 @@ class _WorkoutBuilderSheetState extends State<WorkoutBuilderSheet> {
         child: Column(
           children: [
             ActivityFrostedSheetHeader(
-              title: widget._initialId == null
+              title: widget._saveActivity != null
+                  ? s.activityDetailEditExercises
+                  : widget._initialId == null
                   ? s.workoutBuilderTitle
                   : s.workoutBuilderNameHint,
               height: math.min(62, height),
@@ -427,7 +491,8 @@ class _WorkoutBuilderSheetState extends State<WorkoutBuilderSheet> {
                             ),
                           ),
                         ] else ...[
-                          if (widget._initialId == null)
+                          if (widget._initialId == null &&
+                              widget._saveActivity == null)
                             Padding(
                               padding: const EdgeInsets.only(
                                 top: 12,
@@ -572,44 +637,59 @@ class _WorkoutBuilderSheetState extends State<WorkoutBuilderSheet> {
                   child: SizedBox(
                     width: 272,
                     height: 48,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: FilledButton(
+                    child: widget._saveActivity != null
+                        ? AppButton(
+                            label: s.registrationSave,
+                            loading: _saving,
                             onPressed: exercises.isEmpty || _saving
                                 ? null
                                 : _save,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xff1a1d22),
-                              foregroundColor: AppColors.textPrimary,
-                              disabledBackgroundColor: const Color(0x1fffffff),
-                              disabledForegroundColor: AppColors.textMuted,
-                              padding: EdgeInsets.zero,
-                            ),
-                            child: Text(s.registrationSave),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: exercises.isEmpty || _saving
-                                ? null
-                                : () => Navigator.pop(
-                                    context,
-                                    _BuilderAction.start,
+                          )
+                        : Row(
+                            children: [
+                              Expanded(
+                                child: FilledButton(
+                                  onPressed: exercises.isEmpty || _saving
+                                      ? null
+                                      : _save,
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xff1a1d22),
+                                    foregroundColor: AppColors.textPrimary,
+                                    disabledBackgroundColor: const Color(
+                                      0x1fffffff,
+                                    ),
+                                    disabledForegroundColor:
+                                        AppColors.textMuted,
+                                    padding: EdgeInsets.zero,
                                   ),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xfff4f5f7),
-                              foregroundColor: const Color(0xff121418),
-                              disabledBackgroundColor: const Color(0x59f4f5f7),
-                              disabledForegroundColor: const Color(0xff121418),
-                              padding: EdgeInsets.zero,
-                            ),
-                            child: Text(s.workoutBuilderStart),
+                                  child: Text(s.registrationSave),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: FilledButton(
+                                  onPressed: exercises.isEmpty || _saving
+                                      ? null
+                                      : () => Navigator.pop(
+                                          context,
+                                          _BuilderAction.start,
+                                        ),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xfff4f5f7),
+                                    foregroundColor: const Color(0xff121418),
+                                    disabledBackgroundColor: const Color(
+                                      0x59f4f5f7,
+                                    ),
+                                    disabledForegroundColor: const Color(
+                                      0xff121418,
+                                    ),
+                                    padding: EdgeInsets.zero,
+                                  ),
+                                  child: Text(s.workoutBuilderStart),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
-                    ),
                   ),
                 ),
               ),

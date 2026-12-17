@@ -61,14 +61,24 @@ class _ShareCard extends StatelessWidget {
                       color: Colors.white70,
                     ),
                   ),
-                const Spacer(),
-                Text(
-                  data.name,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  style: AppTypography.title.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w400,
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(
+                        width: 200,
+                        child: Text(
+                          data.name,
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
+                          style: AppTypography.title.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
                 Text(

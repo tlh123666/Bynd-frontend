@@ -34,6 +34,8 @@ class ActivityEndSessionSheet extends StatefulWidget {
     context,
     showHandle: false,
     enableDrag: false,
+    constrainContentHeight: true,
+    maxWidth: 520,
     barrierDismissible: false,
     waitForExit: true,
     builder: (_) => ActivityEndSessionSheet(
@@ -77,13 +79,13 @@ class _ActivityEndSessionSheetState extends State<ActivityEndSessionSheet> {
   @override
   Widget build(BuildContext context) {
     final s = context.l10n;
-    final level = _effort <= 3
-        ? s.registrationLight
-        : _effort <= 5
-        ? s.registrationModerate
-        : _effort <= 8
-        ? s.registrationStrong
-        : s.registrationMaximum;
+    final level = switch (_effort) {
+      <= 2 => s.registrationVeryLight,
+      <= 4 => s.registrationLight,
+      <= 6 => s.activityMinutesModerate,
+      <= 8 => s.registrationStrong,
+      _ => s.registrationMaximum,
+    };
     final color = ActivityEffortScale.colors[_effort - 1];
     return PopScope(
       canPop: !_saving,
@@ -135,7 +137,9 @@ class _ActivityEndSessionSheetState extends State<ActivityEndSessionSheet> {
                     ActivityEffortScale(
                       value: _effort,
                       uniformColor: true,
-                      onChanged: (value) => setState(() => _effort = value),
+                      onChanged: (value) {
+                        if (!_saving) setState(() => _effort = value);
+                      },
                     ),
                     const SizedBox(height: 4),
                     Row(
@@ -182,6 +186,7 @@ class _ActivityEndSessionSheetState extends State<ActivityEndSessionSheet> {
                           label: widget.isTraining
                               ? s.activitySaveWorkout
                               : s.registrationSave,
+                          loading: _saving,
                           onPressed: _saving ? null : _save,
                         ),
                       ),
@@ -222,17 +227,11 @@ class _SessionEndSummary extends StatelessWidget {
             0,
             (value, sample) => value > sample.bpm ? value : sample.bpm,
           );
-    final locale = Localizations.localeOf(context).languageCode;
-    final heartSummary = average == null || maximum == null
-        ? s.activityEndHeartRateUnavailable
-        : locale == 'en'
-        ? 'avg $average · max $maximum bpm'
-        : 'média $average · máx $maximum bpm';
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
       decoration: BoxDecoration(
-        color: const Color(0xff252b31),
+        color: AppColors.surfaceRaised,
         borderRadius: BorderRadius.circular(22),
       ),
       child: Column(
@@ -246,58 +245,43 @@ class _SessionEndSummary extends StatelessWidget {
                   value: formatActivityTime(elapsed),
                 ),
               ),
-              _divider(),
-              Expanded(
-                child: _SessionEndMetric(
-                  label: distanceMeters == null
-                      ? s.activityEndMetricLoad
-                      : s.activityDistance,
-                  value: distanceMeters == null
-                      ? '—'
-                      : NumberFormat.decimalPatternDigits(
-                          locale: s.localeName,
-                          decimalDigits: 2,
-                        ).format(distanceMeters! / 1000),
-                  suffix: distanceMeters == null ? null : 'km',
-                ),
-              ),
-              _divider(),
-              Expanded(
-                child: _SessionEndMetric(
-                  label: s.activityDetailCalories,
-                  value: '—',
-                  suffix: 'kcal',
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  heartSummary,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.caption.copyWith(
-                    color: AppColors.textSecondary,
+              if (distanceMeters != null) ...[
+                _divider(),
+                Expanded(
+                  child: _SessionEndMetric(
+                    label: s.activityDistance,
+                    value: NumberFormat.decimalPatternDigits(
+                      locale: s.localeName,
+                      decimalDigits: 2,
+                    ).format(distanceMeters! / 1000),
+                    suffix: 'km',
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  s.activityEndZoneUnavailable,
-                  textAlign: TextAlign.right,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.caption.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
+              ],
             ],
           ),
+          if (average != null && maximum != null) ...[
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: _SessionEndMetric(
+                    label: s.activityDetailAverageHeartRate,
+                    value: '$average',
+                    suffix: 'bpm',
+                  ),
+                ),
+                _divider(),
+                Expanded(
+                  child: _SessionEndMetric(
+                    label: s.activityDetailMaximumHeartRate,
+                    value: '$maximum',
+                    suffix: 'bpm',
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -307,7 +291,7 @@ class _SessionEndSummary extends StatelessWidget {
     width: 1,
     height: 48,
     margin: const EdgeInsets.symmetric(horizontal: 8),
-    color: Colors.white.withValues(alpha: .1),
+    color: AppColors.textSecondary.withValues(alpha: .15),
   );
 }
 

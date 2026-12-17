@@ -16,6 +16,7 @@ class ActivityShareSheet extends StatefulWidget {
   static Future<void> show(BuildContext context, ActivityShareData data) =>
       AppFrostedModalSheet.show<void>(
         context,
+        maxWidth: 520,
         showHandle: true,
         constrainContentHeight: true,
         maxHeightFraction: .92,
@@ -73,6 +74,7 @@ class _ActivityShareSheetState extends State<ActivityShareSheet> {
           box == null ? null : box.localToGlobal(Offset.zero) & box.size,
         );
       }
+      if (result == 'system_share') return;
       if (mounted && action == 'save') _message(s.activityShareSaved);
       if (mounted && action == 'copy') _message(s.activityShareCopied);
     } on MissingPluginException {

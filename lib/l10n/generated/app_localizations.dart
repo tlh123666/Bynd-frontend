@@ -15374,8 +15374,20 @@ abstract class AppLocalizations {
   /// No description provided for @activityRecoverMessage.
   ///
   /// In pt_BR, this message translates to:
-  /// **'Um treino inacabado desta conta está salvo neste dispositivo. Ele será retomado pausado, a partir do último progresso salvo.'**
+  /// **'O treino será reaberto em pausa, a partir do último progresso salvo.'**
   String get activityRecoverMessage;
+
+  /// No description provided for @activityRecoverDiscardTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Descartar este treino?'**
+  String get activityRecoverDiscardTitle;
+
+  /// No description provided for @activityRecoverDiscardWarning.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Seu progresso salvo será apagado. Esta ação não pode ser desfeita.'**
+  String get activityRecoverDiscardWarning;
 
   /// No description provided for @activityRecoverContinue.
   ///

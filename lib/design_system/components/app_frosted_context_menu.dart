@@ -10,6 +10,7 @@ class AppFrostedContextMenu {
   static Future<T?> show<T>(
     BuildContext context, {
     required Rect anchor,
+    double preferredWidth = 236,
     required List<AppFrostedMenuItem<T>> items,
   }) {
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
@@ -24,8 +25,26 @@ class AppFrostedContextMenu {
           : const Duration(milliseconds: 240),
       pageBuilder: (routeContext, animation, _) => LayoutBuilder(
         builder: (context, bounds) {
-          final width = math.min(236.0, math.max(0.0, bounds.maxWidth - 16));
-          final desiredHeight = 12.0 + 46.0 * items.length;
+          final width = math.min(
+            preferredWidth,
+            math.max(0.0, bounds.maxWidth - 16),
+          );
+          final style = Theme.of(
+            context,
+          ).textTheme.bodyMedium!.copyWith(fontSize: 15, height: 1.3);
+          // Insets, icon and its gap take 77 logical pixels. Measure wrapped
+          // labels before anchoring the panel so its last row stays tappable.
+          final heights = items.map((item) {
+            final painter = TextPainter(
+              text: TextSpan(text: item.label, style: style),
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+            )..layout(maxWidth: math.max(1.0, width - 78));
+            final value = math.max(46.0, painter.height.ceilToDouble() + 16);
+            painter.dispose();
+            return value;
+          }).toList();
+          final desiredHeight = 12.0 + heights.fold<double>(0, (a, b) => a + b);
           final height = math.min(
             desiredHeight,
             math.max(0.0, bounds.maxHeight - 16),
@@ -87,20 +106,18 @@ class AppFrostedContextMenu {
                                 onTap: () =>
                                     Navigator.pop(routeContext, items[i].value),
                                 child: SizedBox(
-                                  height: 46,
+                                  height: heights[i],
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 14,
+                                      vertical: 6,
                                     ),
                                     child: Row(
                                       children: [
                                         Expanded(
                                           child: Text(
                                             items[i].label,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 15,
+                                            style: style.copyWith(
                                               color: items[i].destructive
                                                   ? const Color(0xffee9a94)
                                                   : AppColors.textPrimary,

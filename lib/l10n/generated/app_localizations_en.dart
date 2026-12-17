@@ -8370,7 +8370,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get activityRecoverMessage =>
-      'An unfinished workout from this account is saved on this device. It will resume paused at your last saved progress.';
+      'Your workout will reopen paused at your last saved progress.';
+
+  @override
+  String get activityRecoverDiscardTitle => 'Discard this workout?';
+
+  @override
+  String get activityRecoverDiscardWarning =>
+      'Your saved progress will be deleted. This cannot be undone.';
 
   @override
   String get activityRecoverContinue => 'Resume';

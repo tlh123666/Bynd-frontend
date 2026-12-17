@@ -36,7 +36,7 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
   }
 
   Future<void> _perform(ActivityDetailAction action) async {
-    if (_busy) return;
+    if (_busy || _loadingRoute) return;
     final s = context.l10n;
     final userId = AuthScope.maybeOf(context)?.userId;
     if (!_sameOwner) {
@@ -50,7 +50,8 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
       );
       return;
     }
-    if (action == ActivityDetailAction.edit) {
+    if (action == ActivityDetailAction.edit ||
+        action == ActivityDetailAction.editExercises) {
       // 详情页首屏的轨迹是服务端抽稀过的副本。直接拿它进编辑器，保存时就会把
       // 几千个原始点写成几百个——所以编辑前先把全量换回来。换不回来就不进
       // 编辑器：让用户重试一次，好过静默降低数据质量。
@@ -82,6 +83,8 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
           if (mounted) setState(() => _loadingRoute = false);
         }
       }
+    }
+    if (action == ActivityDetailAction.edit) {
       final edited = await ActivityEditSheet.show(
         context,
         session: session,
@@ -89,15 +92,10 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
           if (!mounted || !_sameOwner) {
             throw StateError('Activity owner changed');
           }
-          final uploads = ActivityWorkoutUploadService();
-          if (session['remoteOnly'] == true) {
-            await uploads.updateRemoteSession(userId, session, next);
-          } else {
-            await uploads.updateSession(userId, session, next);
-          }
+          await _persist(next, userId);
         },
       );
-      if (!mounted || edited == null) return;
+      if (!mounted || !_sameOwner || edited == null) return;
       setState(() => session = Map<String, dynamic>.from(edited));
       return;
     }
@@ -170,82 +168,19 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
         return;
       }
       if (!mounted || !_sameOwner) return;
-      final workout = session['workout'];
-      if (workout != null &&
-          (workout is! Map || workout['exercises'] is! List)) {
-        _notice(s.activitySaveError);
-        return;
+      try {
+        await WorkoutBuilderSheet.editActivity(context, session, (next) async {
+          if (!mounted || !_sameOwner) {
+            throw StateError('Activity owner changed');
+          }
+          await _persist(next, userId);
+          if (mounted && _sameOwner) {
+            setState(() => session = Map<String, dynamic>.from(next));
+          }
+        });
+      } catch (_) {
+        if (mounted) _notice(s.activitySaveError);
       }
-      final old = workout is Map && workout['exercises'] is List
-          ? (workout['exercises'] as List).whereType<Map>().toList()
-          : <Map>[];
-      final catalogItems = await ExerciseCatalogItem.load();
-      final catalogById = {for (final item in catalogItems) item.id: item};
-      final catalog = catalogById.keys.toSet();
-      if (!mounted) return;
-      if (workout is Map &&
-              (workout['exercises'] as List).length != old.length ||
-          old.any(
-            (row) =>
-                row['id'] is! String ||
-                !catalog.contains(row['id']) ||
-                row['sets'] is! List,
-          ) ||
-          old.map((row) => row['id']).toSet().length != old.length) {
-        _notice(s.activitySaveError);
-        return;
-      }
-      final selected = await ExerciseSelectionSheet.show(
-        context,
-        initialIds: old.map((e) => e['id']).whereType<String>().toSet(),
-        initialItems: old
-            .map((row) => catalogById[row['id']])
-            .whereType<ExerciseCatalogItem>()
-            .toList(),
-      );
-      if (!mounted || selected == null) return;
-      final ids = selected.map((e) => e.id).toSet();
-      final totalSets = old.fold<int>(
-        0,
-        (sum, row) => sum + (row['sets'] as List).length,
-      );
-      final recordedCompleted = session['completedSets'];
-      // 缺失或无效的完成数不能被当作零，否则可能移除真实完成记录。
-      var completed =
-          recordedCompleted is int &&
-              recordedCompleted >= 0 &&
-              recordedCompleted <= totalSets
-          ? recordedCompleted
-          : totalSets;
-      for (final row in old) {
-        final sets = row['sets'] is List ? (row['sets'] as List).length : 0;
-        if (completed > 0 && sets > 0 && !ids.contains(row['id'])) {
-          _notice(s.activityDetailCompletedExercise);
-          return;
-        }
-        completed -= sets;
-      }
-      final existingIds = old.map((e) => e['id']).whereType<String>().toSet();
-      final rows = <Object?>[
-        for (final row in old)
-          if (ids.contains(row['id'])) row,
-        for (final item in selected)
-          if (!existingIds.contains(item.id))
-            {
-              'id': item.id,
-              'sets': [
-                for (final set in WorkoutDraftExercise(item).sets)
-                  {'amount': set.amount, 'weight': set.weight},
-              ],
-            },
-      ];
-      await _update({
-        ...session,
-        'workout': {
-          ...?(workout is Map ? Map<String, dynamic>.from(workout) : null),
-          'exercises': rows,
-        },
-      }, userId);
       return;
     }
     if (action == ActivityDetailAction.saveWorkout) {
@@ -309,26 +244,14 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
         if (matching.isEmpty) {
           await store.add(LocalWorkoutPlan(name: name, exercises: exercises));
         } else {
-          final replace = await showDialog<bool>(
-            context: context,
-            builder: (dialogContext) => AlertDialog(
-              title: Text(s.activityDetailWorkoutExists),
-              content: Text(name),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: Text(s.activityDetailCancel),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: Text(s.activityDetailCreateAnother),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, true),
-                  child: Text(s.activityDetailReplaceWorkout),
-                ),
-              ],
-            ),
+          final previous = matching.single;
+          final replace = await ActivityCompactConfirmationSheet.choose(
+            context,
+            title: s.activityDetailWorkoutExists,
+            message:
+                '${previous.name} · ${s.strengthExerciseCount(previous.exercises.length, previous.setCount)}',
+            alternative: s.activityDetailCreateAnother,
+            confirmLabel: s.activityDetailReplaceWorkout,
           );
           if (!mounted || replace == null) return;
           if (!_sameOwner) {
@@ -379,25 +302,12 @@ mixin _ActivitySavedSessionActions on State<ActivitySavedSessionSheet> {
     }
   }
 
-  Future<void> _update(Map<String, Object?> next, String? userId) async {
-    if (_busy) return;
-    if (!_sameOwner) {
-      _notice(context.l10n.activitySaveError);
-      return;
-    }
-    setState(() => _busy = true);
-    try {
-      final uploads = ActivityWorkoutUploadService();
-      if (session['remoteOnly'] == true) {
-        await uploads.updateRemoteSession(userId, session, next);
-      } else {
-        await uploads.updateSession(userId, session, next);
-      }
-      if (mounted) setState(() => session = Map<String, dynamic>.from(next));
-    } catch (_) {
-      if (mounted) _notice(context.l10n.activitySaveError);
-    } finally {
-      if (mounted) setState(() => _busy = false);
+  Future<void> _persist(Map<String, Object?> next, String? userId) async {
+    final uploads = ActivityWorkoutUploadService();
+    if (session['remoteOnly'] == true) {
+      await uploads.updateRemoteSession(userId, session, next);
+    } else {
+      await uploads.updateSession(userId, session, next);
     }
   }
 }

@@ -190,20 +190,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final id in [
-    'ciclismo',
-    'futebol',
-    'natacao',
-    'yoga',
-    'sauna',
-    'esteira',
-  ]) {
+  for (final type in ActivityTypeCatalog.all) {
+    final id = type.id;
     testWidgets(
       'restore, confirm and persist $id without counting paused time',
       (tester) async {
         final location = ActivityLocationController();
         addTearDown(location.dispose);
-        final type = ActivityTypeCatalog.findById(id)!;
         final manual = id == 'natacao' || id == 'esteira';
         final progress = <String, dynamic>{
           if (manual) 'distanceMeters': 250,
@@ -253,6 +246,11 @@ void main() {
         await tester.tap(find.text('Encerrar'));
         await tester.pumpAndSettle();
         if (manual) expect(find.textContaining('250 m'), findsOneWidget);
+        expect(
+          find.byType(ActivityEffortScale),
+          type.isTraining ? findsOneWidget : findsNothing,
+        );
+        if (type.isTraining) expect(find.text('MODERADO'), findsOneWidget);
         final save = find.text(type.isTraining ? 'Salvar treino' : 'Salvar');
         await tester.ensureVisible(save);
         await tester.tap(save);
@@ -270,7 +268,8 @@ void main() {
           expect(saved['distanceMeters'], 250);
           expect(saved['distanceSource'], 'manual');
         }
-        if (!type.isTraining) expect(saved['effort'], isNull);
+        expect(saved['isTraining'], type.isTraining);
+        expect(saved['effort'], type.isTraining ? 6 : null);
         await tester.pumpWidget(const SizedBox());
       },
     );
@@ -437,8 +436,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Encerrar a sessão?'), findsOneWidget);
     expect(find.text('Tempo'), findsWidgets);
-    expect(find.text('Carga'), findsWidgets);
-    expect(find.text('Calorias'), findsWidgets);
+    expect(
+      find.descendant(
+        of: find.byType(ActivityEndSessionSheet),
+        matching: find.text('—'),
+      ),
+      findsNothing,
+    );
     expect(find.byType(ActivityEffortScale), findsNothing);
     expect(find.text('Descartar'), findsOneWidget);
     await tester.tap(find.text('Salvar'));

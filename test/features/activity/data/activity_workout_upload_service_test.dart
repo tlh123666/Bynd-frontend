@@ -326,6 +326,9 @@ void main() {
             'data': {
               'id': 'remote-strength-workout',
               'load': 19,
+              'zones': [
+                {'index': 2, 'seconds': 80},
+              ],
               'strengthVolumeKgReps': 300,
               'durationSeconds': 188,
               'completedSets': 3,
@@ -376,6 +379,9 @@ void main() {
     expect(saved['syncStatus'], 'uploaded');
     expect(saved['remoteWorkoutId'], 'remote-strength-workout');
     expect(saved['load'], 19);
+    expect(saved['zones'], [
+      {'index': 2, 'seconds': 80},
+    ]);
     expect(saved['strengthVolumeKgReps'], 300);
     expect(saved['durationSeconds'], 188);
     expect(saved['completedSets'], 3);

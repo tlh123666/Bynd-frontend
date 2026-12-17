@@ -53,6 +53,26 @@ class ActivityEditDraft {
       }
       next['activityId'] = type!.id;
       next['activityName'] = localizedTypeName;
+      next['isTraining'] = type!.isTraining;
+      if (!type!.usesStrengthSets) {
+        next.remove('workout');
+        next.remove('completedSets');
+        next.remove('strengthVolumeKgReps');
+      }
+      if (!type!.hasRouteToggle) {
+        next.remove('routeSegments');
+        next.remove('routeRequested');
+        next.remove('routeSplits');
+        next.remove('hasRoute');
+        next.remove('elevationGainMeters');
+        if (!type!.usesMachineDistance &&
+            type!.livePageFamily != ActivityLivePageFamily.pool) {
+          next.remove('distanceMeters');
+          next.remove('distanceSource');
+        }
+      }
+      // Laps, match stages and machine readings refer to the previous sport.
+      next.remove('activityProgress');
     }
     if (dayChanged || timeChanged || durationChanged) {
       if (day == null ||
@@ -90,13 +110,22 @@ class ActivityEditDraft {
         next['timezone'] = localIanaTimezone(start);
       }
     }
-    if (distanceChanged) {
+    if (durationChanged || distanceChanged || typeChanged) {
+      next.remove('avgPaceSecondsPerKm');
+      next.remove('avgSpeedMps');
+    }
+    if (distanceChanged &&
+        (!typeChanged ||
+            type!.hasRouteToggle ||
+            type!.usesMachineDistance ||
+            type!.livePageFamily == ActivityLivePageFamily.pool)) {
       if (distanceMeters == null ||
           distanceMeters! < 0 ||
           !distanceMeters!.isFinite) {
         throw const FormatException('Invalid distance');
       }
       next['distanceMeters'] = distanceMeters;
+      next['distanceSource'] = 'manual';
     }
     if (effortChanged) {
       if (effort == null || effort! < 1 || effort! > 10) {
@@ -240,7 +269,7 @@ class ActivityEditDraft {
     next['durationMilliseconds'] = activeMilliseconds;
     next['segments'] = segments;
 
-    final routes = original['routeSegments'];
+    final routes = next['routeSegments'];
     var removedRoutePoints = false;
     final hadRoutePoints =
         routes is List && routes.any((part) => part is List && part.isNotEmpty);

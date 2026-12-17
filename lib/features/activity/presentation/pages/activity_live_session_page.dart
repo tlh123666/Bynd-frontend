@@ -449,6 +449,7 @@ class ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       ],
       if (_heartRateDeviceSerial != null)
         'heartRateDeviceSerial': _heartRateDeviceSerial,
+      if (widget.recordRoute) 'routeRequested': true,
       'distanceMeters': _recordedDistance,
       if (!widget.recordRoute && _activityProgress['distanceMeters'] is num)
         'distanceSource': 'manual',

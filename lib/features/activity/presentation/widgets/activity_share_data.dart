@@ -49,6 +49,8 @@ class ActivityShareData {
         : seconds >= 60
         ? context.l10n.activityDurationMinutes('${seconds ~/ 60}')
         : context.l10n.activityDurationSeconds('$seconds');
+    final load = session['load'] ?? session['trainingLoad'];
+    final average = session['avgHeartRate'] ?? session['averageHeartRate'];
     return ActivityShareData(
       name: activityName is String && activityName.trim().isNotEmpty
           ? activityName
@@ -56,15 +58,9 @@ class ActivityShareData {
       date: date,
       time: time,
       duration: duration,
-      load:
-          session['trainingLoad'] is num &&
-              (session['trainingLoad'] as num).isFinite
-          ? '${session['trainingLoad']}'
-          : null,
-      averageHeartRate:
-          session['averageHeartRate'] is num &&
-              (session['averageHeartRate'] as num).isFinite
-          ? '${session['averageHeartRate']} bpm'
+      load: load is num && load.isFinite ? '$load' : null,
+      averageHeartRate: average is num && average.isFinite
+          ? '$average bpm'
           : null,
     );
   }

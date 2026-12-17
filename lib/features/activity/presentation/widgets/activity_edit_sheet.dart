@@ -16,6 +16,9 @@ import 'activity_edit_wheel_picker.dart';
 import 'activity_frosted_sheet_header.dart';
 import 'activity_selection_sheet.dart';
 import 'activity_type_icon.dart';
+import '../../data/local_workout_store.dart';
+import 'workout_builder_sheet.dart';
+import 'workout_plan_row.dart';
 
 /// 编辑真实本地运动记录；所有控件只写草稿，保存成功后才返回新快照。
 class ActivityEditSheet extends StatefulWidget {
@@ -36,6 +39,7 @@ class ActivityEditSheet extends StatefulWidget {
     context,
     topInset: math.max(MediaQuery.viewPaddingOf(context).top, 20) + 64,
     showHandle: false,
+    maxWidth: 520,
     constrainContentHeight: true,
     enableDrag: false,
     barrierDismissible: false,
@@ -50,6 +54,102 @@ class ActivityEditSheet extends StatefulWidget {
 class _ActivityEditSheetState extends State<ActivityEditSheet> {
   late final ActivityEditDraft draft = ActivityEditDraft(widget.session);
   bool _saving = false;
+  Map<String, Object?>? _exerciseChanges;
+  Future<List<LocalWorkoutPlan>>? _templates;
+  String? _templateOwner;
+
+  Future<void> _editExercises() async {
+    final owner = AuthScope.maybeOf(context)?.userId;
+    try {
+      await WorkoutBuilderSheet.editActivity(
+        context,
+        {...widget.session, ...?_exerciseChanges},
+        (updated) async {
+          if (!mounted || AuthScope.maybeOf(context)?.userId != owner) {
+            throw StateError('Activity owner changed');
+          }
+          setState(
+            () => _exerciseChanges = {
+              'workout': updated['workout'],
+              'completedSets': updated['completedSets'],
+            },
+          );
+        },
+      );
+    } catch (_) {
+      if (mounted) setState(() => _error = context.l10n.activitySaveError);
+    }
+  }
+
+  Widget _exerciseFields() {
+    final s = context.l10n;
+    final raw = (_exerciseChanges ?? widget.session)['workout'];
+    final rows = raw is Map ? raw['exercises'] : null;
+    final filled = rows is List && rows.isNotEmpty;
+    final owner = AuthScope.maybeOf(context)?.userId;
+    if (_templateOwner != owner) {
+      _templates = null;
+      _templateOwner = owner;
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!filled)
+          FutureBuilder<List<LocalWorkoutPlan>>(
+            key: ValueKey(owner),
+            future: _templates ??= LocalWorkoutStore(owner).load(),
+            builder: (context, snapshot) {
+              final plans = snapshot.data?.where(
+                (plan) => plan.origin != WorkoutPlanOrigin.catalog,
+              );
+              if (plans == null || plans.isEmpty) {
+                return const SizedBox.shrink();
+              }
+              return Column(
+                children: [
+                  _label(s.registrationUseSavedWorkout),
+                  for (final plan in plans)
+                    WorkoutPlanRow(
+                      icon: const WorkoutRowIcon.plan(),
+                      title: plan.name,
+                      subtitle: s.strengthExerciseCount(
+                        plan.exercises.length,
+                        plan.setCount,
+                      ),
+                      onTap: () => setState(
+                        () => _exerciseChanges = {
+                          'workout': plan.toJson(),
+                          'completedSets': 0,
+                        },
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        if (filled)
+          Text(
+            s.strengthExerciseCount(
+              rows.length,
+              rows.whereType<Map>().fold<int>(
+                0,
+                (n, row) =>
+                    n +
+                    (row['sets'] is List ? (row['sets'] as List).length : 0),
+              ),
+            ),
+            style: AppTypography.caption,
+          ),
+        TextButton(
+          onPressed: _editExercises,
+          child: Text(
+            filled ? s.activityDetailEditExercises : s.workoutBuilderAdd,
+          ),
+        ),
+      ],
+    );
+  }
+
   String? _error;
 
   int? get _dayOffset {
@@ -67,6 +167,7 @@ class _ActivityEditSheetState extends State<ActivityEditSheet> {
     final type = draft.type;
     if (type == null) return draft.distanceMeters != null;
     return type.hasRouteToggle ||
+        type.usesMachineDistance ||
         type.livePageFamily == ActivityLivePageFamily.pool ||
         (draft.distanceMeters != null && !draft.typeChanged);
   }
@@ -180,7 +281,10 @@ class _ActivityEditSheetState extends State<ActivityEditSheet> {
       setState(() => _error = context.l10n.activityEditInvalid);
       return;
     }
-    if (!draft.changed) {
+    final includeExercises =
+        draft.type?.usesStrengthSets == true && _exerciseChanges != null;
+    if (includeExercises) next.addAll(_exerciseChanges!);
+    if (!draft.changed && !includeExercises) {
       Navigator.pop(context);
       return;
     }
@@ -207,7 +311,7 @@ class _ActivityEditSheetState extends State<ActivityEditSheet> {
       0.0,
       size.height - topInset - MediaQuery.paddingOf(context).bottom,
     );
-    final load = widget.session['trainingLoad'];
+    final load = widget.session['load'] ?? widget.session['trainingLoad'];
     final loadText = load is num && load.isFinite && load >= 0
         ? NumberFormat.decimalPattern(
             Localizations.localeOf(context).toString(),
@@ -337,6 +441,7 @@ class _ActivityEditSheetState extends State<ActivityEditSheet> {
                         _error = null;
                       }),
                     ),
+                    if (draft.type?.usesStrengthSets == true) _exerciseFields(),
                   ],
                 ),
               ),
@@ -384,7 +489,8 @@ class _ActivityEditSheetState extends State<ActivityEditSheet> {
     return InkWell(
       onTap: _chooseType,
       child: Container(
-        height: 72,
+        constraints: const BoxConstraints(minHeight: 72),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: const BoxDecoration(
           border: Border(bottom: BorderSide(color: Color(0x14ffffff))),
         ),

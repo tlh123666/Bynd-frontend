@@ -26,7 +26,7 @@ class ActivityEditEffortSelector extends StatelessWidget {
         : selected <= 4
         ? s.registrationLight
         : selected <= 6
-        ? s.registrationModerate
+        ? s.activityMinutesModerate
         : selected <= 8
         ? s.registrationStrong
         : s.registrationMaximum;
