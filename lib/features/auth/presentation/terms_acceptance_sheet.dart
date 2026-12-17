@@ -27,7 +27,7 @@ class TermsAcceptanceContent extends StatelessWidget {
         controlAffinity: ListTileControlAffinity.leading,
         value: accepted,
         onChanged: enabled ? (value) => onChanged(value ?? false) : null,
-        activeColor: AppColors.sky,
+        activeColor: AppColors.textPrimary,
         checkColor: AppColors.onAction,
         title: Text(
           context.l10n.authTermsAcceptLabel,

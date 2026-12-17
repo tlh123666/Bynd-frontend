@@ -34,17 +34,17 @@ class LoginFeedback extends StatelessWidget {
       _ => Icons.info_outline_rounded,
     };
     final color = failure == LoginFailure.rateLimited
-        ? AppColors.sky
-        : AppColors.rose;
+        ? AppColors.textPrimary
+        : AppColors.error;
     return Semantics(
       liveRegion: true,
       child: Container(
         margin: const EdgeInsets.only(top: 14),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: .09),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: color.withValues(alpha: .22)),
+          color: AppColors.glass,
+          borderRadius: AppRadii.controlBorder,
+          border: Border.all(color: AppColors.glassBorderStrong),
         ),
         child: Row(
           children: [

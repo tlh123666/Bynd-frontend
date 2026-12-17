@@ -19,15 +19,15 @@ abstract final class AppAuthStyle {
     height: 1.18,
     color: AppColors.textPrimary,
   );
-  static const backdrop = LinearGradient(
+  static final backdrop = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [
-      Color(0x40121418),
-      Color(0x30121418),
-      Color(0xF0121418),
+      AppColors.homeCanvas.withValues(alpha: .28),
+      AppColors.homeCanvas.withValues(alpha: .08),
+      AppColors.homeCanvas.withValues(alpha: .82),
       AppColors.homeCanvas,
     ],
-    stops: [0, .19, .62, 1],
+    stops: const [0, .25, .61, .94],
   );
 }

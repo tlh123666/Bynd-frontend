@@ -2720,8 +2720,9 @@ class AppLocalizationsPt extends AppLocalizations {
       'Leia os Termos de Uso e a Política de Proteção de Dados antes de continuar.';
 
   @override
-  String get authLegalAgreementLabel =>
-      'Li e concordo com os Termos de Uso e a Política de Proteção de Dados.';
+  String authLegalAgreementLabel(String terms, String policy) {
+    return 'Li e concordo com os $terms e a $policy.';
+  }
 
   @override
   String get authRestore => 'Preparando seu acesso…';
@@ -12152,8 +12153,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Leia os Termos de Uso e a Política de Proteção de Dados antes de continuar.';
 
   @override
-  String get authLegalAgreementLabel =>
-      'Li e concordo com os Termos de Uso e a Política de Proteção de Dados.';
+  String authLegalAgreementLabel(String terms, String policy) {
+    return 'Li e concordo com os $terms e a $policy.';
+  }
 
   @override
   String get authRestore => 'Preparando seu acesso…';

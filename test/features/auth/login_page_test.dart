@@ -132,6 +132,7 @@ void main() {
         (policyLabel, policyHeading),
       ]) {
         final link = find.widgetWithText(TextButton, label);
+        expect(link, findsOneWidget);
         await tester.ensureVisible(link);
         await tester.tap(link);
         await tester.pumpAndSettle();
@@ -146,6 +147,29 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+  testWidgets('swiping the landscape keeps email gated by consent', (
+    tester,
+  ) async {
+    final h = AuthHarness();
+    final flow = LoginController(h.auth);
+    addTearDown(() {
+      flow.dispose();
+      h.dispose();
+    });
+    await mountLogin(tester, flow);
+    final pages = tester.widget<PageView>(find.byType(PageView)).controller!;
+    expect(pages.page, 0);
+    await tester.dragFrom(const Offset(300, 180), const Offset(-260, 0));
+    await tester.pumpAndSettle();
+    expect(pages.page, 1);
+    expect(
+      tester
+          .widget<AppButton>(find.byKey(const Key('auth-email-continue')))
+          .onPressed,
+      isNull,
+    );
+  });
+
   testWidgets('sign-in stays disabled until the legal agreement is checked', (
     tester,
   ) async {
@@ -317,6 +341,15 @@ void main() {
       await sendCode(tester);
       final code = find.byKey(const Key('auth-code-field'));
       final submit = find.byKey(const Key('auth-submit'));
+      expect(tester.widget<TextField>(code).focusNode!.hasFocus, isTrue);
+      expect(tester.widget<AppButton>(submit).onPressed, isNull);
+      expect(find.text('Alterar e-mail'), findsOneWidget);
+      expect(find.byTooltip('Alterar e-mail'), findsNothing);
+      final widths = [
+        for (var i = 0; i < 6; i++)
+          tester.getSize(find.byKey(ValueKey('auth-digit-$i'))).width,
+      ];
+      expect(widths.toSet(), hasLength(1));
       tester.view.viewInsets = const FakeViewPadding(bottom: 260);
       addTearDown(tester.view.resetViewInsets);
       await tester.pumpAndSettle();
@@ -341,6 +374,12 @@ void main() {
             .onPressed,
         isNull,
       );
+      await tester.enterText(code, '12345');
+      await tester.pump();
+      expect(tester.widget<AppButton>(submit).onPressed, isNull);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(h.requests, hasLength(1));
       final edit = find.byKey(const Key('auth-edit-email'));
       await tester.ensureVisible(edit);
       await tester.pumpAndSettle();

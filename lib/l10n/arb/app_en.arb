@@ -950,7 +950,7 @@
   "authPrivacyAccessTitle": "Your access",
   "authPrivacyAccess": "Email sign-in uses a temporary code. Keep that code to yourself. Your session stays on this device until you sign out or access expires.",
   "authLegalFootnote": "Read the Terms of Use and Data Protection Policy before continuing.",
-  "authLegalAgreementLabel": "I have read and agree to the Terms of Use and the Data Protection Policy.",
+  "authLegalAgreementLabel": "I have read and agree to the {terms} and the {policy}.",
   "authRestore": "Preparing your access…",
   "authSignOutTitle": "Sign out of your account?",
   "authSignOutBody": "You can sign in again with your email or Google.",

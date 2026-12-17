@@ -2706,8 +2706,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Read the Terms of Use and Data Protection Policy before continuing.';
 
   @override
-  String get authLegalAgreementLabel =>
-      'I have read and agree to the Terms of Use and the Data Protection Policy.';
+  String authLegalAgreementLabel(String terms, String policy) {
+    return 'I have read and agree to the $terms and the $policy.';
+  }
 
   @override
   String get authRestore => 'Preparing your access…';

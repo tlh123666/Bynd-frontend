@@ -4791,8 +4791,8 @@ abstract class AppLocalizations {
   /// No description provided for @authLegalAgreementLabel.
   ///
   /// In pt_BR, this message translates to:
-  /// **'Li e concordo com os Termos de Uso e a Política de Proteção de Dados.'**
-  String get authLegalAgreementLabel;
+  /// **'Li e concordo com os {terms} e a {policy}.'**
+  String authLegalAgreementLabel(String terms, String policy);
 
   /// No description provided for @authRestore.
   ///

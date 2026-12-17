@@ -40,10 +40,20 @@ class _EmailLoginSheetState extends State<EmailLoginSheet> {
     _code.clear();
     _consent = false;
     _termsAccepted = false;
-    _codeFocus.requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && flow.step == LoginStep.code && !flow.busy) {
+        _codeFocus.requestFocus();
+      }
+    });
   }
 
   void _verify() {
+    if (flow.busy ||
+        flow.codeExpired ||
+        _code.text.length != 6 ||
+        (flow.newUser && (!_termsAccepted || !_consent))) {
+      return;
+    }
     FocusScope.of(context).unfocus();
     flow.verify(_code.text, consent: _consent, termsAccepted: _termsAccepted);
   }
@@ -85,62 +95,45 @@ class _EmailLoginSheetState extends State<EmailLoginSheet> {
           flow.failure == LoginFailure.code ||
           flow.failure == LoginFailure.rejected;
       final header = AppSheetHeader(title: s.authSignIn, canClose: !flow.busy);
+      final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+      final supporting = AppTypography.body.copyWith(
+        color: AppColors.textSecondary,
+      );
       final fields = Padding(
         key: const ValueKey('auth-email-sheet-fields'),
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          keyboard > 0 ? AppSpacing.xs : AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.md,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (MediaQuery.viewInsetsOf(context).bottom == 0 &&
-                (!verifying || !flow.newUser)) ...[
-              Center(
-                child: Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.sky.withValues(alpha: .09),
-                    border: Border.all(
-                      color: AppColors.sky.withValues(alpha: .22),
-                    ),
-                  ),
-                  child: Icon(
-                    verifying
-                        ? Icons.mark_email_read_outlined
-                        : Icons.mail_outline_rounded,
-                    size: 30,
-                    color: AppColors.sky,
-                  ),
-                ),
+            if (keyboard == 0) ...[
+              Icon(
+                verifying
+                    ? Icons.mark_email_read_outlined
+                    : Icons.mail_outline_rounded,
+                size: AppSizes.iconLarge,
+                color: AppColors.textSecondary,
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.md),
             ],
-            Center(
-              child: Text(
-                verifying ? s.authCodeTitle : s.authEmailTitle,
-                textAlign: TextAlign.center,
-                style: AppAuthStyle.title,
-              ),
+            Text(
+              verifying ? s.authCodeTitle : s.authEmailTitle,
+              style: AppAuthStyle.title,
             ),
-            const SizedBox(height: 10),
-            Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: verifying ? 340 : 260),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    verifying ? s.authCodeInstruction : s.authEmailBody,
-                    textAlign: TextAlign.center,
-                    style: AppTypography.body.copyWith(
-                      fontSize: 14,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
+            const SizedBox(height: AppSpacing.xs),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                verifying ? s.authCodeInstruction : s.authEmailBody,
+                style: supporting,
               ),
             ),
             if (!verifying) ...[
-              const SizedBox(height: 28),
+              const SizedBox(height: AppSpacing.lg),
               AppInputField(
                 key: const Key('auth-email-field'),
                 controller: _email,
@@ -150,60 +143,44 @@ class _EmailLoginSheetState extends State<EmailLoginSheet> {
                 enabled: !flow.busy,
                 keyboardType: TextInputType.emailAddress,
                 action: TextInputAction.send,
-                style: AppTypography.body.copyWith(fontSize: 16),
                 autofillHints: const [AutofillHints.email],
                 onChanged: (_) => flow.clearError(),
                 onSubmitted: (_) => _send(),
               ),
-              const SizedBox(height: 16),
-              Center(
-                child: Text(
-                  s.authAccountHint,
-                  textAlign: TextAlign.center,
-                  style: AppTypography.caption.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                s.authAccountHint,
+                style: AppTypography.caption.copyWith(
+                  color: AppColors.textSecondary,
                 ),
               ),
             ] else ...[
-              Center(
-                child: Tooltip(
-                  message: s.authEditEmail,
-                  child: TextButton(
-                    key: const Key('auth-edit-email'),
-                    onPressed: flow.busy
-                        ? null
-                        : () {
-                            flow.editEmail();
-                            _code.clear();
-                            _consent = false;
-                            _termsAccepted = false;
-                          },
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            flow.email,
-                            textAlign: TextAlign.center,
-                            style: AppTypography.body.copyWith(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Icon(
-                          Icons.edit_outlined,
-                          size: 16,
-                          color: AppColors.sky,
-                        ),
-                      ],
-                    ),
-                  ),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                flow.email,
+                textDirection: TextDirection.ltr,
+                style: AppTypography.body.copyWith(fontWeight: FontWeight.w600),
+              ),
+              TextButton(
+                key: const Key('auth-edit-email'),
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                onPressed: flow.busy
+                    ? null
+                    : () {
+                        _codeFocus.unfocus();
+                        flow.editEmail();
+                        _code.clear();
+                        setState(() {
+                          _consent = false;
+                          _termsAccepted = false;
+                        });
+                      },
+                child: Text(
+                  s.authEditEmail,
+                  style: const TextStyle(decoration: TextDecoration.underline),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.xs),
               _CodeField(
                 controller: _code,
                 focus: _codeFocus,
@@ -221,7 +198,7 @@ class _EmailLoginSheetState extends State<EmailLoginSheet> {
                     flow.retrySend ? flow.failure! : LoginFailure.expired,
                   ),
               ] else ...[
-                const SizedBox(height: 24),
+                const SizedBox(height: AppSpacing.md),
                 Center(
                   child: Text(
                     s.authSpamHint,
@@ -235,7 +212,7 @@ class _EmailLoginSheetState extends State<EmailLoginSheet> {
                   child: TextButton.icon(
                     key: const Key('auth-resend'),
                     style: TextButton.styleFrom(
-                      foregroundColor: AppColors.sky,
+                      foregroundColor: AppColors.action,
                       disabledForegroundColor: AppColors.textSecondary,
                     ),
                     onPressed: flow.busy || flow.resendSeconds > 0
@@ -309,89 +286,57 @@ class _EmailLoginSheetState extends State<EmailLoginSheet> {
           ],
         ),
       );
-      final footer = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Semantics(
-                  liveRegion: flow.busy,
-                  child: AppButton(
-                    key: const Key('auth-submit'),
-                    label: label,
-                    expanded: true,
-                    wrapLabel: true,
-                    disabledForegroundColor: flow.busy || wait > 0
-                        ? AppColors.textPrimary
-                        : null,
-                    disabledBackgroundColor: flow.busy
-                        ? AppColors.brandSlate
-                        : null,
-                    onPressed: flow.busy || wait > 0 || !ready
-                        ? null
-                        : sendAgain
-                        ? _send
-                        : _verify,
-                  ),
-                ),
-                SizedBox(
-                  height: 8,
-                  child: flow.busy
-                      ? const Center(
-                          child: LinearProgressIndicator(
-                            minHeight: 2,
-                            color: AppColors.sky,
-                            backgroundColor: AppColors.glass,
-                          ),
-                        )
-                      : null,
-                ),
-              ],
-            ),
+      final footer = SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
+        child: Semantics(
+          liveRegion: flow.busy,
+          child: AppButton(
+            key: const Key('auth-submit'),
+            label: label,
+            expanded: true,
+            wrapLabel: true,
+            loading: flow.busy,
+            onPressed: flow.busy || wait > 0 || !ready
+                ? null
+                : sendAgain
+                ? _send
+                : _verify,
           ),
-          SafeArea(
-            top: false,
-            minimum: const EdgeInsets.only(bottom: 12),
-            child: const SizedBox(height: 8),
-          ),
-        ],
+        ),
       );
       return PopScope(
         canPop: !flow.busy,
         child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(context).bottom,
-          ),
+          padding: EdgeInsets.only(bottom: keyboard),
           child: LayoutBuilder(
             builder: (context, constraints) {
               // A short viewport needs room for the fields as well as the actions.
-              final scrollWholeForm = constraints.maxHeight < 240;
+              final scrollWholeForm =
+                  constraints.maxHeight < 240 ||
+                  (keyboard > 0 &&
+                      MediaQuery.textScalerOf(context).scale(16) > 24);
               return Column(
                 children: [
                   if (!scrollWholeForm) header,
                   Expanded(
                     key: const ValueKey('auth-email-sheet-scroll'),
                     child: AutofillGroup(
-                      child: LayoutBuilder(
-                        builder: (context, viewport) => SingleChildScrollView(
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minHeight: !verifying || !flow.newUser
-                                  ? viewport.maxHeight
-                                  : 0,
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                if (scrollWholeForm) header,
-                                fields,
-                                if (scrollWholeForm) footer,
-                              ],
-                            ),
-                          ),
+                      child: SingleChildScrollView(
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (scrollWholeForm) header,
+                            fields,
+                            if (scrollWholeForm) footer,
+                          ],
                         ),
                       ),
                     ),
@@ -434,7 +379,7 @@ class _CodeField extends StatelessWidget {
           height: 60,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final step = (constraints.maxWidth + 8) / digits;
+              final step = (constraints.maxWidth + AppSpacing.xs) / digits;
               return Stack(
                 fit: StackFit.expand,
                 children: [
@@ -457,23 +402,28 @@ class _CodeField extends StatelessWidget {
                                     : index >= selection.start &&
                                           index < selection.end);
                             final accent = error == null
-                                ? AppColors.sky
+                                ? AppColors.textSecondary
                                 : AppColors.error;
                             return Container(
-                              width: step - 8,
+                              key: ValueKey("auth-digit-$index"),
+                              width: step - AppSpacing.xs,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: AppRadii.controlBorder,
                                 color: active
-                                    ? accent.withValues(alpha: .12)
+                                    ? AppColors.glassBorder
                                     : AppColors.glass,
                                 border: Border.all(
-                                  color: active || error != null
+                                  color: !enabled
+                                      ? AppColors.glassBorder
+                                      : active || error != null
                                       ? accent
                                       : filled
                                       ? AppColors.metallic
                                       : AppColors.glassBorderStrong,
-                                  width: active ? 1.6 : 1,
+                                  width: active
+                                      ? AppBorders.focused
+                                      : AppBorders.hairline,
                                 ),
                               ),
                               child: filled
@@ -481,8 +431,7 @@ class _CodeField extends StatelessWidget {
                                       fit: BoxFit.scaleDown,
                                       child: Text(
                                         value[index],
-                                        style: AppTypography.body.copyWith(
-                                          fontSize: 26,
+                                        style: AppAuthStyle.title.copyWith(
                                           fontWeight: FontWeight.w500,
                                           color: AppColors.textPrimary,
                                         ),
@@ -508,6 +457,7 @@ class _CodeField extends StatelessWidget {
                         selectionColor: Colors.transparent,
                         child: TextField(
                           key: const Key('auth-code-field'),
+                          autofocus: enabled,
                           controller: controller,
                           focusNode: focus,
                           enabled: enabled,

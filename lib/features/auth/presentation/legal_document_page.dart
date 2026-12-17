@@ -211,7 +211,7 @@ class AuthDocumentLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextButton.icon(
     style: TextButton.styleFrom(
-      foregroundColor: AppColors.sky,
+      foregroundColor: AppColors.textPrimary,
       padding: const EdgeInsets.symmetric(horizontal: 4),
       textStyle: AppTypography.body.copyWith(
         fontSize: 14,

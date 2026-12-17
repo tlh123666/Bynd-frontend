@@ -49,7 +49,7 @@ class HealthConsentContent extends StatelessWidget {
           controlAffinity: ListTileControlAffinity.leading,
           value: accepted,
           onChanged: enabled ? (v) => onChanged(v ?? false) : null,
-          activeColor: AppColors.sky,
+          activeColor: AppColors.textPrimary,
           checkColor: AppColors.onAction,
           title: Text(
             s.authConsentLabel,
@@ -80,7 +80,7 @@ class _HealthConsentSheetState extends State<_HealthConsentSheet> {
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
       child: Column(
         children: [
-          const Icon(Icons.shield_outlined, size: 36, color: AppColors.sky),
+          const Icon(Icons.shield_outlined, size: 36, color: AppColors.textPrimary),
           const SizedBox(height: 20),
           HealthConsentContent(
             accepted: _accepted,
