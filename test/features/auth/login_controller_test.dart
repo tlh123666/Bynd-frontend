@@ -101,6 +101,39 @@ void main() {
       expect(h.requests.length, 2);
     },
   );
+  test('verification respects Retry-After independently of resend', () async {
+    var now = DateTime.now();
+    var checks = 0;
+    final h = AuthHarness(
+      handler: (request) async {
+        if (request.url.path.endsWith('/email/code')) {
+          return response({'expiresIn': 600, 'newUser': false});
+        }
+        checks++;
+        return response(
+          {},
+          status: 429,
+          code: 429,
+          headers: {'retry-after': '8'},
+        );
+      },
+    );
+    final flow = LoginController(h.auth, clock: () => now);
+    addTearDown(() {
+      flow.dispose();
+      h.dispose();
+    });
+    await flow.sendCode('person@example.test');
+    await flow.verify('123456', consent: false);
+    expect(flow.failure, LoginFailure.rateLimited);
+    expect(flow.verifySeconds, 8);
+    expect(flow.resendSeconds, 60);
+    await flow.verify('123456', consent: false);
+    expect(checks, 1);
+    now = now.add(const Duration(seconds: 9));
+    await flow.verify('123456', consent: false);
+    expect(checks, 2);
+  });
   test('expired or incomplete code cannot sign in', () async {
     var now = DateTime.now();
     final h = AuthHarness(clock: () => now);

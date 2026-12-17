@@ -304,6 +304,136 @@ void main() {
       h.dispose();
     },
   );
+  testWidgets(
+    'compact code entry accepts pasted digits and allows editing email',
+    (tester) async {
+      final h = AuthHarness();
+      final flow = LoginController(h.auth);
+      addTearDown(() {
+        flow.dispose();
+        h.dispose();
+      });
+      await mountLogin(tester, flow, size: const Size(320, 640));
+      await sendCode(tester);
+      final code = find.byKey(const Key('auth-code-field'));
+      final submit = find.byKey(const Key('auth-submit'));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(code);
+      await tester.pumpAndSettle();
+      final focus = tester.widget<TextField>(code).focusNode!;
+      focus.unfocus();
+      await tester.pumpAndSettle();
+      await tester.tap(code);
+      await tester.pumpAndSettle();
+      expect(focus.hasFocus, isTrue);
+      await tester.enterText(code, '12-34');
+      await tester.pump();
+      expect(tester.widget<AppButton>(submit).onPressed, isNull);
+      await tester.enterText(code, '12 34-567');
+      await tester.pump();
+      expect(tester.widget<TextField>(code).controller!.text, '123456');
+      expect(tester.widget<AppButton>(submit).onPressed, isNotNull);
+      expect(
+        tester
+            .widget<TextButton>(find.byKey(const Key('auth-resend')))
+            .onPressed,
+        isNull,
+      );
+      final edit = find.byKey(const Key('auth-edit-email'));
+      await tester.ensureVisible(edit);
+      await tester.pumpAndSettle();
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('auth-email-field')), findsOneWidget);
+      expect(code, findsNothing);
+      expect(h.requests, hasLength(1));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'network failure keeps the code, then retries only verification',
+    (tester) async {
+      final gate = Completer<void>();
+      var sends = 0, checks = 0;
+      final h = AuthHarness(
+        handler: (request) async {
+          if (request.url.path.endsWith('/email/code')) {
+            sends++;
+            return response({'expiresIn': 600, 'newUser': false});
+          }
+          if (++checks == 1) {
+            await gate.future;
+            throw TimeoutException('offline');
+          }
+          return response(loginTokens().toJson());
+        },
+      );
+      final flow = LoginController(h.auth);
+      addTearDown(() {
+        flow.dispose();
+        h.dispose();
+      });
+      await mountLogin(tester, flow);
+      await sendCode(tester);
+      final code = find.byKey(const Key('auth-code-field'));
+      final submit = find.byKey(const Key('auth-submit'));
+      await tester.enterText(code, '123456');
+      await tester.pump();
+      await tester.tap(submit);
+      await tester.pump();
+      expect(find.text('Verificando código…'), findsOneWidget);
+      expect(tester.widget<AppButton>(submit).onPressed, isNull);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(flow.failure, LoginFailure.connection);
+      expect(tester.widget<TextField>(code).controller!.text, '123456');
+      await tester.tap(find.text('Tentar verificar novamente'));
+      await tester.pumpAndSettle();
+      expect(checks, 2);
+      expect(sends, 1);
+      expect(h.auth.isAuthenticated, isTrue);
+      await tester.pumpWidget(const SizedBox());
+      flow.dispose();
+      h.dispose();
+    },
+  );
+
+  testWidgets(
+    'expiry replaces verification with resend and clears stale digits on success',
+    (tester) async {
+      var now = DateTime.now();
+      final h = AuthHarness(clock: () => now);
+      final flow = LoginController(h.auth, clock: () => now);
+      await mountLogin(tester, flow);
+      await sendCode(tester);
+      final code = find.byKey(const Key('auth-code-field'));
+      await tester.enterText(code, '123456');
+      now = now.add(const Duration(minutes: 11));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Esse código expirou. Peça um novo para continuar.'),
+        findsOneWidget,
+      );
+      expect(tester.widget<TextField>(code).enabled, isFalse);
+      expect(h.requests, hasLength(1));
+      await tester.tap(find.byKey(const Key('auth-submit')));
+      await tester.pumpAndSettle();
+      expect(h.requests, hasLength(2));
+      expect(h.requests.last.url.path, endsWith('/email/code'));
+      expect(tester.widget<TextField>(code).controller!.text, isEmpty);
+      expect(tester.widget<TextField>(code).enabled, isTrue);
+      expect(flow.codeExpired, isFalse);
+      await tester.pumpWidget(const SizedBox());
+      flow.dispose();
+      h.dispose();
+    },
+  );
+
   testWidgets('new account requires terms and health consent independently', (
     tester,
   ) async {
@@ -336,6 +466,10 @@ void main() {
     await tester.ensureVisible(sheetTerms);
     await tester.tap(sheetTerms);
     await tester.pumpAndSettle();
+    expect(
+      find.text('Seus dados de saúde, sua escolha').hitTestable(),
+      findsOneWidget,
+    );
     final healthConsent = find.byKey(const Key('auth-health-consent'));
     expect(tester.widget<CheckboxListTile>(healthConsent).value, isFalse);
     expect(h.requests.length, 1);
@@ -474,6 +608,7 @@ void main() {
         consent: false,
       );
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('auth-home-entry')), findsOneWidget);
       expect(find.byType(HomePage), findsOneWidget);
       final navigation = Navigator.of(tester.element(find.byType(HomePage)));
       unawaited(

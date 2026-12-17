@@ -48,6 +48,7 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _email() async {
     if (_flow!.busy || _emailOpen || _consentOpen || !_legalAgreed) return;
+    _flow!.clearError();
     setState(() => _emailOpen = true);
     await showAppContentSheet<void>(
       context,
@@ -153,6 +154,14 @@ class _LoginPageState extends State<LoginPage> {
                                           onPressed: flow.busy
                                               ? null
                                               : _language,
+                                          style: IconButton.styleFrom(
+                                            backgroundColor:
+                                                AppColors.noticeGlass,
+                                            side: const BorderSide(
+                                              color:
+                                                  AppColors.glassBorderStrong,
+                                            ),
+                                          ),
                                           icon: const Icon(
                                             Icons.language,
                                             size: 22,
@@ -181,15 +190,15 @@ class _LoginPageState extends State<LoginPage> {
                                   Text(
                                     s.authWelcome,
                                     style: AppTypography.kicker.copyWith(
-                                      color: AppColors.textSecondary,
+                                      color: AppColors.sky,
                                     ),
                                   ),
-                                  const SizedBox(height: 14),
+                                  const SizedBox(height: 10),
                                   Text(
                                     s.authHeadline,
                                     style: AppAuthStyle.headline,
                                   ),
-                                  const SizedBox(height: 14),
+                                  const SizedBox(height: 10),
                                   Text(
                                     s.authSubtitle,
                                     style: AppTypography.body.copyWith(
@@ -252,82 +261,18 @@ class _LoginPageState extends State<LoginPage> {
                                     ],
                                   ),
                                   const SizedBox(height: 12),
-                                  if (flow.supportsApple) ...[
-                                    _SocialSignInButton(
-                                      key: const Key('auth-apple-continue'),
-                                      label: s.authAppleContinue,
-                                      loading: flow.busy,
-                                      icon: const Center(
-                                        child: CustomPaint(
-                                          size: Size(20 * 25 / 31, 20),
-                                          painter: AppleLogoPainter(
-                                            color: Colors.black,
-                                          ),
-                                        ),
-                                      ),
-                                      onPressed: _legalAgreed
-                                          ? () =>
-                                                _socialSignIn(flow.appleSignIn)
-                                          : null,
-                                    ),
-                                    const SizedBox(height: 12),
-                                  ],
-                                  if (flow.supportsGoogle) ...[
-                                    _SocialSignInButton(
-                                      label: s.authGoogleContinue,
-                                      loading: flow.busy,
-                                      icon: SvgPicture.asset(
-                                        'assets/icons/site/google-sign-in.svg',
-                                        width: 20,
-                                        height: 20,
-                                      ),
-                                      onPressed: _legalAgreed
-                                          ? () =>
-                                                _socialSignIn(flow.googleSignIn)
-                                          : null,
-                                    ),
-                                    const SizedBox(height: 12),
-                                  ],
-                                  AppButton(
-                                    key: const Key('auth-email-continue'),
-                                    label: s.authEmailContinue,
-                                    expanded: true,
-                                    wrapLabel: true,
-                                    onPressed: flow.busy || !_legalAgreed
-                                        ? null
-                                        : _email,
-                                    variant:
-                                        flow.supportsGoogle ||
-                                            flow.supportsApple
-                                        ? AppButtonVariant.secondary
-                                        : AppButtonVariant.primary,
-                                  ),
-                                  if (flow.failure != null && !_emailOpen)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 14),
-                                      child: Semantics(
-                                        liveRegion: true,
-                                        child: Text(
-                                          loginErrorMessage(s, flow.failure!),
-                                          style: AppTypography.caption.copyWith(
-                                            color: AppColors.error,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  const SizedBox(height: 10),
                                   InkWell(
                                     onTap: flow.busy
                                         ? null
                                         : () => setState(
                                             () => _legalAgreed = !_legalAgreed,
                                           ),
-                                    borderRadius: AppRadii.pillBorder,
+                                    borderRadius: BorderRadius.circular(12),
                                     child: Row(
                                       children: [
                                         SizedBox(
-                                          width: 40,
-                                          height: 40,
+                                          width: 36,
+                                          height: 48,
                                           child: Checkbox(
                                             key: const Key(
                                               'auth-legal-consent',
@@ -348,32 +293,103 @@ class _LoginPageState extends State<LoginPage> {
                                                 VisualDensity.compact,
                                           ),
                                         ),
-                                        const SizedBox(width: AppSpacing.xs),
+                                        const SizedBox(width: 8),
                                         Expanded(
                                           child: Text(
                                             s.authLegalAgreementLabel,
                                             style: AppTypography.caption
                                                 .copyWith(
-                                                  color: AppColors.textMuted,
+                                                  color:
+                                                      AppColors.textSecondary,
                                                 ),
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
-                                  Wrap(
-                                    alignment: WrapAlignment.center,
-                                    spacing: AppSpacing.xs,
-                                    children: [
-                                      for (final document
-                                          in LegalDocument.values)
-                                        TextButton(
-                                          onPressed: flow.busy
-                                              ? null
-                                              : () => document.open(context),
-                                          child: Text(document.title(s)),
+                                  const SizedBox(height: 12),
+                                  if (flow.supportsApple) ...[
+                                    _SocialSignInButton(
+                                      key: const Key('auth-apple-continue'),
+                                      label: s.authAppleContinue,
+                                      loading:
+                                          flow.pending == LoginAction.apple,
+                                      icon: const Center(
+                                        child: CustomPaint(
+                                          size: Size(20 * 25 / 31, 20),
+                                          painter: AppleLogoPainter(
+                                            color: Colors.black,
+                                          ),
                                         ),
-                                    ],
+                                      ),
+                                      onPressed: !flow.busy && _legalAgreed
+                                          ? () =>
+                                                _socialSignIn(flow.appleSignIn)
+                                          : null,
+                                    ),
+                                    const SizedBox(height: 12),
+                                  ],
+                                  if (flow.supportsGoogle) ...[
+                                    _SocialSignInButton(
+                                      label: s.authGoogleContinue,
+                                      loading:
+                                          flow.pending == LoginAction.google,
+                                      icon: SvgPicture.asset(
+                                        'assets/icons/site/google-sign-in.svg',
+                                        width: 20,
+                                        height: 20,
+                                      ),
+                                      onPressed: !flow.busy && _legalAgreed
+                                          ? () =>
+                                                _socialSignIn(flow.googleSignIn)
+                                          : null,
+                                    ),
+                                    const SizedBox(height: 12),
+                                  ],
+                                  AppButton(
+                                    key: const Key('auth-email-continue'),
+                                    label: s.authEmailContinue,
+                                    trailingIcon: Icons.arrow_forward_rounded,
+                                    expanded: true,
+                                    wrapLabel: true,
+                                    onPressed: flow.busy || !_legalAgreed
+                                        ? null
+                                        : _email,
+                                    variant:
+                                        flow.supportsGoogle ||
+                                            flow.supportsApple
+                                        ? AppButtonVariant.secondary
+                                        : AppButtonVariant.primary,
+                                  ),
+                                  if (flow.failure != null && !_emailOpen)
+                                    LoginFeedback(flow.failure!),
+                                  const SizedBox(height: 8),
+                                  Center(
+                                    child: Wrap(
+                                      alignment: WrapAlignment.center,
+                                      spacing: AppSpacing.xs,
+                                      children: [
+                                        for (final document
+                                            in LegalDocument.values)
+                                          TextButton(
+                                            onPressed: flow.busy
+                                                ? null
+                                                : () => document.open(context),
+                                            style: TextButton.styleFrom(
+                                              foregroundColor: AppColors.sky,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                  ),
+                                              textStyle: AppTypography.caption
+                                                  .copyWith(
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                            ),
+                                            child: Text(document.title(s)),
+                                          ),
+                                      ],
+                                    ),
                                   ),
                                 ],
                               ),
@@ -419,12 +435,13 @@ class _SocialSignInButton extends StatelessWidget {
       ),
       onPressed: loading || onPressed == null ? null : onPressed,
       child: loading
-          ? const SizedBox(
+          ? SizedBox(
               width: 20,
               height: 20,
               child: CircularProgressIndicator(
                 strokeWidth: 1.5,
-                color: AppColors.onAction,
+                color: AppColors.textPrimary,
+                semanticsLabel: label,
               ),
             )
           : Row(

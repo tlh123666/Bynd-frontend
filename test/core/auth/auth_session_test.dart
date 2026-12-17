@@ -100,6 +100,49 @@ void main() {
     expect(session.accessToken, isNull);
     expect(storage.value, isNull);
   });
+  for (final operation in ['request', 'upload', 'stream']) {
+    test(
+      'late successful $operation cannot deliver data to another account',
+      () async {
+        final session = AuthSession(storage: _TokenStorage());
+        addTearDown(session.dispose);
+        await session.setAccessToken('old');
+        final sent = Completer<void>(), result = Completer<http.Response>();
+        final client = ApiClient.configured(
+          session: session,
+          client: MockClient((request) {
+            sent.complete();
+            return result.future;
+          }),
+        );
+        addTearDown(client.close);
+        final pending = switch (operation) {
+          'request' => client.request('GET', '/me/profile'),
+          'upload' => client.uploadFile(
+            '/upload',
+            bytes: [1],
+            filename: 'sample.txt',
+          ),
+          _ => client.postSseLines('/stream', body: {}).toList(),
+        };
+        final check = expectLater(
+          pending,
+          throwsA(
+            isA<ApiException>().having(
+              (e) => e.code,
+              'code',
+              'account_changed',
+            ),
+          ),
+        );
+        await sent.future;
+        await session.setAccessToken('new');
+        result.complete(http.Response('{"data":{"owner":"old"}}', 200));
+        await check;
+        expect(session.accessToken, 'new');
+      },
+    );
+  }
   test('旧请求迟到的 401 不会清除刚登录的新会话', () async {
     final storage = _TokenStorage();
     final session = AuthSession(storage: storage);

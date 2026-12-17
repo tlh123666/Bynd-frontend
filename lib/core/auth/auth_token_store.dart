@@ -3,13 +3,18 @@ class AuthTokenStore {
   AuthTokenStore._();
   static final instance = AuthTokenStore._();
   String? _accessToken;
+  int _revision = 0;
+  int get revision => _revision;
   String? get accessToken => _accessToken;
   void setAccessToken(String? value) {
     final token = value?.trim();
-    _accessToken = token == null || token.isEmpty ? null : token;
+    final next = token == null || token.isEmpty ? null : token;
+    if (next == _accessToken) return;
+    _revision++;
+    _accessToken = next;
   }
 
-  void clear() => _accessToken = null;
+  void clear() => setAccessToken(null);
 }
 
 abstract final class AuthStorageKeys {

@@ -2538,9 +2538,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get authCodeTitle => 'Confira seu e-mail';
 
   @override
-  String authCodeBody(String email) {
-    return 'Enviamos um código de 6 dígitos para $email.';
-  }
+  String get authCodeInstruction => 'Enviamos um código de 6 dígitos para';
 
   @override
   String get authCodeLabel => 'Código de verificação';
@@ -2550,6 +2548,23 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get authEditEmail => 'Alterar e-mail';
+
+  @override
+  String get authSendingCode => 'Enviando código…';
+
+  @override
+  String get authCheckingCode => 'Verificando código…';
+
+  @override
+  String get authRetrySend => 'Tentar enviar novamente';
+
+  @override
+  String get authRetryVerify => 'Tentar verificar novamente';
+
+  @override
+  String authWaitSeconds(int seconds) {
+    return 'Tente novamente em ${seconds}s';
+  }
 
   @override
   String get authSignIn => 'Entrar';
@@ -2566,8 +2581,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get authSpamHint =>
-      'Não chegou? Confira a caixa de spam ou peça um novo código.';
+  String get authSpamHint => 'Não chegou? Confira a caixa de spam.';
 
   @override
   String get authCodeSent => 'Código enviado. Confira também a caixa de spam.';
@@ -11904,9 +11918,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get authCodeTitle => 'Confira seu e-mail';
 
   @override
-  String authCodeBody(String email) {
-    return 'Enviamos um código de 6 dígitos para $email.';
-  }
+  String get authCodeInstruction => 'Enviamos um código de 6 dígitos para';
 
   @override
   String get authCodeLabel => 'Código de verificação';
@@ -11916,6 +11928,23 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get authEditEmail => 'Alterar e-mail';
+
+  @override
+  String get authSendingCode => 'Enviando código…';
+
+  @override
+  String get authCheckingCode => 'Verificando código…';
+
+  @override
+  String get authRetrySend => 'Tentar enviar novamente';
+
+  @override
+  String get authRetryVerify => 'Tentar verificar novamente';
+
+  @override
+  String authWaitSeconds(int seconds) {
+    return 'Tente novamente em ${seconds}s';
+  }
 
   @override
   String get authSignIn => 'Entrar';
@@ -11932,8 +11961,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get authSpamHint =>
-      'Não chegou? Confira a caixa de spam ou peça um novo código.';
+  String get authSpamHint => 'Não chegou? Confira a caixa de spam.';
 
   @override
   String get authCodeSent => 'Código enviado. Confira também a caixa de spam.';

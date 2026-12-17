@@ -2523,9 +2523,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authCodeTitle => 'Check your email';
 
   @override
-  String authCodeBody(String email) {
-    return 'We sent a 6-digit code to $email.';
-  }
+  String get authCodeInstruction => 'We sent a 6-digit code to';
 
   @override
   String get authCodeLabel => 'Verification code';
@@ -2535,6 +2533,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authEditEmail => 'Change email';
+
+  @override
+  String get authSendingCode => 'Sending code…';
+
+  @override
+  String get authCheckingCode => 'Verifying code…';
+
+  @override
+  String get authRetrySend => 'Try sending again';
+
+  @override
+  String get authRetryVerify => 'Try verifying again';
+
+  @override
+  String authWaitSeconds(int seconds) {
+    return 'Try again in ${seconds}s';
+  }
 
   @override
   String get authSignIn => 'Sign in';
@@ -2551,8 +2566,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get authSpamHint =>
-      'Didn\'t arrive? Check your spam folder or request another code.';
+  String get authSpamHint => 'Didn\'t arrive? Check your spam folder.';
 
   @override
   String get authCodeSent => 'Code sent. Please check your spam folder too.';

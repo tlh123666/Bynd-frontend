@@ -921,15 +921,27 @@
   "authEmailHint": "voce@exemplo.com",
   "authSendCode": "Enviar código",
   "authCodeTitle": "Confira seu e-mail",
-  "authCodeBody": "Enviamos um código de 6 dígitos para {email}.",
+  "authCodeInstruction": "Enviamos um código de 6 dígitos para",
   "authCodeLabel": "Código de verificação",
   "authCodeHint": "000000",
   "authEditEmail": "Alterar e-mail",
+  "authSendingCode": "Enviando código…",
+  "authCheckingCode": "Verificando código…",
+  "authRetrySend": "Tentar enviar novamente",
+  "authRetryVerify": "Tentar verificar novamente",
+  "authWaitSeconds": "Tente novamente em {seconds}s",
+  "@authWaitSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "authSignIn": "Entrar",
   "authCreateAccount": "Criar conta e entrar",
   "authResend": "Reenviar código",
   "authResendIn": "Reenviar em {seconds}s",
-  "authSpamHint": "Não chegou? Confira a caixa de spam ou peça um novo código.",
+  "authSpamHint": "Não chegou? Confira a caixa de spam.",
   "authCodeSent": "Código enviado. Confira também a caixa de spam.",
   "authInvalidEmail": "Informe um e-mail válido.",
   "authInvalidCode": "Digite os 6 números do código.",
@@ -975,13 +987,6 @@
   "authSignOutFailed": "Você saiu, mas não foi possível limpar todos os dados locais. Tente reiniciar o app.",
   "authBackground": "Paisagem {index} de {total}",
   "authChangeLanguage": "Alterar idioma",
-  "@authCodeBody": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
   "@authResendIn": {
     "placeholders": {
       "seconds": {

@@ -103,8 +103,8 @@ class _ByndAppState extends State<ByndApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _reportedSession = null;
+      unawaited(_auth.resumeSession());
       _reportOpen();
-      unawaited(_auth.checkAppleAuthorization());
     }
   }
 

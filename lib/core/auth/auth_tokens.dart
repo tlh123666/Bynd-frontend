@@ -41,7 +41,9 @@ class AuthTokens {
   static const Duration expirySkew = Duration(seconds: 60);
 
   bool isAccessTokenExpired(DateTime now) {
-    if (accessTokenExpiresAt <= 0 || accessTokenExpiresAt > 8640000000000) {
+    // The API uses Unix seconds. Reject timestamps beyond year 9999,
+    // including modern millisecond values accidentally stored as seconds.
+    if (accessTokenExpiresAt <= 0 || accessTokenExpiresAt > 253402300799) {
       return true;
     }
     final expiresAt = DateTime.fromMillisecondsSinceEpoch(

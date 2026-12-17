@@ -4476,11 +4476,11 @@ abstract class AppLocalizations {
   /// **'Confira seu e-mail'**
   String get authCodeTitle;
 
-  /// No description provided for @authCodeBody.
+  /// No description provided for @authCodeInstruction.
   ///
   /// In pt_BR, this message translates to:
-  /// **'Enviamos um código de 6 dígitos para {email}.'**
-  String authCodeBody(String email);
+  /// **'Enviamos um código de 6 dígitos para'**
+  String get authCodeInstruction;
 
   /// No description provided for @authCodeLabel.
   ///
@@ -4499,6 +4499,36 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Alterar e-mail'**
   String get authEditEmail;
+
+  /// No description provided for @authSendingCode.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Enviando código…'**
+  String get authSendingCode;
+
+  /// No description provided for @authCheckingCode.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Verificando código…'**
+  String get authCheckingCode;
+
+  /// No description provided for @authRetrySend.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tentar enviar novamente'**
+  String get authRetrySend;
+
+  /// No description provided for @authRetryVerify.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tentar verificar novamente'**
+  String get authRetryVerify;
+
+  /// No description provided for @authWaitSeconds.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Tente novamente em {seconds}s'**
+  String authWaitSeconds(int seconds);
 
   /// No description provided for @authSignIn.
   ///
@@ -4527,7 +4557,7 @@ abstract class AppLocalizations {
   /// No description provided for @authSpamHint.
   ///
   /// In pt_BR, this message translates to:
-  /// **'Não chegou? Confira a caixa de spam ou peça um novo código.'**
+  /// **'Não chegou? Confira a caixa de spam.'**
   String get authSpamHint;
 
   /// No description provided for @authCodeSent.

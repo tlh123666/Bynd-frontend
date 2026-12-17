@@ -199,7 +199,19 @@ class LocalWorkoutStore {
   final String? _userId;
   // 可注入模板 API：生产走真实 HTTP，测试可注入内存实现验证本地存储逻辑。
   final WorkoutTemplateApi? _api;
-  WorkoutTemplateApi get _templateApi => _api ?? WorkoutTemplateApi();
+  // A store remains bound to its owner even across awaited local reads.
+  final int _sessionRevision = AuthSession.instance.revision;
+  void _checkOwner() {
+    if (_userId != null && AuthSession.instance.revision != _sessionRevision) {
+      throw StateError('Workout account changed');
+    }
+  }
+
+  WorkoutTemplateApi get _templateApi {
+    _checkOwner();
+    return _api ?? WorkoutTemplateApi();
+  }
+
   final String _key;
   static Future<void>? _writes;
 
@@ -214,19 +226,24 @@ class LocalWorkoutStore {
 
   Future<List<LocalWorkoutPlan>> load() async {
     final local = (await _readState()).$1;
+    _checkOwner();
     if (_userId == null || AuthSession.instance.accessToken == null) {
       return local;
     }
     try {
       final api = _templateApi;
       var remote = await api.list();
+      _checkOwner();
       for (final plan in local.where(
         (item) => item.origin == WorkoutPlanOrigin.device,
       )) {
         final existing = remote.where(
           (item) => item.clientRequestId == plan.clientRequestId,
         );
-        if (existing.isEmpty) remote.add(await api.createOrUpdate(plan));
+        if (existing.isEmpty) {
+          remote.add(await api.createOrUpdate(plan));
+          _checkOwner();
+        }
       }
       final remoteIds = remote.map((plan) => plan.id).toSet();
       if (remote.isNotEmpty ||
@@ -257,8 +274,10 @@ class LocalWorkoutStore {
         });
       }
       final (plans, _) = await _readState();
+      _checkOwner();
       return plans;
     } catch (_) {
+      _checkOwner();
       return local;
     }
   }
@@ -520,6 +539,7 @@ class LocalWorkoutStore {
         await api.delete(id);
       } else {
         final remote = await api.list();
+        _checkOwner();
         final matches = remote.where(
           (plan) => plan.clientRequestId == local.single.clientRequestId,
         );
@@ -549,6 +569,7 @@ class LocalWorkoutStore {
       try {
         // 原数据读取失败时不能覆盖它，留待用户恢复。
         final (plans, hidden) = await _readState();
+        _checkOwner();
         change(plans, hidden);
         final prefs = await SharedPreferences.getInstance();
         if (!await prefs.setString(

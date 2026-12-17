@@ -28,24 +28,129 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
   tearDown(() => AuthTokenStore.instance.clear());
-  test('foreground activity is sent only for the authenticated session', () async {
-    var opens = 0;
-    final h = AuthHarness(handler: (request) async {
-      if (request.url.path.endsWith('/me/activity/open')) {
-        expect(request.method, 'POST');
-        expect(request.headers['Authorization'], 'Bearer access-a');
-        opens++;
-      }
-      return response({'recorded': true});
-    });
+  test(
+    'logout clears the bridge synchronously even when the next login fails',
+    () async {
+      final h = AuthHarness(
+        handler: (_) async => response({}, status: 401, code: 401),
+      );
+      addTearDown(h.dispose);
+      h.store.value = loginTokens();
+      await h.auth.restore();
+      final logout = h.auth.logout();
+      final tokenAtLogout = h.session.accessToken;
+      await expectLater(
+        h.auth.loginWithEmailCode(
+          email: 'b@example.test',
+          code: '123456',
+          consent: false,
+        ),
+        throwsA(isA<ApiException>()),
+      );
+      await logout;
+      expect(h.store.value, isNull);
+      expect(h.access.value, isNull);
+      expect(h.session.accessToken, isNull);
+      expect(tokenAtLogout, isNull);
+    },
+  );
+
+  test(
+    'a corrupt protected session cannot fall back to the legacy token',
+    () async {
+      final payload = {
+        'uid': 'old',
+        'sub': 'user:old',
+        'typ': 'access',
+        'exp': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 7200,
+      };
+      final token =
+          'header.${base64Url.encode(utf8.encode(jsonEncode(payload)))}.signature';
+      FlutterSecureStorage.setMockInitialValues({
+        AuthStorageKeys.accessToken: token,
+        SecureTokenStore.storageKey: '{invalid',
+      });
+      final store = SecureTokenStore();
+      expect(await store.read(), isNull);
+      expect(await store.read(), isNull);
+    },
+  );
+
+  test(
+    'restore never re-locks a signed-out Apple account after a late authorization check',
+    () async {
+      final apple = FakeAppleIdentity()..checking = Completer<bool>();
+      final h = AuthHarness(apple: apple);
+      addTearDown(h.dispose);
+      h.store.value = AuthTokens.fromJson({
+        ...loginTokens().toJson(),
+        'appleUserId': 'apple-a',
+        'faceIdEnabled': true,
+      });
+      final restoring = h.auth.restore();
+      await Future<void>.delayed(Duration.zero);
+      await h.auth.logout();
+      apple.checking!.complete(true);
+      await restoring;
+      expect(h.auth.status, AuthStatus.anonymous);
+      expect(h.store.value, isNull);
+    },
+  );
+
+  test('resume expires a suspended session before another request', () async {
+    var now = DateTime.now();
+    final h = AuthHarness(clock: () => now);
     addTearDown(h.dispose);
-    await h.auth.recordAppOpen();
-    expect(opens, 0);
-    h.store.value = loginTokens();
+    h.store.value = loginTokens(now: now);
     await h.auth.restore();
-    await h.auth.recordAppOpen();
-    expect(opens, 1);
+    now = now.add(const Duration(hours: 3));
+    final resuming = h.auth.resumeSession();
+    expect(h.session.accessToken, isNull);
+    expect(h.auth.exitReason, AuthExitReason.expired);
+    await resuming;
+    expect(h.store.value, isNull);
+    expect(h.requests, isEmpty);
   });
+
+  test(
+    'a millisecond timestamp cannot create an effectively permanent session',
+    () async {
+      final h = AuthHarness();
+      addTearDown(h.dispose);
+      h.store.value = AuthTokens.fromJson({
+        ...loginTokens().toJson(),
+        'accessTokenExpiresAt': DateTime.now().millisecondsSinceEpoch,
+      });
+      await h.auth.restore();
+      expect(h.auth.exitReason, AuthExitReason.expired);
+      expect(h.session.accessToken, isNull);
+      expect(h.store.value, isNull);
+    },
+  );
+
+  test(
+    'foreground activity is sent only for the authenticated session',
+    () async {
+      var opens = 0;
+      final h = AuthHarness(
+        handler: (request) async {
+          if (request.url.path.endsWith('/me/activity/open')) {
+            expect(request.method, 'POST');
+            expect(request.headers['Authorization'], 'Bearer access-a');
+            opens++;
+          }
+          return response({'recorded': true});
+        },
+      );
+      addTearDown(h.dispose);
+      await h.auth.recordAppOpen();
+      expect(opens, 0);
+      h.store.value = loginTokens();
+      await h.auth.restore();
+      await h.auth.recordAppOpen();
+      expect(opens, 1);
+    },
+  );
 
   test(
     'protected saved session requires Face ID before publishing a token',
