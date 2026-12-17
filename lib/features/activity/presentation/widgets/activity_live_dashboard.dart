@@ -344,6 +344,12 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final top = insets.top + 58;
+            // Reserve the toolbar, map controls and clock before sizing the sheet.
+            final controlsTop = top + 48;
+            final maxFooter = math.min(
+              constraints.maxHeight * .7,
+              math.max(0.0, constraints.maxHeight - controlsTop - 136),
+            );
             final bottom = math.min(
               _runningFooterHeight.value,
               constraints.maxHeight * .7,
@@ -379,12 +385,11 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                       ValueListenableBuilder<double>(
                         valueListenable: _runningFooterHeight,
                         builder: (_, height, _) => _RunningMapPage(
+                          controlsTop: controlsTop,
+                          weather: widget.weather,
                           location: widget.location,
                           time: time,
-                          footerHeight: math.min(
-                            height,
-                            constraints.maxHeight * .7,
-                          ),
+                          footerHeight: math.min(height, maxFooter),
                         ),
                       ),
                     ],
@@ -437,7 +442,9 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                         : null,
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
-                        maxHeight: constraints.maxHeight * .7,
+                        maxHeight: _page == 2
+                            ? maxFooter
+                            : constraints.maxHeight * .7,
                       ),
                       child: SingleChildScrollView(
                         child: Padding(
@@ -455,7 +462,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                                   },
                                   child: SizeChangedLayoutNotifier(
                                     child: _RunningSummary(
-                                      weather: widget.weather,
+                                      maxFooter: maxFooter,
                                       pulse: reading,
                                       activity: widget.activity,
                                       location: widget.location,

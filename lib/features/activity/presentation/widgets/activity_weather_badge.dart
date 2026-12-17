@@ -6,8 +6,13 @@ import '../../application/activity_weather_controller.dart';
 import '../../data/activity_weather_api.dart';
 
 class ActivityWeatherBadge extends StatelessWidget {
-  const ActivityWeatherBadge({required this.controller, super.key});
+  const ActivityWeatherBadge({
+    required this.controller,
+    this.compact = false,
+    super.key,
+  });
   final ActivityWeatherController controller;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -15,6 +20,7 @@ class ActivityWeatherBadge extends StatelessWidget {
     builder: (context, _) {
       final weather = controller.weather;
       if (weather == null) return const SizedBox.shrink();
+      if (compact) return WeatherNotice(weather: weather, compact: true);
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         child: WeatherNotice(weather: weather, showConditions: true),
@@ -27,10 +33,12 @@ class WeatherNotice extends StatelessWidget {
   const WeatherNotice({
     required this.weather,
     this.showConditions = false,
+    this.compact = false,
     super.key,
   });
   final ActivityWeather weather;
   final bool showConditions;
+  final bool compact;
   @override
   Widget build(BuildContext context) {
     final s = context.l10n;
@@ -65,35 +73,62 @@ class WeatherNotice extends StatelessWidget {
             ],
           ),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                if (showConditions) ...[
-                  Flexible(
-                    child: Text(
-                      conditions,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.caption,
+        child: compact
+            ? Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: SizedBox(
+                  height: 44,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${weather.temperatureC.round()}°',
+                          style: AppTypography.caption,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(credit, style: style),
+                        const SizedBox(width: 6),
+                        const Icon(
+                          Icons.info_outline,
+                          size: 15,
+                          color: AppColors.textSecondary,
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                ],
-                Flexible(child: Text(credit, style: style)),
-                const SizedBox(width: 4),
-                const Icon(
-                  Icons.info_outline,
-                  size: 15,
-                  color: AppColors.textSecondary,
                 ),
-              ],
-            ),
-            Text(s.weatherBrief, style: style),
-          ],
-        ),
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (showConditions) ...[
+                        Flexible(
+                          child: Text(
+                            conditions,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Flexible(child: Text(credit, style: style)),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.info_outline,
+                        size: 15,
+                        color: AppColors.textSecondary,
+                      ),
+                    ],
+                  ),
+                  Text(s.weatherBrief, style: style),
+                ],
+              ),
       ),
     );
   }

@@ -15,10 +15,12 @@ class ActivityRouteMap extends StatefulWidget {
   const ActivityRouteMap({
     required this.location,
     this.footerHeight,
+    this.controlsTop,
     super.key,
   });
   final ActivityLocationController location;
   final double? footerHeight;
+  final double? controlsTop;
 
   @override
   State<ActivityRouteMap> createState() => _ActivityRouteMapState();
@@ -50,6 +52,7 @@ class _ActivityRouteMapState extends State<ActivityRouteMap> {
       _following = true;
     }
     if (oldWidget.location != widget.location ||
+        oldWidget.controlsTop != widget.controlsTop ||
         oldWidget.footerHeight != widget.footerHeight) {
       if (_ready) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -73,7 +76,13 @@ class _ActivityRouteMapState extends State<ActivityRouteMap> {
       // view uses the prototype's 40% vertical anchor.
       final height = _map.camera.nonRotatedSize.height;
       final footer = widget.footerHeight;
-      final offset = Offset(0, footer == null ? -height * .1 : -footer / 2);
+      final top = widget.controlsTop;
+      final offset = Offset(
+        0,
+        footer == null
+            ? -height * .1
+            : ((top == null ? 0 : top - 62) - footer) / 2,
+      );
       final zoom = position.accuracy > 1000
           ? 11.0
           : position.accuracy > 300
@@ -118,8 +127,14 @@ class _ActivityRouteMapState extends State<ActivityRouteMap> {
         },
       ),
       children: [
-        const ActivityMapTiles(
-          noticePadding: EdgeInsets.fromLTRB(12, 188, 72, 0),
+        ActivityMapTiles(
+          compactNotice: widget.controlsTop != null,
+          noticePadding: EdgeInsets.fromLTRB(
+            12,
+            widget.controlsTop ?? 188,
+            72,
+            0,
+          ),
         ),
         // 地图底图保持稳定，只刷新依赖定位和轨迹的图层。
         ListenableBuilder(
@@ -210,7 +225,7 @@ class _ActivityRouteMapState extends State<ActivityRouteMap> {
         ),
         Positioned(
           right: 12,
-          top: 210,
+          top: widget.controlsTop ?? 210,
           child: Material(
             color: const Color(0xcc20262b),
             shape: const CircleBorder(),
@@ -228,14 +243,21 @@ class _ActivityRouteMapState extends State<ActivityRouteMap> {
             ),
           ),
         ),
-        const Positioned(
-          left: 6,
+        Positioned(
           right: 6,
-          top: 165,
-          child: Text(
-            'Powered by Esri',
-            textAlign: TextAlign.right,
-            style: TextStyle(fontSize: 10, color: Colors.white70),
+          top: widget.controlsTop == null ? 165 : widget.controlsTop! + 52,
+          child: SizedBox(
+            width: 96,
+            height: 16,
+            child: FittedBox(
+              alignment: Alignment.centerRight,
+              fit: BoxFit.scaleDown,
+              child: const Text(
+                'Powered by Esri',
+                textAlign: TextAlign.right,
+                style: TextStyle(fontSize: 10, color: Colors.white70),
+              ),
+            ),
           ),
         ),
       ],

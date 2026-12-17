@@ -6,11 +6,15 @@ class _RunningMapPage extends StatefulWidget {
   const _RunningMapPage({
     required this.location,
     required this.time,
+    required this.weather,
+    required this.controlsTop,
     required this.footerHeight,
   });
   final ActivityLocationController location;
   final String time;
+  final ActivityWeatherController? weather;
   final double footerHeight;
+  final double controlsTop;
   @override
   State<_RunningMapPage> createState() => _RunningMapPageState();
 }
@@ -28,20 +32,69 @@ class _RunningMapPageState extends State<_RunningMapPage>
           child: ActivityRouteMap(
             location: widget.location,
             footerHeight: widget.footerHeight,
+            controlsTop: widget.controlsTop,
+          ),
+        ),
+        Positioned(
+          top: widget.controlsTop - 48,
+          left: 16,
+          right: 16,
+          child: Row(
+            children: [
+              if (widget.weather case final controller?)
+                Flexible(
+                  flex: 4,
+                  child: Material(
+                    color: AppColors.surfaceDock,
+                    shape: const StadiumBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: ActivityWeatherBadge(
+                      controller: controller,
+                      compact: true,
+                    ),
+                  ),
+                ),
+              const Spacer(),
+              ListenableBuilder(
+                listenable: widget.location,
+                builder: (context, _) {
+                  final status = widget.location.status;
+                  if (status == ActivityGpsStatus.ready ||
+                      status == ActivityGpsStatus.locating ||
+                      status == ActivityGpsStatus.off) {
+                    return const SizedBox.shrink();
+                  }
+                  return IconButton.filled(
+                    key: const ValueKey('map-gps-retry'),
+                    tooltip: activityGpsLabel(context.l10n, status),
+                    style: IconButton.styleFrom(
+                      backgroundColor: AppColors.surfaceDock,
+                      foregroundColor: AppColors.textPrimary,
+                    ),
+                    icon: const Icon(Icons.gps_off_outlined, size: 19),
+                    onPressed: widget.location.retry,
+                  );
+                },
+              ),
+            ],
           ),
         ),
         Positioned(
           left: 0,
           right: 0,
-          bottom: widget.footerHeight + 16,
+          bottom: widget.footerHeight + 10,
+          height: 52,
           child: IgnorePointer(
-            child: Text(
-              widget.time,
-              textAlign: TextAlign.center,
-              style: AppTypography.signalValue.copyWith(
-                fontSize: 48,
-                fontWeight: FontWeight.w300,
-                fontFeatures: const [FontFeature.tabularFigures()],
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                widget.time,
+                textAlign: TextAlign.center,
+                style: AppTypography.signalValue.copyWith(
+                  fontSize: 48,
+                  fontWeight: FontWeight.w300,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
           ),
@@ -54,9 +107,8 @@ class _RunningMapPageState extends State<_RunningMapPage>
 class _RunningSummary extends StatelessWidget {
   final _GpsPulse pulse;
   final ActivityType? activity;
-  final ActivityWeatherController? weather;
   const _RunningSummary({
-    required this.weather,
+    required this.maxFooter,
     required this.pulse,
     required this.activity,
     required this.location,
@@ -64,6 +116,7 @@ class _RunningSummary extends StatelessWidget {
   });
   final ActivityLocationController location;
   final Duration elapsed;
+  final double maxFooter;
   @override
   Widget build(BuildContext context) {
     final s = context.l10n;
@@ -73,10 +126,8 @@ class _RunningSummary extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: math.max(
-            80,
-            MediaQuery.sizeOf(context).height * .7 -
-                MediaQuery.paddingOf(context).bottom -
-                160,
+            0,
+            maxFooter - MediaQuery.paddingOf(context).bottom - 146,
           ),
         ),
         child: SingleChildScrollView(
@@ -188,19 +239,6 @@ class _RunningSummary extends StatelessWidget {
                     location: location,
                     activity: activity,
                     elapsed: elapsed,
-                  ),
-                  if (weather case final controller?)
-                    ActivityWeatherBadge(controller: controller),
-                  ListenableBuilder(
-                    listenable: location,
-                    builder: (context, _) =>
-                        location.status == ActivityGpsStatus.ready ||
-                            location.status == ActivityGpsStatus.locating
-                        ? const SizedBox.shrink()
-                        : TextButton(
-                            onPressed: location.retry,
-                            child: Text(activityGpsLabel(s, location.status)),
-                          ),
                   ),
                 ],
               ),

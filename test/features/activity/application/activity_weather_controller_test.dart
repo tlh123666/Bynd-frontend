@@ -1,3 +1,4 @@
+import '../fixtures/activity_type_catalog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
@@ -7,6 +8,7 @@ import 'package:new_jcvital/features/activity/application/activity_weather_contr
 import 'package:new_jcvital/features/activity/data/activity_weather_api.dart';
 import 'package:new_jcvital/features/activity/presentation/widgets/activity_weather_badge.dart';
 import 'package:new_jcvital/features/activity/application/activity_location_controller.dart';
+import 'package:new_jcvital/features/activity/presentation/widgets/activity_live_dashboard.dart';
 import 'activity_location_controller_test.dart' show FakeLocationSource, point;
 
 class _Weather extends ActivityWeatherApi {
@@ -32,6 +34,124 @@ class _Weather extends ActivityWeatherApi {
 }
 
 void main() {
+  for (final id in ['corrida', 'caminhada', 'ciclismo']) {
+    for (final small in [false, true]) {
+      testWidgets(
+        'live map $id compact=$small keeps controls clear of metrics',
+        (tester) async {
+          tester.view.physicalSize = small
+              ? const Size(320, 480)
+              : const Size(384, 710);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          final source = FakeLocationSource();
+          final location = ActivityLocationController(source: source);
+          final weather = ActivityWeatherController(api: _Weather());
+          await location.enable();
+          source.stream.add(
+            point(0, 0, accuracy: 79, timestamp: DateTime.now().toUtc()),
+          );
+          await weather.load('pt', location: location);
+          await tester.pumpWidget(
+            MaterialApp(
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  padding: EdgeInsets.only(
+                    top: small ? 24 : 0,
+                    bottom: small ? 16 : 0,
+                  ),
+                  textScaler: TextScaler.linear(small ? 1.5 : 1),
+                ),
+                child: child!,
+              ),
+              home: ActivityLiveDashboard(
+                activityName: id,
+                activity: ActivityTypeCatalog.findById(id),
+                location: location,
+                weather: weather,
+                recordRoute: true,
+                elapsed: const Duration(seconds: 17),
+                running: true,
+                pausedInBackground: false,
+                onFinish: () {},
+                onPause: () {},
+              ),
+            ),
+          );
+          await tester.tap(find.bySemanticsLabel('Mapa').last);
+          await tester.pumpAndSettle();
+          final handle = find.byKey(const ValueKey('map-panel-handle'));
+          final credit = find.text('Weather data: WeatherAPI.com');
+          final retry = find.byKey(const ValueKey('map-gps-retry'));
+          final center = find.byKey(const ValueKey('activity-recenter-map'));
+          void checkLayout({bool precise = false}) {
+            final top = tester.getTopLeft(handle).dy;
+            final targets = [
+              find.byType(ActivityWeatherBadge),
+              if (!precise) retry,
+              center,
+              find.text('Powered by Esri'),
+              find.byKey(
+                ValueKey(precise ? 'map-current-fix' : 'map-approximate-fix'),
+              ),
+              find.text('00:17'),
+            ];
+            final rects = targets.map(tester.getRect).toList();
+            for (var i = 0; i < rects.length; i++) {
+              expect(
+                rects[i].bottom,
+                lessThanOrEqualTo(top),
+                reason: '${targets[i]} behind panel $top: $rects',
+              );
+              for (var j = 0; j < i; j++) {
+                expect(
+                  rects[i].overlaps(rects[j]),
+                  isFalse,
+                  reason: '${targets[i]} covers ${targets[j]}: $rects',
+                );
+              }
+            }
+            for (final action in [
+              credit,
+              if (!precise) retry,
+              center,
+              handle,
+              find.text('Pausar'),
+              find.text('Encerrar'),
+            ]) {
+              expect(action.hitTestable(), findsOneWidget);
+            }
+          }
+
+          checkLayout();
+          await tester.drag(handle, const Offset(0, 110));
+          await tester.pumpAndSettle();
+          checkLayout();
+          await tester.drag(handle, const Offset(0, -110));
+          await tester.pumpAndSettle();
+          checkLayout();
+          source.stream.add(
+            point(
+              0,
+              1,
+              timestamp: DateTime.now().toUtc().add(const Duration(seconds: 1)),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(retry, findsNothing);
+          checkLayout(precise: true);
+          expect(find.textContaining('Sunny'), findsNothing);
+          await tester.tap(credit);
+          await tester.pumpAndSettle();
+          expect(find.textContaining('Sunny'), findsOneWidget);
+          await tester.pumpWidget(const SizedBox());
+          weather.dispose();
+          location.dispose();
+          await source.stream.close();
+        },
+      );
+    }
+  }
   testWidgets(
     'denied GPS skips weather, authorized route shares only coarse coordinates',
     (tester) async {
