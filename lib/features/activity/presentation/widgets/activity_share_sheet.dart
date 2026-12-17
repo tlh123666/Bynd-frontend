@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -16,6 +17,7 @@ class ActivityShareSheet extends StatefulWidget {
   static Future<void> show(BuildContext context, ActivityShareData data) =>
       AppFrostedModalSheet.show<void>(
         context,
+        maxWidth: 520,
         showHandle: true,
         constrainContentHeight: true,
         maxHeightFraction: .92,
@@ -33,6 +35,7 @@ class _ActivityShareSheetState extends State<ActivityShareSheet> {
   bool _transparent = false;
   bool _more = false;
   bool _busy = false;
+  final _moreKey = GlobalKey();
   @override
   void dispose() {
     _pages.dispose();
@@ -54,7 +57,12 @@ class _ActivityShareSheetState extends State<ActivityShareSheet> {
     } catch (_) {
       if (mounted) _message(s.activityShareFailed);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _more = false;
+        });
+      }
     }
   }
 
@@ -73,6 +81,7 @@ class _ActivityShareSheetState extends State<ActivityShareSheet> {
           box == null ? null : box.localToGlobal(Offset.zero) & box.size,
         );
       }
+      if (result == 'system_share') return;
       if (mounted && action == 'save') _message(s.activityShareSaved);
       if (mounted && action == 'copy') _message(s.activityShareCopied);
     } on MissingPluginException {
@@ -94,28 +103,33 @@ class _ActivityShareSheetState extends State<ActivityShareSheet> {
     } catch (_) {
       if (mounted) _message(s.activityShareImageFailed);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _more = false;
+        });
+      }
     }
   }
 
-  void _message(String message) => showDialog<void>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: Text(context.l10n.close),
-        ),
-      ],
-    ),
-  );
+  void _message(String message) => AppNotice.showGlassToast(context, message);
+
+  void _revealMore() {
+    final target = _moreKey.currentContext;
+    if (target != null && _more) {
+      Scrollable.ensureVisible(
+        target,
+        alignment: 1,
+        duration: const Duration(milliseconds: 220),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = context.l10n;
     final width = MediaQuery.sizeOf(context).width;
-    final cardWidth = (width * .53).clamp(160.0, 230.0);
+    final cardWidth = math.min(width * .56, 200.0);
     return SingleChildScrollView(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -125,9 +139,8 @@ class _ActivityShareSheetState extends State<ActivityShareSheet> {
           children: [
             Text(
               '${widget.data.name} · ${widget.data.date}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: AppTypography.body.copyWith(
+                fontSize: 13,
                 color: AppColors.textSecondary,
               ),
             ),
@@ -135,9 +148,10 @@ class _ActivityShareSheetState extends State<ActivityShareSheet> {
             Center(
               child: SizedBox(
                 width: cardWidth,
-                height: cardWidth * 1.34,
+                height: cardWidth * 4 / 3,
                 child: PageView.builder(
                   controller: _pages,
+                  physics: _busy ? const NeverScrollableScrollPhysics() : null,
                   itemCount: 3,
                   onPageChanged: (value) => setState(() => _page = value),
                   itemBuilder: (_, index) => Stack(
@@ -145,12 +159,20 @@ class _ActivityShareSheetState extends State<ActivityShareSheet> {
                     children: [
                       if (_transparent)
                         const CustomPaint(painter: _CheckerPainter()),
-                      RepaintBoundary(
-                        key: _cards[index],
-                        child: _ShareCard(
-                          data: widget.data,
-                          transparent: _transparent,
-                          template: index,
+                      FittedBox(
+                        child: SizedBox(
+                          width: 360,
+                          height: 480,
+                          child: MediaQuery.withNoTextScaling(
+                            child: RepaintBoundary(
+                              key: _cards[index],
+                              child: _ShareCard(
+                                data: widget.data,
+                                transparent: _transparent,
+                                template: index,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -175,39 +197,47 @@ class _ActivityShareSheetState extends State<ActivityShareSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0x22ffffff),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: Colors.white12),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          s.activityShareRemoveBackground,
-                          style: AppTypography.body,
-                        ),
-                        Text(
-                          s.activityShareRemoveDescription,
-                          style: AppTypography.caption.copyWith(
-                            color: AppColors.textMuted,
+            GestureDetector(
+              onTap: _busy
+                  ? null
+                  : () => setState(() => _transparent = !_transparent),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.glassBorder,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: Colors.white12),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.activityShareRemoveBackground,
+                            style: AppTypography.body,
                           ),
-                        ),
-                      ],
+                          Text(
+                            s.activityShareRemoveDescription,
+                            style: AppTypography.caption.copyWith(
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  Switch(
-                    value: _transparent,
-                    onChanged: _busy
-                        ? null
-                        : (value) => setState(() => _transparent = value),
-                  ),
-                ],
+                    Switch(
+                      value: _transparent,
+                      onChanged: _busy
+                          ? null
+                          : (value) => setState(() => _transparent = value),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 18),
@@ -238,14 +268,16 @@ class _ActivityShareSheetState extends State<ActivityShareSheet> {
                 _ShareAction(
                   label: s.activityShareOther,
                   icon: Icons.more_horiz,
-                  onTap: () => setState(() => _more = !_more),
+                  onTap: _busy ? null : () => setState(() => _more = !_more),
                 ),
               ],
             ),
             AnimatedSize(
+              onEnd: _revealMore,
               duration: const Duration(milliseconds: 220),
               child: _more
                   ? Column(
+                      key: _moreKey,
                       children: [
                         ListTile(
                           contentPadding: EdgeInsets.zero,
@@ -293,11 +325,11 @@ class _ShareAction extends StatelessWidget {
       child: Column(
         children: [
           Material(
-            color: const Color(0x22ffffff),
+            color: AppColors.glassBorder,
             borderRadius: BorderRadius.circular(18),
             child: SizedBox(
-              width: 54,
-              height: 54,
+              width: 58,
+              height: 58,
               child: Center(
                 child: svg == null
                     ? Icon(icon, color: Colors.white)
@@ -306,12 +338,13 @@ class _ShareAction extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 7),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.caption.copyWith(
-              color: AppColors.textSecondary,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: AppTypography.caption.copyWith(
+                color: AppColors.textSecondary,
+              ),
             ),
           ),
         ],

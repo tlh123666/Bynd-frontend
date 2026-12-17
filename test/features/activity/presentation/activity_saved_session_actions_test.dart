@@ -55,189 +55,202 @@ void main() {
     expect(result!['startedAt'], '2026-01-01T10:00:23.123Z');
     expect(result!['durationMilliseconds'], 44567);
   });
-  testWidgets('真实力量记录显示五项菜单并持久化编辑、模板和删除', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    await tester.runAsync(ExerciseCatalogItem.load);
-    final catalog = await ExerciseCatalogItem.load();
-    final exercise = catalog.first;
-    final additionalExercise = catalog[1];
-    final rawSession = <String, dynamic>{
-      'activityId': 'musculacao',
-      'activityName': 'Musculação',
-      'startedAt': '2026-12-01T10:00:00Z',
-      'endedAt': '2026-12-01T10:05:00Z',
-      'durationMilliseconds': 300000,
-      'completedSets': 1,
-      'workout': {
-        'name': 'Treino real',
-        'exercises': [
-          {
-            'id': exercise.id,
-            'sets': [
-              {'amount': 10, 'weight': 5},
-            ],
-          },
-        ],
-      },
-    };
-    final store = LocalActivitySessionStore(null);
-    final session = await store.save(rawSession);
-    tester.view.physicalSize = const Size(400, 840);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => ActivitySavedSessionSheet.show(context, session),
-              child: const Text('Open'),
+  testWidgets('所有力量项目显示五项菜单并持久化编辑、模板和删除', (tester) async {
+    for (final id in [
+      'musculacao',
+      'crossfit',
+      'calistenia',
+      'powerlifting',
+      'funcional',
+      'f45',
+      'kettlebell',
+      'trx',
+      'strongman',
+    ]) {
+      debugPrint('strength actions $id');
+      SharedPreferences.setMockInitialValues({});
+      await tester.runAsync(ExerciseCatalogItem.load);
+      final catalog = await ExerciseCatalogItem.load();
+      final exercise = catalog.first;
+      final additionalExercise = catalog[1];
+      final rawSession = <String, dynamic>{
+        'activityId': id,
+        'activityName': id,
+        'startedAt': '2026-12-01T10:00:00Z',
+        'endedAt': '2026-12-01T10:05:00Z',
+        'durationMilliseconds': 300000,
+        'completedSets': 1,
+        'workout': {
+          'name': 'Treino real',
+          'exercises': [
+            {
+              'id': exercise.id,
+              'sets': [
+                {'amount': 10, 'weight': 5},
+              ],
+            },
+          ],
+        },
+      };
+      final store = LocalActivitySessionStore(null);
+      final session = await store.save(rawSession);
+      tester.view.physicalSize = const Size(400, 840);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () =>
+                    ActivitySavedSessionSheet.show(context, session),
+                child: const Text('Open'),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('Open'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('Opções'));
-    await tester.pumpAndSettle();
-    for (final label in [
-      'Compartilhar',
-      'Editar horário e duração',
-      'Editar exercícios',
-      'Salvar como treino',
-      'Apagar atividade',
-    ]) {
-      expect(find.text(label), findsOneWidget);
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Opções'));
+      await tester.pumpAndSettle();
+      for (final label in [
+        'Compartilhar',
+        'Editar horário e duração',
+        'Editar exercícios',
+        'Salvar como treino',
+        'Apagar atividade',
+      ]) {
+        expect(find.text(label), findsOneWidget);
+      }
+      await tester.tap(find.text('Editar exercícios'));
+      await tester.pumpAndSettle();
+      expect(find.text('Começar'), findsNothing);
+      expect(find.text(exercise.name), findsWidgets);
+      await tester.ensureVisible(find.text('Adicionar exercício'));
+      await tester.tap(find.text('Adicionar exercício'));
+      await tester.pumpAndSettle();
+      final extraInPicker = find.descendant(
+        of: find.byType(ExerciseSelectionSheet),
+        matching: find.text(additionalExercise.name),
+      );
+      await tester.ensureVisible(extraInPicker);
+      await tester.tap(extraInPicker);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Adicionar (2)'));
+      await tester.pumpAndSettle();
+      expect(
+        ((await store.load()).single['workout'] as Map)['exercises'],
+        hasLength(1),
+      );
+      await tester.tap(find.text('Salvar').last);
+      await tester.pumpAndSettle();
+      final afterSelection = (await store.load()).single;
+      expect((afterSelection['workout'] as Map)['exercises'], hasLength(2));
+      expect(afterSelection['completedSets'], 1);
+      await tester.tap(find.bySemanticsLabel('Opções'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Editar horário e duração'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Começou às'));
+      await tester.tap(find.text('Começou às'));
+      await tester.pumpAndSettle();
+      final hourWheel = tester.widget<CupertinoPicker>(
+        find.byType(CupertinoPicker).first,
+      );
+      final minuteWheel = tester.widget<CupertinoPicker>(
+        find.byType(CupertinoPicker).last,
+      );
+      hourWheel.scrollController!.jumpToItem(11);
+      minuteWheel.scrollController!.jumpToItem(20);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.check).last);
+      await tester.pumpAndSettle();
+      final durationField = find.descendant(
+        of: find.byType(ActivityEditSheet),
+        matching: find.text('Duração'),
+      );
+      await tester.ensureVisible(durationField);
+      await tester.tap(durationField);
+      await tester.pumpAndSettle();
+      tester
+          .widget<CupertinoPicker>(find.byType(CupertinoPicker).last)
+          .scrollController!
+          .jumpToItem(12);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.check).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salvar').last);
+      await tester.pumpAndSettle();
+      final updated = (await store.load()).single;
+      expect(updated['durationMilliseconds'], 720000);
+      expect(DateTime.parse(updated['startedAt'] as String).toLocal().hour, 11);
+      expect(
+        DateTime.parse(updated['startedAt'] as String).toLocal().minute,
+        20,
+      );
+      await tester.tap(find.bySemanticsLabel('Opções'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salvar como treino'));
+      await tester.pumpAndSettle();
+      final plans = await LocalWorkoutStore(null).load();
+      expect(plans.single.exercises.first.exercise.id, exercise.id);
+      expect(plans.single.exercises.first.sets.single.amount, 10);
+      expect(plans.single.exercises.last.exercise.id, additionalExercise.id);
+      await tester.tap(find.text('Fechar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Opções'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salvar como treino'));
+      await tester.pumpAndSettle();
+      expect(find.text('Já existe um treino com este nome.'), findsOneWidget);
+      await tester.tap(find.text('Substituir'));
+      await tester.pumpAndSettle();
+      expect((await LocalWorkoutStore(null).load()).single.id, plans.single.id);
+      await tester.tap(find.text('Fechar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Opções'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salvar como treino'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Criar outro'));
+      await tester.pumpAndSettle();
+      expect(
+        (await LocalWorkoutStore(null).load()).map((p) => p.name).toSet(),
+        {'Treino real', 'Treino real (2)'},
+      );
+      await tester.tap(find.text('Fechar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Opções'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Apagar atividade'));
+      await tester.pumpAndSettle();
+      expect(find.text('Apagar atividade?'), findsOneWidget);
+      expect(find.textContaining('$id de '), findsOneWidget);
+      // 关闭确认叶片不能删数据；再次打开后确认才持久化删除。
+      final confirmationHeader = find.ancestor(
+        of: find.text('Apagar atividade?'),
+        matching: find.byType(ActivityFrostedSheetHeader),
+      );
+      await tester.tap(
+        find.descendant(
+          of: confirmationHeader,
+          matching: find.byIcon(Icons.close),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(await store.load(), hasLength(1));
+      await tester.tap(find.bySemanticsLabel('Opções'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Apagar atividade'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Apagar'));
+      await tester.pumpAndSettle();
+      expect(await store.load(), isEmpty);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
     }
-    await tester.tap(find.text('Editar exercícios'));
-    await tester.pumpAndSettle();
-    final exerciseInPicker = find.descendant(
-      of: find.byType(ExerciseSelectionSheet),
-      matching: find.text(exercise.name),
-    );
-    await tester.ensureVisible(exerciseInPicker);
-    await tester.tap(exerciseInPicker);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Confirmar'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text(
-        'Exercícios concluídos não podem ser removidos deste registro.',
-      ),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Fechar'));
-    await tester.pumpAndSettle();
-    expect(
-      ((await store.load()).single['workout'] as Map)['exercises'],
-      hasLength(1),
-    );
-    await tester.tap(find.bySemanticsLabel('Opções'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Editar exercícios'));
-    await tester.pumpAndSettle();
-    final extraInPicker = find.descendant(
-      of: find.byType(ExerciseSelectionSheet),
-      matching: find.text(additionalExercise.name),
-    );
-    await tester.ensureVisible(extraInPicker);
-    await tester.tap(extraInPicker);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Adicionar (2)'));
-    await tester.pumpAndSettle();
-    final afterSelection = (await store.load()).single;
-    expect((afterSelection['workout'] as Map)['exercises'], hasLength(2));
-    expect(afterSelection['completedSets'], 1);
-    await tester.tap(find.bySemanticsLabel('Opções'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Editar horário e duração'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Começou às'));
-    await tester.tap(find.text('Começou às'));
-    await tester.pumpAndSettle();
-    final hourWheel = tester.widget<CupertinoPicker>(
-      find.byType(CupertinoPicker).first,
-    );
-    final minuteWheel = tester.widget<CupertinoPicker>(
-      find.byType(CupertinoPicker).last,
-    );
-    hourWheel.scrollController!.jumpToItem(11);
-    minuteWheel.scrollController!.jumpToItem(20);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.check).last);
-    await tester.pumpAndSettle();
-    final durationField = find.descendant(
-      of: find.byType(ActivityEditSheet),
-      matching: find.text('Duração'),
-    );
-    await tester.ensureVisible(durationField);
-    await tester.tap(durationField);
-    await tester.pumpAndSettle();
-    tester
-        .widget<CupertinoPicker>(find.byType(CupertinoPicker).last)
-        .scrollController!
-        .jumpToItem(12);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.check).last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Salvar').last);
-    await tester.pumpAndSettle();
-    final updated = (await store.load()).single;
-    expect(updated['durationMilliseconds'], 720000);
-    expect(DateTime.parse(updated['startedAt'] as String).toLocal().hour, 11);
-    expect(DateTime.parse(updated['startedAt'] as String).toLocal().minute, 20);
-    await tester.tap(find.bySemanticsLabel('Opções'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Salvar como treino'));
-    await tester.pumpAndSettle();
-    final plans = await LocalWorkoutStore(null).load();
-    expect(plans.single.exercises.first.exercise.id, exercise.id);
-    expect(plans.single.exercises.first.sets.single.amount, 10);
-    expect(plans.single.exercises.last.exercise.id, additionalExercise.id);
-    await tester.tap(find.text('Fechar'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('Opções'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Salvar como treino'));
-    await tester.pumpAndSettle();
-    expect(find.text('Já existe um treino com este nome.'), findsOneWidget);
-    await tester.tap(find.text('Criar outro'));
-    await tester.pumpAndSettle();
-    expect((await LocalWorkoutStore(null).load()).map((p) => p.name).toSet(), {
-      'Treino real',
-      'Treino real (2)',
-    });
-    await tester.tap(find.text('Fechar'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('Opções'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Apagar atividade'));
-    await tester.pumpAndSettle();
-    expect(find.text('Apagar atividade?'), findsOneWidget);
-    expect(find.textContaining('Musculação de '), findsOneWidget);
-    // 关闭确认叶片不能删数据；再次打开后确认才持久化删除。
-    final confirmationHeader = find.ancestor(
-      of: find.text('Apagar atividade?'),
-      matching: find.byType(ActivityFrostedSheetHeader),
-    );
-    await tester.tap(
-      find.descendant(
-        of: confirmationHeader,
-        matching: find.byIcon(Icons.close),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(await store.load(), hasLength(1));
-    await tester.tap(find.bySemanticsLabel('Opções'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Apagar atividade'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Apagar'));
-    await tester.pumpAndSettle();
-    expect(await store.load(), isEmpty);
-    expect(tester.takeException(), isNull);
   });
   testWidgets('跑步记录不显示力量训练专属菜单', (tester) async {
     SharedPreferences.setMockInitialValues({});

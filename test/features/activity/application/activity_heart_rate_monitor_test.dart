@@ -6,6 +6,55 @@ import 'package:new_jcvital/features/device/domain/device_models.dart';
 import 'package:new_jcvital/features/heart/data/heart_band_gateway.dart';
 
 void main() {
+  test('a delayed save cannot cancel a resumed capture', () async {
+    final gateway = _FakeHeartBandGateway((_) {});
+    final saved = Completer<void>();
+    final samples = <int>[];
+    final monitor = ActivityHeartRateMonitor(
+      gateway: gateway,
+      device: _connectedDevice,
+      onSample: (sample) async {
+        samples.add(sample.bpm);
+        await saved.future;
+      },
+    );
+    addTearDown(monitor.dispose);
+    await monitor.start();
+    gateway._controller
+      ..add({'event': 'ecg_metrics', 'heartRate': 100})
+      ..add({'event': 'ecg_completed'});
+    await Future<void>.delayed(Duration.zero);
+    await monitor.stop();
+    await monitor.start();
+    saved.complete();
+    await Future<void>.delayed(Duration.zero);
+    gateway._controller
+      ..add({'event': 'ecg_metrics', 'heartRate': 125})
+      ..add({'event': 'ecg_completed'});
+    await Future<void>.delayed(Duration.zero);
+    expect(samples, [100, 125]);
+  });
+
+  test('a stream error after resume invalidates pending heart rate', () async {
+    final gateway = _FakeHeartBandGateway((_) {});
+    final samples = <int>[];
+    final monitor = ActivityHeartRateMonitor(
+      gateway: gateway,
+      device: _connectedDevice,
+      onSample: (sample) => samples.add(sample.bpm),
+    );
+    addTearDown(monitor.dispose);
+    await monitor.start();
+    await monitor.stop();
+    await monitor.start();
+    gateway._controller
+      ..add({'event': 'ecg_metrics', 'heartRate': 125})
+      ..addError(StateError('disconnected'))
+      ..add({'event': 'ecg_completed'});
+    await Future<void>.delayed(Duration.zero);
+    expect(samples, isEmpty);
+  });
+
   test('只在手环测量成功后输出真实心率并保留测量时间', () async {
     final measuredAt = DateTime.utc(2026, 12, 7, 8, 30);
     final gateway = _FakeHeartBandGateway((events) {

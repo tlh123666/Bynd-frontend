@@ -108,7 +108,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 900));
     expect(find.text('Vai!'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 750));
-    expect(find.text('Sessão local · não salva'), findsOneWidget);
+    expect(find.text('Sessão local · não salva'), findsNothing);
     await tester.tap(find.text('Pausar'));
     await tester.pump();
     expect(find.text('Continuar'), findsOneWidget);
@@ -128,7 +128,7 @@ void main() {
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Sessão local · não salva'), findsOneWidget);
+    expect(find.text('Sessão local · não salva'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets('保存训练后持久化真实时长与主观努力并显示本地保存结果', (tester) async {
@@ -190,20 +190,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final id in [
-    'ciclismo',
-    'futebol',
-    'natacao',
-    'yoga',
-    'sauna',
-    'esteira',
-  ]) {
+  for (final type in ActivityTypeCatalog.all) {
+    final id = type.id;
     testWidgets(
       'restore, confirm and persist $id without counting paused time',
       (tester) async {
         final location = ActivityLocationController();
         addTearDown(location.dispose);
-        final type = ActivityTypeCatalog.findById(id)!;
         final manual = id == 'natacao' || id == 'esteira';
         final progress = <String, dynamic>{
           if (manual) 'distanceMeters': 250,
@@ -253,6 +246,11 @@ void main() {
         await tester.tap(find.text('Encerrar'));
         await tester.pumpAndSettle();
         if (manual) expect(find.textContaining('250 m'), findsOneWidget);
+        expect(
+          find.byType(ActivityEffortScale),
+          type.isTraining ? findsOneWidget : findsNothing,
+        );
+        if (type.isTraining) expect(find.text('MODERADO'), findsOneWidget);
         final save = find.text(type.isTraining ? 'Salvar treino' : 'Salvar');
         await tester.ensureVisible(save);
         await tester.tap(save);
@@ -270,7 +268,8 @@ void main() {
           expect(saved['distanceMeters'], 250);
           expect(saved['distanceSource'], 'manual');
         }
-        if (!type.isTraining) expect(saved['effort'], isNull);
+        expect(saved['isTraining'], type.isTraining);
+        expect(saved['effort'], type.isTraining ? 6 : null);
         await tester.pumpWidget(const SizedBox());
       },
     );
@@ -437,8 +436,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Encerrar a sessão?'), findsOneWidget);
     expect(find.text('Tempo'), findsWidgets);
-    expect(find.text('Carga'), findsWidgets);
-    expect(find.text('Calorias'), findsWidgets);
+    expect(
+      find.descendant(
+        of: find.byType(ActivityEndSessionSheet),
+        matching: find.text('—'),
+      ),
+      findsNothing,
+    );
     expect(find.byType(ActivityEffortScale), findsNothing);
     expect(find.text('Descartar'), findsOneWidget);
     await tester.tap(find.text('Salvar'));

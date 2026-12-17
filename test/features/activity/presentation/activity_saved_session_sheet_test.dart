@@ -17,6 +17,83 @@ void main() {
     installActivityTypeDirectoryTestLoader();
   });
   tearDown(removeActivityTypeDirectoryTestLoader);
+  testWidgets('短步行无轨迹时保留有效数据，不展示空白心率或无关训练分析', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ActivitySavedSessionSheet(
+            session: {
+              'activityId': 'caminhada',
+              'activityName': 'Caminhada',
+              'durationMilliseconds': 16000,
+              'load': 2,
+              'effort': 6,
+              'routeRequested': true,
+              'routeSegments': [[]],
+              'syncStatus': 'uploaded',
+            },
+          ),
+        ),
+      ),
+    );
+    for (final label in ['00:00:16', '6 / 10', 'Percurso indisponível']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    for (final label in [
+      '—',
+      'Alta intensidade',
+      'Picos de esforço',
+      'Dados insuficientes para comparar este treino.',
+      'Zonas da FC',
+      'Ritmo médio',
+    ]) {
+      expect(find.text(label), findsNothing);
+    }
+  });
+  testWidgets('短距离 GPS 不推算每公里配速', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ActivitySavedSessionSheet(
+            session: {
+              'activityId': 'caminhada',
+              'durationMilliseconds': 16000,
+              'distanceMeters': 10,
+            },
+          ),
+        ),
+      ),
+    );
+    expect(find.text('0.01 km'), findsOneWidget);
+    expect(find.text('Ritmo médio'), findsNothing);
+  });
+  for (final (id, metric) in [
+    ('natacao', '1:00 /100 m'),
+    ('natacao-aberta', '1:00 /100 m'),
+    ('esteira', '10:00 /km'),
+    ('remo-ergometro', '5:00 /500 m'),
+    ('ski-erg', '5:00 /500 m'),
+    ('ciclismo', '6.00 km/h'),
+  ]) {
+    testWidgets('保存结果按项目显示速度或配速 $id', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ActivitySavedSessionSheet(
+              session: {
+                'activityId': id,
+                'durationMilliseconds': 600000,
+                'distanceMeters': 1000,
+                'avgPaceSecondsPerKm': 600,
+              },
+            ),
+          ),
+        ),
+      );
+      expect(find.text(metric), findsOneWidget);
+    });
+  }
+
   testWidgets('远程心率预览只用于绘图，不把抽稀值当成统计值', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -319,7 +396,7 @@ void main() {
       ),
     );
     expect(find.text('As duas metades'), findsNothing);
-    expect(find.text('Dados de recuperação indisponíveis'), findsOneWidget);
+    expect(find.text('Dados de recuperação indisponíveis'), findsNothing);
     expect(find.text('Duração: 00:02:00'), findsOneWidget);
     expect(find.text('Duração: 00:05:30'), findsNothing);
     expect(find.text('Duração: 00:07:20'), findsNothing);
@@ -417,10 +494,10 @@ void main() {
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
     expect(find.text('Treino salvo neste dispositivo'), findsOneWidget);
-    expect(find.text('Histórico cardíaco indisponível'), findsOneWidget);
+    expect(find.text('Histórico cardíaco indisponível'), findsNothing);
     expect(
       find.text('Zonas de frequência cardíaca indisponíveis'),
-      findsOneWidget,
+      findsNothing,
     );
     await tester.scrollUntilVisible(
       find.text('12 × 35 kg'),

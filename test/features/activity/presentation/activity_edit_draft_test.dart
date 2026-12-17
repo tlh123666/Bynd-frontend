@@ -3,6 +3,70 @@ import '../fixtures/activity_type_catalog.dart';
 import 'package:new_jcvital/features/activity/presentation/models/activity_edit_draft.dart';
 
 void main() {
+  test(
+    'duration edits retain distance or recalculate only connected GPS points',
+    () {
+      Map<String, Object?> edit(int seconds, {String source = 'gps'}) {
+        final start = DateTime.utc(2026);
+        String at(int s) => start.add(Duration(seconds: s)).toIso8601String();
+        Map<String, Object?> point(int s, double lat) => {
+          'timestamp': at(s),
+          'latitude': lat,
+          'longitude': 1,
+        };
+        final draft =
+            ActivityEditDraft({
+                'startedAt': at(0),
+                'endedAt': at(120),
+                'durationMilliseconds': 120000,
+                'distanceMeters': 200,
+                'distanceSource': source,
+                'routeSegments': [
+                  [point(1, 1), point(10, 1.0003)],
+                  [point(30, 2), point(40, 2.0003), point(90, 2.001)],
+                ],
+              })
+              ..durationChanged = true
+              ..durationMilliseconds = seconds * 1000;
+        return draft.buildSession(null, DateTime.utc(2026, 2));
+      }
+
+      expect(edit(130)['distanceMeters'], 200);
+      expect(edit(60)['distanceMeters'], closeTo(66.7, 1));
+      expect(edit(60, source: 'manual')['distanceMeters'], 200);
+    },
+  );
+  test('同时改为室内恢复和修改时间时不带回原轨迹与旧项目指标', () {
+    final draft =
+        ActivityEditDraft({
+            'activityId': 'corrida',
+            'startedAt': '2026-01-01T10:00:00Z',
+            'durationMilliseconds': 60000,
+            'isTraining': true,
+            'routeSegments': [
+              [
+                {'timestamp': '2026-01-01T10:00:20Z'},
+              ],
+            ],
+            'distanceMeters': 100,
+            'avgSpeedMps': 1.67,
+            'activityProgress': {'kind': 'stages'},
+          })
+          ..type = ActivityTypeCatalog.findById('sauna')
+          ..typeChanged = true
+          ..timeChanged = true
+          ..minuteOfDay = 600;
+    final next = draft.buildSession('Sauna', DateTime.utc(2026, 2));
+    expect(next['isTraining'], false);
+    for (final key in [
+      'routeSegments',
+      'distanceMeters',
+      'avgSpeedMps',
+      'activityProgress',
+    ]) {
+      expect(next[key], isNull);
+    }
+  });
   test('未改时间和时长时保留原字段与真实数据', () {
     final original = <String, dynamic>{
       'startedAt': '2026-01-01T10:00:23.123Z',

@@ -304,7 +304,6 @@ class ActivityWorkoutUploadService {
       'avgPaceSecondsPerKm',
       'avgSpeedMps',
       'elevationGainMeters',
-      'zones',
       'zoneModel',
       'hrMaxUsed',
       'hrRestingUsed',
@@ -476,8 +475,11 @@ class ActivityWorkoutUploadService {
       'maxHeartRate',
       'minHeartRate',
       'hrSampleCount',
+      'heartRatePreview',
+      'hasRoute',
       'hrCoveredSeconds',
       'hrQuality',
+      'zones',
       'gpsQuality',
       'dataQuality',
       'completedSets',
@@ -487,6 +489,7 @@ class ActivityWorkoutUploadService {
     return <String, Object?>{
       for (final field in fields)
         if (data.containsKey(field)) field: data[field],
+      if (data['hrSampleCount'] == 0) 'heartRatePreview': null,
     };
   }
 
@@ -517,9 +520,10 @@ class ActivityWorkoutUploadService {
         deviceSerialValue is String && deviceSerialValue.trim().isNotEmpty
         ? deviceSerialValue.trim()
         : null;
+    final rawSamples = session['heartRateSamples'];
     final heartRateSamples = deviceSerial == null
         ? const <Map<String, Object?>>[]
-        : _heartRateSamples(session['heartRateSamples']);
+        : _heartRateSamples(rawSamples);
     return {
       'schemaVersion': 2,
       'clientRequestId': requestId,
@@ -536,7 +540,9 @@ class ActivityWorkoutUploadService {
       if (session['workout'] is Map) 'workout': session['workout'],
       if (session['activityProgress'] is Map)
         'activityProgress': session['activityProgress'],
-      if (session['heartRateSamples'] is List) 'samples': heartRateSamples,
+      // An empty array explicitly deletes stored samples. Never send a partial replacement.
+      if (rawSamples is List && rawSamples.length == heartRateSamples.length)
+        'samples': heartRateSamples,
       if (heartRateSamples.isNotEmpty) 'deviceSerial': deviceSerial,
       'segments': segments,
       'routePoints': _routePoints(session['routeSegments'], segments),

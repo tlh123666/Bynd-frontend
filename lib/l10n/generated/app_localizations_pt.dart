@@ -8272,7 +8272,14 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get activityRecoverMessage =>
-      'Um treino inacabado desta conta está salvo neste dispositivo. Ele será retomado pausado, a partir do último progresso salvo.';
+      'O treino será reaberto em pausa, a partir do último progresso salvo.';
+
+  @override
+  String get activityRecoverDiscardTitle => 'Descartar este treino?';
+
+  @override
+  String get activityRecoverDiscardWarning =>
+      'Seu progresso salvo será apagado. Esta ação não pode ser desfeita.';
 
   @override
   String get activityRecoverContinue => 'Retomar';
@@ -17704,7 +17711,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get activityRecoverMessage =>
-      'Um treino inacabado desta conta está salvo neste dispositivo. Ele será retomado pausado, a partir do último progresso salvo.';
+      'O treino será reaberto em pausa, a partir do último progresso salvo.';
+
+  @override
+  String get activityRecoverDiscardTitle => 'Descartar este treino?';
+
+  @override
+  String get activityRecoverDiscardWarning =>
+      'Seu progresso salvo será apagado. Esta ação não pode ser desfeita.';
 
   @override
   String get activityRecoverContinue => 'Retomar';

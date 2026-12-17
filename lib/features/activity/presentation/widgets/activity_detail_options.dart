@@ -34,6 +34,7 @@ class ActivityDetailOptions extends StatelessWidget {
             final selected =
                 await AppFrostedContextMenu.show<ActivityDetailAction>(
                   buttonContext,
+                  preferredWidth: 288,
                   anchor: MatrixUtils.transformRect(
                     box.getTransformTo(overlay),
                     Offset.zero & box.size,

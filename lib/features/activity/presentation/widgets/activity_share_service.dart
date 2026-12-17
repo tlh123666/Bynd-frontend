@@ -1,14 +1,16 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
+
+import 'activity_share_platform.dart'
+    if (dart.library.js_interop) 'activity_share_platform_web.dart';
 
 /// 独立渲染分享卡片，预览棋盘格不属于导出节点。
 class ActivityShareService {
   const ActivityShareService();
-  static const _native = MethodChannel('com.bynd.activity/share_image');
 
   Future<Uint8List> capture(GlobalKey key) async {
     final boundary = key.currentContext?.findRenderObject();
@@ -26,7 +28,7 @@ class ActivityShareService {
   }
 
   Future<String?> invokeNative(String action, Uint8List bytes) =>
-      _native.invokeMethod<String>(action, {'png': bytes});
+      shareImageAction(action, bytes);
 
   Future<void> share(Uint8List bytes, Rect? origin) async {
     await SharePlus.instance.share(

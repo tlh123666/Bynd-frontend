@@ -112,7 +112,7 @@ enum _BreathingMode {
   String title(BuildContext context) => _tr(context, pt, en);
 }
 
-class BreathingPage extends StatelessWidget {
+class BreathingPage extends StatefulWidget {
   const BreathingPage({super.key, this.clock = DateTime.now, this.activity});
 
   final DateTime Function() clock;
@@ -134,6 +134,31 @@ class BreathingPage extends StatelessWidget {
     ),
   );
 
+  @override
+  State<BreathingPage> createState() => _BreathingPageState();
+}
+
+class _BreathingPageState extends State<BreathingPage> {
+  final _weather = ActivityWeatherController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _weather.loadIfAuthorized(
+          Localizations.localeOf(context).toLanguageTag(),
+        );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _weather.dispose();
+    super.dispose();
+  }
+
   Future<void> _start(BuildContext context, _BreathingMode mode) async {
     final ownerUserId = AuthScope.maybeOf(context)?.userId;
     final session = await Navigator.of(context).push<Map<String, Object?>>(
@@ -141,8 +166,8 @@ class BreathingPage extends StatelessWidget {
         builder: (_) => _BreathingSession(
           mode,
           ownerUserId: ownerUserId,
-          clock: clock,
-          activityId: activity?.id ?? 'respiracao',
+          clock: widget.clock,
+          activityId: widget.activity?.id ?? 'respiracao',
         ),
       ),
     );
@@ -205,6 +230,7 @@ class BreathingPage extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 14),
+                          ActivityWeatherBadge(controller: _weather),
                           _card(context, _BreathingMode.balance),
                           for (final (first, second) in [
                             (_BreathingMode.anxiety, _BreathingMode.focus),
@@ -302,7 +328,6 @@ class _BreathingSessionState extends State<_BreathingSession>
     duration: Duration(seconds: widget.mode.totalSeconds),
     animationBehavior: AnimationBehavior.preserve,
   );
-  final _weather = ActivityWeatherController();
   late final _startedAt = _timestamp();
   DateTime? _activeSegmentStartedAt;
   String _activeSegmentStartReason = 'start';
@@ -339,11 +364,6 @@ class _BreathingSessionState extends State<_BreathingSession>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _weather.start(Localizations.localeOf(context).toLanguageTag());
-      }
-    });
     _activeSegmentStartedAt = _startedAt;
     WidgetsBinding.instance.addObserver(this);
     _timer.addListener(() {
@@ -405,7 +425,6 @@ class _BreathingSessionState extends State<_BreathingSession>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _weather.dispose();
     _timer.dispose();
     super.dispose();
   }
@@ -694,7 +713,6 @@ class _BreathingSessionState extends State<_BreathingSession>
                     );
                   },
                 ),
-                ActivityWeatherBadge(controller: _weather),
                 const Spacer(),
                 if (!_finishing)
                   SizedBox(
