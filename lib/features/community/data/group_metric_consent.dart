@@ -2,12 +2,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// 逐指标共享偏好（客户 12-01 口径：每个成员按指标选择共享内容，随时可关闭）。
 ///
-/// **现状说明（不要对外说成已生效的服务端授权）**：后端 community 模块目前
-/// 没有按指标授权接口，`GET /groups/:id/atlas` 返回的是
-/// `personal_in_group_context` 的个人洞察，群目标只有集体进度。所以本类
-/// 先把偏好落在本机，UI 明确标注「guardadas neste aparelho」。
-/// 等后端提供 `GET/PUT /me/community/groups/:id/metric-consents` 后，
-/// 只需替换 [GroupMetricConsentStore] 的实现，UI 与模型不用改。
 enum GroupMetric {
   sleep('sleep'),
   recovery('recovery'),
