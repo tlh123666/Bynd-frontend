@@ -43,6 +43,7 @@ Map<String, dynamic> message(String id, String content) => {
 };
 
 class ChatServer {
+  String role = 'owner', targetRole = 'member';
   final requests = <http.Request>[];
   bool standings = false, premium = true;
   bool failSend = false, liked = false, failAudio = false;
@@ -133,7 +134,23 @@ class ChatServer {
       } else if (path.endsWith('/messages/read')) {
         data = {};
       } else {
-        data = group;
+        data = {
+          'group': {...(group['group'] as Map), 'role': role},
+          'members': [
+            {
+              'userId': 'me',
+              'displayName': 'Camila',
+              'role': role,
+              'isMe': true,
+            },
+            {
+              'userId': 'bruno',
+              'displayName': 'Bruno',
+              'role': targetRole,
+              'isMe': false,
+            },
+          ],
+        };
       }
       return http.Response(
         jsonEncode({'code': 200, 'data': data}),
@@ -213,12 +230,118 @@ Future<void> capture(WidgetTester tester, String name) async {
 void main() {
   setUpAll(() async {
     await (FontLoader(
+      'Geist',
+    )..addFont(rootBundle.load('assets/fonts/Geist.ttf'))).load();
+    await (FontLoader(
       'MaterialIcons',
     )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
     await (FontLoader(
       "Urbanist",
     )..addFont(rootBundle.load("assets/fonts/Urbanist.ttf"))).load();
   });
+  for (final role in ['owner', 'admin', 'member']) {
+    testWidgets('group details and removal rights for $role', (tester) async {
+      final server = ChatServer()..role = role;
+      await mount(tester, server);
+      await tester.tap(find.byKey(const Key('group-chat-title')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('group-details')), findsOneWidget);
+      expect(find.text('Alterar foto do grupo'), findsNothing);
+      expect(find.text('Atividades do grupo'), findsOneWidget);
+      if (role == 'owner') await capture(tester, 'group-owner-details');
+      expect(
+        find.text('Editar grupo'),
+        role == 'owner' ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.text('Editar descrição'),
+        role == 'admin' ? findsOneWidget : findsNothing,
+      );
+      final row = find.byKey(const ValueKey('group-member-bruno'));
+      await tester.scrollUntilVisible(
+        row,
+        150,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const Key('group-details')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<ListTile>(row).onTap != null, role != 'member');
+      if (role == 'member') return;
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      if (role == 'owner') await capture(tester, 'group-member-actions');
+      expect(
+        find.text('Tornar admin'),
+        role == 'owner' ? findsOneWidget : findsNothing,
+      );
+      await tester.tap(find.text('Remover do grupo'));
+      await tester.pumpAndSettle();
+      if (role == 'owner') await capture(tester, 'group-member-confirm');
+      expect(server.requests.where((r) => r.method == 'DELETE'), isEmpty);
+      await tester.tap(find.byKey(const Key('confirm-group-action')));
+      await tester.pumpAndSettle();
+      expect(
+        server.requests.singleWhere((r) => r.method == 'DELETE').url.path,
+        endsWith('/groups/g1/members/bruno'),
+      );
+    });
+  }
+
+  for (final owner in [true, false]) {
+    testWidgets('group editor respects name permission owner=$owner', (
+      tester,
+    ) async {
+      final server = ChatServer()..role = owner ? 'owner' : 'admin';
+      await mount(tester, server);
+      await tester.tap(find.byKey(const Key('group-chat-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(owner ? 'Editar grupo' : 'Editar descrição'));
+      await tester.pumpAndSettle();
+      final name = find.byKey(const Key('edit-group-name'));
+      expect(name, owner ? findsOneWidget : findsNothing);
+      if (owner) await tester.enterText(name, 'Running');
+      await tester.enterText(
+        find.byKey(const Key('edit-group-description')),
+        '5 km',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('save-group-info')));
+      await tester.pumpAndSettle();
+      final req = server.requests.singleWhere(
+        (r) => r.method == 'PATCH' && r.url.path.endsWith('/groups/g1'),
+      );
+      expect(jsonDecode(req.body), {
+        if (owner) 'name': 'Running',
+        'description': '5 km',
+      });
+    });
+  }
+
+  testWidgets('admin cannot remove another admin', (tester) async {
+    final server = ChatServer()
+      ..role = 'admin'
+      ..targetRole = 'admin';
+    await mount(tester, server);
+    await tester.tap(find.byKey(const Key('group-chat-menu')));
+    await tester.pumpAndSettle();
+    final row = find.byKey(const ValueKey('group-member-bruno'));
+    await tester.scrollUntilVisible(
+      row,
+      150,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const Key('group-details')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(tester.widget<ListTile>(row).onTap, isNull);
+  });
+
   testWidgets('live standings show real scores and send Atlas feedback', (
     tester,
   ) async {

@@ -68,9 +68,10 @@ class RemoteCommunityRepository {
 
   Future<CommunityGroup> groupDetail(String groupId) async {
     final data = await _call('GET', ApiEndpoints.communityGroup(groupId));
-    return CommunityGroup.fromJson(
-      (data['group'] as Map?)?.cast<String, dynamic>() ?? data,
-    );
+    return CommunityGroup.fromJson({
+      ...((data['group'] as Map?)?.cast<String, dynamic>() ?? data),
+      if (data.containsKey('members')) 'members': data['members'],
+    });
   }
 
   /// PATCH /groups/:id — `UpdateGroupRequest`，只提交要改的字段。

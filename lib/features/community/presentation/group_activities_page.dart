@@ -5,6 +5,7 @@ import '../../../design_system/design_system.dart';
 import '../../activity/data/activity_type_directory_service.dart';
 import '../data/remote_community_repository.dart';
 import 'group_photo_message.dart';
+import 'group_edit_sheet.dart';
 
 String activityDate(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -106,6 +107,78 @@ class _ActivitiesState extends State<GroupActivitiesPage> {
     }
   }
 
+  Future<void> _manageActivity(Map<String, dynamic> goal) async {
+    final id = goal['id'] as String;
+    final edit = ac(context, '编辑活动', 'Edit activity', 'Editar atividade');
+    final end = ac(context, '结束活动', 'End activity', 'Encerrar atividade');
+    final action = await AppFrostedModalSheet.show<String>(
+      context,
+      waitForExit: true,
+      surfaceTint: const Color(0xf5161b21),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined, color: Colors.white),
+              title: Text(edit, style: const TextStyle(color: Colors.white)),
+              onTap: () => Navigator.pop(ctx, 'edit'),
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.flag_outlined,
+                color: Color(0xffff9488),
+              ),
+              title: Text(
+                end,
+                style: const TextStyle(color: Color(0xffff9488)),
+              ),
+              onTap: () => Navigator.pop(ctx, 'end'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'edit') {
+      final saved = await editGroupInfo(
+        context,
+        name: goal['title'] as String,
+        description: goal['description'] as String? ?? '',
+        rename: true,
+        activity: true,
+        save: (title, description) async {
+          await widget.repository.activityRequest(
+            'PATCH',
+            widget.groupId,
+            suffix: '/$id/details',
+            body: {'title': title, 'description': description},
+          );
+        },
+      );
+      if (saved && mounted) await _load();
+      return;
+    }
+    final ok = await confirmGroupChange(
+      context,
+      goal['title'] as String,
+      ac(
+        context,
+        '结束后无法继续打卡。',
+        'Check-ins will close.',
+        'Não será possível fazer novos registros.',
+      ),
+      end,
+    );
+    if (!mounted || !ok) return;
+    try {
+      await widget.repository.endGroupGoal(widget.groupId, id);
+      if (mounted) await _load();
+    } catch (e) {
+      if (mounted) AppNotice.error(context, e.toString());
+    }
+  }
+
   Future<void> _create() async {
     final result = await Navigator.push<bool>(
       context,
@@ -156,7 +229,25 @@ class _ActivitiesState extends State<GroupActivitiesPage> {
                       subtitle: Text(
                         '${metricLabel(c, '${g['metric']}')} · ${g['status']} · ${g['myCurrentValue']} ${g['scoreUnit'] ?? g['unit']}',
                       ),
-                      trailing: const Icon(Icons.chevron_right),
+                      trailing:
+                          _manage &&
+                              g['status'] == 'active' &&
+                              !(DateTime.tryParse(
+                                    '${g['endsAt']}',
+                                  )?.isBefore(DateTime.now()) ??
+                                  false)
+                          ? IconButton(
+                              key: ValueKey('manage-activity-${g['id']}'),
+                              tooltip: ac(
+                                c,
+                                '管理活动',
+                                'Manage activity',
+                                'Gerenciar atividade',
+                              ),
+                              icon: const Icon(Icons.more_horiz),
+                              onPressed: () => _manageActivity(g),
+                            )
+                          : const Icon(Icons.chevron_right),
                       onTap: () async {
                         if ('${g['aggregation'] ?? ''}'.isEmpty) {
                           AppNotice.show(
@@ -201,6 +292,7 @@ class _ActivityEditor extends StatefulWidget {
 
 class _ActivityEditorState extends State<_ActivityEditor> {
   final _title = TextEditingController(),
+      _description = TextEditingController(),
       _target = TextEditingController(text: '8000'),
       _duration = TextEditingController(text: '21');
   String _metric = 'steps',
@@ -240,6 +332,7 @@ class _ActivityEditorState extends State<_ActivityEditor> {
   @override
   void dispose() {
     _title.dispose();
+    _description.dispose();
     _target.dispose();
     _duration.dispose();
     super.dispose();
@@ -278,7 +371,7 @@ class _ActivityEditorState extends State<_ActivityEditor> {
         widget.groupId,
         body: {
           'title': _title.text.trim(),
-          'description': '',
+          'description': _description.text.trim(),
           'category': _source == 'health' ? 'health' : 'training',
           'metric': _metric,
           'trackingMode': _source,
@@ -317,6 +410,17 @@ class _ActivityEditorState extends State<_ActivityEditor> {
           maxLength: 160,
           decoration: InputDecoration(
             labelText: ac(c, '活动名称', 'Title', 'Título'),
+          ),
+        ),
+        TextField(
+          key: const Key('activity-description'),
+          controller: _description,
+          readOnly: _saving,
+          maxLength: 1000,
+          maxLines: 3,
+          minLines: 1,
+          decoration: InputDecoration(
+            labelText: ac(c, '活动简介', 'Description', 'Descrição'),
           ),
         ),
         DropdownButtonFormField<String>(
@@ -591,6 +695,11 @@ class _ActivityDetailState extends State<_ActivityDetail> {
               AppNotice(kind: AppNoticeKind.error, message: _error!),
             if (_data == null && _error == null) const AppLoadingIndicator(),
             if (_data != null) ...[
+              if ((g['description'] as String? ?? '').isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text(g['description'] as String),
+                ),
               Text(
                 '${metricLabel(c, '${g['metric']}')} · ${activityAggregation(c, '${g['aggregation']}')} · ${activitySource(c, '${g['trackingMode']}')}',
               ),

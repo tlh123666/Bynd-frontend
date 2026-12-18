@@ -111,16 +111,54 @@ void main() {
     await t.tap(find.byKey(const Key('create-group-activity')));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('activity-title')), 'Walking daily');
-    await t.ensureVisible(find.text('Publish'));
+    await t.enterText(
+      find.byKey(const Key('activity-description')),
+      'Walk every day',
+    );
+    await t.scrollUntilVisible(
+      find.text('Publish'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.pumpAndSettle();
     await t.tap(find.text('Publish'));
     await t.pumpAndSettle();
     final create = requests.firstWhere((r) => r.method == 'POST');
     final body = jsonDecode(create.body) as Map;
+    expect(body['description'], 'Walk every day');
     expect(body['aggregation'], 'sum');
     expect(body['trackingMode'], 'health');
     expect(body['allowManual'], false);
     expect(body['endsAt'], isNotNull);
     expect(t.takeException(), isNull);
+  });
+  testWidgets('admin edits only published activity title and description', (
+    t,
+  ) async {
+    final requests = <http.Request>[];
+    await mount(t, requests, role: 'admin');
+    await t.tap(find.byKey(const ValueKey('manage-activity-a1')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Edit activity'));
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.byKey(const Key('edit-group-name')),
+      'New sleep goal',
+    );
+    await t.enterText(
+      find.byKey(const Key('edit-group-description')),
+      'Sleep daily',
+    );
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('save-group-info')));
+    await t.tap(find.byKey(const Key('save-group-info')));
+    await t.pumpAndSettle();
+    final patch = requests.singleWhere((r) => r.method == 'PATCH');
+    expect(patch.url.path, endsWith('/goals/a1/details'));
+    expect(jsonDecode(patch.body), {
+      'title': 'New sleep goal',
+      'description': 'Sleep daily',
+    });
   });
   testWidgets('member cannot access activity publication UI', (t) async {
     await mount(t, [], role: 'member');

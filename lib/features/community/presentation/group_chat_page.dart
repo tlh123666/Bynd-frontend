@@ -22,6 +22,7 @@ import 'community_avatar.dart';
 import 'community_story_capture.dart';
 import 'group_photo_message.dart';
 import 'group_activities_page.dart';
+import 'group_edit_sheet.dart';
 import 'community_checkin_copy.dart';
 import 'community_style.dart';
 import 'community_summary_copy.dart';
@@ -336,6 +337,9 @@ class _GroupChatPageState extends State<GroupChatPage>
   }
 
   String? _groupAvatarUrl;
+  late String _groupName = widget.groupName;
+  String _visibility = 'private';
+  bool _changingGroup = false;
   String _groupDescription = '';
   String _groupRole = 'member';
   bool _muted = false;
@@ -376,6 +380,38 @@ class _GroupChatPageState extends State<GroupChatPage>
     }
   }
 
+  void _applyDetails(CommunityGroup group) {
+    _members = group.members;
+    _membersFailed = false;
+    if (group.name.trim().isNotEmpty) _groupName = group.name;
+    _groupAvatarUrl = group.avatarUrl ?? _groupAvatarUrl;
+    _visibility = group.visibility;
+    _groupDescription = group.description;
+    _groupRole = group.role;
+    _mentioned.removeWhere((id, _) => !_members.any((m) => m.userId == id));
+  }
+
+  bool _lostAccess = false;
+  bool _checkMembershipError(Object error) {
+    if (error is! ApiException ||
+        ![100008, 100011].contains(error.serverCode)) {
+      return false;
+    }
+    _pollTimer?.cancel();
+    _messageRevision++;
+    _atlasVisibilityRevision++;
+    setState(() {
+      _lostAccess = true;
+      _messages = const [];
+      _members = const [];
+      _goals = const [];
+      _atlasAnswer = null;
+      _replyingTo = null;
+      _groupRole = 'member';
+    });
+    return true;
+  }
+
   Future<void> _reload() async {
     setState(() {
       _loading = true;
@@ -384,16 +420,6 @@ class _GroupChatPageState extends State<GroupChatPage>
     try {
       final results = await Future.wait<Object>([
         _repo.listMessages(widget.groupId),
-        _repo
-            .groupMembers(widget.groupId)
-            .then((members) {
-              _membersFailed = false;
-              return members;
-            })
-            .catchError((_) {
-              _membersFailed = true;
-              return <CommunityMember>[];
-            }),
         _repo.groupGoals(widget.groupId).catchError((_) => <CommunityGoal>[]),
         _repo.groupDetail(widget.groupId),
       ]);
@@ -402,18 +428,21 @@ class _GroupChatPageState extends State<GroupChatPage>
       if (!mounted) return;
       setState(() {
         _messages = messages;
-        _members = results[1] as List<CommunityMember>;
-        final goals = results[2] as List<CommunityGoal>;
+        final group = results[2] as CommunityGroup;
+        _applyDetails(group);
+        final goals = (results[1] as List<CommunityGoal>)
+            .where(
+              (g) =>
+                  g.status != 'ended' &&
+                  !(g.endsAt?.isBefore(DateTime.now()) ?? false),
+            )
+            .toList();
         if (goals.firstOrNull?.id != _goals.firstOrNull?.id) {
           _scores = const [];
           _atlasAnswer = null;
           _rating = null;
         }
         _goals = goals;
-        final group = results[3] as CommunityGroup;
-        _groupAvatarUrl = group.avatarUrl ?? _groupAvatarUrl;
-        _groupDescription = group.description;
-        _groupRole = group.role;
         _muted = group.messageMuted;
         _loading = false;
       });
@@ -427,7 +456,7 @@ class _GroupChatPageState extends State<GroupChatPage>
       }
       _jumpToBottom();
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || _checkMembershipError(error)) return;
       setState(() {
         _error = error.toString();
         _loading = false;
@@ -622,7 +651,8 @@ class _GroupChatPageState extends State<GroupChatPage>
   }
 
   Future<void> _poll() async {
-    if (_polling ||
+    if (_lostAccess ||
+        _polling ||
         _loading ||
         _sending ||
         ModalRoute.of(context)?.isCurrent != true) {
@@ -648,8 +678,8 @@ class _GroupChatPageState extends State<GroupChatPage>
         );
         if (follow) _jumpToBottom();
       }
-    } catch (_) {
-      /* Keep the visible chat when offline. */
+    } catch (error) {
+      if (mounted && revision == _messageRevision) _checkMembershipError(error);
     } finally {
       _polling = false;
     }
@@ -698,42 +728,507 @@ class _GroupChatPageState extends State<GroupChatPage>
     }
   }
 
+  bool get _owner => _groupRole == 'owner';
+  bool _canManageMember(CommunityMember m) =>
+      !m.isMe &&
+      m.role != 'owner' &&
+      (_owner || (_groupRole == 'admin' && m.role == 'member'));
+
   Future<void> _openGroupDetails() async {
-    // Any action mutates state (upload/reload) the sheet cannot rebuild
-    // with, so the sheet closes first and the page renders the result.
-    await showModalBottomSheet<void>(
+    if (_loading || _changingGroup || _lostAccess) return;
+    _draftFocus.unfocus();
+    _changingGroup = true;
+    try {
+      final group = await _repo.groupDetail(widget.groupId);
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      setState(() => _applyDetails(group));
+    } catch (error) {
+      if (!mounted || _checkMembershipError(error)) return;
+      AppNotice.error(
+        context,
+        text(
+          'Não foi possível carregar o grupo.',
+          'Could not load group.',
+          '无法加载群资料，请重试',
+        ),
+      );
+      return;
+    } finally {
+      _changingGroup = false;
+    }
+    if (!mounted) return;
+    final run = await showModalBottomSheet<Future<void> Function()>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: const Color(0x59080A0E), // app.css --folha-veu
-      builder: (sheetContext) => _GroupDetailsSheet(
-        groupId: widget.groupId,
-        groupName: widget.groupName,
-        description: _groupDescription,
-        avatarUrl: _groupAvatarUrl,
-        memberCount: _members.length,
-        members: _members,
-        goals: _goals,
-        canEditAvatar: _canEditGroup,
-        uploadingAvatar: _uploadingAvatar,
-        onChangeAvatar: () {
-          Navigator.of(sheetContext).pop();
-          _changeGroupAvatar();
-        },
-        onInvite: () {
-          Navigator.of(sheetContext).pop();
-          _inviteMember();
-        },
-        onViewSummary: () {
-          Navigator.of(sheetContext).pop();
-          _openGroupSummary();
-        },
-        onOpenConsent: () {
-          Navigator.of(sheetContext).pop();
-          _openConsent();
-        },
+      barrierColor: const Color(0x66080a0e),
+      builder: (sheet) {
+        VoidCallback closeThen(Future<void> Function() action) =>
+            () => Navigator.pop(sheet, action);
+        Widget panel(List<Widget> rows) => Container(
+          margin: const EdgeInsets.only(top: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: CommunityStyle.card,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            children: [
+              for (final (i, row) in rows.indexed) ...[
+                if (i > 0)
+                  const Divider(
+                    indent: 36,
+                    height: 1,
+                    color: CommunityStyle.stroke,
+                  ),
+                row,
+              ],
+            ],
+          ),
+        );
+        final photos = _messages.reversed
+            .where((m) => !m.isRecalled && (m.photoUrl?.isNotEmpty ?? false))
+            .toList();
+        return _ChatSheetFrame(
+          folha: true,
+          title: text('Dados do grupo', 'Group details', '群资料'),
+          child: ListView(
+            key: const Key('group-details'),
+            padding: EdgeInsets.zero,
+            children: [
+              Center(
+                child: InkResponse(
+                  key: const Key('group-avatar-edit'),
+                  onTap: _canEditGroup && !_uploadingAvatar
+                      ? closeThen(_changeGroupAvatar)
+                      : null,
+                  child: Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      CommunityAvatar(
+                        name: _groupName,
+                        avatarUrl: _groupAvatarUrl,
+                        size: 88,
+                      ),
+                      if (_canEditGroup)
+                        const CircleAvatar(
+                          radius: 16,
+                          backgroundColor: CommunityStyle.textBright,
+                          child: Icon(
+                            Icons.photo_camera_outlined,
+                            size: 17,
+                            color: Color(0xff161b21),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                _groupName,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontFamily: 'Urbanist',
+                  fontSize: 21,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${_members.length} ${text('participantes', 'members', '名成员')} · ${_visibility == 'private' ? text('Privado', 'Private', '私密群') : text('Público', 'Public', '公开群')}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: CommunityStyle.text50,
+                  fontSize: 13,
+                  fontFamily: 'Urbanist',
+                ),
+              ),
+              if (_groupDescription.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 12, 10, 2),
+                  child: Text(
+                    _groupDescription,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: CommunityStyle.text72,
+                      fontFamily: 'Urbanist',
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              panel([
+                _SheetAction(
+                  icon: _muted
+                      ? Icons.notifications_off_outlined
+                      : Icons.notifications_none,
+                  label: _muted
+                      ? context.l10n.communityChatUnmute
+                      : context.l10n.communityChatMute,
+                  onTap: closeThen(_toggleMuted),
+                ),
+                _SheetAction(
+                  icon: Icons.flag_outlined,
+                  label: text(
+                    'Atividades do grupo',
+                    'Group activities',
+                    '小组活动',
+                  ),
+                  subtitle:
+                      _goals.firstOrNull?.title ??
+                      (_canEditGroup
+                          ? text('Criar atividade', 'Create activity', '创建活动')
+                          : null),
+                  onTap: closeThen(_activities),
+                ),
+                if (_goals.isNotEmpty)
+                  _SheetAction(
+                    icon: Icons.auto_awesome_outlined,
+                    label: text(
+                      'Atlas · Placar ao vivo',
+                      'Atlas · Live standings',
+                      'Atlas · 实时排名',
+                    ),
+                    onTap: closeThen(() => _askAtlas()),
+                  ),
+                _SheetAction(
+                  icon: Icons.insights_outlined,
+                  label: CommunitySummaryCopy.of(context).t('openSummary'),
+                  onTap: closeThen(_openGroupSummary),
+                ),
+              ]),
+              if (_canEditGroup)
+                panel([
+                  _SheetAction(
+                    icon: Icons.edit_outlined,
+                    label: _owner
+                        ? text('Editar grupo', 'Edit group', '编辑群资料')
+                        : text('Editar descrição', 'Edit description', '编辑群简介'),
+                    onTap: closeThen(_editGroup),
+                  ),
+                  _SheetAction(
+                    icon: Icons.person_add_alt_1_rounded,
+                    label: text('Convidar pessoas', 'Invite people', '邀请成员'),
+                    onTap: closeThen(_inviteMember),
+                  ),
+                  if (_owner)
+                    _SheetAction(
+                      icon: Icons.lock_outline,
+                      label: text(
+                        'Visibilidade do grupo',
+                        'Group visibility',
+                        '群可见性',
+                      ),
+                      onTap: closeThen(_changeVisibility),
+                    ),
+                ]),
+              if (photos.isNotEmpty)
+                _SheetAction(
+                  icon: Icons.photo_library_outlined,
+                  label: text('Fotos recentes', 'Recent photos', '最近的群照片'),
+                  subtitle: '${photos.length}',
+                  onTap: closeThen(
+                    () => showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => _ChatSheetFrame(
+                        folha: true,
+                        title: text(
+                          'Fotos recentes',
+                          'Recent photos',
+                          '最近的群照片',
+                        ),
+                        child: ListView.builder(
+                          itemCount: photos.length,
+                          itemBuilder: (_, i) => Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: GroupPhotoMessage(
+                              url: photos[i].photoUrl!,
+                              caption: photos[i].authorDisplayName,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              panel([
+                _SheetAction(
+                  icon: Icons.visibility_outlined,
+                  label: CommunitySummaryCopy.of(context).t('consentTitle'),
+                  onTap: closeThen(_openConsent),
+                ),
+                _SheetAction(
+                  icon: Icons.block_outlined,
+                  label: text('Pessoas bloqueadas', 'Blocked people', '已屏蔽用户'),
+                  onTap: closeThen(_manageBlocks),
+                ),
+              ]),
+              const SizedBox(height: 22),
+              Text(
+                text('Participantes', 'Members', '群成员'),
+                style: const TextStyle(
+                  color: CommunityStyle.text72,
+                  fontSize: 14,
+                  fontFamily: 'Urbanist',
+                ),
+              ),
+              if (_membersFailed)
+                TextButton(
+                  onPressed: closeThen(_reload),
+                  child: Text(text('Recarregar', 'Retry', '重新加载')),
+                ),
+              for (final m in _members)
+                ListTile(
+                  key: ValueKey('group-member-${m.userId}'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: CommunityAvatar(
+                    name: m.displayName,
+                    avatarUrl: m.avatarUrl,
+                    size: 36,
+                  ),
+                  title: Text(
+                    m.isMe ? text('Você', 'You', '你') : m.displayName,
+                    style: const TextStyle(
+                      fontFamily: 'Urbanist',
+                      fontSize: 15,
+                      color: Colors.white,
+                    ),
+                  ),
+                  subtitle: m.role == 'member'
+                      ? null
+                      : Text(
+                          m.role == 'owner'
+                              ? text('Proprietário', 'Owner', '群主')
+                              : text('Administrador', 'Admin', '管理员'),
+                          style: const TextStyle(
+                            color: CommunityStyle.text50,
+                            fontFamily: 'Urbanist',
+                          ),
+                        ),
+                  trailing: _canManageMember(m)
+                      ? const Icon(
+                          Icons.more_horiz,
+                          color: CommunityStyle.text72,
+                        )
+                      : null,
+                  onTap: _canManageMember(m)
+                      ? closeThen(() => _manageMember(m))
+                      : null,
+                ),
+              TextButton(
+                onPressed: closeThen(_exitGroup),
+                child: Text(
+                  _owner
+                      ? text('Dissolver grupo', 'Dissolve group', '解散群组')
+                      : text('Sair do grupo', 'Leave group', '退出群组'),
+                  style: const TextStyle(
+                    color: Color(0xffff9488),
+                    fontFamily: 'Urbanist',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (!mounted || run == null) return;
+    _changingGroup = true;
+    try {
+      await run();
+    } catch (_) {
+      if (mounted) {
+        AppNotice.error(
+          context,
+          text(
+            'Não foi possível concluir. Confira suas permissões.',
+            'Could not complete. Check permissions.',
+            '操作失败，请检查权限',
+          ),
+        );
+        await _reload();
+      }
+    } finally {
+      _changingGroup = false;
+    }
+  }
+
+  Future<void> _activities() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => GroupActivitiesPage(
+          repository: _repo,
+          groupId: widget.groupId,
+          groupName: _groupName,
+        ),
       ),
     );
+    if (mounted) await _reload();
+  }
+
+  Future<void> _editGroup() async {
+    final changed = await editGroupInfo(
+      context,
+      name: _groupName,
+      description: _groupDescription,
+      rename: _owner,
+      save: (name, about) async {
+        await _repo.updateGroup(
+          widget.groupId,
+          name: _owner && name != _groupName ? name : null,
+          description: about != _groupDescription ? about : null,
+        );
+      },
+    );
+    if (changed && mounted) await _reload();
+  }
+
+  Future<void> _changeVisibility() async {
+    final makePublic = _visibility == 'private';
+    final ok = await confirmGroupChange(
+      context,
+      makePublic
+          ? text('Tornar público?', 'Make group public?', '改为公开群？')
+          : text('Tornar privado?', 'Make group private?', '改为私密群？'),
+      makePublic
+          ? text(
+              'Qualquer pessoa poderá entrar.',
+              'Anyone can join.',
+              '任何人都可以加入。',
+            )
+          : text(
+              'Novos membros precisarão de convite ou código.',
+              'New members will need an invitation or code.',
+              '新成员需要邀请或邀请码。',
+            ),
+      text('Confirmar', 'Confirm', '确认'),
+    );
+    if (!ok || !mounted) return;
+    await _repo.updateGroupVisibility(
+      widget.groupId,
+      visibility: makePublic ? 'public' : 'private',
+    );
+    if (mounted) await _reload();
+  }
+
+  Future<void> _manageMember(CommunityMember m) async {
+    if (!_canManageMember(m)) return;
+    final admin = m.role == 'admin';
+    final change = admin
+        ? text('Remover como admin', 'Remove admin role', '取消管理员')
+        : text('Tornar admin', 'Make admin', '设为管理员');
+    final remove = text('Remover do grupo', 'Remove from group', '移出群组');
+    final action = await AppFrostedModalSheet.show<String>(
+      context,
+      waitForExit: true,
+      surfaceTint: const Color(0xf5161b21),
+      builder: (c) => SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CommunityAvatar(
+              name: m.displayName,
+              avatarUrl: m.avatarUrl,
+              size: 54,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              m.displayName,
+              style: const TextStyle(
+                fontSize: 18,
+                color: Colors.white,
+                fontFamily: 'Urbanist',
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (_owner)
+              _SheetAction(
+                icon: Icons.admin_panel_settings_outlined,
+                label: change,
+                onTap: () => Navigator.pop(c, 'role'),
+              ),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              leading: const Icon(
+                Icons.person_remove_outlined,
+                color: Color(0xffff9488),
+              ),
+              title: Text(
+                remove,
+                style: const TextStyle(
+                  color: Color(0xffff9488),
+                  fontFamily: 'Urbanist',
+                ),
+              ),
+              onTap: () => Navigator.pop(c, 'remove'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+    final kick = action == 'remove';
+    final ok = await confirmGroupChange(
+      context,
+      kick ? remove : change,
+      '${m.displayName} · $_groupName',
+      text('Confirmar', 'Confirm', '确认'),
+    );
+    if (!ok || !mounted) return;
+    if (kick) {
+      await _repo.removeMember(widget.groupId, m.userId);
+      if (!mounted) return;
+      _mentioned.remove(m.userId);
+      _atlasVisibilityRevision++;
+      _atlasAnswer = null;
+    } else {
+      await _repo.updateMemberRole(
+        widget.groupId,
+        m.userId,
+        role: admin ? 'member' : 'admin',
+      );
+    }
+    if (mounted) {
+      AppNotice.success(
+        context,
+        text('Grupo atualizado', 'Group updated', '群组已更新'),
+      );
+      await _reload();
+    }
+  }
+
+  Future<void> _exitGroup() async {
+    final dissolve = _owner;
+    final ok = await confirmGroupChange(
+      context,
+      _groupName,
+      dissolve
+          ? text(
+              'O grupo será encerrado para todos. Esta ação é irreversível.',
+              'Everyone will lose access. This cannot be undone.',
+              '解散后所有成员将失去访问权限，无法撤销。',
+            )
+          : text(
+              'Você perderá o acesso a esta conversa.',
+              'You will lose access to this chat.',
+              '退出后将无法访问群聊。',
+            ),
+      dissolve
+          ? text('Dissolver', 'Dissolve', '解散群组')
+          : text('Sair', 'Leave', '退出群组'),
+    );
+    if (!mounted || !ok) return;
+    if (dissolve) {
+      await _repo.dissolveGroup(widget.groupId);
+    } else {
+      await _repo.leaveGroup(widget.groupId);
+    }
+    if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _changeGroupAvatar() async {
@@ -773,7 +1268,7 @@ class _GroupChatPageState extends State<GroupChatPage>
       context,
       repository: _repo,
       groupId: widget.groupId,
-      groupName: widget.groupName,
+      groupName: _groupName,
     );
     if (mounted) await _reload();
   }
@@ -782,7 +1277,7 @@ class _GroupChatPageState extends State<GroupChatPage>
     await GroupSummarySheet.show(
       context,
       groupId: widget.groupId,
-      groupName: widget.groupName,
+      groupName: _groupName,
       repository: _repo,
       consentStore: widget.consentStore,
     );
@@ -796,6 +1291,22 @@ class _GroupChatPageState extends State<GroupChatPage>
 
   @override
   Widget build(BuildContext context) {
+    if (_lostAccess) {
+      return Scaffold(
+        backgroundColor: CommunityStyle.chatBase,
+        appBar: AppBar(),
+        body: Center(
+          child: Text(
+            text(
+              'Você não tem mais acesso a este grupo.',
+              'You no longer have access to this group.',
+              '你已无法访问此群组。',
+            ),
+            style: const TextStyle(color: Colors.white),
+          ),
+        ),
+      );
+    }
     // 源码里状态栏（时间/电量）与标题栏是同一条背景渐变，没有分界线。
     // Android 默认状态栏是一块不透明纯色，必须设成透明并让内容绘制到
     // 状态栏后面，渐变才能从屏幕最顶端连续开始。
@@ -883,12 +1394,13 @@ class _GroupChatPageState extends State<GroupChatPage>
           ),
           Expanded(
             child: InkWell(
+              key: const Key('group-chat-title'),
               onTap: _openGroupDetails,
               borderRadius: BorderRadius.circular(18),
               child: Row(
                 children: [
                   CommunityAvatar(
-                    name: widget.groupName,
+                    name: _groupName,
                     avatarUrl: _groupAvatarUrl,
                     size: 36,
                   ),
@@ -899,7 +1411,7 @@ class _GroupChatPageState extends State<GroupChatPage>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          widget.groupName,
+                          _groupName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -943,91 +1455,15 @@ class _GroupChatPageState extends State<GroupChatPage>
               ),
             ),
           ),
-          PopupMenuButton<String>(
+          IconButton(
             key: const Key('group-chat-menu'),
-            tooltip: text('Opções do grupo', 'Group options', '群聊选项'),
-            color: const Color(0xFF252B31),
+            tooltip: text('Dados do grupo', 'Group details', '群资料'),
+            onPressed: _openGroupDetails,
             icon: const Icon(
               Icons.more_horiz,
               color: CommunityStyle.text72,
               size: 24,
             ),
-            onSelected: (value) {
-              if (value == 'atlas') {
-                _askAtlas();
-              } else if (value == 'blocks') {
-                _manageBlocks();
-              } else if (value == 'activities') {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => GroupActivitiesPage(
-                      repository: _repo,
-                      groupId: widget.groupId,
-                      groupName: widget.groupName,
-                    ),
-                  ),
-                );
-              } else if (value == 'mute') {
-                _toggleMuted();
-              } else {
-                _openGroupDetails();
-              }
-            },
-            itemBuilder: (_) => [
-              if (_goals.isNotEmpty)
-                PopupMenuItem(
-                  value: 'atlas',
-                  child: Text(
-                    text(
-                      'Atlas · Placar ao vivo',
-                      'Atlas · Live standings',
-                      'Atlas · 实时排名',
-                    ),
-                  ),
-                ),
-              PopupMenuItem(
-                value: 'activities',
-                child: Text(
-                  text('Atividades do grupo', 'Group activities', '小组活动'),
-                ),
-              ),
-              PopupMenuItem(
-                value: 'blocks',
-                child: Text(
-                  text('Pessoas bloqueadas', 'Blocked people', '已屏蔽用户'),
-                ),
-              ),
-              PopupMenuItem(
-                value: 'details',
-                child: Text(text('Dados do grupo', 'Group details', '群聊资料')),
-              ),
-              PopupMenuItem(
-                value: 'mute',
-                enabled: !_togglingMute,
-                child: Row(
-                  children: [
-                    Icon(
-                      _muted
-                          ? Icons.notifications_off_outlined
-                          : Icons.notifications_none,
-                      size: 18,
-                      color: CommunityStyle.text72,
-                    ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        _muted
-                            ? context.l10n.communityChatUnmute
-                            : context.l10n.communityChatMute,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
           ),
         ],
       ),
@@ -1044,12 +1480,15 @@ class _GroupChatPageState extends State<GroupChatPage>
         child: InkWell(
           onTap: goal.aggregation.isEmpty
               ? _openGroupSummary
-              : () => GroupActivitiesPage.openDetail(
-                  context,
-                  repository: _repo,
-                  groupId: widget.groupId,
-                  goalId: goal.id,
-                ),
+              : () async {
+                  await GroupActivitiesPage.openDetail(
+                    context,
+                    repository: _repo,
+                    groupId: widget.groupId,
+                    goalId: goal.id,
+                  );
+                  if (mounted) await _reload();
+                },
           borderRadius: BorderRadius.circular(16),
           // `.cmm-fixo` = var(--vidro) rgba(20,24,30,.34) 的玻璃卡片。
           // 模糊已由外层那块统一玻璃提供，这里不再嵌套 BackdropFilter：
@@ -1986,7 +2425,7 @@ class _GroupChatPageState extends State<GroupChatPage>
 
   CommunityGroup get _photoGroup => CommunityGroup.fromJson({
     'id': widget.groupId,
-    'name': widget.groupName,
+    'name': _groupName,
     'avatarUrl': _groupAvatarUrl,
     'membershipState': 'joined',
   });
@@ -2738,197 +3177,6 @@ class _ChatDoodlePainter extends CustomPainter {
   bool shouldRepaint(covariant _ChatDoodlePainter oldDelegate) => false;
 }
 
-class _GroupDetailsSheet extends StatelessWidget {
-  const _GroupDetailsSheet({
-    required this.groupId,
-    required this.groupName,
-    required this.description,
-    required this.avatarUrl,
-    required this.memberCount,
-    required this.members,
-    required this.goals,
-    required this.canEditAvatar,
-    required this.uploadingAvatar,
-    required this.onChangeAvatar,
-    required this.onInvite,
-    required this.onViewSummary,
-    required this.onOpenConsent,
-  });
-
-  final String groupId;
-  final String groupName;
-  final String description;
-  final String? avatarUrl;
-  final int memberCount;
-  final List<CommunityMember> members;
-  final List<CommunityGoal> goals;
-  final bool canEditAvatar;
-  final bool uploadingAvatar;
-  final VoidCallback onChangeAvatar;
-  final VoidCallback onInvite;
-  final VoidCallback onViewSummary;
-  final VoidCallback onOpenConsent;
-
-  @override
-  Widget build(BuildContext context) {
-    return _ChatSheetFrame(
-      folha: true,
-      title: 'Dados do time',
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Stack(
-              alignment: Alignment.bottomRight,
-              children: [
-                CommunityAvatar(
-                  name: groupName,
-                  avatarUrl: avatarUrl,
-                  size: 110,
-                ),
-                if (canEditAvatar)
-                  Material(
-                    color: CommunityStyle.textBright,
-                    shape: const CircleBorder(),
-                    child: InkResponse(
-                      onTap: uploadingAvatar ? null : onChangeAvatar,
-                      radius: 22,
-                      child: SizedBox(
-                        width: 38,
-                        height: 38,
-                        child: uploadingAvatar
-                            ? const Padding(
-                                padding: EdgeInsets.all(10),
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(
-                                Icons.photo_camera_outlined,
-                                size: 19,
-                                color: Color(0xFF14181D),
-                              ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Text(
-              groupName,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: CommunityStyle.textBright,
-                fontFamily: 'Urbanist',
-                fontWeight: FontWeight.w600,
-                fontSize: 20,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Time · $memberCount ${memberCount == 1 ? 'pessoa' : 'pessoas'}',
-              style: const TextStyle(
-                color: CommunityStyle.text50,
-                fontFamily: 'Urbanist',
-                fontSize: 13,
-              ),
-            ),
-            const SizedBox(height: 18),
-            if (description.trim().isNotEmpty)
-              _InfoSurface(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      description,
-                      style: const TextStyle(
-                        color: CommunityStyle.textBright,
-                        fontFamily: 'Urbanist',
-                        fontSize: 15,
-                        height: 1.45,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Dados do grupo',
-                      style: TextStyle(
-                        color: CommunityStyle.text50,
-                        fontFamily: 'Urbanist',
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 16),
-            _SheetSectionTitle(
-              icon: Icons.photo_outlined,
-              title: 'Mídia e fotos dos check-ins',
-              trailing: const Text('0  ›'),
-            ),
-            const SizedBox(height: 11),
-            const _EmptyMediaStrip(),
-            const SizedBox(height: 20),
-            _SheetSectionTitle(
-              icon: Icons.emoji_events_outlined,
-              title: 'Desafio do time',
-            ),
-            if (goals.isNotEmpty)
-              _SheetAction(
-                icon: Icons.flag_outlined,
-                label: goals.first.title,
-                subtitle:
-                    '${goals.first.participatingCount} participantes · ${goals.first.teamProgressPercent.toStringAsFixed(0)}% concluído',
-                onTap: onViewSummary,
-              )
-            else
-              const _EmptyDetailRow(
-                icon: Icons.flag_outlined,
-                label: 'Criar desafio do time',
-                subtitle: 'Defina o que, quanto e por quanto tempo',
-              ),
-            const Divider(height: 1, color: CommunityStyle.stroke),
-            const SizedBox(height: 16),
-            _SheetSectionTitle(
-              icon: Icons.group_outlined,
-              title: '$memberCount ${memberCount == 1 ? 'pessoa' : 'pessoas'}',
-            ),
-            const SizedBox(height: 6),
-            ...members.map((member) => _MemberDetailRow(member: member)),
-            const SizedBox(height: 14),
-            _SheetAction(
-              icon: Icons.insights_outlined,
-              label: CommunitySummaryCopy.of(context).t('openSummary'),
-              onTap: onViewSummary,
-            ),
-            _SheetAction(
-              icon: Icons.visibility_outlined,
-              label: CommunitySummaryCopy.of(context).t('consentTitle'),
-              onTap: onOpenConsent,
-            ),
-            if (canEditAvatar) ...[
-              const Divider(height: 1, color: CommunityStyle.stroke),
-              _SheetAction(
-                icon: Icons.person_add_alt_1_rounded,
-                label: 'Convidar pessoas',
-                onTap: onInvite,
-              ),
-              const Divider(height: 1, color: CommunityStyle.stroke),
-              _SheetAction(
-                icon: Icons.photo_outlined,
-                label: 'Alterar foto do grupo',
-                onTap: onChangeAvatar,
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _ChatSheetFrame extends StatelessWidget {
   const _ChatSheetFrame({required this.child, this.title, this.folha = false});
 
@@ -3086,202 +3334,6 @@ class _ChatSheetFrame extends StatelessWidget {
             );
           },
         ),
-      ),
-    );
-  }
-}
-
-class _InfoSurface extends StatelessWidget {
-  const _InfoSurface({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: CommunityStyle.card,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: child,
-    );
-  }
-}
-
-class _SheetSectionTitle extends StatelessWidget {
-  const _SheetSectionTitle({
-    required this.icon,
-    required this.title,
-    this.trailing,
-  });
-
-  final IconData icon;
-  final String title;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, color: CommunityStyle.text72, size: 18),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            title,
-            style: const TextStyle(
-              color: CommunityStyle.textBright,
-              fontFamily: 'Urbanist',
-              fontSize: 18,
-              fontWeight: FontWeight.w400,
-            ),
-          ),
-        ),
-        if (trailing != null)
-          DefaultTextStyle.merge(
-            style: const TextStyle(
-              color: CommunityStyle.text50,
-              fontFamily: 'Urbanist',
-              fontSize: 13,
-            ),
-            child: trailing!,
-          ),
-      ],
-    );
-  }
-}
-
-class _EmptyMediaStrip extends StatelessWidget {
-  const _EmptyMediaStrip();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 76,
-      child: Row(
-        children: List.generate(
-          4,
-          (index) => Expanded(
-            child: Container(
-              margin: EdgeInsets.only(right: index == 3 ? 0 : 8),
-              decoration: BoxDecoration(
-                color: const Color(0x10FFFFFF),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: CommunityStyle.stroke),
-              ),
-              child: const Icon(
-                Icons.image_outlined,
-                size: 19,
-                color: CommunityStyle.text50,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _EmptyDetailRow extends StatelessWidget {
-  const _EmptyDetailRow({
-    required this.icon,
-    required this.label,
-    required this.subtitle,
-  });
-
-  final IconData icon;
-  final String label;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
-      child: Row(
-        children: [
-          Icon(icon, size: 21, color: CommunityStyle.text72),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: CommunityStyle.textBright,
-                    fontFamily: 'Urbanist',
-                    fontSize: 15,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    color: CommunityStyle.text50,
-                    fontFamily: 'Urbanist',
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Icon(Icons.chevron_right_rounded, color: CommunityStyle.text50),
-        ],
-      ),
-    );
-  }
-}
-
-class _MemberDetailRow extends StatelessWidget {
-  const _MemberDetailRow({required this.member});
-
-  final CommunityMember member;
-
-  @override
-  Widget build(BuildContext context) {
-    final role = member.isMe
-        ? 'Você'
-        : member.role == 'owner' || member.role == 'admin'
-        ? 'Admin'
-        : 'Membro';
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      child: Row(
-        children: [
-          CommunityAvatar(
-            name: member.displayName,
-            avatarUrl: member.avatarUrl,
-            size: 36,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              member.isMe ? 'Você' : member.displayName,
-              style: const TextStyle(
-                color: CommunityStyle.textBright,
-                fontFamily: 'Urbanist',
-                fontSize: 15,
-              ),
-            ),
-          ),
-          if (role == 'Admin')
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: CommunityStyle.chip,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Text(
-                'Admin',
-                style: TextStyle(
-                  color: CommunityStyle.text72,
-                  fontFamily: 'Urbanist',
-                  fontSize: 11,
-                ),
-              ),
-            ),
-        ],
       ),
     );
   }
