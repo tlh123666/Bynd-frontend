@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../../core/auth/auth_session.dart';
 
 import '../../../design_system/design_system.dart';
 import 'community_style.dart';
@@ -15,6 +17,41 @@ class CommunityAvatar extends StatelessWidget {
   final String name;
   final String? avatarUrl;
   final double size;
+
+  // Signed URLs rotate even when the underlying object is unchanged. Reuse
+  // only an already decoded/pending Flutter image, never retry an old URL.
+  static final _avatars = <String, ({String url, DateTime until})>{};
+  static final _session = AuthSession.instance..addListener(_avatars.clear);
+
+  static String _cachedUrl(Uri uri, String url) {
+    if (kIsWeb || !_session.isAuthenticated || !uri.hasQuery) return url;
+    final params = Map.of(uri.queryParameters)
+      ..removeWhere((key, _) {
+        final name = key.toLowerCase();
+        return name.startsWith('x-amz-') ||
+            name.startsWith('x-oss-') ||
+            const {
+              'signature',
+              'expires',
+              'ossaccesskeyid',
+              'awsaccesskeyid',
+            }.contains(name);
+      });
+    final key = uri.replace(queryParameters: params).toString();
+    final old = _avatars.remove(key);
+    final now = DateTime.now();
+    if (old != null &&
+        now.isBefore(old.until) &&
+        PaintingBinding.instance.imageCache.containsKey(
+          NetworkImage(old.url),
+        )) {
+      _avatars[key] = old;
+      return old.url;
+    }
+    if (_avatars.length >= 200) _avatars.remove(_avatars.keys.first);
+    _avatars[key] = (url: url, until: now.add(const Duration(minutes: 10)));
+    return url;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +73,7 @@ class CommunityAvatar extends StatelessWidget {
         uri.host.isNotEmpty;
     final content = isNetworkUrl
         ? Image.network(
-            rawUrl!,
+            _cachedUrl(uri, rawUrl!),
             width: size,
             height: size,
             fit: BoxFit.cover,

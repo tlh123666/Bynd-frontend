@@ -22,6 +22,7 @@ import 'community_new_page.dart';
 import 'community_style.dart';
 import 'community_summary_copy.dart';
 import 'group_chat_page.dart';
+import 'group_standings_sheet.dart';
 import 'group_summary_sheet.dart';
 
 part 'community_home_surface.dart';
@@ -120,7 +121,7 @@ class _CommunityPageState extends State<CommunityPage> {
     } catch (_) {}
   }
 
-  Future<void> _reload() async {
+  Future<void> _reload({bool reuse = false}) async {
     if (!mounted) return;
     final epoch = ++_loadEpoch;
     setState(() {
@@ -188,14 +189,16 @@ class _CommunityPageState extends State<CommunityPage> {
           await Future.wait([
             () async {
               try {
-                final goals = (await _repo.groupGoals(
-                  group.id,
-                )).where((g) => g.status == 'active').toList();
+                final goals = CommunityGoal.standings(
+                  await _repo.groupGoals(group.id, reuse: reuse),
+                );
                 teamGoals[group.id] = goals.isEmpty ? null : goals.first;
+                rankings[group.id] = const [];
                 if (goals.isNotEmpty) {
                   rankings[group.id] = await _repo.goalRanking(
                     group.id,
                     goals.first.id,
+                    reuse: reuse,
                   );
                 }
               } catch (_) {
@@ -208,7 +211,10 @@ class _CommunityPageState extends State<CommunityPage> {
                   previews[group.id] = group.lastMessage;
                   return;
                 }
-                final messages = await _repo.listMessages(group.id);
+                final messages = await _repo.listMessages(
+                  group.id,
+                  reuse: reuse,
+                );
                 messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
                 previews[group.id] = messages.lastOrNull;
               } catch (_) {
@@ -281,7 +287,7 @@ class _CommunityPageState extends State<CommunityPage> {
         ),
       ),
     );
-    if (mounted) await _reload();
+    if (mounted) await _reload(reuse: true);
   }
 
   Future<void> _openNew({bool code = false}) async {
@@ -373,6 +379,7 @@ class _CommunityPageState extends State<CommunityPage> {
 
   @override
   Widget build(BuildContext context) => _CommunityHomeSurface(
+    repository: _repo,
     stories: _stories,
     onNewStory: _newStory,
     onStory: _openStory,

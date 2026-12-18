@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -43,13 +44,15 @@ Map<String, dynamic> message(String id, String content) => {
 };
 
 class ChatServer {
+  String token = 'token';
   String role = 'owner', targetRole = 'member';
   final requests = <http.Request>[];
-  bool standings = false, premium = true;
+  bool standings = false, premium = true, history = false;
+  Completer<void>? waitRanking;
   bool failSend = false, liked = false, failAudio = false;
   late final api = ApiClient(
     baseUrl: Uri.parse('https://example.test/api/v1'),
-    tokenProvider: () async => 'token',
+    tokenProvider: () async => token,
     client: MockClient((r) async {
       requests.add(r);
       final path = r.url.path;
@@ -98,6 +101,21 @@ class ChatServer {
             },
           ],
         };
+      } else if (history && path.endsWith('/goals')) {
+        data = {
+          'items': [
+            for (final id in ['tg', 'ces'])
+              {
+                'id': id,
+                'title': id,
+                'status': 'active',
+                'metric': 'workout_count',
+                'endsAt': id == 'tg'
+                    ? '2026-10-13T19:15:33Z'
+                    : '2026-10-15T15:14:04Z',
+              },
+          ],
+        };
       } else if (standings && path.endsWith('/goals')) {
         data = {
           'items': [
@@ -106,12 +124,21 @@ class ChatServer {
               'groupId': 'g1',
               'title': 'Sono',
               'category': 'sleep',
+              'metric': 'sleep_minutes',
+              'aggregation': 'average',
+              'startsAt': DateTime.now()
+                  .subtract(const Duration(days: 4))
+                  .toIso8601String(),
+              'endsAt': DateTime.now()
+                  .add(const Duration(days: 3))
+                  .toIso8601String(),
               'unit': 'min',
-              'participatingCount': 2,
+              'participatingCount': 5,
             },
           ],
         };
       } else if (path.endsWith('/ranking')) {
+        await waitRanking?.future;
         data = {
           'items': [
             {
@@ -127,6 +154,13 @@ class ChatServer {
               'currentValue': 462,
               'rank': 2,
             },
+            for (final (i, name) in ['Vó Lúcia', 'Carla', 'Roberto'].indexed)
+              {
+                'userId': 'member$i',
+                'displayName': name,
+                'currentValue': [451, 432, 408][i],
+                'rank': i + 3,
+              },
           ],
         };
       } else if (path.endsWith('/goals')) {
@@ -340,6 +374,142 @@ void main() {
           .first,
     );
     expect(tester.widget<ListTile>(row).onTap, isNull);
+  });
+
+  testWidgets('group header keeps its ranking row without an activity', (
+    tester,
+  ) async {
+    final server = ChatServer();
+    await mount(tester, server);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('group-chat-ranking'))).dy,
+      greaterThan(
+        tester.getBottomLeft(find.byKey(const Key('group-chat-title'))).dy - 1,
+      ),
+    );
+    expect(find.text('Ranking do grupo'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('group-chat-ranking')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('group-standings')), findsOneWidget);
+    expect(find.text('Abrir conversa'), findsOneWidget);
+  });
+
+  testWidgets('trophy opens standings before the ranking API responds', (
+    tester,
+  ) async {
+    final server = ChatServer()..standings = true;
+    await mount(tester, server);
+    server.waitRanking = Completer<void>();
+    await tester.tap(find.byIcon(Icons.emoji_events_outlined).first);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('group-standings')), findsOneWidget);
+    expect(find.text('7h54'), findsOneWidget);
+    server.waitRanking!.complete();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('community-standings-close')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('group-standings')), findsNothing);
+  });
+
+  testWidgets('ranking card opens standings independently of group settings', (
+    tester,
+  ) async {
+    final server = ChatServer()..standings = true;
+    await mount(tester, server);
+    tester.view.physicalSize = const Size(375, 812);
+    await tester.pumpAndSettle();
+    await capture(tester, 'group-chat-heading');
+    await tester.tap(find.byKey(const Key('group-chat-ranking')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('group-standings')), findsOneWidget);
+    expect(find.text('7h54'), findsOneWidget);
+    expect(find.text('7h42'), findsOneWidget);
+    expect(find.text('Bruno está 12 min na sua frente'), findsOneWidget);
+    expect(find.text('Abrir conversa'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('group-standings')),
+        matching: find.text('de 5'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('6h48'), findsOneWidget);
+    expect(find.text('PLACAR DA SEMANA'), findsOneWidget);
+    await capture(tester, 'group-standings');
+    await tester.tap(find.text('Abrir conversa'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('group-standings')), findsNothing);
+    expect(find.byKey(const Key('group-details')), findsNothing);
+  });
+
+  test(
+    'short-lived chat snapshots are scoped and writes invalidate history',
+    () async {
+      final server = ChatServer()..standings = true;
+      final repo = RemoteCommunityRepository(server.api);
+      for (var i = 0; i < 2; i++) {
+        await repo.listMessages('g1', reuse: true);
+        await repo.groupGoals('g1', reuse: true);
+        await repo.goalRanking('g1', 'goal', reuse: true);
+        await repo.markMessagesRead('g1', lastMessageId: 'card');
+      }
+      expect(server.requests, hasLength(4));
+      await repo.sendMessage('g1', 'Olá');
+      await repo.listMessages('g1', reuse: true);
+      expect(server.requests, hasLength(6));
+      await repo.listMessages('g2', reuse: true);
+      expect(server.requests, hasLength(7));
+      server.token = 'other';
+      await repo.listMessages('g1', reuse: true);
+      expect(server.requests, hasLength(8));
+      await repo.listMessages('g1');
+      expect(server.requests, hasLength(9));
+    },
+  );
+
+  testWidgets('quiet chats back off and still check messages', (tester) async {
+    final server = ChatServer();
+    await mount(tester, server);
+    int reads() => server.requests
+        .where((r) => r.method == 'GET' && r.url.path.endsWith('/messages'))
+        .length;
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(seconds: 5));
+    }
+    expect(reads(), 7);
+    await tester.pump(const Duration(seconds: 5));
+    expect(reads(), 7);
+    await tester.pump(const Duration(seconds: 5));
+    expect(reads(), 8);
+  });
+
+  testWidgets('expired active goals keep final standings and allow switching', (
+    tester,
+  ) async {
+    final server = ChatServer()..history = true;
+    await mount(tester, server);
+    await tester.tap(find.byKey(const Key('group-chat-ranking')));
+    await tester.pumpAndSettle();
+    expect(find.text('RESULTADO FINAL'), findsOneWidget);
+    expect(find.text('Nenhuma disputa ativa'), findsNothing);
+    expect(
+      server.requests
+          .lastWhere((r) => r.url.path.endsWith('/ranking'))
+          .url
+          .path,
+      endsWith('/ces/ranking'),
+    );
+    await tester.tap(find.byKey(const Key('standings-period')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('tg ·').last);
+    await tester.pumpAndSettle();
+    expect(
+      server.requests
+          .lastWhere((r) => r.url.path.endsWith('/ranking'))
+          .url
+          .path,
+      endsWith('/tg/ranking'),
+    );
   });
 
   testWidgets('live standings show real scores and send Atlas feedback', (

@@ -434,6 +434,7 @@ class CommunityRankingEntry {
 /// 群目标，对应 `GroupGoalData`。排名与「谁完成了今天」都挂在目标上。
 class CommunityGoal {
   const CommunityGoal({
+    this.startsAt,
     this.endsAt,
     this.aggregation = '',
     required this.id,
@@ -453,6 +454,7 @@ class CommunityGoal {
 
   factory CommunityGoal.fromJson(Map<String, dynamic> json) => CommunityGoal(
     aggregation: json['aggregation'] as String? ?? '',
+    startsAt: DateTime.tryParse(json['startsAt'] as String? ?? ''),
     endsAt: DateTime.tryParse(json['endsAt'] as String? ?? ''),
     id: json['id'] as String,
     groupId: json['groupId'] as String? ?? '',
@@ -471,7 +473,30 @@ class CommunityGoal {
     canManage: json['canManage'] as bool? ?? false,
   );
 
-  final DateTime? endsAt;
+  bool get hasEnded =>
+      status == 'ended' || (endsAt?.isBefore(DateTime.now()) ?? false);
+
+  // Older activities may still be marked active after the deadline.
+  static List<CommunityGoal> standings(Iterable<CommunityGoal> goals) {
+    final now = DateTime.now();
+    final result = goals
+        .where(
+          (g) =>
+              ['', 'active', 'ended'].contains(g.status) &&
+              !(g.startsAt?.isAfter(now) ?? false),
+        )
+        .toList();
+    final epoch = DateTime.fromMillisecondsSinceEpoch(0);
+    result.sort((a, b) {
+      if (a.hasEnded != b.hasEnded) return a.hasEnded ? 1 : -1;
+      DateTime order(CommunityGoal g) =>
+          (g.hasEnded ? g.endsAt : null) ?? g.startsAt ?? epoch;
+      return order(b).compareTo(order(a));
+    });
+    return result;
+  }
+
+  final DateTime? startsAt, endsAt;
   final String aggregation;
   final String id;
   final String groupId;

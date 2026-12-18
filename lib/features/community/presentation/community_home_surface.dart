@@ -4,6 +4,7 @@ part of 'community_page.dart';
 /// it and reserves enough space to reach the last card with either system inset.
 class _CommunityHomeSurface extends StatefulWidget {
   const _CommunityHomeSurface({
+    required this.repository,
     required this.loading,
     required this.stories,
     required this.onNewStory,
@@ -31,6 +32,7 @@ class _CommunityHomeSurface extends StatefulWidget {
   final VoidCallback onNewStory;
   final ValueChanged<CommunityStory> onStory;
   final bool loading;
+  final RemoteCommunityRepository repository;
   final String? error;
   final List<CommunityGroup> groups;
   final List<CuratedChallenge> challenges, recommendations;
@@ -800,7 +802,7 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
                           SizedBox(
                             width: 58,
                             child: Text(
-                              _rankingValue(r.currentValue, goal),
+                              standingValue(r.currentValue, goal),
                               textAlign: TextAlign.right,
                               maxLines: 1,
                               style: font(17, weight: FontWeight.w300),
@@ -844,204 +846,14 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
     final entries =
         widget.rankings[group.id] ?? const <CommunityRankingEntry>[];
     final goal = widget.goals[group.id];
-    final mine = entries.where((e) => e.isMe).firstOrNull;
-    final openConversation = await showAppContentSheet<bool>(
+    final openConversation = await GroupStandingsSheet.show(
       context,
-      (sheetContext) => Column(
-        children: [
-          SizedBox(
-            height: 56,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Text(
-                  group.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: font(17, weight: FontWeight.w500),
-                ),
-                Positioned(
-                  left: 8,
-                  child: IconButton(
-                    key: const Key('community-standings-close'),
-                    tooltip: MaterialLocalizations.of(
-                      sheetContext,
-                    ).closeButtonTooltip,
-                    onPressed: () => Navigator.of(sheetContext).pop(),
-                    icon: const Icon(Icons.close, size: 20, color: _text),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: ListView(
-              key: const Key('community-standings-list'),
-              padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
-              children: [
-                Row(
-                  children: [
-                    CommunityAvatar(
-                      name: group.name,
-                      avatarUrl: group.avatarUrl,
-                      size: 56,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _teamHeadline(group, goal, entries, mine),
-                            style: font(17),
-                          ),
-                          if (goal != null)
-                            Text(goal.title, style: font(13, color: _muted)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 22),
-                const Divider(height: 1, color: Color(0x14FFFFFF)),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  child: Row(
-                    children: [
-                      if (mine != null)
-                        Expanded(
-                          child: Text(
-                            '${mine.rank}º ${t('de', 'of', '/')} ${entries.length}',
-                            style: font(26, weight: FontWeight.w300),
-                          ),
-                        ),
-                      if (goal?.endsAt != null)
-                        Expanded(
-                          child: Text(
-                            _remaining(goal),
-                            style: font(15, color: _muted),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1, color: Color(0x14FFFFFF)),
-                const SizedBox(height: 20),
-                Text(
-                  t('Placar do grupo', 'Group standings', '群组排行榜'),
-                  style: font(13, color: _muted),
-                ),
-                const SizedBox(height: 12),
-                if (entries.isEmpty)
-                  Text(
-                    t('Sem resultados ainda', 'No results yet', '暂无成绩'),
-                    style: font(14, color: _muted),
-                  ),
-                for (final entry in entries)
-                  Container(
-                    key: ValueKey('community-standings-row-${entry.userId}'),
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: entry.isMe
-                          ? const Color(0x0FFFFFFF)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 18,
-                          child: Text(
-                            '${entry.rank}',
-                            style: font(17, color: _muted),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        CommunityAvatar(
-                          name: entry.displayName,
-                          avatarUrl: entry.avatarUrl,
-                          size: 28,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            entry.isMe
-                                ? t('Você', 'You', '你')
-                                : entry.displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: font(15),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        SizedBox(
-                          width: 48,
-                          child: LinearProgressIndicator(
-                            minHeight: 2,
-                            value: (entry.progressPercent / 100).clamp(0, 1),
-                            color: entry.isMe
-                                ? const Color(0xFFFF6900)
-                                : const Color(0xB3F4F5F7),
-                            backgroundColor: const Color(0x1AFFFFFF),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        SizedBox(
-                          width: 58,
-                          child: Text(
-                            _rankingValue(entry.currentValue, goal),
-                            textAlign: TextAlign.right,
-                            maxLines: 1,
-                            style: font(17, weight: FontWeight.w300),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  OutlinedButton(
-                    onPressed: () => Navigator.of(sheetContext).pop(),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(100, 48),
-                      foregroundColor: _text,
-                      side: const BorderSide(color: Color(0x1AFFFFFF)),
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Text(t('Fechar', 'Close', '关闭'), style: font(13)),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: FilledButton(
-                      onPressed: () => Navigator.of(sheetContext).pop(true),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        backgroundColor: _text,
-                        foregroundColor: const Color(0xFF111519),
-                        shape: const StadiumBorder(),
-                      ),
-                      child: Text(
-                        t('Abrir conversa', 'Open conversation', '打开群聊'),
-                        style: font(13, color: const Color(0xFF111519)),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+      repository: widget.repository,
+      groupId: group.id,
+      name: group.name,
+      avatar: group.avatarUrl,
+      goal: goal,
+      entries: entries,
     );
     if (mounted && openConversation == true) widget.onGroup(group);
   }
@@ -1052,6 +864,7 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
     List<CommunityRankingEntry> entries,
     CommunityRankingEntry? mine,
   ) {
+    if (goal?.hasEnded == true) return goal!.title;
     if (mine != null && mine.rank > 1) {
       final ahead = entries.where((r) => r.rank == mine.rank - 1).firstOrNull;
       if (ahead != null && ahead.currentValue > mine.currentValue) {
@@ -1070,6 +883,7 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
   }
 
   String _remaining(CommunityGoal? goal) {
+    if (goal?.hasEnded == true) return t('Concluído', 'Ended', '已结束');
     if (goal?.endsAt == null) return '';
     final end = goal!.endsAt!.toLocal();
     final now = DateTime.now();
@@ -1081,15 +895,6 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
     if (days < 0) return t('Concluído', 'Ended', '已结束');
     if (days == 0) return t('Termina hoje', 'Ends today', '今天结束');
     return t('faltam $days dias', '$days days left', '还剩 $days 天');
-  }
-
-  String _rankingValue(double value, CommunityGoal? goal) {
-    if (['sleep', 'sleep_recovery'].contains(goal?.category) &&
-        ['min', 'minutes', 'minutos'].contains(goal?.unit)) {
-      final minutes = value.round();
-      return '${minutes ~/ 60}h${(minutes % 60).toString().padLeft(2, '0')}';
-    }
-    return '${value.toStringAsFixed(value == value.roundToDouble() ? 0 : 1)} ${goal?.unit ?? ''}';
   }
 
   Widget _recommendation(CuratedChallenge c) =>

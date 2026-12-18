@@ -23,6 +23,7 @@ import 'community_story_capture.dart';
 import 'group_photo_message.dart';
 import 'group_activities_page.dart';
 import 'group_edit_sheet.dart';
+import 'group_standings_sheet.dart';
 import 'community_checkin_copy.dart';
 import 'community_style.dart';
 import 'community_summary_copy.dart';
@@ -104,6 +105,8 @@ class _GroupChatPageState extends State<GroupChatPage>
   List<CommunityMessage> _messages = const [];
   List<CommunityMember> _members = const [];
   List<CommunityGoal> _goals = const [];
+  bool _goalLoadFailed = false;
+  bool get _hasLiveGoal => _goals.isNotEmpty && !_goals.first.hasEnded;
   List<CommunityRankingEntry> _scores = const [];
   bool _atlasLoading = false;
   bool? _rating;
@@ -132,29 +135,23 @@ class _GroupChatPageState extends State<GroupChatPage>
   String? _atlasAnswer;
   int _scoreRequest = 0;
 
-  String _score(double value, CommunityGoal goal) {
-    if (['min', 'minutes', 'minutos'].contains(goal.unit) &&
-        goal.category.startsWith('sleep')) {
-      final minutes = value.round();
-      return '${minutes ~/ 60}h${(minutes % 60).toString().padLeft(2, '0')}';
-    }
-    return '${value.toStringAsFixed(value % 1 == 0 ? 0 : 1)} ${goal.unit}'
-        .trim();
-  }
-
-  Future<void> _refreshScores() async {
+  Future<void> _refreshScores({bool reuse = false}) async {
     if (_goals.isEmpty) return;
     final goal = _goals.first;
     final request = ++_scoreRequest;
     try {
-      final rows = await _repo.goalRanking(widget.groupId, goal.id);
+      final rows = await _repo.goalRanking(
+        widget.groupId,
+        goal.id,
+        reuse: reuse,
+      );
       if (mounted &&
           request == _scoreRequest &&
           _goals.firstOrNull?.id == goal.id) {
         setState(() => _scores = rows);
       }
-    } catch (_) {
-      /* Keep the previous standings during temporary failures. */
+    } catch (error) {
+      if (mounted && request == _scoreRequest) _checkMembershipError(error);
     }
   }
 
@@ -354,7 +351,7 @@ class _GroupChatPageState extends State<GroupChatPage>
     _draft.addListener(_draftChanged);
     WidgetsBinding.instance.addObserver(this);
     _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) => _poll());
-    _reload();
+    _reload(reuse: true);
   }
 
   @override
@@ -398,10 +395,12 @@ class _GroupChatPageState extends State<GroupChatPage>
       return false;
     }
     _pollTimer?.cancel();
+    _repo.clearChatCache();
     _messageRevision++;
     _atlasVisibilityRevision++;
     setState(() {
       _lostAccess = true;
+      _scores = const [];
       _messages = const [];
       _members = const [];
       _goals = const [];
@@ -412,15 +411,19 @@ class _GroupChatPageState extends State<GroupChatPage>
     return true;
   }
 
-  Future<void> _reload() async {
+  Future<void> _reload({bool reuse = false}) async {
+    _messageRevision++;
+    _idleChecks = 0;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final results = await Future.wait<Object>([
-        _repo.listMessages(widget.groupId),
-        _repo.groupGoals(widget.groupId).catchError((_) => <CommunityGoal>[]),
+        _repo.listMessages(widget.groupId, reuse: reuse),
+        _repo
+            .groupGoals(widget.groupId, reuse: reuse)
+            .then<Object>((items) => items, onError: (Object error) => error),
         _repo.groupDetail(widget.groupId),
       ]);
       final messages = results[0] as List<CommunityMessage>
@@ -430,13 +433,10 @@ class _GroupChatPageState extends State<GroupChatPage>
         _messages = messages;
         final group = results[2] as CommunityGroup;
         _applyDetails(group);
-        final goals = (results[1] as List<CommunityGoal>)
-            .where(
-              (g) =>
-                  g.status != 'ended' &&
-                  !(g.endsAt?.isBefore(DateTime.now()) ?? false),
-            )
-            .toList();
+        _goalLoadFailed = results[1] is! List<CommunityGoal>;
+        final goals = _goalLoadFailed
+            ? _goals
+            : CommunityGoal.standings(results[1] as List<CommunityGoal>);
         if (goals.firstOrNull?.id != _goals.firstOrNull?.id) {
           _scores = const [];
           _atlasAnswer = null;
@@ -446,7 +446,7 @@ class _GroupChatPageState extends State<GroupChatPage>
         _muted = group.messageMuted;
         _loading = false;
       });
-      if (_goals.isNotEmpty) unawaited(_refreshScores());
+      if (_goals.isNotEmpty) unawaited(_refreshScores(reuse: reuse));
       if (messages.isNotEmpty) {
         unawaited(
           _repo
@@ -587,6 +587,7 @@ class _GroupChatPageState extends State<GroupChatPage>
         mentionAll: mentionAll,
       );
       if (!mounted) return false;
+      _idleChecks = 0;
       _messageRevision++;
       setState(
         () => _messages = [
@@ -645,11 +646,13 @@ class _GroupChatPageState extends State<GroupChatPage>
       unawaited(_finishRecording(send: false));
     }
     if (state == AppLifecycleState.resumed) {
+      _idleChecks = 0;
       unawaited(_poll());
       _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) => _poll());
     }
   }
 
+  int _idleChecks = 0;
   Future<void> _poll() async {
     if (_lostAccess ||
         _polling ||
@@ -657,6 +660,12 @@ class _GroupChatPageState extends State<GroupChatPage>
         _sending ||
         ModalRoute.of(context)?.isCurrent != true) {
       return;
+    }
+    // Busy chats stay at 5s. Quiet chats check every 10s, then every 15s.
+    if (_idleChecks >= 6) {
+      _idleChecks++;
+      final interval = _idleChecks >= 18 ? 3 : 2;
+      if (_idleChecks % interval != 0) return;
     }
     _polling = true;
     final revision = _messageRevision;
@@ -670,6 +679,11 @@ class _GroupChatPageState extends State<GroupChatPage>
         _messages = messages;
         _likes.removeWhere((key, _) => !_liking.contains(key));
       });
+      if (latest != previous) {
+        _idleChecks = 0;
+      } else if (_idleChecks < 6) {
+        _idleChecks++;
+      }
       if (latest != null && latest != previous) {
         unawaited(
           _repo
@@ -882,7 +896,7 @@ class _GroupChatPageState extends State<GroupChatPage>
                           : null),
                   onTap: closeThen(_activities),
                 ),
-                if (_goals.isNotEmpty)
+                if (_hasLiveGoal)
                   _SheetAction(
                     icon: Icons.auto_awesome_outlined,
                     label: text(
@@ -1358,7 +1372,7 @@ class _GroupChatPageState extends State<GroupChatPage>
                             ),
                           ),
                           _headerBar(),
-                          if (_goals.isNotEmpty) _goalStrip(_goals.first),
+                          if (!_lostAccess) _goalStrip(_goals.firstOrNull),
                         ],
                       ),
                     ),
@@ -1380,15 +1394,15 @@ class _GroupChatPageState extends State<GroupChatPage>
     // 玻璃，标题栏和时间/电量那一栏就会变成两种不同的材质。
     return Container(
       height: 56,
-      padding: const EdgeInsets.only(left: 10, right: 6),
+      padding: const EdgeInsets.only(left: 4, right: 8),
       child: Row(
         children: [
           IconButton(
             tooltip: MaterialLocalizations.of(context).backButtonTooltip,
             onPressed: () => Navigator.of(context).maybePop(),
             icon: const Icon(
-              Icons.chevron_left_rounded,
-              size: 22,
+              Icons.arrow_back_ios_new_rounded,
+              size: 16,
               color: CommunityStyle.textBright,
             ),
           ),
@@ -1417,9 +1431,9 @@ class _GroupChatPageState extends State<GroupChatPage>
                           style: const TextStyle(
                             color: CommunityStyle.textBright,
                             fontFamily: 'Urbanist',
-                            fontSize: 17,
+                            fontSize: 15,
                             fontWeight: FontWeight.w500,
-                            height: 21 / 17,
+                            height: 20 / 15,
                           ),
                         ),
                         Text(
@@ -1432,6 +1446,8 @@ class _GroupChatPageState extends State<GroupChatPage>
                               : _members.isEmpty
                               ? context.l10n.communityMemberCount(0)
                               : _members
+                                    .where((m) => !m.isMe)
+                                    .followedBy(_members.where((m) => m.isMe))
                                     .map(
                                       (m) => m.isMe
                                           ? text('você', 'you', '你')
@@ -1462,7 +1478,7 @@ class _GroupChatPageState extends State<GroupChatPage>
             icon: const Icon(
               Icons.more_horiz,
               color: CommunityStyle.text72,
-              size: 24,
+              size: 19,
             ),
           ),
         ],
@@ -1470,84 +1486,119 @@ class _GroupChatPageState extends State<GroupChatPage>
     );
   }
 
-  Widget _goalStrip(CommunityGoal goal) {
+  Future<void> _openStandings() async {
+    if (_lostAccess || ModalRoute.of(context)?.isCurrent != true) return;
+    final goal = _goals.firstOrNull;
+    _draftFocus.unfocus();
+    final open = await GroupStandingsSheet.show(
+      context,
+      name: _groupName,
+      avatar: _groupAvatarUrl,
+      goal: goal,
+      entries: _scores,
+      repository: _repo,
+      groupId: widget.groupId,
+      onError: (error) {
+        if (mounted) _checkMembershipError(error);
+      },
+      onUpdate: (goals, rows) {
+        if (!mounted || _lostAccess) return;
+        _scoreRequest++;
+        setState(() {
+          _goalLoadFailed = false;
+          _goals = goals;
+          _scores = rows;
+        });
+      },
+    );
+    if (mounted && open == true && !_lostAccess) {
+      _jumpToBottom();
+      _draftFocus.requestFocus();
+    }
+  }
+
+  Widget _goalStrip(CommunityGoal? goal) {
     final me = _scores.where((r) => r.isMe).firstOrNull;
-    final progress = goal.teamProgressPercent.clamp(0.0, 100.0);
+    final subtitle = goal == null
+        ? (_loading
+              ? '…'
+              : _goalLoadFailed
+              ? text('Toque para tentar novamente', 'Tap to retry', '点击重试')
+              : text('Nenhuma disputa ativa', 'No active contest', '暂无进行中的比赛'))
+        : _scores.isEmpty
+        ? text('Sem resultados ainda', 'No results yet', '暂无成绩')
+        : _scores
+              .take(3)
+              .map(
+                (r) =>
+                    "${r.isMe ? text('você', 'you', '你') : r.displayName} ${standingValue(r.currentValue, goal)}",
+              )
+              .join(' · ');
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       child: Material(
-        color: Colors.transparent,
+        color: const Color(0x15ffffff),
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: goal.aggregation.isEmpty
-              ? _openGroupSummary
-              : () async {
-                  await GroupActivitiesPage.openDetail(
-                    context,
-                    repository: _repo,
-                    groupId: widget.groupId,
-                    goalId: goal.id,
-                  );
-                  if (mounted) await _reload();
-                },
-          borderRadius: BorderRadius.circular(16),
-          // `.cmm-fixo` = var(--vidro) rgba(20,24,30,.34) 的玻璃卡片。
-          // 模糊已由外层那块统一玻璃提供，这里不再嵌套 BackdropFilter：
-          // 否则会重复模糊，卡片和顶部玻璃会显得是两种材质。
+          key: const Key('group-chat-ranking'),
+          onTap: _loading ? null : _openStandings,
           child: Container(
             height: 64,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              color: CommunityStyle.chatGlass,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: CommunityStyle.chatGlassEdge),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: const BoxDecoration(
+              border: Border(
+                top: BorderSide(color: CommunityStyle.chatGlassEdge),
+              ),
             ),
             child: Row(
               children: [
                 const Icon(
                   Icons.emoji_events_outlined,
-                  color: CommunityStyle.text72,
-                  size: 20,
+                  size: 18,
+                  color: CommunityStyle.textBright,
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        goal.title,
+                        goal?.hasEnded == true
+                            ? "${goal!.title} · ${text('Encerrada', 'Ended', '已结束')}"
+                            : goal?.title ??
+                                  text(
+                                    'Ranking do grupo',
+                                    'Group ranking',
+                                    '群排名',
+                                  ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: CommunityStyle.textBright,
                           fontFamily: 'Urbanist',
-                          fontSize: 13,
                           fontWeight: FontWeight.w500,
+                          fontSize: 13,
+                          height: 17 / 13,
+                          color: CommunityStyle.textBright,
                         ),
                       ),
-                      const SizedBox(height: 2),
                       Text(
-                        _scores.isEmpty
-                            ? '${progress.toStringAsFixed(0)}% ${goal.unit}'
-                            : _scores
-                                  .take(3)
-                                  .map(
-                                    (r) =>
-                                        "${r.isMe ? text('você', 'you', '你') : r.displayName} ${_score(r.currentValue, goal)}",
-                                  )
-                                  .join(' · '),
+                        subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: CommunityStyle.text50,
                           fontFamily: 'Urbanist',
-                          fontSize: 11,
+                          fontSize: 13,
+                          height: 17 / 13,
+                          color: CommunityStyle.text50,
                         ),
                       ),
                     ],
                   ),
                 ),
-                if (me != null)
+                const SizedBox(width: 8),
+                if (me != null && goal != null)
                   Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -1559,11 +1610,13 @@ class _GroupChatPageState extends State<GroupChatPage>
                           fontSize: 24,
                           height: 1.1,
                           fontWeight: FontWeight.w300,
+                          color: CommunityStyle.textBright,
                         ),
                       ),
                       Text(
                         "${text('de', 'of', '共')} ${_scores.length}",
                         style: const TextStyle(
+                          fontFamily: 'Urbanist',
                           color: CommunityStyle.text50,
                           fontSize: 11,
                         ),
@@ -1571,20 +1624,10 @@ class _GroupChatPageState extends State<GroupChatPage>
                     ],
                   )
                 else
-                  Text(
-                    '${goal.participatingCount}',
-                    style: const TextStyle(
-                      color: CommunityStyle.textBright,
-                      fontFamily: 'Urbanist',
-                      fontSize: 17,
-                      fontWeight: FontWeight.w300,
-                    ),
-                  ),
-                if (me == null)
                   const Icon(
-                    Icons.chevron_right_rounded,
+                    Icons.chevron_right,
+                    size: 18,
                     color: CommunityStyle.text50,
-                    size: 17,
                   ),
               ],
             ),
@@ -1594,9 +1637,7 @@ class _GroupChatPageState extends State<GroupChatPage>
     );
   }
 
-  // 浮层占位：状态栏高度 + 标题栏 58 + 目标条（52 高 + 12 外边距）。
-  double get _contentTopInset =>
-      MediaQuery.paddingOf(context).top + (_goals.isNotEmpty ? 132 : 66);
+  double get _contentTopInset => MediaQuery.paddingOf(context).top + 132;
 
   /// 输入框实测约 136px（外 22+14、内 11+10、文本行 24、间隔 12、按钮 38），
   /// 再加安全区与 24px 呼吸位 —— 最后一条消息不再被输入框压住。
@@ -1725,7 +1766,7 @@ class _GroupChatPageState extends State<GroupChatPage>
                                   ClipboardData(text: _atlasAnswer!),
                                 ),
                               ),
-                              if (_goals.isNotEmpty && _atlasQuestion == null)
+                              if (_hasLiveGoal && _atlasQuestion == null)
                                 for (final positive in [true, false])
                                   IconButton(
                                     visualDensity: VisualDensity.compact,

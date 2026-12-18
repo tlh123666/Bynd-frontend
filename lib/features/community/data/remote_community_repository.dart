@@ -17,12 +17,74 @@ class RemoteCommunityRepository {
     String method,
     String path, {
     Map<String, dynamic>? body,
-  }) => client.request(
-    method,
-    path,
-    body: body,
-    expectedAccessToken: expectedAccessToken,
-  );
+  }) async {
+    final data = await client.request(
+      method,
+      path,
+      body: body,
+      expectedAccessToken: expectedAccessToken,
+    );
+    if (method != 'GET' && !path.endsWith('/messages/read')) {
+      if (path.contains('/messages') && !path.endsWith('/block')) {
+        _version++;
+        _recent.removeWhere((key, _) => key.endsWith('/messages'));
+      } else {
+        clearChatCache();
+      }
+    }
+    return data;
+  }
+
+  // Session-only: never persist private messages or signed media URLs on disk.
+  final _recent = <String, ({DateTime until, Map<String, dynamic> data})>{};
+  String? _session;
+  int _version = 0;
+  final _read = <String, String>{};
+  void clearChatCache() {
+    _version++;
+    _recent.clear();
+    _read.clear();
+  }
+
+  Future<String?> _scope() async {
+    final token = await client.tokenProvider();
+    if (token != _session) {
+      clearChatCache();
+      _session = token;
+    }
+    return token;
+  }
+
+  Future<Map<String, dynamic>> _snapshot(
+    String path,
+    Duration ttl,
+    bool reuse,
+  ) async {
+    final token = await _scope();
+    final version = _version;
+    final now = DateTime.now();
+    _recent.removeWhere((_, v) => !v.until.isAfter(now));
+    final cached = _recent[path];
+    if (reuse &&
+        cached != null &&
+        token != null &&
+        token.isNotEmpty &&
+        (expectedAccessToken == null || expectedAccessToken == token)) {
+      return cached.data;
+    }
+    final data = await _call('GET', path);
+    if (token != null &&
+        token.isNotEmpty &&
+        version == _version &&
+        token == _session) {
+      _recent.remove(path);
+      while (_recent.length >= 30) {
+        _recent.remove(_recent.keys.first);
+      }
+      _recent[path] = (until: now.add(ttl), data: data);
+    }
+    return data;
+  }
 
   Future<Map<String, dynamic>> activityRequest(
     String method,
@@ -279,10 +341,14 @@ class RemoteCommunityRepository {
 
   // ---- 消息 ----
 
-  Future<List<CommunityMessage>> listMessages(String groupId) async {
-    final data = await _call(
-      'GET',
+  Future<List<CommunityMessage>> listMessages(
+    String groupId, {
+    bool reuse = false,
+  }) async {
+    final data = await _snapshot(
       ApiEndpoints.communityGroupMessages(groupId),
+      const Duration(seconds: 5),
+      reuse,
     );
     return (data['items'] as List<Object?>? ?? const [])
         .map((e) => CommunityMessage.fromJson(e as Map<String, dynamic>))
@@ -329,6 +395,8 @@ class RemoteCommunityRepository {
       filename: 'checkin.png',
       expectedAccessToken: expectedAccessToken,
     );
+    _version++;
+    _recent.remove(ApiEndpoints.communityGroupMessages(groupId));
     return CommunityMessage.fromJson(data);
   }
 
@@ -352,6 +420,8 @@ class RemoteCommunityRepository {
       filename: 'voice.m4a',
       expectedAccessToken: expectedAccessToken,
     );
+    _version++;
+    _recent.remove(ApiEndpoints.communityGroupMessages(groupId));
     return CommunityMessage.fromJson(data);
   }
 
@@ -406,11 +476,20 @@ class RemoteCommunityRepository {
   Future<void> markMessagesRead(
     String groupId, {
     required String lastMessageId,
-  }) => _call(
-    'POST',
-    ApiEndpoints.communityGroupMessagesRead(groupId),
-    body: {'lastMessageId': lastMessageId},
-  );
+  }) async {
+    final token = await _scope();
+    if (token != null &&
+        _read[groupId] == lastMessageId &&
+        (expectedAccessToken == null || expectedAccessToken == token)) {
+      return;
+    }
+    await _call(
+      'POST',
+      ApiEndpoints.communityGroupMessagesRead(groupId),
+      body: {'lastMessageId': lastMessageId},
+    );
+    if (token == _session) _read[groupId] = lastMessageId;
+  }
 
   Future<void> deleteMessage(String groupId, String messageId) =>
       _call('DELETE', ApiEndpoints.communityGroupMessage(groupId, messageId));
@@ -501,11 +580,13 @@ class RemoteCommunityRepository {
   /// 群目标排名：需要先知道 goalId，见 [firstGoalId]。
   Future<List<CommunityRankingEntry>> goalRanking(
     String groupId,
-    String goalId,
-  ) async {
-    final data = await _call(
-      'GET',
+    String goalId, {
+    bool reuse = false,
+  }) async {
+    final data = await _snapshot(
       ApiEndpoints.communityGroupGoalRanking(groupId, goalId),
+      const Duration(seconds: 30),
+      reuse,
     );
     return (data['items'] as List<Object?>? ?? const [])
         .map((e) => CommunityRankingEntry.fromJson(e as Map<String, dynamic>))
@@ -513,8 +594,15 @@ class RemoteCommunityRepository {
   }
 
   /// 群目标列表（排名的 goalId 从这里来）。
-  Future<List<CommunityGoal>> groupGoals(String groupId) async {
-    final data = await _call('GET', ApiEndpoints.communityGroupGoals(groupId));
+  Future<List<CommunityGoal>> groupGoals(
+    String groupId, {
+    bool reuse = false,
+  }) async {
+    final data = await _snapshot(
+      ApiEndpoints.communityGroupGoals(groupId),
+      const Duration(seconds: 60),
+      reuse,
+    );
     return (data['items'] as List<Object?>? ?? const [])
         .map((e) => CommunityGoal.fromJson(e as Map<String, dynamic>))
         .toList();
