@@ -1643,6 +1643,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityHintStepsMovement => 'steps and movement';
 
   @override
+  String get activityHintIntervals => 'intervals';
+
+  @override
   String get activityHintMachineDistance => 'machine distance';
 
   @override

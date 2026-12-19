@@ -410,7 +410,7 @@ class _ActivitySelectionSheetState extends State<ActivitySelectionSheet> {
                   type: type,
                   title: recent?.name,
                   iconKey: type.iconKey ?? recent?.iconKey,
-                  subtitle: type.description ?? '',
+                  subtitle: activityTypeSubtitle(type, context.l10n),
                   selected: type.id == widget.selectedId,
                   showTopDivider: index > 1,
                   onTap: () => Navigator.of(context).pop(type),

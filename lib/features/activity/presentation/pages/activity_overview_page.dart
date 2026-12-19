@@ -1279,7 +1279,10 @@ class _RecentActivityTypes extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  _description(featured[i], context.l10n),
+                                  activityTypeSubtitle(
+                                    featured[i],
+                                    context.l10n,
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTypography.caption.copyWith(
@@ -1335,17 +1338,6 @@ class _RecentActivityTypes extends StatelessWidget {
         '${type.id} ${type.displayName ?? ''} ${type.searchAliases.join(' ')}'
             .toLowerCase();
     return terms.any(text.contains);
-  }
-
-  String _description(ActivityType type, AppLocalizations strings) {
-    if (type.usesStrengthSets || type.category == ActivityCategory.strength) {
-      return strings.activityDemoSetsAndWeight;
-    }
-    if (type.hasRouteToggle ||
-        type.livePageFamily == ActivityLivePageFamily.map) {
-      return strings.activityDemoWithGps;
-    }
-    return type.description ?? activityTypeLocalizedName(type, strings);
   }
 
   IconData _activityIconForKey(String key) => switch (key) {

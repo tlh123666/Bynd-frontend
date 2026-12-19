@@ -1655,6 +1655,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get activityHintStepsMovement => 'passos e movimento';
 
   @override
+  String get activityHintIntervals => 'intervalos';
+
+  @override
   String get activityHintMachineDistance => 'distância da máquina';
 
   @override
@@ -11093,6 +11096,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get activityHintStepsMovement => 'passos e movimento';
+
+  @override
+  String get activityHintIntervals => 'intervalos';
 
   @override
   String get activityHintMachineDistance => 'distância da máquina';

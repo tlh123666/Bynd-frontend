@@ -616,6 +616,7 @@
   "activityHintHeartRateNoMovement": "coração sem movimento",
   "activityHintBreathingCalm": "respiração e calma",
   "activityHintStepsMovement": "passos e movimento",
+  "activityHintIntervals": "intervalos",
   "activityHintMachineDistance": "distância da máquina",
   "activityHintTimeHeartRate": "tempo e coração",
   "noActivityMatches": "Nenhuma modalidade com “{query}”. Use “Outro”.",

@@ -594,6 +594,7 @@
   "activityHintHeartRateNoMovement": "heart rate, no movement",
   "activityHintBreathingCalm": "breathing and calm",
   "activityHintStepsMovement": "steps and movement",
+  "activityHintIntervals": "intervals",
   "activityHintMachineDistance": "machine distance",
   "activityHintTimeHeartRate": "time and heart rate",
   "noActivityMatches": "No activity matches “{query}”. Try “Other”.",

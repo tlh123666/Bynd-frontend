@@ -2891,6 +2891,12 @@ abstract class AppLocalizations {
   /// **'passos e movimento'**
   String get activityHintStepsMovement;
 
+  /// No description provided for @activityHintIntervals.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'intervalos'**
+  String get activityHintIntervals;
+
   /// No description provided for @activityHintMachineDistance.
   ///
   /// In pt_BR, this message translates to:
