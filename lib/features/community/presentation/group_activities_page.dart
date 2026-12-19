@@ -23,11 +23,31 @@ String activitySource(BuildContext c, String source) => switch (source) {
   _ => ac(c, '导入或混合来源', 'Imported / mixed', 'Importado / misto'),
 };
 String activityAggregation(BuildContext c, String mode) => switch (mode) {
+  'streak' => ac(c, '连续达标天数', 'Longest streak', 'Maior sequência'),
+  'improvement' => ac(c, '个人进步比例', 'Personal improvement', 'Evolução pessoal'),
   'sum' => ac(c, '累计值', 'Total', 'Acumulado'),
   'average' => ac(c, '每日平均', 'Daily average', 'Média diária'),
   _ => ac(c, '达标天数', 'Days meeting target', 'Dias com meta atingida'),
 };
 const activityMetrics = {
+  'bedtime': ('早睡', 'Early bedtime', 'Dormir cedo', '0/1'),
+  'wake_time': ('规律起床', 'Regular wake time', 'Acordar no horário', '0/1'),
+  'sleep_regular': (
+    '睡眠规律性',
+    'Sleep consistency',
+    'Regularidade do sono',
+    '0/1',
+  ),
+  'active_calories': ('活动热量', 'Active calories', 'Calorias ativas', 'kcal'),
+  'zone2_minutes': ('心率二区训练', 'Zone 2 training', 'Treino na zona 2', 'min'),
+  'meal_steps': ('饭后散步', 'After-meal walk', 'Caminhada após refeição', 'steps'),
+  'active_hours': ('久坐打断', 'Active hours', 'Horas ativas', 'h'),
+  'recovery_score': (
+    '恢复目标',
+    'Recovery target',
+    'Meta de recuperação',
+    'points',
+  ),
   'steps': ('步数', 'Steps', 'Passos', 'steps'),
   'hrv_ms': ('心率变异性', 'HRV', 'VFC', 'ms'),
   'sleep_minutes': ('睡眠时长', 'Sleep duration', 'Duração do sono', 'min'),
@@ -40,6 +60,113 @@ const activityMetrics = {
 String metricLabel(BuildContext c, String k) {
   final v = activityMetrics[k];
   return v == null ? k : ac(c, v.$1, v.$2, v.$3);
+}
+
+const _binaryMetrics = {'bedtime', 'wake_time', 'sleep_regular'};
+const _clockDefaults = {'bedtime': 1380, 'wake_time': 420, 'meal_steps': 720};
+const _targets = {
+  'steps': '8000',
+  'active_minutes': '30',
+  'workout_count': '1',
+  'calories': '300',
+  'active_calories': '300',
+  'distance_km': '3',
+  'sleep_minutes': '480',
+  'sleep_score': '80',
+  'hrv_ms': '',
+  'zone2_minutes': '20',
+  'active_hours': '6',
+  'meal_steps': '1000',
+  'recovery_score': '70',
+};
+
+List<String> rankingModes(String source, String metric) {
+  if (_binaryMetrics.contains(metric) ||
+      metric == 'hrv_ms' ||
+      metric == 'recovery_score') {
+    return ['days', 'streak'];
+  }
+  return [
+    'sum',
+    'average',
+    'days',
+    'streak',
+    if (source == 'health' && !{'meal_steps', 'active_hours'}.contains(metric))
+      'improvement',
+  ];
+}
+
+String clockLabel(int minute) =>
+    '${(minute ~/ 60).toString().padLeft(2, '0')}:${(minute % 60).toString().padLeft(2, '0')}';
+String ruleText(
+  BuildContext c,
+  String metric,
+  String aggregation,
+  int? minute,
+) {
+  final at = clockLabel(minute ?? 0);
+  final description = switch (metric) {
+    'bedtime' => ac(
+      c,
+      '当地时间 $at 前入睡（含当刻，按起床日记）',
+      'Asleep by $at local time, counted on wake day',
+      'Dormir até $at no horário local, pelo dia de acordar',
+    ),
+    'wake_time' => ac(
+      c,
+      '当地时间 $at 前后 30 分钟内起床',
+      'Wake within 30 min of $at local time',
+      'Acordar até 30 min antes ou depois de $at, hora local',
+    ),
+    'sleep_regular' => ac(
+      c,
+      '与前一晚相比，入睡和起床时间偏差均不超过 30 分钟',
+      'Bedtime and wake time both within 30 min of the previous night',
+      'Dormir e acordar com variação de até 30 min em relação à noite anterior',
+    ),
+    'meal_steps' => ac(
+      c,
+      '从当地时间 $at 起一小时内的步数，按设定时段估算',
+      'Steps in the hour starting at $at local time, using a fixed meal window',
+      'Passos na hora após $at, usando um intervalo fixo local',
+    ),
+    'active_hours' => ac(
+      c,
+      '每个走满 100 步的自然小时计一次，估算活动频次',
+      'Each clock hour with 100+ steps counts once, as an activity estimate',
+      'Cada hora com 100 passos ou mais conta uma vez como estimativa de atividade',
+    ),
+    'zone2_minutes' => ac(
+      c,
+      '仅统计运动心率记录中第二区间的分钟数',
+      'Minutes in heart rate zone 2 during workouts',
+      'Minutos de treino na zona cardíaca 2',
+    ),
+    'active_calories' => ac(
+      c,
+      '只统计活动消耗，不含基础代谢',
+      'Activity only, excluding resting calories',
+      'Somente gasto ativo, sem metabolismo basal',
+    ),
+    _ => '',
+  };
+  return [
+    if (description.isNotEmpty) description,
+    if (aggregation == 'streak')
+      ac(
+        c,
+        '按最长连续达标天数排名，缺失日期会中断连续记录。',
+        'Longest run of days meeting target. Gaps break the run.',
+        'Maior sequência de dias com meta atingida. Dias sem registro interrompem a sequência.',
+      ),
+    if (aggregation == 'improvement')
+      ac(
+        c,
+        '比较所选时段与活动前 7 天的日均值。基准至少 3 天且均值大于零，仅用同步记录。',
+        'Average change vs. the 7 days before the event. Requires 3+ synced days and a positive baseline.',
+        'Variação da média em relação aos 7 dias anteriores. Exige 3 dias sincronizados e média inicial positiva.',
+      ),
+  ].join('\n');
 }
 
 class GroupActivitiesPage extends StatefulWidget {
@@ -271,7 +398,7 @@ class _ActivitiesState extends State<GroupActivitiesPage> {
                     child: ListTile(
                       title: Text('${g['title']}'),
                       subtitle: Text(
-                        '${metricLabel(c, '${g['metric']}')} · ${g['status']} · ${g['myCurrentValue']} ${g['scoreUnit'] ?? g['unit']}',
+                        '${metricLabel(c, '${g['metric']}')} · ${g['status']} · ${g['aggregation'] == 'improvement' && g['myRanked'] != true ? '—' : "${g['myCurrentValue']} ${g['scoreUnit'] ?? g['unit']}"}',
                       ),
                       trailing: _manage
                           ? IconButton(
@@ -337,6 +464,22 @@ class _ActivityEditorState extends State<_ActivityEditor> {
       _source = 'health',
       _aggregation = 'sum',
       _sport = '';
+  int? _minute;
+  void _selectMetric(String metric, {String? mode}) {
+    _metric = metric;
+    _minute = _clockDefaults[metric];
+    _aggregation =
+        mode ??
+        (metric == 'recovery_score' ||
+                metric == 'hrv_ms' ||
+                _binaryMetrics.contains(metric)
+            ? 'days'
+            : 'sum');
+    _target.text = _aggregation == 'improvement'
+        ? '10'
+        : _targets[metric] ?? '1';
+  }
+
   bool _manual = true, _saving = false;
   String? _error;
   List<(String, String)> _sports = [];
@@ -384,6 +527,8 @@ class _ActivityEditorState extends State<_ActivityEditor> {
         target == null ||
         !target.isFinite ||
         target <= 0 ||
+        (_metric == 'recovery_score' && target > 100) ||
+        (_metric == 'active_hours' && _aggregation != 'sum' && target > 24) ||
         days == null ||
         days < 1 ||
         days > 366) {
@@ -415,7 +560,8 @@ class _ActivityEditorState extends State<_ActivityEditor> {
           'trackingMode': _source,
           'activityCode': _source == 'workout' ? _sport : '',
           'aggregation': _aggregation,
-          'allowManual': _manual,
+          if (_minute != null) 'windowMinute': _minute,
+          'allowManual': _manual && _aggregation != 'improvement',
           'targetValue': target,
           'unit': activityMetrics[_metric]!.$4,
           'startsAt': start.toIso8601String(),
@@ -444,6 +590,61 @@ class _ActivityEditorState extends State<_ActivityEditor> {
     body: ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: PopupMenuButton<String>(
+            key: const Key('activity-templates'),
+            enabled: !_saving,
+            onSelected: (k) => setState(() {
+              final streak = k == 'streak', improvement = k == 'improvement';
+              _source = streak || k == 'zone2_minutes' ? 'workout' : 'health';
+              _sport = '';
+              _selectMetric(
+                streak
+                    ? 'workout_count'
+                    : improvement
+                    ? 'steps'
+                    : k,
+                mode: streak || improvement ? k : null,
+              );
+            }),
+            itemBuilder: (_) => [
+              for (final key in [
+                'bedtime',
+                'wake_time',
+                'streak',
+                'active_calories',
+                'zone2_minutes',
+                'meal_steps',
+                'active_hours',
+                'sleep_regular',
+                'recovery_score',
+                'improvement',
+              ])
+                PopupMenuItem(
+                  value: key,
+                  child: Text(
+                    key == 'streak'
+                        ? ac(
+                            c,
+                            '连续运动',
+                            'Workout streak',
+                            'Treinos consecutivos',
+                          )
+                        : key == 'improvement'
+                        ? activityAggregation(c, key)
+                        : metricLabel(c, key),
+                  ),
+                ),
+            ],
+            child: Chip(
+              avatar: const Icon(Icons.auto_awesome_outlined, size: 16),
+              label: Text(
+                ac(c, '选择活动模板', 'Activity templates', 'Modelos de atividade'),
+              ),
+            ),
+          ),
+        ),
         TextField(
           key: const Key('activity-title'),
           controller: _title,
@@ -465,6 +666,7 @@ class _ActivityEditorState extends State<_ActivityEditor> {
           ),
         ),
         DropdownButtonFormField<String>(
+          key: ValueKey(('source', _source)),
           initialValue: _source,
           items: [
             for (final s in ['health', 'workout', 'manual'])
@@ -491,7 +693,7 @@ class _ActivityEditorState extends State<_ActivityEditor> {
               ? null
               : (v) => setState(() {
                   _source = v!;
-                  _metric = 'steps';
+                  _selectMetric('steps');
                   _sport = '';
                 }),
           decoration: InputDecoration(
@@ -499,27 +701,45 @@ class _ActivityEditorState extends State<_ActivityEditor> {
           ),
         ),
         DropdownButtonFormField<String>(
-          key: ValueKey(_source),
+          key: ValueKey((_source, _metric)),
+          isExpanded: true,
           initialValue: _metric,
           items: [
             for (final k in activityMetrics.keys.where(
-              (k) =>
-                  (k != 'hrv_ms' || _source == 'health') &&
-                  (_source == 'manual' ||
-                      (_source == 'health'
-                          ? k != 'workout_count'
-                          : !k.startsWith('sleep'))),
+              (k) => switch (_source) {
+                'health' => !{'workout_count', 'zone2_minutes'}.contains(k),
+                'workout' => {
+                  'steps',
+                  'workout_count',
+                  'distance_km',
+                  'active_minutes',
+                  'calories',
+                  'zone2_minutes',
+                }.contains(k),
+                _ => {
+                  'steps',
+                  'sleep_minutes',
+                  'sleep_score',
+                  'distance_km',
+                  'active_minutes',
+                  'calories',
+                  'workout_count',
+                }.contains(k),
+              },
             ))
               DropdownMenuItem(value: k, child: Text(metricLabel(c, k))),
           ],
           onChanged: _saving
               ? null
               : (v) => setState(() {
-                  _metric = v!;
-                  if (v == 'hrv_ms') {
-                    _aggregation = 'days';
-                    _target.clear();
-                  }
+                  _selectMetric(
+                    v!,
+                    mode:
+                        _aggregation == 'improvement' &&
+                            rankingModes(_source, v).contains('improvement')
+                        ? 'improvement'
+                        : null,
+                  );
                 }),
           decoration: InputDecoration(
             labelText: ac(c, '统计指标', 'Metric', 'Métrica'),
@@ -547,39 +767,81 @@ class _ActivityEditorState extends State<_ActivityEditor> {
               ),
             ),
           ),
+        if (_minute != null)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.schedule),
+            title: Text(ac(c, '当地时间', 'Local time', 'Hora local')),
+            trailing: Text(
+              clockLabel(_minute!),
+              style: Theme.of(c).textTheme.titleLarge,
+            ),
+            onTap: _saving
+                ? null
+                : () async {
+                    final picked = await showTimePicker(
+                      context: c,
+                      initialTime: TimeOfDay(
+                        hour: _minute! ~/ 60,
+                        minute: _minute! % 60,
+                      ),
+                    );
+                    if (!mounted || picked == null) return;
+                    setState(() {
+                      final m = picked.hour * 60 + picked.minute;
+                      _minute = _metric == 'meal_steps'
+                          ? (m ~/ 10 * 10).clamp(0, 1380)
+                          : m;
+                    });
+                  },
+          ),
         DropdownButtonFormField<String>(
-          key: ValueKey('aggregation-$_metric'),
+          key: ValueKey(('mode', _source, _metric, _aggregation)),
           initialValue: _aggregation,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: ac(c, '排名方式', 'Ranking', 'Classificação'),
+          ),
           items: [
-            for (final s in ['sum', 'average', 'days'])
+            for (final mode in rankingModes(_source, _metric))
               DropdownMenuItem(
-                value: s,
-                child: Text(switch (s) {
-                  'sum' => ac(c, '累计值', 'Total', 'Acumulado'),
-                  'average' => ac(c, '每日平均', 'Daily average', 'Média diária'),
-                  _ => ac(
-                    c,
-                    '达标天数',
-                    'Days meeting target',
-                    'Dias com meta atingida',
-                  ),
-                }),
+                value: mode,
+                child: Text(activityAggregation(c, mode)),
               ),
           ],
-          onChanged: _saving || _metric == 'hrv_ms'
+          onChanged: _saving
               ? null
-              : (v) => setState(() => _aggregation = v!),
+              : (v) => setState(() {
+                  if (v == 'improvement') {
+                    _target.text = '10';
+                  } else if (_aggregation == 'improvement') {
+                    _target.text = _targets[_metric] ?? '1';
+                  }
+                  _aggregation = v!;
+                }),
         ),
-        TextField(
-          controller: _target,
-          readOnly: _saving,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(
-            labelText: _aggregation == 'days'
-                ? ac(c, '每日达标阈值', 'Daily threshold', 'Meta diária')
-                : ac(c, '目标值', 'Target', 'Meta'),
+        if (ruleText(c, _metric, _aggregation, _minute).isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 8),
+            child: Text(
+              ruleText(c, _metric, _aggregation, _minute),
+              style: Theme.of(c).textTheme.bodySmall,
+            ),
           ),
-        ),
+        if (!_binaryMetrics.contains(_metric))
+          TextField(
+            controller: _target,
+            readOnly: _saving,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              suffixText: _aggregation == 'improvement'
+                  ? '%'
+                  : activityMetrics[_metric]!.$4,
+              labelText: {'days', 'streak'}.contains(_aggregation)
+                  ? ac(c, '每日达标阈值', 'Daily threshold', 'Meta diária')
+                  : ac(c, '目标值', 'Target', 'Meta'),
+            ),
+          ),
         TextField(
           controller: _duration,
           readOnly: _saving,
@@ -593,7 +855,7 @@ class _ActivityEditorState extends State<_ActivityEditor> {
             ),
           ),
         ),
-        if (_source != 'manual')
+        if (_source != 'manual' && _aggregation != 'improvement')
           SwitchListTile(
             value: _manual,
             onChanged: _saving ? null : (v) => setState(() => _manual = v),
@@ -742,6 +1004,12 @@ class _ActivityDetailState extends State<_ActivityDetail> {
     final today = rows
         .where((r) => r['date'] == activityDate(DateTime.now().toUtc()))
         .firstOrNull;
+    final rule = ruleText(
+      c,
+      '${g['metric']}',
+      '${g['aggregation']}',
+      g['windowMinute'] as int?,
+    );
     final rank = (_data?['ranking'] as Map? ?? {})['items'] as List? ?? [];
     return Scaffold(
       appBar: AppBar(
@@ -765,7 +1033,27 @@ class _ActivityDetailState extends State<_ActivityDetail> {
                 '${metricLabel(c, '${g['metric']}')} · ${activityAggregation(c, '${g['aggregation']}')} · ${activitySource(c, '${g['trackingMode']}')}',
               ),
               Text('${g['startsAt']} → ${g['endsAt']} · UTC'),
-              Text('${g['targetValue']} ${g['unit']}'),
+              if (!_binaryMetrics.contains(g['metric']))
+                Text(
+                  "${g['targetValue']} ${g['aggregation'] == 'improvement' ? '%' : g['unit']}",
+                ),
+              if (rule.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Text(rule),
+                ),
+              if (g['aggregation'] == 'improvement' &&
+                  g['myParticipationState'] == 'participating' &&
+                  g['myBaselineReady'] == false)
+                Text(
+                  ac(
+                    c,
+                    '活动前的同步数据不足或均值为零，暂不参与排名。',
+                    'Insufficient history or zero baseline. You are currently unranked.',
+                    'Histórico insuficiente ou média inicial zero. Você ainda não está no ranking.',
+                  ),
+                  style: TextStyle(color: Theme.of(c).colorScheme.primary),
+                ),
               Text(
                 ac(
                   c,
@@ -921,7 +1209,7 @@ class _ActivityDetailState extends State<_ActivityDetail> {
                     children: [
                       ListTile(
                         title: Text(
-                          '${r['date']} · ${r['value']} ${g['unit']}',
+                          '${r['date']} · ${_binaryMetrics.contains(g['metric']) ? (r['value'] == 1 ? ac(c, '达标', 'Met', 'Atingida') : ac(c, '未达标', 'Missed', 'Não atingida')) : "${r['value']} ${g['unit']}"}',
                         ),
                         subtitle: Text(
                           '${activitySource(c, '${r['source']}')} · ${r['note'] ?? ''}',
@@ -1170,7 +1458,28 @@ class _DailyEditorState extends State<_DailyEditor> {
           ],
           onChanged: _saving ? null : (v) => setState(() => _source = v!),
         ),
-        if (_source == 'manual')
+        if (_source == 'manual' &&
+            _binaryMetrics.contains(widget.goal['metric']))
+          SegmentedButton<String>(
+            emptySelectionAllowed: true,
+            segments: [
+              ButtonSegment(
+                value: '1',
+                label: Text(ac(c, '达标', 'Met', 'Atingida')),
+              ),
+              ButtonSegment(
+                value: '0',
+                label: Text(ac(c, '未达标', 'Missed', 'Não atingida')),
+              ),
+            ],
+            selected: _value.text.isEmpty
+                ? {}
+                : {double.tryParse(_value.text) == 1 ? '1' : '0'},
+            onSelectionChanged: _saving
+                ? null
+                : (v) => setState(() => _value.text = v.firstOrNull ?? ''),
+          )
+        else if (_source == 'manual')
           TextField(
             key: const Key('activity-daily-value'),
             controller: _value,

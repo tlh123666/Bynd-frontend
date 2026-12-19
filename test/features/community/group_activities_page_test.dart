@@ -103,6 +103,55 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  for (final entry in [
+    ('Early bedtime', 'bedtime', 'days', 1380),
+    ('Regular wake time', 'wake_time', 'days', 420),
+    ('Workout streak', 'workout_count', 'streak', null),
+    ('Active calories', 'active_calories', 'sum', null),
+    ('Zone 2 training', 'zone2_minutes', 'sum', null),
+    ('After-meal walk', 'meal_steps', 'sum', 720),
+    ('Active hours', 'active_hours', 'sum', null),
+    ('Sleep consistency', 'sleep_regular', 'days', null),
+    ('Recovery target', 'recovery_score', 'days', null),
+    ('Personal improvement', 'steps', 'improvement', null),
+  ]) {
+    testWidgets('publish template ${entry.$1}', (t) async {
+      final requests = <http.Request>[];
+      await mount(t, requests);
+      await t.tap(find.byKey(const Key('create-group-activity')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('activity-templates')));
+      await t.pumpAndSettle();
+      final item = find.text(entry.$1).last;
+      await t.ensureVisible(item);
+      await t.pumpAndSettle();
+      await t.tap(item);
+      await t.pumpAndSettle();
+      await t.enterText(find.byKey(const Key('activity-title')), entry.$1);
+      await t.scrollUntilVisible(
+        find.text('Publish'),
+        160,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.text('Publish'));
+      await t.pumpAndSettle();
+      final body =
+          jsonDecode(requests.firstWhere((r) => r.method == 'POST').body)
+              as Map;
+      expect(body['metric'], entry.$2);
+      expect(body['aggregation'], entry.$3);
+      expect(body['windowMinute'], entry.$4);
+      expect(body['allowManual'], entry.$3 != 'improvement');
+      expect(
+        body['trackingMode'],
+        {'zone2_minutes', 'workout_count'}.contains(entry.$2)
+            ? 'workout'
+            : 'health',
+      );
+      expect(t.takeException(), isNull);
+    });
+  }
   testWidgets('only group managers see publication and rules reach backend', (
     t,
   ) async {

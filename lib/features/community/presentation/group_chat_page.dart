@@ -35,7 +35,7 @@ import 'team_metric_consent_sheet.dart';
 /// 目标玻璃条、日期分组气泡和双层玻璃输入框。
 /// 文字、语音和照片消息由后端持久化；健康卡片保持可读文本兼容。
 ///
-/// Atlas replies are private and never posted to the group feed.
+/// Mentions are public. The standings menu retains its private summary.
 class GroupChatPage extends StatefulWidget {
   const GroupChatPage({
     required this.groupId,
@@ -157,7 +157,7 @@ class _GroupChatPageState extends State<GroupChatPage>
 
   bool _checkingAtlas = false;
   int _atlasVisibilityRevision = 0;
-  String? _atlasQuestion;
+  bool _publicAtlas = false;
   static final _atlasTag = RegExp(
     r'(^|\s|[，。！？：\u3400-\u9fff])@atlas(?=\s|[.,!?:，。！？：\u3400-\u9fff]|$)',
     caseSensitive: false,
@@ -182,6 +182,11 @@ class _GroupChatPageState extends State<GroupChatPage>
   }
 
   Future<void> _premiumAtlas() async {
+    setState(() {
+      _sending = false;
+      _atlasLoading = false;
+      _publicAtlas = false;
+    });
     _draftFocus.unfocus();
     final plans = await AppFrostedModalSheet.show<bool>(
       context,
@@ -213,9 +218,9 @@ class _GroupChatPageState extends State<GroupChatPage>
             const SizedBox(height: 10),
             Text(
               text(
-                'Assine o BYND Premium para perguntar ao Atlas sobre as conversas, os treinos e o sono compartilhados no grupo. Só você vê a resposta.',
-                'Unlock Atlas with BYND Premium. Ask about group messages, shared workouts and sleep. Only you see the answer.',
-                '开通 BYND Premium 会员，即可向 Atlas 询问群聊内容、成员分享的运动和睡眠数据。回答仅你可见。',
+                'Assine o BYND Premium para perguntar ao Atlas sobre as conversas, os treinos e o sono compartilhados no grupo. A pergunta e a resposta aparecem no grupo.',
+                'Unlock Atlas with BYND Premium. Ask about group messages, shared workouts and sleep. The group sees the question and reply.',
+                '开通 BYND Premium 会员，即可向 Atlas 询问群聊内容、成员分享的运动和睡眠数据。提问和回答全群可见。',
               ),
               textAlign: TextAlign.center,
               style: const TextStyle(
@@ -254,43 +259,27 @@ class _GroupChatPageState extends State<GroupChatPage>
     }
   }
 
-  Future<void> _askAtlas({bool select = false, String? draft}) async {
+  Future<void> _askAtlas({bool select = false}) async {
     if (_atlasLoading || _checkingAtlas || _sending) return;
-    final locale = text('pt', 'en', 'zh');
-    final quote = draft == null ? null : _replyingTo;
-    final question =
-        draft?.replaceFirstMapped(_atlasTag, (m) => m.group(1)!).trim() ?? '';
-    if (question.runes.length > 1500) {
-      AppNotice.error(
-        context,
-        text(
-          'Use até 1.500 caracteres.',
-          'Use up to 1,500 characters.',
-          '问题最多 1500 字。',
-        ),
-      );
-      return;
-    }
     final previous = _draft.value;
     final visibility = _atlasVisibilityRevision;
-    if (select) {
-      _checkingAtlas = true;
-    } else {
+    _checkingAtlas = true;
+    if (!select) {
       setState(() {
         _atlasLoading = true;
+        _publicAtlas = false;
+        _atlasAnswer = null;
       });
       _jumpToBottom();
     }
     try {
       final result = await _repo.askAtlas(
         widget.groupId,
-        locale: locale,
-        question: select ? null : question,
-        replyTo: quote?.id,
+        locale: text('pt', 'en', 'zh'),
+        question: select ? null : '',
       );
       if (!mounted || visibility != _atlasVisibilityRevision) return;
       if (!result.premium) {
-        setState(() => _atlasLoading = false);
         await _premiumAtlas();
         return;
       }
@@ -298,20 +287,10 @@ class _GroupChatPageState extends State<GroupChatPage>
         if (_draft.value == previous) _selectMention(null, atlas: true);
         return;
       }
-      final answer = result.answer;
-      if (answer == null || answer.isEmpty) throw const FormatException();
+      if (result.answer?.isNotEmpty != true) throw const FormatException();
       setState(() {
-        _atlasAnswer = answer;
-        _atlasQuestion = draft;
+        _atlasAnswer = result.answer;
         _rating = null;
-        if (draft != null &&
-            _draft.text.trim() == draft &&
-            _replyingTo == quote) {
-          _draft.clear();
-          _mentioned.clear();
-          _mentionAll = false;
-          _replyingTo = null;
-        }
       });
     } catch (_) {
       if (mounted) {
@@ -329,6 +308,44 @@ class _GroupChatPageState extends State<GroupChatPage>
       if (mounted && !select) {
         setState(() => _atlasLoading = false);
         _jumpToBottom();
+      }
+    }
+  }
+
+  Future<void> _publicReply(String id, String locale, int revision) async {
+    setState(() {
+      _atlasLoading = true;
+      _publicAtlas = true;
+      _atlasAnswer = null;
+    });
+    _jumpToBottom();
+    try {
+      final reply = await _repo.publicAtlasReply(widget.groupId, id, locale);
+      if (!mounted || revision != _atlasVisibilityRevision) return;
+      if (reply == null) {
+        await _premiumAtlas();
+        return;
+      }
+      _addSent(reply);
+    } catch (error) {
+      if (mounted &&
+          revision == _atlasVisibilityRevision &&
+          !_checkMembershipError(error)) {
+        AppNotice.error(
+          context,
+          text(
+            'Mensagem enviada. Atlas não conseguiu responder.',
+            'Message sent. Atlas could not reply.',
+            '消息已发到群里，Atlas 暂时无法回复。',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _atlasLoading = false;
+          _publicAtlas = false;
+        });
       }
     }
   }
@@ -541,10 +558,27 @@ class _GroupChatPageState extends State<GroupChatPage>
   Future<void> _send() async {
     final content = _draft.text.trim();
     if (content.isEmpty || _sending) return;
-    if (_isAtlasDraft) {
-      await _askAtlas(draft: content);
+    final atlas = _isAtlasDraft;
+    if (atlas && (_atlasLoading || _checkingAtlas)) return;
+    if (atlas &&
+        content
+                .replaceFirstMapped(_atlasTag, (m) => m.group(1)!)
+                .trim()
+                .runes
+                .length >
+            1500) {
+      AppNotice.error(
+        context,
+        text(
+          'Use até 1.500 caracteres.',
+          'Use up to 1,500 characters.',
+          '问题最多 1500 字。',
+        ),
+      );
       return;
     }
+    final locale = text('pt', 'en', 'zh');
+    final revision = _atlasVisibilityRevision;
     final reply = _replyingTo;
     final mentions = _mentioned.entries
         .where((m) => _containsMention(content, m.value))
@@ -553,26 +587,59 @@ class _GroupChatPageState extends State<GroupChatPage>
     final all = _mentionAll && _containsMention(content, 'Todos');
     setState(() => _sending = true);
     try {
+      if (atlas) {
+        final access = await _repo.askAtlas(widget.groupId, locale: locale);
+        if (!mounted || revision != _atlasVisibilityRevision) return;
+        if (!access.premium) {
+          await _premiumAtlas();
+          return;
+        }
+      }
       final sent = await _sendContent(
         content,
         replyToId: reply?.id,
         mentions: mentions,
         mentionAll: all,
       );
-      if (sent && mounted) {
+      if (sent != null && mounted) {
         if (_draft.text.trim() == content) {
           _draft.clear();
           _mentioned.clear();
           _mentionAll = false;
         }
         if (_replyingTo?.id == reply?.id) setState(() => _replyingTo = null);
+        if (atlas && revision == _atlasVisibilityRevision) {
+          await _publicReply(sent.id, locale, revision);
+        }
+      }
+    } catch (error) {
+      if (mounted && !_checkMembershipError(error)) {
+        AppNotice.error(
+          context,
+          text(
+            'Falha ao verificar a assinatura.',
+            'Could not check membership.',
+            '无法验证会员资格，请重试。',
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
   }
 
-  Future<bool> _sendContent(
+  void _addSent(CommunityMessage message) {
+    _idleChecks = 0;
+    _messageRevision++;
+    setState(
+      () =>
+          _messages = [..._messages.where((m) => m.id != message.id), message]
+            ..sort((a, b) => a.createdAt.compareTo(b.createdAt)),
+    );
+    _jumpToBottom(smooth: true);
+  }
+
+  Future<CommunityMessage?> _sendContent(
     String content, {
     String? replyToId,
     List<String> mentions = const [],
@@ -586,17 +653,9 @@ class _GroupChatPageState extends State<GroupChatPage>
         mentionedUserIds: mentions,
         mentionAll: mentionAll,
       );
-      if (!mounted) return false;
-      _idleChecks = 0;
-      _messageRevision++;
-      setState(
-        () => _messages = [
-          ..._messages.where((m) => m.id != message.id),
-          message,
-        ],
-      );
-      _jumpToBottom(smooth: true);
-      return true;
+      if (!mounted) return null;
+      _addSent(message);
+      return message;
     } catch (error) {
       if (mounted) {
         AppNotice.error(
@@ -610,7 +669,7 @@ class _GroupChatPageState extends State<GroupChatPage>
               : error.toString(),
         );
       }
-      return false;
+      return null;
     }
   }
 
@@ -1719,23 +1778,14 @@ class _GroupChatPageState extends State<GroupChatPage>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (!_atlasLoading && _atlasQuestion != null)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Text(
-                              _atlasQuestion!,
-                              style: const TextStyle(
-                                color: CommunityStyle.text72,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ),
                         Text(
-                          text(
-                            'Atlas · Só você',
-                            'Atlas · Only you',
-                            'Atlas · 仅你可见',
-                          ),
+                          _publicAtlas
+                              ? 'Atlas'
+                              : text(
+                                  'Atlas · Só você',
+                                  'Atlas · Only you',
+                                  'Atlas · 仅你可见',
+                                ),
                           style: TextStyle(
                             color: Color(0xffff6900),
                             fontFamily: 'Urbanist',
@@ -1766,7 +1816,7 @@ class _GroupChatPageState extends State<GroupChatPage>
                                   ClipboardData(text: _atlasAnswer!),
                                 ),
                               ),
-                              if (_hasLiveGoal && _atlasQuestion == null)
+                              if (_hasLiveGoal)
                                 for (final positive in [true, false])
                                   IconButton(
                                     visualDensity: VisualDensity.compact,
@@ -1951,7 +2001,7 @@ class _GroupChatPageState extends State<GroupChatPage>
         setState(() {
           _atlasVisibilityRevision++;
           _atlasAnswer = null;
-          _atlasQuestion = null;
+
           _messages = _messages
               .where((row) => row.authorUserId != m.authorUserId)
               .toList();
@@ -2197,6 +2247,10 @@ class _GroupChatPageState extends State<GroupChatPage>
                         Icons.flag_outlined,
                         text('Denunciar mensagem', 'Report message', '举报消息'),
                       ),
+                    ],
+                    if (!message.isMine &&
+                        message.authorUserId.isNotEmpty &&
+                        message.authorUserId != 'atlas') ...[
                       const Divider(
                         indent: 54,
                         height: 1,
@@ -2623,7 +2677,11 @@ class _GroupChatPageState extends State<GroupChatPage>
                           ),
                         ),
                         subtitle: Text(
-                          text('Resposta privada', 'Private reply', '仅你可见'),
+                          text(
+                            'Responde no grupo',
+                            'Replies in the group',
+                            '在群里回复',
+                          ),
                           style: const TextStyle(
                             fontFamily: 'Urbanist',
                             color: CommunityStyle.text50,
@@ -2795,7 +2853,7 @@ class _GroupChatPageState extends State<GroupChatPage>
             child: Row(
               children: [
                 const Icon(
-                  Icons.lock_outline_rounded,
+                  Icons.groups_outlined,
                   size: 14,
                   color: Color(0xffff934f),
                 ),
@@ -2803,9 +2861,9 @@ class _GroupChatPageState extends State<GroupChatPage>
                 Expanded(
                   child: Text(
                     text(
-                      'Atlas · Pergunta e resposta só para você',
-                      'Atlas · Private question and answer',
-                      'Atlas · 提问和回复仅你可见',
+                      'Atlas · Pergunta e resposta visíveis no grupo',
+                      'Atlas · Question and reply visible to the group',
+                      'Atlas · 提问和回复全群可见',
                     ),
                     style: const TextStyle(
                       fontFamily: 'Urbanist',
@@ -3535,7 +3593,9 @@ class _MessageRow extends StatelessWidget {
               child: Text(
                 message.authorDisplayName,
                 style: TextStyle(
-                  color: CommunityStyle.avatarColor(message.authorUserId),
+                  color: message.authorUserId == 'atlas'
+                      ? const Color(0xffff6900)
+                      : CommunityStyle.avatarColor(message.authorUserId),
                   fontFamily: 'Urbanist',
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
@@ -3661,11 +3721,17 @@ class _MessageRow extends StatelessWidget {
             SizedBox(
               width: 28,
               child: endsCluster
-                  ? CommunityAvatar(
-                      name: message.authorDisplayName,
-                      avatarUrl: message.authorAvatarUrl,
-                      size: 28,
-                    )
+                  ? message.authorUserId == 'atlas'
+                        ? const AppSvgIcon(
+                            AppSvgAssets.atlas,
+                            size: 20,
+                            color: CommunityStyle.textBright,
+                          )
+                        : CommunityAvatar(
+                            name: message.authorDisplayName,
+                            avatarUrl: message.authorAvatarUrl,
+                            size: 28,
+                          )
                   : null,
             ),
             const SizedBox(width: 8),
