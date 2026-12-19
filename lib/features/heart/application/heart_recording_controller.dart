@@ -220,8 +220,6 @@ class HeartRecordingController extends ChangeNotifier {
           'heartRate': (20, 250),
           'hrv': (1, 1000),
           'stress': (0, 100),
-          'systolicBloodPressure': (40, 260),
-          'diastolicBloodPressure': (20, 180),
           'respiratoryRate': (1, 100),
         };
         for (final key in bounds.keys) {

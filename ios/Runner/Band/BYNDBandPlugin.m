@@ -42,6 +42,7 @@ typedef NS_ENUM(NSUInteger, BYNDBandOperation) {
     BYNDBandPPG,
     BYNDBandSpO2,
     BYNDBandRestart,
+    BYNDBandSetting,
 };
 
 static const NSUInteger BYNDHistoryPageSize = 50;
@@ -107,6 +108,9 @@ static NSString *BYNDWallTime(NSString *value) {
 @property(nonatomic) BYNDBandOperation operation;
 @property(nonatomic, copy) FlutterResult callback;
 @property(nonatomic, strong) NSTimer *timeout;
+@property(nonatomic, copy) NSString *settingKind;
+@property(nonatomic, copy) NSDictionary *settingValues;
+@property(nonatomic) DATATYPE_V8 settingReply;
 @property(nonatomic, strong) NSTimer *captureTimer;
 @property(nonatomic, strong) NSUUID *requestedID;
 @property(nonatomic, copy) NSString *expectedSerial;
@@ -253,7 +257,7 @@ static NSString *BYNDWallTime(NSString *value) {
         @"readExerciseHistory": @(BYNDBandExercise),
         @"readStepsHistory": @(BYNDBandSteps),
         @"startHeartRecording": @(BYNDBandPPG), @"startOnDemandSpo2": @(BYNDBandSpO2),
-        @"restart": @(BYNDBandRestart),
+        @"restart": @(BYNDBandRestart), @"bandSetting": @(BYNDBandSetting),
     };
     NSNumber *operation = operations[method];
     if (!operation) {
@@ -275,6 +279,15 @@ static NSString *BYNDWallTime(NSString *value) {
     if (next == BYNDBandPPG && (seconds < 30 || seconds > 60)) {
         result(BYNDError(@"capture_failed", @"The PPG capture could not be started."));
         return;
+    }
+    if (next == BYNDBandSetting) {
+        if (![@[@"profile", @"pressure", @"auto1", @"auto2", @"auto3", @"auto4"] containsObject:args[@"kind"]] ||
+            (args[@"values"] && ![args[@"values"] isKindOfClass:NSDictionary.class])) {
+            result(BYNDError(@"invalid_setting", @"Invalid setting."));
+            return;
+        }
+        self.settingKind = args[@"kind"];
+        self.settingValues = args[@"values"];
     }
     self.operation = next;
     self.callback = result;
@@ -301,6 +314,8 @@ static NSString *BYNDWallTime(NSString *value) {
 - (void)complete:(id)value {
     FlutterResult result = self.callback;
     self.callback = nil;
+    self.settingKind = nil;
+    self.settingValues = nil;
     self.operation = BYNDBandIdle;
     self.waitingForBluetooth = NO;
     self.waitingForDisconnect = NO;
@@ -576,6 +591,81 @@ static NSString *BYNDWallTime(NSString *value) {
     [self fail:code message:@"Could not confirm the linked band's hardware identity."];
 }
 
+- (void)sendSetting {
+    BleSDK_V8 *sdk = [BleSDK_V8 sharedManager];
+    NSDictionary *v = self.settingValues;
+    NSData *command = nil;
+    if ([self.settingKind isEqual:@"profile"]) {
+        MyPersonalInfo_V8 p = { [v[@"sex"] intValue], [v[@"age"] intValue], [v[@"height"] intValue],
+                                [v[@"weight"] intValue], [v[@"stride"] intValue] };
+        self.settingReply = v ? SetPersonalInfo_V8 : GetPersonalInfo_V8;
+        if (!v) command = [sdk GetPersonalInfo];
+        else if (v[@"sex"] && p.gender >= 0 && p.gender <= 1 && p.age >= 1 && p.age <= 120 &&
+                 p.height >= 80 && p.height <= 230 && p.weight >= 25 && p.weight <= 250 &&
+                 p.stride >= 20 && p.stride <= 160) command = [sdk SetPersonalInfo:p];
+    } else if ([self.settingKind isEqual:@"pressure"]) {
+        int d = [v[@"dia"] intValue], s = [v[@"sys"] intValue];
+        self.settingReply = v ? setBloodPressureCalibration_V8 : getBloodPressureCalibration_V8;
+        if (!v) command = [sdk GetBloodPressureCalibrationValue];
+        else if (d >= 30 && d <= 180 && s >= 50 && s <= 245 && s > d)
+            command = [sdk BloodPressureCalibrationWithMinDiastolicBP:d-10 maxDiastolicBP:d+10
+                                                       minSystolicBP:s-10 maxSystolicBP:s+10];
+    } else {
+        MyAutomaticMonitoring_V8 m = {0};
+        m.dataType = [[self.settingKind substringFromIndex:4] intValue];
+        m.mode = [v[@"mode"] intValue];
+        m.intervalTime = [v[@"interval"] intValue];
+        m.weeks = (MyWeeks_V8){YES, YES, YES, YES, YES, YES, YES};
+        m.endTime_Hour = 23;
+        m.endTime_Minutes = 59;
+        self.settingReply = v ? SetAutomaticMonitoring_V8 : GetAutomaticMonitoring_V8;
+        if (!v) command = [sdk GetAutomaticMonitoringWithDataType:m.dataType];
+        else if (v[@"mode"] && (m.mode == 0 || m.mode == 2) && m.intervalTime >= 5 &&
+                 m.intervalTime <= 60 && m.intervalTime % 5 == 0) command = [sdk SetAutomaticHRMonitoring:m];
+    }
+    if (!command) {
+        [self fail:@"invalid_setting" message:@"Invalid band setting."];
+        return;
+    }
+    [self after:8 block:^{
+        [self detachBand];
+        [self fail:@"setting_timeout" message:@"No configuration reply."];
+    }];
+    [self send:command];
+}
+
+- (void)receiveSetting:(DeviceData_V8 *)packet {
+    if (packet.dataType != self.settingReply) return;
+    if (self.settingValues) {
+        self.settingValues = nil;
+        [self sendSetting];
+        return;
+    }
+    NSDictionary *v = packet.dicData;
+    NSDictionary *keys;
+    NSMutableDictionary *result = [NSMutableDictionary dictionary];
+    if (packet.dataType == GetPersonalInfo_V8) {
+        keys = @{@"sex":@"gender", @"age":@"age", @"height":@"height", @"weight":@"weight", @"stride":@"stride"};
+    } else if (packet.dataType == getBloodPressureCalibration_V8) {
+        keys = @{@"minDia":@"minDiastolicBP", @"maxDia":@"maxDiastolicBP",
+                 @"minSys":@"minSystolicBP", @"maxSys":@"maxSystolicBP"};
+    } else {
+        if (BYNDNumber(v[@"dataType"]).intValue != [[self.settingKind substringFromIndex:4] intValue]) return;
+        keys = @{@"mode":@"workMode", @"interval":@"intervalTime"};
+        result[@"allDay"] = @(([v[@"startTime"] isEqual:@"00:00"] && [v[@"endTime"] isEqual:@"23:59"] &&
+                             BYNDNumber(v[@"weeks"]).intValue == 127) ? 1 : 0);
+    }
+    for (NSString *name in keys) {
+        NSNumber *number = BYNDNumber(v[keys[name]]);
+        if (!number || number.doubleValue != number.intValue) {
+            [self fail:@"invalid_reply" message:@"Malformed setting."];
+            return;
+        }
+        result[name] = @(number.intValue);
+    }
+    [self complete:result];
+}
+
 - (void)receiveIdentityOrStatus:(DeviceData_V8 *)packet {
     if (packet.dataType != self.statusReply) return;
     NSDictionary *values = packet.dicData;
@@ -601,6 +691,7 @@ static NSString *BYNDWallTime(NSString *value) {
                 case BYNDBandHistory: [self startHistory]; return;
                 case BYNDBandPPG: [self startPPG]; return;
                 case BYNDBandSpO2: [self startSpO2]; return;
+                case BYNDBandSetting: [self sendSetting]; return;
                 case BYNDBandRestart: {
                     [self after:8 block:^{
                         [self detachBand];
@@ -764,7 +855,7 @@ static NSString *BYNDWallTime(NSString *value) {
 - (void)receiveHistory:(DeviceData_V8 *)packet {
     if (self.historyIndex >= self.historyTypes.count || packet.dataType != self.historyTypes[self.historyIndex].integerValue) return;
     NSArray *rows = [self historyRowsFromPacket:packet];
-    if (self.historyRows.count + rows.count > BYNDHistoryRecordLimit || [self now] >= self.historyDeadline) {
+    if (!rows || self.historyRows.count + rows.count > BYNDHistoryRecordLimit || [self now] >= self.historyDeadline) {
         [self finishHistoryType:NO];
         return;
     }
@@ -828,7 +919,10 @@ static NSString *BYNDWallTime(NSString *value) {
     if (packet.dataType == TemperatureData_V8 && ![raw isKindOfClass:NSArray.class]) {
         raw = packet.dicData[@"arrayTemperatureData"];
     }
-    if (![raw isKindOfClass:NSArray.class]) return @[];
+    // A standalone end marker can have no payload. Unknown nonempty payloads
+    // must never acknowledge an empty, successful history.
+    if (!raw && packet.dataEnd && !packet.dicData.count) return @[];
+    if (![raw isKindOfClass:NSArray.class]) return nil;
     NSMutableArray *records = [NSMutableArray array];
     for (id entry in raw) {
         if (![entry isKindOfClass:NSDictionary.class]) continue;
@@ -938,6 +1032,7 @@ static NSString *BYNDWallTime(NSString *value) {
         case BYNDBandExercise:
         case BYNDBandSteps:
         case BYNDBandHistory: [self receiveHistory:packet]; return;
+        case BYNDBandSetting: [self receiveSetting:packet]; return;
         case BYNDBandPPG: [self receivePPG:packet]; return;
         case BYNDBandSpO2: [self receiveSpO2:packet]; return;
         case BYNDBandRestart:

@@ -5,6 +5,7 @@ import '../../../core/auth/auth_session.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/local_timezone.dart';
 import '../../device/data/band_history_upload.dart';
+import '../../device/data/band_settings.dart';
 import '../../device/domain/device_models.dart';
 import '../data/heart_band_gateway.dart';
 import '../domain/heart_models.dart';
@@ -60,12 +61,40 @@ class HeartHistorySync {
       // The server rebuilds daily aggregates from persisted, unique readings.
       const pageSize = 1000;
       final zone = localIanaTimezone();
-      for (final rows in heartVitalsFromHistory(history).values) {
+      final vitals = heartVitalsFromHistory(history);
+      Calibration? calibration;
+      if (vitals.values
+          .expand((rows) => rows)
+          .any((row) => row['metricType'] == 'blood_pressure')) {
+        try {
+          calibration = await BandSettings(
+            device,
+            client,
+            session,
+          ).calibration();
+        } catch (_) {
+          // Missing readback, changed device or offline: omit only BP.
+          upload.check();
+        }
+      }
+      for (final rows in vitals.values) {
         final day = rows.where((row) {
           final at = DateTime.tryParse(
             '${row['measuredAt'] ?? row['statDate']}',
           );
-          return at != null && !at.isBefore(boundary);
+          if (at == null ||
+              at.isBefore(boundary) ||
+              at.isAfter(DateTime.now())) {
+            return false;
+          }
+          if (row['metricType'] == 'blood_pressure') {
+            if (calibration == null || !at.isAfter(calibration.at)) {
+              return false;
+            }
+            (row['payload'] as Map)['calibrationRevision'] =
+                calibration.revision;
+          }
+          return true;
         }).toList();
         for (var start = 0; start < day.length; start += pageSize) {
           upload.check();
