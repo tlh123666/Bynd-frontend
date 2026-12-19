@@ -529,7 +529,10 @@ class _CreateGroupSectionState extends State<_CreateGroupSection> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PopScope(canPop: !_creating, child: _buildContent(context));
+
+  Widget _buildContent(BuildContext context) {
     final strings = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -665,7 +668,10 @@ class _CodeSectionState extends State<_CodeSection> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PopScope(canPop: !_busy, child: _buildContent(context));
+
+  Widget _buildContent(BuildContext context) {
     final strings = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

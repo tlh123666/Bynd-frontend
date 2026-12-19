@@ -117,7 +117,10 @@ class _AccountEmailPageState extends State<AccountEmailPage> {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PopScope(canPop: !_busy, child: _buildContent(context));
+
+  Widget _buildContent(BuildContext context) {
     final l = context.l10n;
     return AppReferencePage(
       title: l.authEmailLabel,

@@ -13,6 +13,7 @@ class TestDeviceRepository extends DemoDeviceRepository {
     DeviceSnapshot connected, {
     required String requestId,
     String? replacingDeviceId,
+    Future<bool> Function()? confirmSkipQuestionnaire,
   }) {
     if (failBind) {
       throw const DeviceFailure('Falha de vínculo', code: 'bind_failed');

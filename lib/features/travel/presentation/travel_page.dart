@@ -51,7 +51,7 @@ class TravelPage extends StatelessWidget {
     TravelPlan? plan,
   ]) => Navigator.of(context).push<TravelPlan>(
     MaterialPageRoute(
-      fullscreenDialog: true,
+      fullscreenDialog: Theme.of(context).platform != TargetPlatform.iOS,
       builder: (_) => TravelPage(store: store, initial: plan),
     ),
   );
@@ -235,7 +235,7 @@ class _TripEditorState extends State<_TripEditor> {
   void _back() {
     if (_saving) return;
     if (_step == 0) {
-      Navigator.pop(context);
+      Navigator.maybePop(context);
     } else {
       setState(() {
         _step--;

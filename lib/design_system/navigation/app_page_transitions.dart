@@ -2,9 +2,51 @@ import 'package:flutter/material.dart';
 
 import '../tokens/app_motion.dart';
 
-/// The reference app pushes pages from the right while the previous page
-/// retreats slightly to the left. Applying this through the theme keeps the
-/// same transition for every MaterialPageRoute in the app.
+/// Only the topmost navigator should handle Android's system back events.
+/// A nested route can still be current in its own stack under a root dialog
+/// or the live workout overlay.
+class AppNavigatorVisibility extends InheritedWidget {
+  const AppNavigatorVisibility({
+    required this.active,
+    required super.child,
+    super.key,
+  });
+
+  final bool active;
+
+  @override
+  bool updateShouldNotify(AppNavigatorVisibility oldWidget) =>
+      active != oldWidget.active;
+}
+
+class AppAndroidTransitionsBuilder
+    extends PredictiveBackPageTransitionsBuilder {
+  const AppAndroidTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final host = context
+        .dependOnInheritedWidgetOfExactType<AppNavigatorVisibility>();
+    return PopScope<T>(
+      canPop: host?.active ?? true,
+      child: super.buildTransitions(
+        route,
+        context,
+        animation,
+        secondaryAnimation,
+        child,
+      ),
+    );
+  }
+}
+
+/// Keep the original BYND slide transition on desktop and Fuchsia.
 class AppPageTransitionsBuilder extends PageTransitionsBuilder {
   const AppPageTransitionsBuilder();
 

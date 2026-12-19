@@ -466,7 +466,12 @@ class _ProfileNameEditorState extends State<ProfileNameEditor> {
   late String _saved = widget.initial.trim();
   Timer? _debounce;
   Future<bool>? _pending;
-  bool _saving = false, _leaving = false, _allowPop = false;
+  bool _saving = false, _leaving = false;
+  bool get _canLeave {
+    final value = _controller.text.trim();
+    return !_saving && !_leaving && (value.isEmpty || value == _saved);
+  }
+
   String? _error;
   @override
   void initState() {
@@ -483,6 +488,7 @@ class _ProfileNameEditorState extends State<ProfileNameEditor> {
   }
 
   void _changed(String _) {
+    setState(() {}); // Re-evaluate back gestures while edits are pending.
     _debounce?.cancel();
     _debounce = Timer(
       const Duration(milliseconds: 650),
@@ -523,13 +529,12 @@ class _ProfileNameEditorState extends State<ProfileNameEditor> {
     _focus.unfocus();
     final saved = await _persist();
     if (!mounted) return;
-    if (!saved) {
-      _leaving = false;
-      return;
-    }
-    setState(() => _allowPop = true);
+    setState(() => _leaving = false);
+    if (!saved) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) Navigator.pop(context);
+      if (mounted && _canLeave && ModalRoute.isCurrentOf(context) == true) {
+        Navigator.maybePop(context);
+      }
     });
   }
 
@@ -544,10 +549,14 @@ class _ProfileNameEditorState extends State<ProfileNameEditor> {
 
   @override
   Widget build(BuildContext context) => PopScope<void>(
-    canPop: _allowPop,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) unawaited(_leave());
-    },
+    canPop: _canLeave,
+    // Match the guard from this frame even if focus loss finishes a save
+    // between the pointer event and the next build.
+    onPopInvokedWithResult: _canLeave
+        ? null
+        : (didPop, _) {
+            if (!didPop) unawaited(_leave());
+          },
     child: Scaffold(
       backgroundColor: profileBg,
       body: AppReferenceBackground(
@@ -558,7 +567,7 @@ class _ProfileNameEditorState extends State<ProfileNameEditor> {
               const SizedBox(height: 12),
               ProfileReferenceHeader(
                 title: widget.title,
-                onBack: _leave,
+                onBack: () => Navigator.maybePop(context),
                 saving: _saving,
               ),
               Expanded(
@@ -687,7 +696,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
             const SizedBox(height: 12),
             ProfileReferenceHeader(
               title: 'Nome e foto',
-              onBack: () => Navigator.pop(context),
+              onBack: () => Navigator.maybePop(context),
             ),
             const SizedBox(height: 34),
             GestureDetector(

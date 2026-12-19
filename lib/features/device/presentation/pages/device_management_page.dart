@@ -57,7 +57,7 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
                     SliverPersistentHeader(
                       pinned: true,
                       delegate: _DeviceHeader(
-                        onClose: () => Navigator.pop(context),
+                        onClose: () => Navigator.maybePop(context),
                         onInfo: () => _open(const DeviceInformationPage()),
                       ),
                     ),

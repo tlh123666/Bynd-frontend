@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../../../core/auth/auth_session.dart';
 import '../../../core/network/api_client.dart';
 import '../domain/device_gateway.dart';
 import '../domain/device_models.dart';
@@ -156,7 +157,7 @@ class DeviceController extends ChangeNotifier {
     } catch (cause) {
       if (backgroundHistorySync) rethrow;
       final failure = _failure(cause);
-      error = failure.message;
+      error = failure.code == 'pair_cancelled' ? null : failure.message;
       throw failure;
     } finally {
       busy = false;
@@ -187,9 +188,14 @@ class DeviceController extends ChangeNotifier {
   }
 
   Future<void> pair(
-    DiscoveredBand band,
-  ) => _run('Conectando pulseira…', () async {
+    DiscoveredBand band, {
+    Future<bool> Function()? confirmSkipQuestionnaire,
+  }) => _run('Conectando pulseira…', () async {
     final previous = device;
+    // Bluetooth connection can outlive the account that started it.
+    final revision = AuthSession.instance.revision;
+    bool stale() => _disposed || AuthSession.instance.revision != revision;
+    const changed = DeviceFailure('Account changed', code: 'account_changed');
     final connected = await gateway.connect(band);
     // CoreBluetooth supplies a local UUID. Match the MAC the band reports to
     // the cloud binding before sending an identifier formatted by this SDK.
@@ -200,15 +206,20 @@ class DeviceController extends ChangeNotifier {
         ? connected.copyWith(serialNumber: previous.serialNumber)
         : connected;
     try {
-      device = await repository.bind(
+      if (stale()) throw changed;
+      final bound = await repository.bind(
         binding,
+        confirmSkipQuestionnaire: confirmSkipQuestionnaire,
         requestId: _requestId(),
         replacingDeviceId: sameBand ? null : previous?.id,
       );
+      if (stale()) throw changed;
+      device = bound;
     } catch (_) {
       try {
         await gateway.disconnect(connected);
       } catch (_) {}
+      if (stale()) throw changed;
       device = previous;
       if (!isDemo && previous != null) {
         device = previous.copyWith(connected: false);
@@ -226,14 +237,17 @@ class DeviceController extends ChangeNotifier {
         await gateway.disconnect(previous);
       } catch (_) {}
     }
+    if (stale()) throw changed;
     try {
       await repository.saveTelemetry(device!);
     } catch (_) {
+      if (stale()) throw changed;
       throw const DeviceFailure(
         'Pulseira pareada. Não foi possível enviar o estado ao servidor; atualize para tentar novamente.',
         code: 'telemetry_pending',
       );
     }
+    if (stale()) throw changed;
   });
 
   Future<void> unpair() => _run('Despareando pulseira…', () async {

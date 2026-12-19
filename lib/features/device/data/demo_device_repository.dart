@@ -34,6 +34,7 @@ class DemoDeviceRepository implements DeviceRepository {
     DeviceSnapshot connected, {
     required String requestId,
     String? replacingDeviceId,
+    Future<bool> Function()? confirmSkipQuestionnaire,
   }) async {
     final previous = _device;
     _device = connected.copyWith(id: 'demo-${connected.shortSerial}');

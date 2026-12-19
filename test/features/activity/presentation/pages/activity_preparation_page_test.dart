@@ -1,3 +1,4 @@
+import 'package:new_jcvital/design_system/theme/app_theme.dart';
 import 'dart:async';
 import 'package:new_jcvital/features/activity/data/training_goal.dart';
 
@@ -620,7 +621,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('准备页地图区域可拖动，面板手柄可独立操作', (tester) async {
+  testWidgets('iOS 准备页地图可拖动，左边缘滑动返回上一级', (tester) async {
     tester.view.physicalSize = const Size(400, 840);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -628,14 +629,21 @@ void main() {
     final source = FakeLocationSource();
     await tester.pumpWidget(
       MaterialApp(
-        home: ActivityPreparationPage(
+        theme: AppTheme.dark.copyWith(platform: TargetPlatform.iOS),
+        home: const Scaffold(),
+      ),
+    );
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => ActivityPreparationPage(
           initialActivity: ActivityDirectoryStore.instance.findById('corrida')!,
           locationSource: source,
         ),
       ),
     );
     await tester.pump();
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     source.stream.add(point(0, 0, timestamp: DateTime.now().toUtc()));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -646,6 +654,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('activity-recenter-map')));
     await tester.pump();
     expect(find.byIcon(Icons.my_location), findsOneWidget);
+    await tester.dragFrom(const Offset(2, 300), const Offset(330, 0));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.byType(ActivityPreparationPage), findsNothing);
+    expect(nav.canPop(), isFalse);
     await tester.pumpWidget(const SizedBox());
     await source.stream.close();
   });

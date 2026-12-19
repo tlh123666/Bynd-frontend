@@ -88,7 +88,7 @@ class _ActivitySedentaryDetailPageState
                     ),
                     leading: IconButton(
                       tooltip: l.back,
-                      onPressed: () => Navigator.of(context).pop(),
+                      onPressed: () => Navigator.maybePop(context),
                       icon: const AppSvgIcon(AppSvgAssets.back, size: 21),
                     ),
                   ),

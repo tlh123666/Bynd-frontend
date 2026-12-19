@@ -669,7 +669,10 @@ class _CommunityStoryComposerState extends State<CommunityStoryComposer>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PopScope(canPop: !_sending, child: _buildContent(context));
+
+  Widget _buildContent(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom,
         top = MediaQuery.paddingOf(context).top;
     return Scaffold(
@@ -698,12 +701,16 @@ class _CommunityStoryComposerState extends State<CommunityStoryComposer>
               children: [
                 IconButton(
                   tooltip: 'Voltar',
-                  onPressed: _sending ? null : () => Navigator.pop(context),
+                  onPressed: _sending
+                      ? null
+                      : () => Navigator.maybePop(context),
                   icon: const Icon(Icons.chevron_left, color: storyWhite),
                 ),
                 IconButton(
                   tooltip: 'Fechar',
-                  onPressed: _sending ? null : () => Navigator.pop(context),
+                  onPressed: _sending
+                      ? null
+                      : () => Navigator.maybePop(context),
                   icon: const Icon(Icons.close, color: storyWhite),
                 ),
               ],

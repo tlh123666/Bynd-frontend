@@ -95,7 +95,7 @@ class _LegalDocumentPageState extends State<LegalDocumentPage> {
                   AppDetailHeader(
                     title: widget.document.title(strings),
                     closeLabel: strings.back,
-                    onClose: () => Navigator.of(context).pop(),
+                    onClose: () => Navigator.maybePop(context),
                   ),
                   Expanded(
                     child: FutureBuilder<List<String>>(

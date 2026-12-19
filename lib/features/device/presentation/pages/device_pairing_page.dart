@@ -43,6 +43,36 @@ class _DevicePairingPageState extends State<DevicePairingPage> {
     super.dispose();
   }
 
+  String? _message(Object error) {
+    final s = context.l10n;
+    final code = error is DeviceFailure ? error.code : '';
+    return switch (code) {
+      'pair_cancelled' => null,
+      'busy' => s.deviceFirmwareWait,
+      'location_disabled' => s.deviceScanLocationDisabled,
+      'unsupported_platform' ||
+      'bluetooth_unavailable' => s.deviceBluetoothUnavailable,
+      'permission_denied' || 'bluetooth_off' => s.deviceBluetoothAccess,
+      'identity_missing' ||
+      'identity_mismatch' ||
+      'unsupported_device' => s.deviceIdentityFailed,
+      'connection_timeout' ||
+      'operation_timeout' ||
+      'device_timeout' ||
+      'disconnected' => s.deviceConnectionLost,
+      'authentication_required' ||
+      'account_changed' ||
+      'http_401' => s.authSessionExpired,
+      'network_error' || 'request_timeout' => s.authNetworkError,
+      'http_409' => s.deviceBindingConflict,
+      'telemetry_pending' => s.devicePairedPending,
+      'http_400' => s.deviceBindingRejected,
+      _ when code.startsWith('http_') || code == 'invalid_response' =>
+        s.deviceBindingUnavailable,
+      _ => s.deviceConnectionLost,
+    };
+  }
+
   Future<void> _scan() async {
     final controller = DeviceScope.of(context);
     setState(() {
@@ -54,7 +84,7 @@ class _DevicePairingPageState extends State<DevicePairingPage> {
       final bands = await controller.scan();
       if (mounted) setState(() => _bands = bands);
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = _message(error));
     } finally {
       if (mounted) setState(() => _scanning = false);
     }
@@ -82,7 +112,20 @@ class _DevicePairingPageState extends State<DevicePairingPage> {
       _error = null;
     });
     try {
-      await controller.pair(band);
+      await controller.pair(
+        band,
+        confirmSkipQuestionnaire: () async {
+          if (!mounted) return false;
+          final skip = await AppConfirmationSheet.show(
+            context,
+            title: l10n.deviceQuestionnaireTitle,
+            message: l10n.deviceQuestionnaireMessage,
+            confirmLabel: l10n.deviceQuestionnaireSkip,
+            cancelLabel: l10n.activityCancel,
+          );
+          return mounted && skip;
+        },
+      );
       if (mounted) {
         AppNotice.success(
           context,
@@ -93,7 +136,7 @@ class _DevicePairingPageState extends State<DevicePairingPage> {
         Navigator.pop(context, true);
       }
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = _message(error));
     } finally {
       if (mounted) setState(() => _pairing = false);
     }
@@ -112,7 +155,7 @@ class _DevicePairingPageState extends State<DevicePairingPage> {
               children: [
                 AppDetailHeader(
                   title: l10n.settingsBandNone,
-                  onClose: _pairing ? null : () => Navigator.pop(context),
+                  onClose: _pairing ? null : () => Navigator.maybePop(context),
                 ),
                 Expanded(
                   child: SingleChildScrollView(

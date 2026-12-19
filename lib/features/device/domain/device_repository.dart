@@ -6,6 +6,7 @@ abstract interface class DeviceRepository {
     DeviceSnapshot connected, {
     required String requestId,
     String? replacingDeviceId,
+    Future<bool> Function()? confirmSkipQuestionnaire,
   });
   Future<void> unbind(String deviceId);
   Future<void> saveTelemetry(DeviceSnapshot snapshot);

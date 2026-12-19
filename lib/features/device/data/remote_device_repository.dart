@@ -1,5 +1,7 @@
 import 'dart:convert';
+
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_endpoints.dart';
 import '../../../core/storage/account_cache.dart';
 import '../domain/device_models.dart';
 import '../domain/device_repository.dart';
@@ -126,10 +128,19 @@ class RemoteDeviceRepository
     DeviceSnapshot connected, {
     required String requestId,
     String? replacingDeviceId,
+    Future<bool> Function()? confirmSkipQuestionnaire,
   }) async {
-    final data = await api.request(
+    final token = await api.tokenProvider();
+    if (token == null || token.isEmpty) {
+      throw const ApiException(
+        'Sign in required',
+        code: 'authentication_required',
+      );
+    }
+    Future<Map<String, dynamic>> submit() => api.request(
       'POST',
       '/me/devices/bind',
+      expectedAccessToken: token,
       body: {
         'serialNumber': connected.serialNumber,
         'manufacturer': connected.manufacturer,
@@ -142,6 +153,39 @@ class RemoteDeviceRepository
         'replaceDeviceId': ?replacingDeviceId,
       },
     );
+    late final Map<String, dynamic> data;
+    try {
+      data = await submit();
+    } on ApiException catch (error) {
+      // Older servers share the validation code across multiple bind errors.
+      // Confirm the questionnaire state before offering any account change.
+      if (error.statusCode != 400 ||
+          error.serverCode != 100002 ||
+          confirmSkipQuestionnaire == null) {
+        rethrow;
+      }
+      final overview = await api.request(
+        'GET',
+        ApiEndpoints.bodyGuide,
+        expectedAccessToken: token,
+      );
+      final questionnaire = overview['questionnaire'];
+      if (questionnaire is! Map || questionnaire['status'] != 'not_started') {
+        rethrow;
+      }
+      if (!await confirmSkipQuestionnaire()) {
+        throw const DeviceFailure('Pairing cancelled', code: 'pair_cancelled');
+      }
+      final profile = await api.request(
+        'POST',
+        ApiEndpoints.bodyGuideQuestionnaireSkip,
+        expectedAccessToken: token,
+      );
+      if (profile['status'] != 'skipped' && profile['status'] != 'completed') {
+        rethrow;
+      }
+      data = await submit();
+    }
     final result = connected.copyWith(id: data['deviceId'] as String);
     // Cloud ownership has committed. A cache failure must not undo that fact.
     try {
@@ -176,10 +220,18 @@ class RemoteDeviceRepository
 
   @override
   Future<void> saveTelemetry(DeviceSnapshot snapshot) async {
+    final token = await api.tokenProvider();
+    if (token == null || token.isEmpty) {
+      throw const ApiException(
+        'Sign in required',
+        code: 'authentication_required',
+      );
+    }
     await cacheSnapshot(snapshot);
     await api.request(
       'PUT',
       '/me/devices/${snapshot.id}/telemetry',
+      expectedAccessToken: token,
       body: {
         'observedAt': (snapshot.observedAt ?? DateTime.now())
             .toUtc()
