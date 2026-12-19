@@ -22,6 +22,59 @@ class OfflineGateway extends TestDeviceGateway {
 }
 
 void main() {
+  test(
+    'switch during restore never reads the next account or falls back to cache',
+    () async {
+      var calls = 0;
+      var lookups = 0;
+      final api = ApiClient(
+        baseUrl: Uri.parse('https://example.org'),
+        tokenProvider: () async => ++lookups <= 3 ? 'alice' : 'bob',
+        client: MockClient((request) async {
+          calls++;
+          return http.Response(
+            '{"code":0,"data":{"items":[{"deviceId":"one"}]}}',
+            200,
+          );
+        }),
+      );
+      addTearDown(api.close);
+      final repo = RemoteDeviceRepository(
+        api,
+        MemoryDeviceStore(),
+        cacheAccountId: 'alice',
+      );
+      await repo.cacheSnapshot(DeviceSnapshot.reference());
+      await expectLater(
+        repo.restore(),
+        throwsA(
+          isA<ApiException>().having((e) => e.code, 'code', 'account_changed'),
+        ),
+      );
+      expect(calls, 1);
+    },
+  );
+  test(
+    'unlink before restore clears the offline binding on cold start',
+    () async {
+      final api = ApiClient(
+        baseUrl: Uri.parse('https://example.org'),
+        tokenProvider: () async => 'token',
+        client: MockClient((request) async {
+          expect(request.method, 'DELETE');
+          return http.Response('{"code":0,"data":{}}', 200);
+        }),
+      );
+      addTearDown(api.close);
+      final store = MemoryDeviceStore();
+      RemoteDeviceRepository fresh() =>
+          RemoteDeviceRepository(api, store, cacheAccountId: 'alice');
+      final band = DeviceSnapshot.reference();
+      await fresh().cacheSnapshot(band);
+      await fresh().unbind(band.id);
+      expect(await fresh().restoreLocal(), isNull);
+    },
+  );
   test('offline snapshots are isolated by account and backend', () async {
     final store = MemoryDeviceStore();
     ApiClient api(String host) => ApiClient(

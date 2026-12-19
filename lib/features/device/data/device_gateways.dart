@@ -74,6 +74,7 @@ class MethodChannelDeviceGateway
     implements
         DeviceGateway,
         ManagedDeviceGateway,
+        ReconnectingDeviceGateway,
         DeviceOperationCapabilities {
   const MethodChannelDeviceGateway({
     this.channel = const MethodChannel('com.bynd/device_management'),
@@ -226,11 +227,34 @@ class MethodChannelDeviceGateway
   }
 
   @override
-  Future<DeviceSnapshot> read(DeviceSnapshot device) async {
-    final data = (await _call<Map>(
-      'readStatus',
-      _args(device),
-    ))?.cast<String, dynamic>();
+  void listenForDisconnect(void Function(String)? listener) {
+    channel.setMethodCallHandler(
+      listener == null
+          ? null
+          : (call) async {
+              if (call.method == 'bandDisconnected' &&
+                  call.arguments is String) {
+                listener(call.arguments as String);
+              }
+            },
+    );
+  }
+
+  @override
+  Future<DeviceSnapshot> reconnect(DeviceSnapshot device) =>
+      _read(device, automatic: true);
+
+  @override
+  Future<DeviceSnapshot> read(DeviceSnapshot device) => _read(device);
+
+  Future<DeviceSnapshot> _read(
+    DeviceSnapshot device, {
+    bool automatic = false,
+  }) async {
+    final data = (await _call<Map>('readStatus', {
+      ..._args(device),
+      if (automatic) 'automatic': true,
+    }))?.cast<String, dynamic>();
     if (data == null) {
       throw const DeviceFailure('Não foi possível ler o estado da pulseira.');
     }

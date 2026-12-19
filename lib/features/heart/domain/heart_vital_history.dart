@@ -11,6 +11,14 @@ Map<String, List<Map<String, dynamic>>> heartVitalsFromHistory(
     return number != null && number.isFinite ? number.round() : null;
   }
 
+  DateTime? localSampleTime(Object? value) {
+    final text = '$value'.trim().replaceFirstMapped(
+      RegExp(r'^(\d{4})\.(\d{2})\.(\d{2})'),
+      (m) => '${m[1]}-${m[2]}-${m[3]}',
+    );
+    return DateTime.tryParse(text)?.toLocal();
+  }
+
   void put(
     String type,
     DateTime at, {
@@ -34,9 +42,9 @@ Map<String, List<Map<String, dynamic>>> heartVitalsFromHistory(
   }
 
   for (final r in heartMaps(history['hrv'])) {
-    final at = DateTime.tryParse('${r['date']}'.replaceAll('.', '-'));
+    final at = localSampleTime(r['date']);
     if (at == null) continue;
-    final hrv = integer(r['hrv']);
+    final hrv = integer(r['hrv'] ?? r['hrvValue']);
     if (hrv != null && hrv > 0 && hrv <= 500) {
       put('hrv', at, value: hrv, unit: 'ms');
     }
@@ -65,8 +73,8 @@ Map<String, List<Map<String, dynamic>>> heartVitalsFromHistory(
     }
   }
   for (final r in heartMaps(history['bloodOxygen'])) {
-    final at = DateTime.tryParse('${r['date']}'.replaceAll('.', '-')),
-        oxygen = integer(r['Blood_oxygen']);
+    final at = localSampleTime(r['date']),
+        oxygen = integer(r['Blood_oxygen'] ?? r['automaticSpo2Data']);
     if (at != null && oxygen != null && oxygen >= 50 && oxygen <= 100) {
       put('spo2', at, value: oxygen, unit: '%');
     }

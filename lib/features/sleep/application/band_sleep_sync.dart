@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../../core/auth/auth_session.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/local_timezone.dart';
+import '../../device/data/band_history_upload.dart';
 import '../../device/domain/device_models.dart';
 import '../domain/band_sleep_builder.dart';
 import '../domain/sleep_models.dart';
@@ -39,13 +40,8 @@ class BandSleepSync {
         code: 'device_not_connected',
       );
     }
+    final upload = BandHistoryUpload(client, _session, token, device, 'sleep');
     _busy = true;
-    void check() {
-      if (_session.accessToken != token) {
-        throw const ApiException('Account changed', code: 'account_changed');
-      }
-    }
-
     try {
       final result = await channel
           .invokeMethod<Map>('readSleepHistory', {
@@ -53,13 +49,14 @@ class BandSleepSync {
             'serialNumber': device.serialNumber,
           })
           .timeout(const Duration(seconds: 120));
-      check();
+      upload.check();
       if (result?['historyComplete'] != true) {
         throw const ApiException(
           'The band did not finish sending its sleep history',
           code: 'partial_sleep_sync',
         );
       }
+      final boundary = device.historyStart;
       final history = sleepMap(result?['history']);
       final drafts =
           buildSleepSessions(
@@ -68,18 +65,19 @@ class BandSleepSync {
               )
               .where(
                 (d) =>
+                    !d.startAt.isBefore(boundary) &&
+                    d.segments.any((s) => s.stage != SleepStageType.awake) &&
                     _clock().toUtc().difference(d.endAt) >=
-                    kSleepRecordGapTolerance,
+                        kSleepRecordGapTolerance,
               )
               .toList();
       var written = 0;
       for (var i = 0; i < drafts.length; i += 24) {
-        check();
+        upload.check();
         final batch = drafts.sublist(i, math.min(i + 24, drafts.length));
-        final data = await client.request(
-          'POST',
+        final data = await upload.send(
           '/me/sleep/sessions',
-          expectedAccessToken: token,
+          partialCode: 'partial_sleep_sync',
           body: {
             'deviceId': device.id,
             'deviceSerial': device.serialNumber,
@@ -104,17 +102,12 @@ class BandSleepSync {
             ],
           },
         );
-        check();
-        if ((data['filtered'] as num? ?? 0) > 0) {
-          throw const ApiException(
-            'Some sleep records were rejected. Please sync again.',
-            code: 'partial_sleep_sync',
-          );
-        }
+        upload.check();
         written +=
             ((data['accepted'] as num? ?? 0) + (data['updated'] as num? ?? 0))
                 .toInt();
       }
+      await upload.finish();
       return written;
     } finally {
       _busy = false;

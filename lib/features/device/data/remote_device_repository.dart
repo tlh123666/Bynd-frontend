@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../../core/auth/auth_session.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_endpoints.dart';
 import '../../../core/storage/account_cache.dart';
@@ -16,6 +17,22 @@ class RemoteDeviceRepository
         backend: api.baseUrl.toString(),
       ).key;
   final String? _scope;
+  final int _ownerRevision = AuthSession.instance.revision;
+
+  Future<String> _ownerToken() async {
+    final token = await api.tokenProvider();
+    if (_ownerRevision != AuthSession.instance.revision) {
+      throw const ApiException('Account changed', code: 'account_changed');
+    }
+    if (token == null || token.isEmpty) {
+      throw const ApiException(
+        'Sign in required',
+        code: 'authentication_required',
+      );
+    }
+    return token;
+  }
+
   final ApiClient api;
   final DeviceStore store;
   String get _transportKey =>
@@ -57,8 +74,11 @@ class RemoteDeviceRepository
     try {
       return await _restoreOnline();
     } on ApiException catch (error) {
-      if (error.statusCode == null && error.code != 'authentication_required' ||
-          (error.statusCode ?? 0) >= 500) {
+      if (error.code == 'account_changed' ||
+          error.code == 'authentication_required') {
+        rethrow;
+      }
+      if (error.statusCode == null || (error.statusCode ?? 0) >= 500) {
         final cached = await restoreLocal();
         if (cached != null) return cached;
       }
@@ -69,6 +89,7 @@ class RemoteDeviceRepository
   final Map<String, Map<String, dynamic>> _receipts = {};
 
   Future<DeviceSnapshot?> _restoreOnline() async {
+    final token = await _ownerToken();
     final storedReceipts = await store.read(_outboxKey);
     if (storedReceipts != null) {
       for (final entry in (jsonDecode(storedReceipts) as Map).entries) {
@@ -79,16 +100,29 @@ class RemoteDeviceRepository
     // An acknowledgement is retried, never the physical command itself.
     for (final entry in _receipts.entries.toList()) {
       try {
-        await api.request('PATCH', entry.key, body: entry.value);
+        await api.request(
+          'PATCH',
+          entry.key,
+          expectedAccessToken: token,
+          body: entry.value,
+        );
         _receipts.remove(entry.key);
       } on ApiException catch (error) {
+        if (error.code == 'account_changed' ||
+            error.code == 'authentication_required') {
+          rethrow;
+        }
         if (error.code == 'http_404' || error.code == 'http_409') {
           _receipts.remove(entry.key);
         }
       }
     }
     await _saveReceipts();
-    final list = await api.request('GET', '/me/devices');
+    final list = await api.request(
+      'GET',
+      '/me/devices',
+      expectedAccessToken: token,
+    );
     final devices = (list['items'] as List).cast<Map<String, dynamic>>();
     if (devices.isEmpty) {
       _local = null;
@@ -102,17 +136,13 @@ class RemoteDeviceRepository
     final data = await api.request(
       'GET',
       '/me/devices/${primary['deviceId']}/management',
+      expectedAccessToken: token,
     );
     final device = (data['device'] as Map).cast<String, dynamic>();
     final telemetry =
         (data['telemetry'] as Map?)?.cast<String, dynamic>() ?? {};
     final transports =
-        jsonDecode(
-              await store.read(_transportKey) ??
-                  await store.read('bynd.device.transport.v1') ??
-                  '{}',
-            )
-            as Map;
+        jsonDecode(await store.read(_transportKey) ?? '{}') as Map;
     final snapshot = DeviceSnapshot.fromJson({
       ...device,
       ...telemetry,
@@ -130,13 +160,7 @@ class RemoteDeviceRepository
     String? replacingDeviceId,
     Future<bool> Function()? confirmSkipQuestionnaire,
   }) async {
-    final token = await api.tokenProvider();
-    if (token == null || token.isEmpty) {
-      throw const ApiException(
-        'Sign in required',
-        code: 'authentication_required',
-      );
-    }
+    final token = await _ownerToken();
     Future<Map<String, dynamic>> submit() => api.request(
       'POST',
       '/me/devices/bind',
@@ -186,7 +210,17 @@ class RemoteDeviceRepository
       }
       data = await submit();
     }
-    final result = connected.copyWith(id: data['deviceId'] as String);
+    // Retain the server's spelling for legacy devices and pending uploads.
+    final serial = data['serialNumber'];
+    final result = connected.copyWith(
+      id: data['deviceId'] as String,
+      bindingId: data['bindingId'] as String?,
+      boundAt: DateTime.tryParse(data['boundAt'] as String? ?? '')?.toUtc(),
+      serialNumber:
+          serial is String && sameBandIdentity(connected.serialNumber, serial)
+          ? serial
+          : connected.serialNumber,
+    );
     // Cloud ownership has committed. A cache failure must not undo that fact.
     try {
       final transports =
@@ -203,10 +237,28 @@ class RemoteDeviceRepository
 
   @override
   Future<void> unbind(String deviceId) async {
-    await api.request('DELETE', '/me/devices/$deviceId');
-    if (_local?.id == deviceId) {
+    await api.request(
+      'DELETE',
+      '/me/devices/$deviceId',
+      expectedAccessToken: await _ownerToken(),
+    );
+    // Unbinding can run before restoreLocal has loaded the persisted snapshot.
+    if (_local == null || _local?.id == deviceId) {
       _local = null;
-      await store.write(_snapshotKey, '');
+      try {
+        await store.write(_snapshotKey, '');
+      } catch (_) {
+        // The controller must still disconnect after a successful server unlink.
+      }
+    }
+    final prefix = '/me/devices/$deviceId/operations/';
+    _receipts.removeWhere((path, _) => path.startsWith(prefix));
+    try {
+      final pending = jsonDecode(await store.read(_outboxKey) ?? '{}') as Map;
+      pending.removeWhere((path, _) => path.toString().startsWith(prefix));
+      await store.write(_outboxKey, jsonEncode(pending));
+    } catch (_) {
+      // Stale receipts also fail the server binding check.
     }
     try {
       final transports =
@@ -220,13 +272,7 @@ class RemoteDeviceRepository
 
   @override
   Future<void> saveTelemetry(DeviceSnapshot snapshot) async {
-    final token = await api.tokenProvider();
-    if (token == null || token.isEmpty) {
-      throw const ApiException(
-        'Sign in required',
-        code: 'authentication_required',
-      );
-    }
+    final token = await _ownerToken();
     await cacheSnapshot(snapshot);
     await api.request(
       'PUT',
@@ -250,6 +296,7 @@ class RemoteDeviceRepository
     final data = await api.request(
       'GET',
       '/me/devices/${snapshot.id}/firmware',
+      expectedAccessToken: await _ownerToken(),
     );
     return data['updateAvailable'] == true
         ? FirmwareRelease.fromJson(
@@ -268,6 +315,7 @@ class RemoteDeviceRepository
     final data = await api.request(
       'POST',
       '/me/devices/${device.id}/operations',
+      expectedAccessToken: await _ownerToken(),
       body: {
         'type': type.apiValue,
         'clientRequestId': requestId,
@@ -305,7 +353,12 @@ class RemoteDeviceRepository
     };
     _receipts[path] = body;
     await _saveReceipts();
-    await api.request('PATCH', path, body: body);
+    await api.request(
+      'PATCH',
+      path,
+      expectedAccessToken: await _ownerToken(),
+      body: body,
+    );
     _receipts.remove(path);
     await _saveReceipts();
   }

@@ -9,7 +9,11 @@ void main() {
   test(
     'exercise cards require a complete, finished band record from today',
     () {
-      const device = DeviceSnapshot(id: 'device-1', serialNumber: 'BAND1');
+      final device = DeviceSnapshot(
+        boundAt: DateTime(2026, 12, 6, 16),
+        id: 'device-1',
+        serialNumber: 'BAND1',
+      );
       final now = DateTime(2026, 12, 6, 17);
       const row = {
         'date': '2026.12.06 16:00:00',
@@ -18,6 +22,14 @@ void main() {
         'heartRate': 142,
         'distance': '5,20',
       };
+      expect(
+        HomeBandActivity.fromBand(
+          row,
+          device.copyWith(boundAt: DateTime(2026, 12, 6, 16, 1)),
+          now,
+        ),
+        isNull,
+      );
       final workout = HomeBandActivity.fromBand(row, device, now)!;
       expect(workout.activityId, 'corrida');
       expect(workout.ended, DateTime(2026, 12, 6, 16, 30));

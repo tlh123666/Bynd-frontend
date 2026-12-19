@@ -16322,7 +16322,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsUnpairBody.
   ///
   /// In pt_BR, this message translates to:
-  /// **'A pulseira será desvinculada da sua conta. Os dados já sincronizados ficam guardados.'**
+  /// **'Desparear mantém os dados sincronizados na conta e não apaga a pulseira. Antes de passá-la para outra pessoa, sincronize os dados e confirme a restauração de fábrica da pulseira.'**
   String get settingsUnpairBody;
 
   /// No description provided for @settingsUnpairConfirm.

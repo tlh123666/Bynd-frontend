@@ -15,17 +15,16 @@ import io.flutter.plugin.common.EventChannel
 class DeviceManagementChannelHandler(private val activity: Activity) : MethodChannel.MethodCallHandler {
     private var heartSink: EventChannel.EventSink? = null
     private var heartActive = false
+    private var workoutEvents: EventChannel? = null
     private var heartEvents: EventChannel? = null
     private val controller = JStyleBleController(context = activity, enableRealtimeMeasurements = false,
+        onLinkLost = { address -> channel?.invokeMethod("bandDisconnected", address) },
         onEcgEvent = { raw ->
             val event = raw.toMutableMap()
             when (raw["event"]) {
                 "ecg_started" -> heartActive = true
                 "ecg_completed", "ecg_cancelled", "ecg_failed" -> heartActive = false
             }
-            // This vendor path is DeviceConst.PPG / arrayPpgRawData. Never
-            // relabel its optical pulse wave as an electrical ECG.
-            if (raw["event"] == "ecg_waveform") event["waveformKind"] = "ppg"
             activity.runOnUiThread { heartSink?.success(event) }
         })
     private var channel: MethodChannel? = null
@@ -43,6 +42,18 @@ class DeviceManagementChannelHandler(private val activity: Activity) : MethodCha
 
     fun register(messenger: BinaryMessenger) {
         channel = MethodChannel(messenger, "com.bynd/device_management").also { it.setMethodCallHandler(this) }
+        workoutEvents = EventChannel(messenger, "com.bynd/workout_pulse").also { channel ->
+            channel.setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, sink: EventChannel.EventSink) {
+                    val args = arguments as? Map<*, *>
+                    val failure = controller.startWorkoutPulse(
+                        args?.get("deviceId") as? String, args?.get("serialNumber") as? String,
+                    ) { bpm -> sink.success(mapOf("bpm" to bpm, "at" to System.currentTimeMillis())) }
+                    if (failure != null) sink.error(failure, "Workout pulse unavailable", null)
+                }
+                override fun onCancel(arguments: Any?) = controller.stopWorkoutPulse()
+            })
+        }
         heartEvents = EventChannel(messenger, "com.bynd/heart_events").also { it.setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, sink: EventChannel.EventSink) { heartSink = sink }
             override fun onCancel(arguments: Any?) { heartSink = null; cancelPendingHeartStart(); controller.stopEcgMeasurement() }
@@ -51,6 +62,9 @@ class DeviceManagementChannelHandler(private val activity: Activity) : MethodCha
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         if (closed) { result.error("disposed", "Bluetooth driver is closed.", null); return }
+        if (controller.workoutActive && call.method !in setOf("capabilities", "stopScan", "close", "disconnect", "stopHeartRecording")) {
+            result.error("busy", "Workout heart rate is active.", null); return
+        }
         if (heartActive && (call.method in historyMethods ||
                 call.method in setOf("scanDevices", "connect", "readStatus", "startOnDemandSpo2", "disconnect"))) {
             result.error("busy", "A heart recording is in progress.", null); return
@@ -90,6 +104,10 @@ class DeviceManagementChannelHandler(private val activity: Activity) : MethodCha
         } else emptyArray()
         val missing = required.filter { activity.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isEmpty()) { execute(call, result); return }
+        if (call.method == "readStatus" && call.argument<Boolean>("automatic") == true) {
+            result.error("permission_denied", "Bluetooth permission required.", null)
+            return
+        }
         if (awaitingPermission != null) {
             result.error("busy", "A permission request is already in progress.", null); return
         }
@@ -199,6 +217,8 @@ class DeviceManagementChannelHandler(private val activity: Activity) : MethodCha
         awaitingPermission?.second?.error("disposed", "Activity was destroyed.", null)
         awaitingPermission = null
         heartSink = null
+        workoutEvents?.setStreamHandler(null)
+        workoutEvents = null
         heartEvents?.setStreamHandler(null)
         heartEvents = null
         channel?.setMethodCallHandler(null)

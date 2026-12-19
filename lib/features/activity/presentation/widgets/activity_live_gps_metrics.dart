@@ -1,7 +1,6 @@
 part of 'activity_live_dashboard.dart';
 
-// The prototype's six live bands use percentages of the individual's maximum.
-// These are display estimates only. Saved workout zones remain server-owned.
+// Fallback for a maximum without resolved account settings.
 const _bands = [0, .50, .60, .70, .80, .90];
 final _bandColors = [
   AppColors.textSecondary,
@@ -16,6 +15,7 @@ class _LivePulse {
   _LivePulse(
     List<ActivityWorkoutHeartRateSample> samples,
     this.limit,
+    this.minimums,
     List<DateTime> ends,
     bool running,
     this.now,
@@ -29,8 +29,11 @@ class _LivePulse {
         (!running || ends.isEmpty || !latest.measuredAt.isBefore(ends.last))) {
       bpm = latest.bpm;
     }
+    if (bpm == null) stats.latest = null;
     final start = now.subtract(ActivityHeartRateChart.window);
     var period = 0;
+    var covered = 0;
+    var weighted = 0;
     for (var i = 0; i < samples.length; i++) {
       final sample = samples[i];
       final t = sample.measuredAt;
@@ -42,11 +45,14 @@ class _LivePulse {
       if (!t.isBefore(start)) {
         trace.add(ActivityHeartRateSample(t, sample.bpm.toDouble()));
       }
-      if (limit == null) continue;
+
       var end = i + 1 < samples.length ? samples[i + 1].measuredAt : now;
       if (end.isAfter(now)) end = now;
       if (period < ends.length && end.isAfter(ends[period])) end = ends[period];
-      final span = end.difference(t).inMilliseconds.clamp(0, 10000);
+      final span = end.difference(t).inMilliseconds.clamp(0, 30000);
+      covered += span;
+      weighted += sample.bpm * span;
+      if (limit == null) continue;
       final index = zoneFor(sample.bpm);
       durations[index] += span;
       if (index != lastZone ||
@@ -59,6 +65,7 @@ class _LivePulse {
       streak += span;
       lastZone = index;
     }
+    if (covered > 0) stats.average = (weighted / covered).round();
     if (limit != null && bpm != null) zone = zoneFor(bpm!);
   }
   final SessionPulse stats;
@@ -67,16 +74,28 @@ class _LivePulse {
   final trace = <ActivityHeartRateSample>[];
   int? bpm, zone, lastZone;
   int streak = 0;
-  final durations = List<int>.filled(6, 0);
-  int zoneFor(int value) =>
-      _bands.lastIndexWhere((ratio) => value >= (ratio * limit!).round());
-  Color get color => zone == null ? AppColors.textMuted : _bandColors[zone!];
+  final List<int>? minimums;
+  int get count => minimums?.length ?? _bands.length;
+  late final durations = List<int>.filled(count, 0);
+  int label(int index) => minimums == null ? index : index + 1;
+  int scale(int index) => (index * 5 / (count - 1)).round();
+  int minimum(int index) =>
+      minimums?[index] ?? (_bands[index] * limit!).round();
+  int zoneFor(int value) {
+    for (var i = count - 1; i > 0; i--) {
+      if (value >= minimum(i)) return i;
+    }
+    return 0;
+  }
+
+  Color get color =>
+      zone == null ? AppColors.textMuted : _bandColors[scale(zone!)];
   int? get load {
     if (!durations.any((v) => v > 0)) return null;
     const weights = [.3, 1, 2, 3, 4.2, 5.5];
     double accumulated = 0;
-    for (var i = 0; i < 6; i++) {
-      accumulated += weights[i] * durations[i] / 60000;
+    for (var i = 0; i < count; i++) {
+      accumulated += weights[scale(i)] * durations[i] / 60000;
     }
     return (100 * (1 - math.exp(-accumulated / 114))).round();
   }
@@ -90,14 +109,14 @@ class _LivePulse {
       s.activityDetailZoneModerate,
       s.activityDetailZoneHard,
       s.activityDetailZoneMaximum,
-    ][zone!];
+    ][scale(zone!)];
   }
 
   String range(BuildContext context) {
     final z = zone!;
-    final low = (_bands[z] * limit!).round();
-    final high = z == 5 ? null : (_bands[z + 1] * limit!).round() - 1;
-    final value = z == 5
+    final low = minimum(z);
+    final high = z == count - 1 ? null : minimum(z + 1) - 1;
+    final value = high == null
         ? '$low+'
         : z == 0
         ? '≤ $high'

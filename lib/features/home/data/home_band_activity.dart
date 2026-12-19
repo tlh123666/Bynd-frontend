@@ -60,6 +60,8 @@ class HomeBandActivity {
     final duration = int.tryParse('${row['ExerciseTime']}');
     final mode = int.tryParse('${row['sportModel']}');
     if (started == null ||
+        device.boundAt == null ||
+        started.isBefore(device.historyStart) ||
         duration == null ||
         duration <= 0 ||
         duration > 86400 ||

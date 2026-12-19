@@ -136,7 +136,13 @@ class _DevicePairingPageState extends State<DevicePairingPage> {
         Navigator.pop(context, true);
       }
     } catch (error) {
-      if (mounted) setState(() => _error = _message(error));
+      if (!mounted) return;
+      if (error is DeviceFailure && error.code == 'telemetry_pending') {
+        AppNotice.success(context, l10n.devicePairedPending);
+        Navigator.pop(context, true);
+        return;
+      }
+      setState(() => _error = _message(error));
     } finally {
       if (mounted) setState(() => _pairing = false);
     }

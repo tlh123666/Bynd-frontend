@@ -88,7 +88,7 @@ void main() {
             calls.add(call);
             return switch (call.method) {
               'scanDevices' => [
-                {'deviceId': transport, 'name': 'V8', 'rssi': -51},
+                {'deviceId': transport, 'name': 'JCV8B 9AC98D', 'rssi': -51},
               ],
               'connect' => {
                 'deviceId': transport,
@@ -105,7 +105,10 @@ void main() {
           });
       final heart = NativeHeartBandGateway(channel: channel);
       expect(heart.supported, isTrue);
-      final band = await gateway.connect((await gateway.scan()).single);
+      final candidate = (await gateway.scan()).single;
+      expect(candidate.name, 'JCV8B 9AC98D');
+      expect(candidate.transportId, transport);
+      final band = await gateway.connect(candidate);
       final refreshed = await gateway.read(band.copyWith(id: 'cloud-uuid'));
       expect(refreshed.id, 'cloud-uuid');
       expect(refreshed.transportId, transport);

@@ -1,6 +1,6 @@
 import 'dart:math';
 import 'dart:async';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import '../../../core/auth/auth_session.dart';
 import '../../../core/network/api_client.dart';
 import '../domain/device_gateway.dart';
@@ -44,7 +44,115 @@ class DeviceController extends ChangeNotifier {
           code: 'storage_error',
         );
 
-  Future<void> initialize() => _initialization ??= refresh();
+  Future<void> initialize() => _initialization ??= _initialize();
+
+  Timer? _retry;
+  AppLifecycleListener? _lifecycle;
+  int _attempt = 0;
+  int _linkRevision = 0;
+  String? _bindingTransport;
+  bool _bindingLost = false;
+  int? _ownerRevision;
+  bool _reconnectBlocked = false;
+
+  void _cancelReconnect({bool blocked = false}) {
+    _retry?.cancel();
+    _retry = null;
+    _attempt = 0;
+    _reconnectBlocked = blocked;
+  }
+
+  static const _delays = [2, 5, 15];
+
+  Future<void> _initialize() async {
+    final driver = gateway;
+    if (!isDemo && driver is ReconnectingDeviceGateway) {
+      _ownerRevision = AuthSession.instance.revision;
+      (driver as ReconnectingDeviceGateway).listenForDisconnect((id) {
+        if (_disposed) return;
+        if (id == _bindingTransport) _bindingLost = true;
+        if (device?.transportId != id) return;
+        _linkRevision++;
+        device = device!.copyWith(connected: false);
+        _emit();
+        _scheduleReconnect();
+      });
+      _lifecycle = AppLifecycleListener(
+        onResume: () {
+          _attempt = 0;
+          _scheduleReconnect();
+        },
+      );
+    }
+    await refresh();
+  }
+
+  void _scheduleReconnect() {
+    final target = device;
+    if (_disposed ||
+        _lifecycle == null ||
+        _ownerRevision != AuthSession.instance.revision ||
+        _reconnectBlocked ||
+        target == null ||
+        target.connected ||
+        target.transportId == null ||
+        _retry != null ||
+        _attempt >= _delays.length) {
+      return;
+    }
+    final revision = AuthSession.instance.revision;
+    bool valid() =>
+        !_disposed &&
+        revision == AuthSession.instance.revision &&
+        device?.id == target.id &&
+        device?.transportId == target.transportId &&
+        device?.connected == false;
+    _retry = Timer(Duration(seconds: _delays[_attempt]), () async {
+      _retry = null;
+      if (!valid()) return;
+      final state = WidgetsBinding.instance.lifecycleState;
+      if (state != null && state != AppLifecycleState.resumed) return;
+      if (loading || busy) {
+        _scheduleReconnect();
+        return;
+      }
+      final link = _linkRevision;
+      loading = true;
+      _attempt++;
+      _emit();
+      try {
+        final live = await (gateway as ReconnectingDeviceGateway).reconnect(
+          target,
+        );
+        if (!valid() || link != _linkRevision) return;
+        if (!sameBandIdentity(target.serialNumber, live.serialNumber)) return;
+        device = live;
+        _attempt = 0;
+      } on DeviceFailure catch (e) {
+        if (valid() &&
+            (e.code == 'identity_mismatch' || e.code == 'permission_denied')) {
+          _cancelReconnect(blocked: true);
+        } else if (valid() &&
+            const {
+              'busy',
+              'connection_timeout',
+              'connection_failed',
+              'disconnected',
+              'device_disconnected',
+              'device_timeout',
+              'bluetooth_off',
+              'service_discovery_failed',
+              'notification_failed',
+              'identity_missing',
+            }.contains(e.code)) {
+          _scheduleReconnect();
+        }
+      } finally {
+        loading = false;
+        _emit();
+      }
+    });
+  }
 
   Future<void> refresh({bool throwOnFailure = false}) async {
     if (loading || busy) {
@@ -62,10 +170,19 @@ class DeviceController extends ChangeNotifier {
         : null;
     Future<DeviceSnapshot> readBand(DeviceSnapshot target) async {
       try {
+        final link = _linkRevision;
         final live = await gateway.read(target);
+        if (_disposed || link != _linkRevision) {
+          return target.copyWith(connected: false);
+        }
         await localRepository?.cacheSnapshot(live);
         return live;
-      } on DeviceFailure {
+      } on DeviceFailure catch (failure) {
+        if (failure.code == 'busy' && target.connected) return target;
+        if (failure.code == 'identity_mismatch' ||
+            failure.code == 'permission_denied') {
+          _cancelReconnect(blocked: true);
+        }
         if (throwOnFailure) rethrow;
         return target.copyWith(connected: false);
       }
@@ -76,6 +193,7 @@ class DeviceController extends ChangeNotifier {
         device = await localRepository?.restoreLocal();
         if (device != null) _emit();
       }
+      final localTarget = device;
       if (!isDemo && device?.transportId != null) {
         device = await readBand(device!);
         _emit(); // Publish local Bluetooth data before any cloud request.
@@ -83,14 +201,20 @@ class DeviceController extends ChangeNotifier {
       final restored = await repository.restore();
       if (restored == null) {
         device = null;
-      } else if (isDemo ||
-          device?.id != restored.id ||
-          device?.connected != true) {
+      } else if (isDemo) {
         device = restored;
-        if (!isDemo && restored.transportId != null) {
-          device = await readBand(restored);
-        }
+      } else if (restored.transportId == null) {
+        device = restored.copyWith(connected: false);
+      } else if (localTarget?.id != restored.id ||
+          localTarget?.bindingId != restored.bindingId ||
+          localTarget?.boundAt != restored.boundAt ||
+          localTarget?.transportId != restored.transportId ||
+          !sameBandIdentity(localTarget!.serialNumber, restored.serialNumber)) {
+        device = restored.copyWith(connected: false);
+        device = await readBand(device!);
       }
+      // For the same binding, the live BLE result (including a disconnect)
+      // takes precedence over a cached or remote connection flag.
       if (!isDemo && device != null) {
         try {
           await repository.saveTelemetry(device!);
@@ -112,6 +236,8 @@ class DeviceController extends ChangeNotifier {
     } finally {
       loading = false;
       initialized = true;
+      if (device?.connected == true) _cancelReconnect();
+      _scheduleReconnect();
       _emit();
     }
   }
@@ -196,7 +322,16 @@ class DeviceController extends ChangeNotifier {
     final revision = AuthSession.instance.revision;
     bool stale() => _disposed || AuthSession.instance.revision != revision;
     const changed = DeviceFailure('Account changed', code: 'account_changed');
-    final connected = await gateway.connect(band);
+    late final DeviceSnapshot connected;
+    try {
+      connected = await gateway.connect(band);
+    } catch (_) {
+      // A single-GATT driver may already have closed the previous link.
+      if (!stale() && !isDemo && previous != null) {
+        device = previous.copyWith(connected: false);
+      }
+      rethrow;
+    }
     // CoreBluetooth supplies a local UUID. Match the MAC the band reports to
     // the cloud binding before sending an identifier formatted by this SDK.
     final sameBand =
@@ -207,6 +342,8 @@ class DeviceController extends ChangeNotifier {
         : connected;
     try {
       if (stale()) throw changed;
+      _bindingTransport = connected.transportId;
+      _bindingLost = false;
       final bound = await repository.bind(
         binding,
         confirmSkipQuestionnaire: confirmSkipQuestionnaire,
@@ -214,7 +351,9 @@ class DeviceController extends ChangeNotifier {
         replacingDeviceId: sameBand ? null : previous?.id,
       );
       if (stale()) throw changed;
-      device = bound;
+      device = _bindingLost ? bound.copyWith(connected: false) : bound;
+      _cancelReconnect();
+      if (_bindingLost) _scheduleReconnect();
     } catch (_) {
       try {
         await gateway.disconnect(connected);
@@ -230,6 +369,8 @@ class DeviceController extends ChangeNotifier {
         }
       }
       rethrow;
+    } finally {
+      _bindingTransport = null;
     }
     // A previous physical link can be closed after the account swap commits.
     if (previous != null && previous.transportId != connected.transportId) {
@@ -254,6 +395,7 @@ class DeviceController extends ChangeNotifier {
     final current = device;
     if (current == null) return;
     await repository.unbind(current.id);
+    _cancelReconnect();
     device = null;
     try {
       if (current.transportId != null) await gateway.disconnect(current);
@@ -383,6 +525,11 @@ class DeviceController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _retry?.cancel();
+    if (_lifecycle != null) {
+      (gateway as ReconnectingDeviceGateway).listenForDisconnect(null);
+      _lifecycle!.dispose();
+    }
     final driver = gateway;
     if (driver is ManagedDeviceGateway) {
       unawaited((driver as ManagedDeviceGateway).close());

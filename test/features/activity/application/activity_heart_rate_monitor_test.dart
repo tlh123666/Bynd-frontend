@@ -3,197 +3,114 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/features/activity/application/activity_heart_rate_monitor.dart';
 import 'package:new_jcvital/features/device/domain/device_models.dart';
-import 'package:new_jcvital/features/heart/data/heart_band_gateway.dart';
+import 'package:flutter/services.dart';
 
 void main() {
-  test('a delayed save cannot cancel a resumed capture', () async {
-    final gateway = _FakeHeartBandGateway((_) {});
-    final saved = Completer<void>();
-    final samples = <int>[];
-    final monitor = ActivityHeartRateMonitor(
-      gateway: gateway,
-      device: _connectedDevice,
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  const method = MethodChannel('com.bynd/workout_pulse');
+  const device = DeviceSnapshot(
+    id: 'cloud',
+    transportId: 'uuid',
+    serialNumber: 'SERIAL',
+    connected: true,
+  );
+  final calls = <MethodCall>[];
+  final samples = <int>[];
+  late DateTime now;
+  late ActivityHeartRateMonitor monitor;
+  Completer<void>? pending;
+  Future<void> emit(int bpm, {int? at, String? error}) async {
+    final packet = error == null
+        ? method.codec.encodeSuccessEnvelope({
+            'at': at ?? now.millisecondsSinceEpoch,
+            'bpm': bpm,
+          })
+        : method.codec.encodeErrorEnvelope(code: error);
+    await messenger.handlePlatformMessage(method.name, packet, null);
+  }
+
+  setUp(() {
+    now = DateTime.utc(2026, 1, 1);
+    pending = null;
+    samples.clear();
+    calls.clear();
+    messenger.setMockMethodCallHandler(method, (call) async {
+      calls.add(call);
+      return null;
+    });
+    monitor = ActivityHeartRateMonitor(
+      device: device,
+      clock: () => now,
       onSample: (sample) async {
         samples.add(sample.bpm);
-        await saved.future;
+        if (pending != null) await pending!.future;
       },
     );
-    addTearDown(monitor.dispose);
+  });
+  tearDown(() async {
+    await monitor.dispose();
+    messenger.setMockMethodCallHandler(method, null);
+  });
+  test('subscribes using transport and hardware identity only once', () async {
     await monitor.start();
-    gateway._controller
-      ..add({'event': 'ecg_metrics', 'heartRate': 100})
-      ..add({'event': 'ecg_completed'});
-    await Future<void>.delayed(Duration.zero);
+    await monitor.start();
+    expect(calls.single.arguments, {
+      'deviceId': 'uuid',
+      'serialNumber': 'SERIAL',
+      'workout': true,
+    });
     await monitor.stop();
+    expect(calls.last.method, 'cancel');
+  });
+  test('live readings arrive without a completion event', () async {
     await monitor.start();
-    saved.complete();
-    await Future<void>.delayed(Duration.zero);
-    gateway._controller
-      ..add({'event': 'ecg_metrics', 'heartRate': 125})
-      ..add({'event': 'ecg_completed'});
-    await Future<void>.delayed(Duration.zero);
+    await emit(138);
+    now = now.add(const Duration(seconds: 1));
+    await emit(139);
+    expect(samples, [138, 139]);
+  });
+  test('reject dropout, out-of-range and duplicate packets', () async {
+    await monitor.start();
+    for (final value in [0, 19, 251, 255, 20, 20]) {
+      await emit(value);
+    }
+    now = now.add(const Duration(seconds: 1));
+    await emit(250);
+    expect(samples, [20, 250]);
+  });
+  test('pause stops data and resume rejects older packets', () async {
+    await monitor.start();
+    await monitor.stop();
+    await emit(110);
+    await monitor.start();
+    await emit(125, at: now.millisecondsSinceEpoch - 1);
+    await emit(120);
+    expect(samples, [120]);
+  });
+  test('slow save does not block resume', () async {
+    pending = Completer<void>();
+    await monitor.start();
+    await emit(100);
+    await monitor.stop();
+    now = now.add(const Duration(seconds: 2));
+    await monitor.start();
+    await emit(125);
+    pending!.complete();
     expect(samples, [100, 125]);
   });
-
-  test('a stream error after resume invalidates pending heart rate', () async {
-    final gateway = _FakeHeartBandGateway((_) {});
-    final samples = <int>[];
-    final monitor = ActivityHeartRateMonitor(
-      gateway: gateway,
-      device: _connectedDevice,
-      onSample: (sample) => samples.add(sample.bpm),
-    );
-    addTearDown(monitor.dispose);
-    await monitor.start();
-    await monitor.stop();
-    await monitor.start();
-    gateway._controller
-      ..add({'event': 'ecg_metrics', 'heartRate': 125})
-      ..addError(StateError('disconnected'))
-      ..add({'event': 'ecg_completed'});
-    await Future<void>.delayed(Duration.zero);
-    expect(samples, isEmpty);
-  });
-
-  test('只在手环测量成功后输出真实心率并保留测量时间', () async {
-    final measuredAt = DateTime.utc(2026, 12, 7, 8, 30);
-    final gateway = _FakeHeartBandGateway((events) {
-      events
-        ..add({'event': 'ecg_started'})
-        ..add({'event': 'ecg_metrics', 'heartRate': 143})
-        ..add({'event': 'ecg_completed'});
+  for (final code in ['busy', 'identity_mismatch']) {
+    test('stream failure: $code', () async {
+      await monitor.start();
+      await emit(0, error: code);
+      await Future<void>.delayed(const Duration(milliseconds: 5100));
+      expect(
+        calls.where((e) => e.method == 'listen').length,
+        code == 'busy' ? 2 : 1,
+      );
+      expect(samples, isEmpty);
+      await monitor.dispose();
     });
-    final samples = <({DateTime measuredAt, int bpm})>[];
-    final monitor = ActivityHeartRateMonitor(
-      gateway: gateway,
-      device: _connectedDevice,
-      clock: () => measuredAt,
-      onSample: (sample) =>
-          samples.add((measuredAt: sample.measuredAt, bpm: sample.bpm)),
-    );
-    addTearDown(monitor.dispose);
-
-    await monitor.start();
-    await Future<void>.delayed(Duration.zero);
-
-    expect(samples, hasLength(1));
-    expect(samples.single.bpm, 143);
-    expect(samples.single.measuredAt, measuredAt);
-    expect(gateway.startCount, 1);
-  });
-
-  test('失败、缺少有效心率或暂停时不生成样本', () async {
-    final gateway = _FakeHeartBandGateway((events) {
-      events
-        ..add({'event': 'ecg_started'})
-        ..add({'event': 'ecg_metrics', 'heartRate': 0})
-        ..add({'event': 'ecg_completed'});
-    });
-    final samples = <Object>[];
-    final monitor = ActivityHeartRateMonitor(
-      gateway: gateway,
-      device: _connectedDevice,
-      onSample: samples.add,
-    );
-    addTearDown(monitor.dispose);
-
-    await monitor.start();
-    await Future<void>.delayed(Duration.zero);
-    await monitor.stop();
-
-    expect(samples, isEmpty);
-    expect(monitor.isRunning, isFalse);
-  });
-
-  test('暂停后继续会启动新的测量', () async {
-    final gateway = _FakeHeartBandGateway((events) {
-      events
-        ..add({'event': 'ecg_metrics', 'heartRate': 135})
-        ..add({'event': 'ecg_completed'});
-    });
-    final monitor = ActivityHeartRateMonitor(
-      gateway: gateway,
-      device: _connectedDevice,
-      onSample: (_) {},
-    );
-    addTearDown(monitor.dispose);
-
-    await monitor.start();
-    await Future<void>.delayed(Duration.zero);
-    await monitor.stop();
-    await monitor.start();
-
-    expect(gateway.startCount, 2);
-  });
-
-  test('重复收到测量完成事件只保存一次样本', () async {
-    final measuredAt = DateTime.utc(2026, 12, 7, 8, 30);
-    final gateway = _FakeHeartBandGateway((events) {
-      events
-        ..add({'event': 'ecg_metrics', 'heartRate': 138})
-        ..add({'event': 'ecg_completed'})
-        ..add({'event': 'ecg_completed'});
-    });
-    var saveCount = 0;
-    final monitor = ActivityHeartRateMonitor(
-      gateway: gateway,
-      device: _connectedDevice,
-      clock: () => measuredAt,
-      onSample: (_) async {
-        saveCount++;
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      },
-    );
-    addTearDown(monitor.dispose);
-
-    await monitor.start();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-
-    expect(saveCount, 1);
-  });
-}
-
-const _connectedDevice = DeviceSnapshot(
-  id: 'band-1',
-  serialNumber: 'SERIAL-1',
-  connected: true,
-  transportId: 'transport-1',
-);
-
-class _FakeHeartBandGateway implements HeartBandGateway {
-  _FakeHeartBandGateway(this.onStart);
-
-  final void Function(StreamController<Map<String, dynamic>> events) onStart;
-  final StreamController<Map<String, dynamic>> _controller =
-      StreamController<Map<String, dynamic>>.broadcast();
-  int startCount = 0;
-
-  @override
-  bool get supported => true;
-
-  @override
-  Stream<Map<String, dynamic>> get events => _controller.stream;
-
-  @override
-  Future<void> start(DeviceSnapshot device) async {
-    startCount++;
-    onStart(_controller);
-  }
-
-  @override
-  Future<void> stop() async {
-    _controller.add({'event': 'ecg_cancelled'});
-  }
-
-  @override
-  Future<Map<String, dynamic>> readHistory(DeviceSnapshot device) async => {};
-
-  @override
-  Future<Map<String, dynamic>> measureSpo2Now(DeviceSnapshot device) async =>
-      {};
-
-  @override
-  void dispose() {
-    unawaited(_controller.close());
   }
 }

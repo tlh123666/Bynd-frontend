@@ -8945,7 +8945,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsUnpairBody =>
-      'The band will be removed from your account. Data that already synced will remain in your account.';
+      'Unpairing keeps synced data in your account and does not erase the band. Before giving it to someone else, sync your data and confirm a factory reset on the band.';
 
   @override
   String get settingsUnpairConfirm => 'Unpair';

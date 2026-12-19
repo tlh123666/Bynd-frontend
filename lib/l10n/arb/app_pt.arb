@@ -3102,7 +3102,7 @@
   "settingsSafetyRegulatoryTitle": "Informações regulamentares",
   "settingsSafetyRegulatory": "Consulta a embalagem e o manual do fabricante para as certificações e os limites de utilização do teu modelo.",
   "settingsUnpairTitle": "Desemparelhar a pulseira?",
-  "settingsUnpairBody": "A pulseira será desvinculada da tua conta. Os dados já sincronizados ficam guardados.",
+  "settingsUnpairBody": "Desemparelhar mantém os dados sincronizados na conta e não apaga os registos da pulseira. Antes de a entregares a outra pessoa, sincroniza os dados e confirma a reposição de fábrica.",
   "settingsUnpairConfirm": "Desemparelhar",
   "settingsUnpairSuccess": "Pulseira desemparelhada.",
   "settingsRestartTitle": "Reiniciar a pulseira?",

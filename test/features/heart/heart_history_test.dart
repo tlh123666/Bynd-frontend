@@ -12,6 +12,29 @@ import '../../support/auth_fakes.dart' show MemoryAccessStorage;
 import 'heart_test_support.dart';
 
 void main() {
+  test('HRV accepts SDK aliases and skips zero and repeated samples', () {
+    final rows = heartVitalsFromHistory({
+      'hrv': [
+        {'date': '2026-11-14T01:00:00.000Z', 'hrvValue': '46', 'stress': 20},
+        {'date': '2026.11.14 01:00:00Z', 'hrv': 46},
+        {'date': '2026.11.14 01:30:00Z', 'hrv': 0},
+      ],
+    });
+    expect(rows.values.single.map((r) => r['value']), [46, 20]);
+  });
+  test('oxygen uses local day and deduplicates timestamp formats', () {
+    final instant = DateTime.utc(2026, 11, 13, 23, 59);
+    final day = instant.toLocal().toIso8601String().split('T').first;
+    final rows = heartVitalsFromHistory({
+      'bloodOxygen': [
+        {'date': instant.toIso8601String(), 'automaticSpo2Data': 98},
+        {'date': '2026.11.13 23:59:00Z', 'Blood_oxygen': '98'},
+        {'date': '2026.11.13 23:55:00Z', 'Blood_oxygen': 0},
+      ],
+    });
+    expect(rows[day]!.single['value'], 98);
+    expect(rows[day]!.single['measuredAt'], instant.toIso8601String());
+  });
   test('iOS daily steps are cumulative, including zero and later totals', () {
     final records = heartVitalsFromHistory({
       'totalActivity': [
@@ -38,16 +61,8 @@ void main() {
     final grouped = heartVitalsFromHistory({
       'metrics': {'stress': 48},
       'hrv': [
-        {
-          'date': '2026.11.13 22:00:00',
-          'hrv': '52',
-          'stress': '37',
-        },
-        {
-          'date': '2026.11.14 08:00:00',
-          'hrv': '58',
-          'stress': 0,
-        },
+        {'date': '2026.11.13 22:00:00', 'hrv': '52', 'stress': '37'},
+        {'date': '2026.11.14 08:00:00', 'hrv': '58', 'stress': 0},
       ],
     });
     expect(grouped.keys, ['2026-11-13', '2026-11-14']);
@@ -144,6 +159,10 @@ void main() {
           'history': {
             'dynamicHeartRate': [
               {
+                'date': '2026.11.13 23:59:50',
+                'arrayDynamicHR': [150],
+              },
+              {
                 'date': '2026.11.14 00:00:00',
                 'arrayDynamicHR': List.filled(501, 60),
               },
@@ -157,6 +176,7 @@ void main() {
               },
             ],
             'bloodOxygen': [
+              {'date': '2026.11.13 23:59:59', 'Blood_oxygen': 92},
               {'date': '2026.11.14 00:00:00', 'Blood_oxygen': 98},
             ],
           },
@@ -173,14 +193,18 @@ void main() {
               'code': 200,
               'data': r.url.path.endsWith('/samples')
                   ? {'accepted': (body['samples'] as List).length}
-                  : {'rejectedCount': 0},
+                  : {
+                      'acceptedCount': (body['records'] as List).length,
+                      'rejectedCount': 0,
+                    },
             }),
             200,
           );
         }),
       );
       final sync = HeartHistorySync(client, gateway, session: session);
-      const device = DeviceSnapshot(
+      final device = DeviceSnapshot(
+        boundAt: DateTime(2026, 11, 14),
         id: 'cloud-id',
         serialNumber: 'B1',
         connected: true,
@@ -205,6 +229,29 @@ void main() {
         ),
       );
       expect(requests, hasLength(9));
+      gateway.history = {
+        'historyComplete': true,
+        'history': {
+          'bloodOxygen': [
+            for (var i = 0; i < 5001; i++)
+              {
+                'date': DateTime(2026, 11, 14, 8, 0, i).toIso8601String(),
+                'Blood_oxygen': 98,
+              },
+          ],
+        },
+      };
+      await sync.sync(device);
+      final pages = requests.skip(9).map((r) => jsonDecode(r.body)).toList();
+      expect(pages.map((p) => p['records'].length), [
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1,
+      ]);
+      expect(pages.map((p) => p['clientBatchId']).toSet(), hasLength(6));
       client.close();
       gateway.dispose();
       await session.signOut();

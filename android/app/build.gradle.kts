@@ -86,8 +86,8 @@ flutter {
 }
 
 dependencies {
-    // Same vendor binary used by JCVital; no replacement BLE protocol.
-    implementation(files("libs/v8sdk1.0.jar"))
+    // V8 9.0: the AAR contains the same SDK classes. Include only the JAR.
+    implementation(files("libs/v8sdk9.0.jar"))
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     testImplementation("junit:junit:4.13.2")
 }

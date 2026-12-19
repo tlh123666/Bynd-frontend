@@ -145,8 +145,16 @@ class ApiClient {
         if (response.statusCode == 401) await _unauthorized(token);
         _checkSession(token, await tokenProvider());
       }
-      final envelope =
-          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      // Preserve the status of empty or HTML gateway errors for retry policies.
+      Map<String, dynamic> envelope;
+      try {
+        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+        if (decoded is! Map<String, dynamic>) throw const FormatException();
+        envelope = decoded;
+      } on FormatException {
+        if (response.statusCode >= 200 && response.statusCode < 300) rethrow;
+        envelope = const {};
+      }
       if (response.statusCode < 200 ||
           response.statusCode >= 300 ||
           (envelope['code'] != null &&

@@ -4,17 +4,23 @@ package com.bynd.bynd.ble
 internal class BandHistoryRead(private val requestedStreams: Set<String>) {
     private val remaining = requestedStreams.associateWith { 0 }.toMutableMap()
 
-    val completedStreams: Set<String>
-        get() = requestedStreams - remaining.keys
+    private val finished = mutableSetOf<String>()
+    val completedStreams: Set<String> get() = finished
+    val current: String? get() = remaining.keys.firstOrNull()
+    val exhausted: Boolean get() = remaining.isEmpty()
+
+    fun skipCurrent() {
+        current?.let { remaining.remove(it) }
+    }
 
     val complete: Boolean
-        get() = remaining.isEmpty()
-
-    fun isPending(stream: String): Boolean = stream in remaining
+        get() = finished.size == requestedStreams.size
 
     fun receivePage(stream: String, ended: Boolean): Boolean {
+        if (stream != current) return false
         val previous = remaining[stream] ?: return false
         if (ended) {
+            finished.add(stream)
             remaining.remove(stream)
             return false
         }

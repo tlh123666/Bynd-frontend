@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../core/auth/auth_session.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/local_timezone.dart';
+import '../../device/data/band_history_upload.dart';
 import '../../device/domain/device_models.dart';
 
 typedef ReadBandSteps = Future<Map<String, dynamic>> Function(DeviceSnapshot);
@@ -39,12 +40,15 @@ class BandStepsSync {
         code: 'authentication_required',
       );
     }
+    final upload = BandHistoryUpload(client, _session, token, device, 'steps');
     final data = await _read(device);
+    upload.check();
     final now = DateTime.now();
     final records = bandStepRecords(
       data['history'] is Map ? data['history'] as Map : const {},
       device.serialNumber,
       now,
+      boundAt: device.historyStart,
     );
     var saved = 0;
     if (records.isNotEmpty) {
@@ -52,10 +56,9 @@ class BandStepsSync {
       final digest = sha256.convert(
         utf8.encode(jsonEncode([device.id, zone, records])),
       );
-      final result = await client.request(
-        'POST',
+      final result = await upload.send(
         '/me/health-data/batches',
-        expectedAccessToken: token,
+        partialCode: 'partial_step_sync',
         body: {
           'clientBatchId': 'band-steps-$digest',
           'deviceId': device.id,
@@ -65,12 +68,7 @@ class BandStepsSync {
           'records': records,
         },
       );
-      if ((result['rejectedCount'] as num? ?? 0) != 0) {
-        throw const ApiException(
-          'Some steps were rejected',
-          code: 'partial_step_sync',
-        );
-      }
+      upload.check();
       saved = (result['acceptedCount'] as num?)?.toInt() ?? 0;
     }
     if (data['historyComplete'] != true) {
@@ -79,6 +77,7 @@ class BandStepsSync {
         code: 'partial_step_sync',
       );
     }
+    await upload.finish();
     return saved;
   }
 }
@@ -94,8 +93,9 @@ final _bandDateFormat = RegExp(
 List<Map<String, Object>> bandStepRecords(
   Map history,
   String serial,
-  DateTime now,
-) {
+  DateTime now, {
+  DateTime? boundAt,
+}) {
   if (serial.trim().isEmpty) return const [];
   final first = stepsDateKey(DateTime(now.year, now.month, now.day - 29));
   final today = stepsDateKey(now);
@@ -103,6 +103,7 @@ List<Map<String, Object>> bandStepRecords(
       .convert(utf8.encode(serial.trim().toUpperCase()))
       .toString();
   final totals = <String, int>{};
+  final distanceMeters = <String, int>{};
   final activityCalories = <String, int>{};
   final buckets = <(String, int), ({DateTime start, int steps})>{};
 
@@ -116,26 +117,28 @@ List<Map<String, Object>> bandStepRecords(
         continue;
       }
       final date = DateTime.tryParse(raw);
-      final value = num.tryParse(
-        '${total ? row['step'] ?? row['steps'] : row['detailMinterStep'] ?? row['step']}',
-      );
-      if (date == null ||
-          value == null ||
-          !value.isFinite ||
-          value < 0 ||
-          value > 200000 ||
-          value != value.toInt()) {
-        continue;
-      }
+      if (date == null) continue;
       final day = stepsDateKey(date);
       if (!raw.startsWith(day) ||
+          (raw.length > 10 && date.isAfter(now)) ||
           day.compareTo(first) < 0 ||
           day.compareTo(today) > 0) {
         continue;
       }
-      final count = value.toInt();
       if (total) {
-        if (count >= (totals[day] ?? -1)) totals[day] = count;
+        // Day totals cannot separate two people who wore the band on the same day.
+        if (boundAt != null &&
+            DateTime(date.year, date.month, date.day).isBefore(boundAt)) {
+          continue;
+        }
+        // Both V8 SDKs return the daily distance in km. Detail rows overlap it.
+        final km = num.tryParse('${row['distance']}');
+        if (km != null && km.isFinite && km >= 0 && km <= 300) {
+          final meters = (km * 1000).round();
+          if (meters > (distanceMeters[day] ?? -1)) {
+            distanceMeters[day] = meters;
+          }
+        }
         final energy = num.tryParse('${row['calories']}');
         if (energy != null &&
             energy.isFinite &&
@@ -146,6 +149,20 @@ List<Map<String, Object>> bandStepRecords(
             activityCalories[day] = kcal;
           }
         }
+      }
+      final value = num.tryParse(
+        '${total ? row['step'] ?? row['steps'] : row['detailMinterStep'] ?? row['step']}',
+      );
+      if (value == null ||
+          !value.isFinite ||
+          value < 0 ||
+          value > 200000 ||
+          value != value.toInt()) {
+        continue;
+      }
+      final count = value.toInt();
+      if (total) {
+        if (count >= (totals[day] ?? -1)) totals[day] = count;
         continue;
       }
       final minute = date.minute ~/ 10 * 10;
@@ -156,6 +173,7 @@ List<Map<String, Object>> bandStepRecords(
         date.hour,
         minute,
       );
+      if (boundAt != null && start.isBefore(boundAt)) continue;
       if (start.add(const Duration(minutes: 10)).isAfter(now)) continue;
       final key = (day, date.hour * 60 + minute);
       if (count >= (buckets[key]?.steps ?? -1)) {
@@ -174,6 +192,16 @@ List<Map<String, Object>> bandStepRecords(
         'context': 'cumulative',
         'unit': 'count',
         'value': totals[day]!,
+      },
+    for (final day in distanceMeters.keys.toList()..sort())
+      {
+        'metricType': 'distance',
+        'valueType': 'aggregate',
+        'statDate': day,
+        'clientReadingId': 'distance:$deviceKey:$day:${distanceMeters[day]}',
+        'context': 'cumulative',
+        'unit': 'm',
+        'value': distanceMeters[day]!,
       },
     for (final day in activityCalories.keys.toList()..sort())
       {

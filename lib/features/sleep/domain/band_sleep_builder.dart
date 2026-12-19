@@ -222,20 +222,24 @@ List<SleepStageSpan> _runLengthEncode(
   for (final record in group) {
     final recordOffset = record.start.difference(sessionStart).inMinutes;
     for (var index = 0; index < record.samples.length; index++) {
-      final offset = recordOffset + index * record.unitMinutes;
-      if (offset < coveredUntil) continue;
+      final start = recordOffset + index * record.unitMinutes;
+      final end = start + record.unitMinutes;
+      if (end <= coveredUntil) continue;
+      // Keep the uncovered tail when two device windows overlap partially.
+      final offset = start < coveredUntil ? coveredUntil : start;
+      final minutes = end - offset;
       final stage = record.samples[index];
       if (openStage == stage && openOffset + openMinutes == offset) {
-        openMinutes += record.unitMinutes;
+        openMinutes += minutes;
       } else {
         flush();
         openStage = stage;
         openOffset = offset;
-        openMinutes = record.unitMinutes;
+        openMinutes = minutes;
       }
       // Advanced per accepted sample, not per flushed span: a repeat of the
       // open span must be skipped too, and the span is still open here.
-      coveredUntil = offset + record.unitMinutes;
+      coveredUntil = end;
     }
   }
   flush();
@@ -308,7 +312,12 @@ SleepStageType _stageFromCode(String code) {
 DateTime? _recordDate(Map<String, dynamic> record) {
   final raw = record['date']?.toString().trim();
   if (raw == null || raw.isEmpty) return null;
-  return DateTime.tryParse(raw.replaceAll('.', '-'));
+  return DateTime.tryParse(
+    raw.replaceFirstMapped(
+      RegExp(r'^(\d{4})\.(\d{2})\.(\d{2})'),
+      (m) => '${m[1]}-${m[2]}-${m[3]}',
+    ),
+  );
 }
 
 int? _positiveInt(Object? value) {

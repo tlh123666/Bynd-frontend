@@ -3126,7 +3126,7 @@
   "settingsSafetyRegulatoryTitle": "Regulatory information",
   "settingsSafetyRegulatory": "Check the packaging and manufacturer's manual for the certifications and usage limits for your model.",
   "settingsUnpairTitle": "Unpair your band?",
-  "settingsUnpairBody": "The band will be removed from your account. Data that already synced will remain in your account.",
+  "settingsUnpairBody": "Unpairing keeps synced data in your account and does not erase the band. Before giving it to someone else, sync your data and confirm a factory reset on the band.",
   "settingsUnpairConfirm": "Unpair",
   "settingsUnpairSuccess": "Band unpaired.",
   "settingsRestartTitle": "Restart your band?",

@@ -19,6 +19,47 @@ import '../../exercise_catalog_test_support.dart';
 
 void main() {
   setUp(installExerciseCatalogTestItems);
+  testWidgets('account zones use exact lower bounds and stop at pauses', (
+    tester,
+  ) async {
+    final location = ActivityLocationController();
+    addTearDown(location.dispose);
+    final now = DateTime.utc(2026, 1, 1, 1);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityLiveDashboard(
+          activityName: 'Run',
+          activity: ActivityTypeCatalog.all.first,
+          location: location,
+          recordRoute: false,
+          elapsed: const Duration(seconds: 40),
+          running: true,
+          pausedInBackground: false,
+          clock: () => now,
+          maxHeartRate: 190,
+          zoneMinimums: const [0, 103, 124, 146, 165],
+          periodEnds: [now.subtract(const Duration(seconds: 19))],
+          heartRateSamples: [
+            ActivityWorkoutHeartRateSample(
+              measuredAt: now.subtract(const Duration(seconds: 21)),
+              bpm: 101,
+            ),
+            ActivityWorkoutHeartRateSample(
+              measuredAt: now.subtract(const Duration(seconds: 3)),
+              bpm: 146,
+            ),
+          ],
+          onFinish: () {},
+          onPause: () {},
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('ZONA 4'), findsOneWidget);
+    expect(find.text('0:02'), findsOneWidget);
+    expect(find.text('0:03'), findsOneWidget);
+    expect(find.text('0:00'), findsNWidgets(3));
+  });
 
   testWidgets('all 140 sports use the same live dial and load trace', (
     tester,
@@ -674,12 +715,14 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+      final now = DateTime.utc(2026, 1, 1);
       final location = ActivityLocationController();
       addTearDown(location.dispose);
       await tester.pumpWidget(
         MaterialApp(
           home: ActivityLiveDashboard(
             activityName: id,
+            clock: () => now,
             activity: ActivityTypeCatalog.findById(id),
             location: location,
             recordRoute: id == 'ciclismo',
@@ -690,13 +733,11 @@ void main() {
             onFinish: () {},
             heartRateSamples: [
               ActivityWorkoutHeartRateSample(
-                measuredAt: DateTime.now().subtract(
-                  const Duration(seconds: 10),
-                ),
+                measuredAt: now.subtract(const Duration(seconds: 12)),
                 bpm: 122,
               ),
               ActivityWorkoutHeartRateSample(
-                measuredAt: DateTime.now(),
+                measuredAt: now.subtract(const Duration(seconds: 2)),
                 bpm: 134,
               ),
             ],
@@ -722,7 +763,8 @@ void main() {
       } else {
         expect(find.text('134 bpm'), findsOneWidget);
       }
-      expect(find.textContaining('128'), findsOneWidget);
+      // (122 × 10 seconds + 134 × 2 seconds) / 12.
+      expect(find.textContaining('124'), findsOneWidget);
       expect(find.text('— bpm'), findsNothing);
       expect(find.bySemanticsLabel(tab), findsWidgets);
       await tester.pumpWidget(const SizedBox());

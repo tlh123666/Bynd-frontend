@@ -8848,7 +8848,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsUnpairBody =>
-      'A pulseira será desvinculada da tua conta. Os dados já sincronizados ficam guardados.';
+      'Desemparelhar mantém os dados sincronizados na conta e não apaga os registos da pulseira. Antes de a entregares a outra pessoa, sincroniza os dados e confirma a reposição de fábrica.';
 
   @override
   String get settingsUnpairConfirm => 'Desemparelhar';
@@ -18336,7 +18336,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get settingsUnpairBody =>
-      'A pulseira será desvinculada da sua conta. Os dados já sincronizados ficam guardados.';
+      'Desparear mantém os dados sincronizados na conta e não apaga a pulseira. Antes de passá-la para outra pessoa, sincronize os dados e confirme a restauração de fábrica da pulseira.';
 
   @override
   String get settingsUnpairConfirm => 'Desparear';

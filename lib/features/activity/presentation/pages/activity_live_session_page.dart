@@ -8,7 +8,6 @@ import '../../../../l10n/app_localizations_context.dart';
 import '../../../device/application/device_scope.dart';
 import '../../../device/data/device_gateways.dart';
 import '../../../device/domain/device_models.dart';
-import '../../../heart/data/heart_band_gateway.dart';
 import '../../data/local_activity_session_store.dart';
 import '../../data/activity_workout_upload_service.dart';
 import '../../application/activity_heart_rate_monitor.dart';
@@ -106,6 +105,7 @@ class ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
   DeviceSnapshot? _heartRateDevice;
   String? _heartRateDeviceSerial;
   Future<void>? _heartRateSync;
+  bool _syncAgain = false;
   late final LocalActivitySessionStore _sessionStore =
       LocalActivitySessionStore(widget.ownerUserId);
   late String _sessionId;
@@ -258,12 +258,22 @@ class ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
 
   Future<void> _syncHeartRateMonitor() {
     final pending = _heartRateSync;
-    if (pending != null) return pending;
-    final operation = _syncHeartRateMonitorInternal();
+    if (pending != null) {
+      _syncAgain = true;
+      return pending;
+    }
+    final operation = _drainHeartRateChanges();
     _heartRateSync = operation;
     return operation.whenComplete(() {
       if (identical(_heartRateSync, operation)) _heartRateSync = null;
     });
+  }
+
+  Future<void> _drainHeartRateChanges() async {
+    do {
+      _syncAgain = false;
+      await _syncHeartRateMonitorInternal();
+    } while (_syncAgain && mounted && !_finished);
   }
 
   Future<void> _syncHeartRateMonitorInternal() async {
@@ -277,17 +287,14 @@ class ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
         device.transportId == null ||
         device.serialNumber.trim().isEmpty ||
         (_heartRateDeviceSerial != null &&
-            _heartRateDeviceSerial != device.serialNumber.trim())) {
+            !sameBandIdentity(_heartRateDeviceSerial!, device.serialNumber))) {
       await _disposeHeartRateMonitor();
       return;
-    }
-    if (_heartRateDeviceSerial == null) {
-      _heartRateDeviceSerial = device.serialNumber.trim();
-      unawaited(_persistActiveSession());
     }
     final current = _heartRateDevice;
     if (_heartRateMonitor != null &&
         current?.id == device.id &&
+        current?.transportId == device.transportId &&
         current?.serialNumber == device.serialNumber) {
       if (current != null && _heartRateMonitor!.isRunning) return;
       _heartRateDevice = device;
@@ -295,9 +302,8 @@ class ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
       return;
     }
     await _disposeHeartRateMonitor();
-    if (!mounted || !_running) return;
+    if (!mounted || !_running || _finished || _syncAgain) return;
     final monitor = ActivityHeartRateMonitor(
-      gateway: NativeHeartBandGateway(),
       device: device,
       onSample: _recordHeartRateSample,
     );
@@ -312,6 +318,12 @@ class ActivityLiveSessionPageState extends State<ActivityLiveSessionPage>
     if (_finished || !_running || !mounted) return;
     final serial = _heartRateDevice?.serialNumber.trim();
     if (serial == null || serial.isEmpty) return;
+    final start = _activeSegmentStartedAt;
+    if (start == null || sample.measuredAt.isBefore(start)) return;
+    if (_heartRateDeviceSerial != null &&
+        !sameBandIdentity(serial, _heartRateDeviceSerial!)) {
+      return;
+    }
     _heartRateDeviceSerial ??= serial;
     // Most samples append. Only search the session when a batch arrives late.
     var index = _heartRateSamples.length;

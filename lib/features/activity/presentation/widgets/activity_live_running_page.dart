@@ -125,7 +125,7 @@ class _RunningSummary extends StatelessWidget {
                               ? (pulse.bpm == null
                                     ? s.liveNoSensor
                                     : s.activityEndZoneUnavailable)
-                              : '${s.activityDetailZone} ${pulse.zone} · ${pulse.name(context)}',
+                              : '${s.activityDetailZone} ${pulse.label(pulse.zone!)} · ${pulse.name(context)}',
                           textAlign: TextAlign.end,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -139,15 +139,20 @@ class _RunningSummary extends StatelessWidget {
                   const SizedBox(height: 9),
                   Row(
                     children: [
-                      for (var i = 1; i <= 5; i++) ...[
-                        if (i > 1) const SizedBox(width: 4),
+                      for (
+                        var i = pulse.minimums == null ? 1 : 0;
+                        i < pulse.count;
+                        i++
+                      ) ...[
+                        if (i > (pulse.minimums == null ? 1 : 0))
+                          const SizedBox(width: 4),
                         Expanded(
                           child: Container(
                             height: 4,
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(4),
-                              color: (pulse.zone ?? 0) >= i
-                                  ? _bandColors[i]
+                              color: (pulse.zone ?? -1) >= i
+                                  ? _bandColors[pulse.scale(i)]
                                   : AppColors.glassBorderStrong,
                             ),
                           ),
@@ -166,7 +171,7 @@ class _RunningSummary extends StatelessWidget {
                             child: Text(
                               s.liveZoneDuration(
                                 pulse.streak ~/ 1000,
-                                pulse.zone!,
+                                pulse.label(pulse.zone!),
                               ),
                               style: AppTypography.caption.copyWith(
                                 color: AppColors.textMuted,

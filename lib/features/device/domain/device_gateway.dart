@@ -21,6 +21,11 @@ abstract interface class ManagedDeviceGateway {
   Future<void> close();
 }
 
+abstract interface class ReconnectingDeviceGateway {
+  void listenForDisconnect(void Function(String)? listener);
+  Future<DeviceSnapshot> reconnect(DeviceSnapshot device);
+}
+
 abstract interface class DeviceOperationCapabilities {
   Future<bool> supportsOperation(DeviceOperationType type);
 }

@@ -9,7 +9,7 @@
 ## 结构与复用
 
 ```text
-android/app/libs/v8sdk1.0.jar                 # 与 JCVital 的 SDK 字节相同
+android/app/libs/v8sdk9.0.jar                 # 厂商 Android V8 9.0
 android/app/src/main/kotlin/com/bynd/bynd/
 ├── MainActivity.kt                         # 注册通道、转发权限结果、销毁清理
 └── ble/
@@ -20,7 +20,7 @@ android/app/src/test/kotlin/.../ble/
 └── BandDeviceIdentityTest.kt
 ```
 
-Gradle 引入原 `v8sdk1.0.jar` 和旧项目使用的 `desugar_jdk_libs:2.1.5`；无需仅为本通道新增 `flutter_blue_plus` 或 `permission_handler`，系统权限由 Android 原生桥接处理。
+Gradle 仅引入厂商 `v8sdk9.0.jar` 和旧项目使用的 `desugar_jdk_libs:2.1.5`；无需仅为本通道新增 `flutter_blue_plus` 或 `permission_handler`，系统权限由 Android 原生桥接处理。
 
 ## 已接通的能力
 
@@ -46,7 +46,7 @@ Android 12 及以上扫描请求“附近设备”（`BLUETOOTH_SCAN` / `BLUETOO
 
 ## 边界
 
-旧 V8 SDK 的 `Reset()` 不等于“仅清除未同步记录”。重启的硬件确认流程、仅清未同步数据、厂商签名 OTA 暂未实现；均报告 `unsupported_operation`，不会写入成功回执，也不会拿恢复出厂代替清除。iOS 的独立接入见 [设备管理](device-management.md)。
+重启等待 MCUReset 回复。仅清未同步数据、厂商签名 OTA 暂未实现，均报告 `unsupported_operation`。不要使用 ClearAllHistoryData 或 enterOTA 替代。iOS 的独立接入见 [设备管理](device-management.md)。
 
 扫描设备不需要伪造账号。云端绑定和睡眠上传需要有效登录会话，使用当前项目已接入的登录流程。没有会话时可验证扫描，但绑定会如实提示先登录。演示模式仅用于 UI，不替代真机测试。
 

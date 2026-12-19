@@ -8,6 +8,42 @@ import 'package:new_jcvital/features/device/data/remote_device_repository.dart';
 import 'package:new_jcvital/features/device/domain/device_models.dart';
 
 void main() {
+  test('pairing keeps the canonical serial for workout uploads', () async {
+    final api = ApiClient(
+      baseUrl: Uri.parse('https://example.org/api/v1'),
+      tokenProvider: () async => 'alice',
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'code': 200,
+            'data': {
+              'deviceId': 'cloud',
+              'serialNumber': 'AABBCC9AC98D',
+              'bindingId': 'binding2',
+              'boundAt': '2026-10-01T12:00:00Z',
+            },
+          }),
+          200,
+        ),
+      ),
+    );
+    addTearDown(api.close);
+    final bound = await RemoteDeviceRepository(api, MemoryDeviceStore()).bind(
+      DeviceSnapshot.reference().copyWith(
+        serialNumber: 'AA:BB:CC:9A:C9:8D',
+        transportId: 'ios-uuid',
+      ),
+      requestId: 'req',
+    );
+    expect(bound.serialNumber, 'AABBCC9AC98D');
+    expect(bound.transportId, 'ios-uuid');
+    final cached = DeviceSnapshot.fromJson(
+      bound.copyWith(connected: false).toJson(),
+    );
+    expect(cached.bindingId, 'binding2');
+    expect(cached.boundAt, DateTime.utc(2026, 10, 1, 12));
+  });
+
   for (final mode in [
     'skip',
     'cancel',
