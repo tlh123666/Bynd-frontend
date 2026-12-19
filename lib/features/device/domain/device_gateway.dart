@@ -22,7 +22,10 @@ abstract interface class ManagedDeviceGateway {
 }
 
 abstract interface class ReconnectingDeviceGateway {
-  void listenForDisconnect(void Function(String)? listener);
+  void listenForDisconnect(
+    void Function(String)? listener, {
+    void Function()? onBluetoothReady,
+  });
   Future<DeviceSnapshot> reconnect(DeviceSnapshot device);
 }
 

@@ -100,7 +100,12 @@ void main() {
     pending!.complete();
     expect(samples, [100, 125]);
   });
-  for (final code in ['busy', 'identity_mismatch']) {
+  for (final code in [
+    'busy',
+    'identity_mismatch',
+    'unsupported_platform',
+    'invalid_device',
+  ]) {
     test('stream failure: $code', () async {
       await monitor.start();
       await emit(0, error: code);

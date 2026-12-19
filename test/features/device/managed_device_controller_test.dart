@@ -11,6 +11,7 @@ class _ManagedGateway extends TestDeviceGateway
   final pendingScan = Completer<List<DiscoveredBand>>();
   bool failConnect = false;
   bool failReads = false;
+  int reads = 0;
   bool failReadAfterConnect = false;
   @override
   Future<List<DiscoveredBand>> scan() => pendingScan.future;
@@ -35,10 +36,23 @@ class _ManagedGateway extends TestDeviceGateway
 
   @override
   Future<DeviceSnapshot> read(DeviceSnapshot device) {
+    reads++;
     if (failReads) {
       throw const DeviceFailure('Disconnected', code: 'device_disconnected');
     }
     return super.read(device);
+  }
+}
+
+class _LateRestore extends TestDeviceRepository {
+  _LateRestore() : super(testDeviceStore());
+  final pending = Completer<DeviceSnapshot?>();
+  int telemetry = 0;
+  @override
+  Future<DeviceSnapshot?> restore() => pending.future;
+  @override
+  Future<void> saveTelemetry(DeviceSnapshot snapshot) async {
+    telemetry++;
   }
 }
 
@@ -68,8 +82,16 @@ class _ReconnectGateway extends _ManagedGateway
   void Function(String)? lost;
   int attempts = 0;
   String? failure;
+  void Function()? ready;
   @override
-  void listenForDisconnect(void Function(String)? listener) => lost = listener;
+  void listenForDisconnect(
+    void Function(String)? listener, {
+    void Function()? onBluetoothReady,
+  }) {
+    lost = listener;
+    ready = onBluetoothReady;
+  }
+
   @override
   Future<DeviceSnapshot> reconnect(DeviceSnapshot device) async {
     attempts++;
@@ -79,6 +101,117 @@ class _ReconnectGateway extends _ManagedGateway
 }
 
 void main() {
+  for (final reason in ['dispose', 'account switch']) {
+    testWidgets('late restore after $reason cannot open a BLE link', (
+      tester,
+    ) async {
+      final repository = _LateRestore();
+      final driver = _ReconnectGateway();
+      final controller = DeviceController(
+        repository: repository,
+        gateway: driver,
+        isDemo: false,
+      );
+      final pending = controller.initialize();
+      await tester.pump();
+      if (reason == 'dispose') {
+        controller.dispose();
+      } else {
+        addTearDown(controller.dispose);
+        final tokens = AuthTokenStore.instance;
+        final previous = tokens.accessToken;
+        addTearDown(() => tokens.setAccessToken(previous));
+        tokens.setAccessToken('new-owner');
+      }
+      repository.pending.complete(DeviceSnapshot.reference());
+      await pending;
+      expect(driver.reads, 0);
+      expect(repository.telemetry, 0);
+      expect(controller.device, isNull);
+    });
+  }
+  for (final failure in [
+    'bluetooth_off',
+    'permission_denied',
+    'identity_mismatch',
+  ]) {
+    testWidgets('power recovery after $failure respects ownership', (
+      tester,
+    ) async {
+      final driver = _ReconnectGateway();
+      final controller = DeviceController(
+        repository: TestDeviceRepository(testDeviceStore()),
+        gateway: driver,
+        isDemo: false,
+      );
+      addTearDown(controller.dispose);
+      await controller.initialize();
+      driver.failure = failure;
+      driver.lost!(controller.device!.transportId!);
+      for (final wait in [2, 5, 15, 60]) {
+        await tester.pump(Duration(seconds: wait));
+      }
+      expect(driver.attempts, failure == 'bluetooth_off' ? 3 : 1);
+      final previous = driver.attempts;
+      driver.failure = null;
+      driver.ready!();
+      driver.ready!();
+      await tester.pump(const Duration(seconds: 2));
+      expect(
+        driver.attempts,
+        previous + (failure == 'identity_mismatch' ? 0 : 1),
+      );
+      expect(controller.device!.connected, failure != 'identity_mismatch');
+    });
+  }
+
+  testWidgets(
+    'late disconnect after account change cannot update the old owner',
+    (tester) async {
+      final driver = _ReconnectGateway();
+      final controller = DeviceController(
+        repository: TestDeviceRepository(testDeviceStore()),
+        gateway: driver,
+        isDemo: false,
+      );
+      addTearDown(controller.dispose);
+      await controller.initialize();
+      final before = controller.device!;
+      final tokens = AuthTokenStore.instance;
+      final previous = tokens.accessToken;
+      addTearDown(() => tokens.setAccessToken(previous));
+      tokens.setAccessToken('other-account');
+      driver.lost!(before.transportId!);
+      await tester.pump(const Duration(seconds: 3));
+      expect(controller.device, same(before));
+      expect(driver.attempts, 0);
+    },
+  );
+
+  testWidgets('ten link losses schedule exactly one reconnect each', (
+    tester,
+  ) async {
+    final gateway = _ReconnectGateway();
+    final controller = DeviceController(
+      repository: TestDeviceRepository(testDeviceStore()),
+      gateway: gateway,
+      isDemo: false,
+    );
+    addTearDown(controller.dispose);
+    await controller.initialize();
+    final id = controller.device!.transportId!;
+    for (var cycle = 1; cycle <= 10; cycle++) {
+      gateway.lost!(id);
+      gateway.lost!(id);
+      await tester.pump(const Duration(seconds: 2));
+      expect(controller.device!.connected, isTrue);
+      expect(controller.device!.transportId, id);
+      expect(gateway.attempts, cycle);
+    }
+    await tester.pump(const Duration(minutes: 1));
+    expect(gateway.attempts, 10);
+  });
+
   testWidgets('link loss during server bind retains ownership and retries', (
     tester,
   ) async {

@@ -1,3 +1,5 @@
+import 'band_sample_time.dart';
+
 /// One timestamped heart-rate reading ready for the heart-rate time series.
 class HeartRateSampleUpload {
   const HeartRateSampleUpload({
@@ -64,7 +66,7 @@ List<HeartRateSampleUpload> heartRateSamplesFromHistory(
   }
 
   for (final record in history['dynamicHeartRate'] ?? const []) {
-    final start = _bandLocalDate(record['date']);
+    final start = bandLocalSampleTime(record['date']);
     if (start == null) continue;
     final values = _numbers(record['arrayDynamicHR']);
     for (var index = 0; index < values.length; index++) {
@@ -77,21 +79,13 @@ List<HeartRateSampleUpload> heartRateSamplesFromHistory(
   }
 
   for (final record in history['staticHeartRate'] ?? const []) {
-    final measuredAt = _bandLocalDate(record['date']);
+    final measuredAt = bandLocalSampleTime(record['date']);
     final bpm = _number(record['staticHR']);
     if (measuredAt != null && bpm != null) add(measuredAt, bpm, 'manual');
   }
 
   samples.sort((left, right) => left.measuredAt.compareTo(right.measuredAt));
   return List<HeartRateSampleUpload>.unmodifiable(samples);
-}
-
-DateTime? _bandLocalDate(Object? value) {
-  final text = value?.toString().trim();
-  if (text == null || text.isEmpty) return null;
-  // V8 exposes `yyyy.MM.dd HH:mm:ss` without a zone; it is the band/phone's
-  // local clock, so DateTime parses it as local before we convert to UTC.
-  return DateTime.tryParse(text.replaceAll('.', '-'));
 }
 
 List<int> _numbers(Object? value) {

@@ -34,10 +34,18 @@ class HeartHistorySync {
       final data = await gateway.readHistory(device);
       upload.check();
       final boundary = device.historyStart;
+      final now = DateTime.now();
       final history = heartMap(data['history']);
-      final samples = heartRateSamplesFromHistory({
-        for (final e in history.entries) e.key: heartMaps(e.value),
-      }).where((s) => !s.measuredAt.isBefore(boundary)).toList();
+      final samples =
+          heartRateSamplesFromHistory({
+                for (final e in history.entries) e.key: heartMaps(e.value),
+              })
+              .where(
+                (s) =>
+                    !s.measuredAt.isBefore(boundary) &&
+                    !s.measuredAt.isAfter(now),
+              )
+              .toList();
       var written = 0;
       for (var start = 0; start < samples.length; start += 500) {
         upload.check();
@@ -82,9 +90,7 @@ class HeartHistorySync {
           final at = DateTime.tryParse(
             '${row['measuredAt'] ?? row['statDate']}',
           );
-          if (at == null ||
-              at.isBefore(boundary) ||
-              at.isAfter(DateTime.now())) {
+          if (at == null || at.isBefore(boundary) || at.isAfter(now)) {
             return false;
           }
           if (row['metricType'] == 'blood_pressure') {

@@ -16,6 +16,9 @@ class BandDeviceIdentityTest {
         assertTrue(BandDeviceIdentity.matches("AA:BB:CC:DD:EE:FF", "aa-bb-cc-dd-ee-ff"))
         assertFalse(BandDeviceIdentity.matches("AA:BB:CC:DD:EE:FF", "AA:BB:CC:DD:EE:00"))
         assertFalse(BandDeviceIdentity.matches("", ""))
+        assertFalse(BandDeviceIdentity.matches("SN-123", "SN123"))
+        assertFalse(BandDeviceIdentity.matches("AA:BB:CC:DD:EE:FF", "AA:BB-CC:DD:EE:FF"))
+        assertNull(BandDeviceIdentity.serial(mapOf("macAddress" to "AA!BB!CC!DD!EE!FF")))
     }
     @Test fun missingIdentityIsNeverReplacedByAdvertisedName() {
         assertNull(BandDeviceIdentity.serial(mapOf("name" to "BYND ONE", "firmwareVersion" to "2.4.1")))

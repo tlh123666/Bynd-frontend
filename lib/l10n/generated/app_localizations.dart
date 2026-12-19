@@ -16907,6 +16907,78 @@ abstract class AppLocalizations {
   /// **'Ative o Bluetooth e permita o acesso da BYND nos ajustes.'**
   String get deviceBluetoothAccess;
 
+  /// No description provided for @deviceBluetoothDenied.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Permita o acesso da BYND ao Bluetooth nos ajustes e busque novamente.'**
+  String get deviceBluetoothDenied;
+
+  /// No description provided for @deviceBluetoothOff.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ative o Bluetooth e busque novamente.'**
+  String get deviceBluetoothOff;
+
+  /// No description provided for @deviceServiceMissing.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O dispositivo não oferece o serviço necessário. Selecione uma pulseira BYND compatível.'**
+  String get deviceServiceMissing;
+
+  /// No description provided for @devicePairingBusy.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Outra operação está em andamento na pulseira. Aguarde o término e tente novamente.'**
+  String get devicePairingBusy;
+
+  /// No description provided for @devicePairingConnectionFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível conectar. Se a pulseira estiver conectada a outro celular, desconecte-a dele e tente novamente.'**
+  String get devicePairingConnectionFailed;
+
+  /// No description provided for @deviceCharacteristicReadFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível ler as características Bluetooth da pulseira. Mantenha-a por perto e reconecte.'**
+  String get deviceCharacteristicReadFailed;
+
+  /// No description provided for @deviceCharacteristicMissing.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A pulseira não oferece os canais Bluetooth necessários para comandos e atualizações. Confira o dispositivo selecionado.'**
+  String get deviceCharacteristicMissing;
+
+  /// No description provided for @deviceInfoInvalid.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível ler as informações enviadas pela pulseira. Reconecte e tente novamente.'**
+  String get deviceInfoInvalid;
+
+  /// No description provided for @deviceServiceDiscoveryFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível ler os serviços Bluetooth da pulseira. Aproxime-a e tente novamente.'**
+  String get deviceServiceDiscoveryFailed;
+
+  /// No description provided for @deviceNotificationFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A conexão foi feita, mas a pulseira não conseguiu enviar atualizações. Reconecte e tente novamente.'**
+  String get deviceNotificationFailed;
+
+  /// No description provided for @deviceIdentityMismatch.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Esta pulseira não corresponde à vinculada à sua conta. Selecione a pulseira vinculada.'**
+  String get deviceIdentityMismatch;
+
+  /// No description provided for @devicePairingTimedOut.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'A conexão demorou demais. Aproxime a pulseira e tente novamente.'**
+  String get devicePairingTimedOut;
+
   /// No description provided for @deviceIdentityFailed.
   ///
   /// In pt_BR, this message translates to:

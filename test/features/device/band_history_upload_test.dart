@@ -45,12 +45,36 @@ void main() {
       baseUrl: Uri.parse('https://example.test'),
       tokenProvider: () async => session.accessToken,
       client: MockClient((r) async {
-        final value = jsonDecode(r.body)['records'][0] as int;
+        final value =
+            (jsonDecode(r.body)['records'] ?? jsonDecode(r.body)['samples'])[0]
+                as int;
         requests.add(value);
         return respond(value);
       }),
     );
   });
+  test(
+    'invalid negative counts never acknowledge an incomplete upload',
+    () async {
+      respond = (_) =>
+          http.Response('{"data":{"accepted":2,"duplicated":-1}}', 200);
+      final upload = start();
+      await expectLater(
+        upload.send(
+          '/me/heart-rate/samples',
+          body: {
+            'samples': [1],
+          },
+          partialCode: 'partial_sync',
+        ),
+        throwsA(isA<ApiException>()),
+      );
+      expect(
+        (await SharedPreferences.getInstance()).containsKey(upload.key),
+        isFalse,
+      );
+    },
+  );
   test('timeout and HTML gateway failure retry the same payload', () async {
     final ok = respond;
     respond = (v) {
@@ -118,6 +142,28 @@ void main() {
     await send(rebound, 1);
     expect(requests, [1, 1]);
   });
+  for (final status in [429, 500, 502, 503, 504]) {
+    test('retry a transient $status and checkpoint only its success', () async {
+      final ok = respond;
+      respond = (v) => requests.length == 1
+          ? http.Response('<html>', status, headers: {'retry-after': '0'})
+          : ok(v);
+      await send(start(), 7);
+      await send(start(), 7);
+      expect(requests, [7, 7]);
+    });
+  }
+
+  test('partial acknowledgements remain pending after restart', () async {
+    final ok = respond;
+    respond = (_) =>
+        http.Response('{"data":{"acceptedCount":0,"rejectedCount":1}}', 200);
+    await expectLater(send(start(), 2), throwsA(isA<ApiException>()));
+    respond = ok;
+    await send(start(), 2);
+    expect(requests, [2, 2]);
+  });
+
   tearDown(() async {
     client.close();
     await session.signOut();

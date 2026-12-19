@@ -7,6 +7,23 @@ import org.junit.Test
 
 class BandHistoryReadTest {
     @Test
+    fun continuationCountsOnlyTheRequestedStreamUntilItsEndMarker() {
+        for (count in listOf(0, 1, 49, 50, 51, 100, 1000, 10000)) {
+            val read = BandHistoryRead(linkedSetOf("sleep", "heart"))
+            repeat(count) { index ->
+                assertFalse(read.receivePage("heart", ended = true))
+                assertEquals((index + 1) % 50 == 0, read.receivePage("sleep", ended = false))
+            }
+            assertFalse(read.complete)
+            assertFalse(read.receivePage("sleep", ended = true))
+            assertFalse(read.receivePage("sleep", ended = true))
+            assertEquals("heart", read.current)
+            assertFalse(read.receivePage("heart", ended = true))
+            assertTrue(read.complete)
+        }
+    }
+
+    @Test
     fun lateAndMissingPagesCannotFinishTheWrongStream() {
         val read = BandHistoryRead(linkedSetOf("total", "detail"))
         read.receivePage("detail", true)

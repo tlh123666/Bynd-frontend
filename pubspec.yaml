@@ -96,6 +96,10 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  # The locked Google Sign-In and Firebase plugins need incompatible AppCheck
+  # versions via SwiftPM. Use the checked-in CocoaPods resolution.
+  config:
+    enable-swift-package-manager: false
   generate: true
 
   # The following line ensures that the Material Icons font is

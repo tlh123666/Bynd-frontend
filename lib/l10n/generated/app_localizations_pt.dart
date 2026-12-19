@@ -9183,6 +9183,53 @@ class AppLocalizationsPt extends AppLocalizations {
       'Ative o Bluetooth e permita o acesso da BYND nos ajustes.';
 
   @override
+  String get deviceBluetoothDenied =>
+      'Permita o acesso da BYND ao Bluetooth nos ajustes e busque novamente.';
+
+  @override
+  String get deviceBluetoothOff => 'Ative o Bluetooth e busque novamente.';
+
+  @override
+  String get deviceServiceMissing =>
+      'O dispositivo não oferece o serviço necessário. Selecione uma pulseira BYND compatível.';
+
+  @override
+  String get devicePairingBusy =>
+      'Outra operação está em andamento na pulseira. Aguarde o término e tente novamente.';
+
+  @override
+  String get devicePairingConnectionFailed =>
+      'Não foi possível conectar. Se a pulseira estiver conectada a outro celular, desconecte-a dele e tente novamente.';
+
+  @override
+  String get deviceCharacteristicReadFailed =>
+      'Não foi possível ler as características Bluetooth da pulseira. Mantenha-a por perto e reconecte.';
+
+  @override
+  String get deviceCharacteristicMissing =>
+      'A pulseira não oferece os canais Bluetooth necessários para comandos e atualizações. Confira o dispositivo selecionado.';
+
+  @override
+  String get deviceInfoInvalid =>
+      'Não foi possível ler as informações enviadas pela pulseira. Reconecte e tente novamente.';
+
+  @override
+  String get deviceServiceDiscoveryFailed =>
+      'Não foi possível ler os serviços Bluetooth da pulseira. Aproxime-a e tente novamente.';
+
+  @override
+  String get deviceNotificationFailed =>
+      'A conexão foi feita, mas a pulseira não conseguiu enviar atualizações. Reconecte e tente novamente.';
+
+  @override
+  String get deviceIdentityMismatch =>
+      'Esta pulseira não corresponde à vinculada à sua conta. Selecione a pulseira vinculada.';
+
+  @override
+  String get devicePairingTimedOut =>
+      'A conexão demorou demais. Aproxime a pulseira e tente novamente.';
+
+  @override
   String get deviceIdentityFailed =>
       'Não foi possível identificar a pulseira. Confira o dispositivo e busque novamente.';
 
@@ -18669,6 +18716,53 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get deviceBluetoothAccess =>
       'Ative o Bluetooth e permita o acesso da BYND nos ajustes.';
+
+  @override
+  String get deviceBluetoothDenied =>
+      'Permita o acesso da BYND ao Bluetooth nos ajustes e busque novamente.';
+
+  @override
+  String get deviceBluetoothOff => 'Ative o Bluetooth e busque novamente.';
+
+  @override
+  String get deviceServiceMissing =>
+      'O dispositivo não oferece o serviço necessário. Selecione uma pulseira BYND compatível.';
+
+  @override
+  String get devicePairingBusy =>
+      'Outra operação está em andamento na pulseira. Aguarde o término e tente novamente.';
+
+  @override
+  String get devicePairingConnectionFailed =>
+      'Não foi possível conectar. Se a pulseira estiver conectada a outro celular, desconecte-a dele e tente novamente.';
+
+  @override
+  String get deviceCharacteristicReadFailed =>
+      'Não foi possível ler as características Bluetooth da pulseira. Mantenha-a por perto e reconecte.';
+
+  @override
+  String get deviceCharacteristicMissing =>
+      'A pulseira não oferece os canais Bluetooth necessários para comandos e atualizações. Confira o dispositivo selecionado.';
+
+  @override
+  String get deviceInfoInvalid =>
+      'Não foi possível ler as informações enviadas pela pulseira. Reconecte e tente novamente.';
+
+  @override
+  String get deviceServiceDiscoveryFailed =>
+      'Não foi possível ler os serviços Bluetooth da pulseira. Aproxime-a e tente novamente.';
+
+  @override
+  String get deviceNotificationFailed =>
+      'A conexão foi feita, mas a pulseira não conseguiu enviar atualizações. Reconecte e tente novamente.';
+
+  @override
+  String get deviceIdentityMismatch =>
+      'Esta pulseira não corresponde à vinculada à sua conta. Selecione a pulseira vinculada.';
+
+  @override
+  String get devicePairingTimedOut =>
+      'A conexão demorou demais. Aproxime a pulseira e tente novamente.';
 
   @override
   String get deviceIdentityFailed =>

@@ -44,6 +44,52 @@ void main() {
     expect(cached.boundAt, DateTime.utc(2026, 10, 1, 12));
   });
 
+  for (final mode in ['lost', 'switched', 'mismatch', 'empty']) {
+    test('binding confirmation: $mode', () async {
+      var owner = 'first';
+      final sent = <String>[];
+      final api = ApiClient(
+        baseUrl: Uri.parse('https://example.test/api/v1'),
+        tokenProvider: () async => owner,
+        client: MockClient((r) async {
+          sent.add(r.body);
+          if (mode == 'switched') owner = 'next';
+          if (mode == 'empty') return http.Response('{}', 200);
+          if (mode != 'mismatch' && sent.length == 1) {
+            throw http.ClientException('lost');
+          }
+          return http.Response(
+            jsonEncode({
+              'data': {
+                'deviceId': 'cloud',
+                'bindingId': 'bound',
+                'serialNumber': mode == 'mismatch' ? 'SN123' : 'SN-123',
+              },
+            }),
+            200,
+          );
+        }),
+      );
+      addTearDown(api.close);
+      final store = MemoryDeviceStore();
+      final repo = RemoteDeviceRepository(api, store, cacheAccountId: 'first');
+      final pending = repo.bind(
+        DeviceSnapshot.reference().copyWith(serialNumber: 'SN-123'),
+        requestId: 'once',
+      );
+      if (mode == 'lost') {
+        expect((await pending).bindingId, 'bound');
+        expect(sent, hasLength(2));
+        expect(sent.first, sent.last);
+        expect((await repo.restoreLocal())?.id, 'cloud');
+      } else {
+        await expectLater(pending, throwsA(isA<ApiException>()));
+        expect(sent, hasLength(mode == 'empty' ? 2 : 1));
+        expect(store.values, isEmpty);
+      }
+    });
+  }
+
   for (final mode in [
     'skip',
     'cancel',
