@@ -57,4 +57,34 @@ class BandSdkTest {
         assertEquals(listOf(1, 2), BandWaveform.samples(data))
         assertTrue(BandWaveform.samples(mapOf(DeviceKey.arrayEcgRawData to "1,xyz,2")).isEmpty())
     }
+
+    @Test fun settingsRoundTripThroughVendorCodec() {
+        val profile = mapOf("age" to 36, "height" to 175, "weight" to 70, "sex" to 1, "stride" to 74)
+        val pressure = mapOf("dia" to 80, "sys" to 120)
+        val automatic = mapOf("mode" to 2, "interval" to 15)
+        for ((kind, values) in mapOf("profile" to profile, "pressure" to pressure) +
+            (1..4).associate { "auto$it" to automatic }) {
+            val request = BandSetting.create(kind, values)
+            val write = requireNotNull(request.write)
+            if (kind.startsWith("auto")) {
+                assertEquals(kind.last().digitToInt(), write[9].toInt())
+                assertEquals(write[9], request.read[1])
+            }
+            // The get response carries the fields at the same offsets as the write.
+            val response = write.copyOf()
+            response[0] = request.read[0]
+            val result = requireNotNull(request.decode(parse(response, request.reply)))
+            when (kind) {
+                "profile" -> assertEquals(profile, result)
+                "pressure" -> assertEquals(mapOf("minDia" to 70, "maxDia" to 90,
+                    "minSys" to 110, "maxSys" to 130), result)
+                else -> {
+                    assertEquals(1, result["allDay"])
+                    assertEquals(15, result["interval"])
+                    assertEquals(2, result["mode"])
+                }
+            }
+            assertNull(request.decode(emptyMap()))
+        }
+    }
 }

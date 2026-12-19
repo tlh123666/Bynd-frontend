@@ -62,11 +62,11 @@ class DeviceManagementChannelHandler(private val activity: Activity) : MethodCha
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         if (closed) { result.error("disposed", "Bluetooth driver is closed.", null); return }
-        if (controller.workoutActive && call.method !in setOf("capabilities", "stopScan", "close", "disconnect", "stopHeartRecording")) {
-            result.error("busy", "Workout heart rate is active.", null); return
+        if ((controller.configuring || controller.workoutActive) && call.method !in setOf("capabilities", "stopScan", "close", "disconnect", "stopHeartRecording")) {
+            result.error("busy", "Band is busy.", null); return
         }
         if (heartActive && (call.method in historyMethods ||
-                call.method in setOf("scanDevices", "connect", "readStatus", "startOnDemandSpo2", "disconnect"))) {
+                call.method in setOf("bandSetting", "scanDevices", "connect", "readStatus", "startOnDemandSpo2", "disconnect"))) {
             result.error("busy", "A heart recording is in progress.", null); return
         }
         when (call.method) {
@@ -90,7 +90,7 @@ class DeviceManagementChannelHandler(private val activity: Activity) : MethodCha
                 result.error("unsupported_operation", "The V8 history deletion mode erases the entire category.", null)
             "installFirmware" ->
                 result.error("unsupported_operation", "The bundled V8 SDK does not expose a firmware installation API.", null)
-            in historyMethods, "scanDevices", "connect", "readStatus", "startHeartRecording", "startOnDemandSpo2", "disconnect", "restart" -> withPermissions(call, result)
+            in historyMethods, "bandSetting", "scanDevices", "connect", "readStatus", "startHeartRecording", "startOnDemandSpo2", "disconnect", "restart" -> withPermissions(call, result)
             else -> result.notImplemented()
         }
     }
@@ -159,6 +159,23 @@ class DeviceManagementChannelHandler(private val activity: Activity) : MethodCha
                     controller.ensureManagementConnection(address, object : ForwardResult(result) {
                         override fun success(value: Any?) {
                             controller.readManagementStatus(call.argument<String>("serialNumber"), result)
+                        }
+                    })
+                }
+                "bandSetting" -> {
+                    val serial = call.argument<String>("serialNumber")
+                    val request = runCatching {
+                        BandSetting.create(call.argument("kind"), call.argument("values"))
+                    }.getOrNull()
+                    if (serial.isNullOrBlank() || request == null) {
+                        result.error("invalid_setting", "Invalid band setting.", null)
+                        return
+                    }
+                    controller.ensureManagementConnection(call.argument<String>("deviceId"), object : ForwardResult(result) {
+                        override fun success(value: Any?) {
+                            controller.readManagementStatus(serial, object : ForwardResult(result) {
+                                override fun success(value: Any?) { controller.configure(request, result) }
+                            })
                         }
                     })
                 }

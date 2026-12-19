@@ -25,7 +25,6 @@ import com.jstyle.blesdkv8.constant.BleConst
 import com.jstyle.blesdkv8.constant.DeviceKey
 import com.jstyle.blesdkv8.model.AutoTestMode
 import com.jstyle.blesdkv8.model.MyDeviceTime
-import com.jstyle.blesdkv8.model.MyPersonalInfo
 import io.flutter.plugin.common.MethodChannel
 import java.util.ArrayDeque
 import java.util.Calendar
@@ -76,8 +75,8 @@ class JStyleBleController(
     private var restartResult: MethodChannel.Result? = null
     private var restartTimeout: Runnable? = null
     private val managementReplies = mutableSetOf<String>()
-    private var pendingProfileSyncResult: MethodChannel.Result? = null
-    private var profileSyncTimeout: Runnable? = null
+    private var pendingSettingResult: MethodChannel.Result? = null
+    private var settingTimeout: Runnable? = null
     private var realtimeStepActive = false
     private var heartMeasurementActive = false
     private var measurementLoopRunnable: Runnable? = null
@@ -270,7 +269,7 @@ class JStyleBleController(
         failManagement("device_disconnected", "The band disconnected.")
         finishRestart("device_disconnected")
         failHistoryRead("disconnected", "The band disconnected.")
-        failProfileSync("disconnected", "Disconnected before profile sync completed.")
+        failSetting("disconnected", "Disconnected during configuration.")
         failConnect("disconnected", "Disconnected before the band was ready.")
 
         val gatt = currentGatt
@@ -378,71 +377,22 @@ class JStyleBleController(
         historyCommands = emptyMap()
     }
 
-    fun syncUserProfile(
-        deviceId: String?,
-        profile: Map<String, Any?>?,
-        result: MethodChannel.Result,
-    ) {
-        if (!ensureConnectPermission(result)) return
+    private var setting: BandSetting? = null
+    val configuring get() = pendingSettingResult != null
 
-        val address = deviceId?.trim().orEmpty()
-        if (!connectionReady || currentGatt == null || currentDevice == null) {
-            result.error("disconnected", "The band is not connected.", null)
+    internal fun configure(request: BandSetting, result: MethodChannel.Result) {
+        if (!connectionReady || currentGatt == null || configuring || pendingHistoryResult != null ||
+            ecgActive || spo2OnDemandActive || workoutActive || restartResult != null) {
+            result.error("busy", "Band is unavailable.", null)
             return
         }
-        if (currentDevice?.id != address) {
-            result.error("invalid_device", "The requested band is not connected.", null)
-            return
-        }
-        if (pendingProfileSyncResult != null) {
-            result.error("profile_sync_in_progress", "Profile sync is already running.", null)
-            return
-        }
-
-        val payload = profile ?: emptyMap()
-        val age = payload.profileInt("age")
-        val sex = payload.profileInt("sex")
-        val heightCm = payload.profileInt("heightCm")
-        val weightKg = payload.profileInt("weightKg")
-        val stepLengthCm = payload.profileInt("stepLengthCm")
-
-        if (age == null || age !in 1..120) {
-            result.error("invalid_profile", "Age must be between 1 and 120.", null)
-            return
-        }
-        if (sex == null || sex !in 0..1) {
-            result.error("invalid_profile", "Sex must be 0 or 1.", null)
-            return
-        }
-        if (heightCm == null || heightCm !in 80..230) {
-            result.error("invalid_profile", "Height must be between 80 and 230 cm.", null)
-            return
-        }
-        if (weightKg == null || weightKg !in 25..250) {
-            result.error("invalid_profile", "Weight must be between 25 and 250 kg.", null)
-            return
-        }
-        if (stepLengthCm == null || stepLengthCm !in 20..160) {
-            result.error("invalid_profile", "Step length must be between 20 and 160 cm.", null)
-            return
-        }
-
-        val personalInfo =
-            MyPersonalInfo().apply {
-                setAge(age)
-                setSex(sex)
-                setHeight(heightCm)
-                setWeight(weightKg)
-                setStepLength(stepLengthCm)
-            }
-
-        pendingProfileSyncResult = result
-        profileSyncTimeout =
-            Runnable {
-                failProfileSync("profile_sync_timeout", "Timed out while syncing profile to band.")
-            }.also { mainHandler.postDelayed(it, PROFILE_SYNC_TIMEOUT_MS) }
-
-        enqueueCommands(listOf(BleSDK.SetPersonalInfo(personalInfo)))
+        pendingSettingResult = result
+        setting = request
+        settingTimeout = Runnable {
+            failSetting("setting_timeout", "No configuration reply.")
+            disconnect()
+        }.also { mainHandler.postDelayed(it, SETTING_TIMEOUT_MS) }
+        enqueueCommands(listOf(request.write ?: request.read))
     }
 
     fun startEcgMeasurement(
@@ -793,7 +743,7 @@ class JStyleBleController(
             return
         }
         if (restartResult != null || managementResult != null || pendingHistoryResult != null ||
-            pendingProfileSyncResult != null || ecgActive || spo2OnDemandActive) {
+            pendingSettingResult != null || ecgActive || spo2OnDemandActive) {
             result.error("busy", "A band operation is already running.", null)
             return
         }
@@ -933,7 +883,7 @@ class JStyleBleController(
                                 failConnect("connection_failed", "The band disconnected before setup completed.")
                             } else {
                                 failHistoryRead("disconnected", "The band disconnected.")
-                                failProfileSync("disconnected", "The band disconnected.")
+                                failSetting("disconnected", "The band disconnected.")
                             }
                         }
                     }
@@ -1119,6 +1069,19 @@ class JStyleBleController(
 
     private fun handleParsedData(maps: Map<String, Any>) {
         val dataType = maps[DeviceKey.DataType]?.toString() ?: return
+        setting?.let { request ->
+            if (request.waitingForAck && dataType == request.ack) {
+                request.waitingForAck = false
+                enqueueCommands(listOf(request.read))
+                return
+            }
+            if (!request.waitingForAck && dataType == request.reply) {
+                val values = request.decode(payloadMap(maps))
+                if (values == null) failSetting("invalid_reply", "Malformed setting.")
+                else finishSetting(values)
+                return
+            }
+        }
         rawDataByType[dataType] = normalizeMap(maps)
         // Parse/store this reply first, then complete the management read.
         if (managementResult != null && dataType in setOf(BleConst.GetDeviceMacAddress, BleConst.GetDeviceBatteryLevel, BleConst.GetDeviceVersion)) {
@@ -1175,7 +1138,6 @@ class JStyleBleController(
                 completeEcgMeasurement(cancelled = false)
             }
             BleConst.GetDeviceTime -> storeDeviceInfo("deviceTime", maps)
-            BleConst.SetPersonalInfo -> finishProfileSync()
             BleConst.GetPersonalInfo -> storeDeviceInfo("personalInfo", maps)
             BleConst.GetDeviceMacAddress -> storeDeviceInfo("macAddress", maps)
             BleConst.GetDeviceVersion -> storeDeviceInfo("firmwareVersion", maps)
@@ -1526,20 +1488,22 @@ class JStyleBleController(
         ))
     }
 
-    private fun failProfileSync(code: String, message: String) {
-        val result = pendingProfileSyncResult ?: return
-        profileSyncTimeout?.let { mainHandler.removeCallbacks(it) }
-        profileSyncTimeout = null
-        pendingProfileSyncResult = null
+    private fun failSetting(code: String, message: String) {
+        val result = pendingSettingResult ?: return
+        settingTimeout?.let { mainHandler.removeCallbacks(it) }
+        settingTimeout = null
+        pendingSettingResult = null
+        setting = null
         result.error(code, message, null)
     }
 
-    private fun finishProfileSync() {
-        val result = pendingProfileSyncResult ?: return
-        profileSyncTimeout?.let { mainHandler.removeCallbacks(it) }
-        profileSyncTimeout = null
-        pendingProfileSyncResult = null
-        result.success(null)
+    private fun finishSetting(values: Map<String, Int>) {
+        val result = pendingSettingResult ?: return
+        settingTimeout?.let { mainHandler.removeCallbacks(it) }
+        settingTimeout = null
+        pendingSettingResult = null
+        setting = null
+        result.success(values)
     }
 
     private var workoutPulse: ((Int) -> Unit)? = null
@@ -1555,7 +1519,7 @@ class JStyleBleController(
     fun startWorkoutPulse(address: String?, serial: String?, emit: (Int) -> Unit): String? {
         if (!connectionReady || currentDevice?.id != address || address == null) return "disconnected"
         if (ecgActive || spo2OnDemandActive || managementResult != null || pendingHistoryResult != null ||
-            pendingProfileSyncResult != null || restartResult != null || workoutActive) return "busy"
+            pendingSettingResult != null || restartResult != null || workoutActive) return "busy"
         val actual = BandDeviceIdentity.serial(deviceInfo) ?: return "identity_missing"
         if (serial == null || !BandDeviceIdentity.matches(serial, actual)) return "identity_mismatch"
         workoutPulse = emit
@@ -1943,15 +1907,6 @@ class JStyleBleController(
         }
     }
 
-    private fun Map<String, Any?>.profileInt(key: String): Int? {
-        val value = this[key] ?: return null
-        return when (value) {
-            is Number -> value.toDouble().roundToInt()
-            is String -> value.trim().toDoubleOrNull()?.roundToInt()
-            else -> null
-        }
-    }
-
     private fun Map<*, *>?.tokens(key: String): List<String> {
         val value = this?.get(key)?.toString().orEmpty()
         return value
@@ -2034,7 +1989,7 @@ class JStyleBleController(
         private const val SPO2_MEASUREMENT_SECONDS = 35L
         private const val SPO2_STREAM_FALLBACK_MS = 50000L
         private const val SPO2_TIMEOUT_MS = 120000L
-        private const val PROFILE_SYNC_TIMEOUT_MS = 20000L
+        private const val SETTING_TIMEOUT_MS = 20000L
         private const val DEFAULT_SLEEP_UNIT_MINUTES = 5
         private const val MINUTES_PER_HOUR = 60.0
         private const val READ_START: Byte = 0x00

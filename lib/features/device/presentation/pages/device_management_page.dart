@@ -5,6 +5,7 @@ import '../../../../l10n/app_localizations_context.dart';
 import '../../application/device_controller.dart';
 import '../../application/device_scope.dart';
 import '../../domain/device_models.dart';
+import 'band_settings_page.dart';
 import '../widgets/band_action_confirmation.dart';
 import '../widgets/device_connection_scene.dart';
 import 'device_firmware_page.dart';
@@ -47,7 +48,12 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
             ),
             child: AppLoadingOverlay(
               loading: managingDevice,
-              label: controller.operationLabel ?? 'Aguarde…',
+              label: bandText(
+                context,
+                '请稍候…',
+                'Please wait…',
+                controller.operationLabel ?? 'Aguarde…',
+              ),
               child: RefreshIndicator(
                 onRefresh: controller.refresh,
                 color: AppColors.textPrimary,
@@ -64,10 +70,15 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
                     if (device == null &&
                         controller.loading &&
                         !controller.initialized)
-                      const SliverFillRemaining(
+                      SliverFillRemaining(
                         child: Center(
                           child: AppLoadingIndicator(
-                            label: 'Carregando pulseira…',
+                            label: bandText(
+                              context,
+                              '正在加载手环…',
+                              'Loading band…',
+                              'Carregando pulseira…',
+                            ),
                           ),
                         ),
                       )
@@ -84,7 +95,12 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
                                 ),
                                 const SizedBox(height: 12),
                                 AppButton(
-                                  label: 'Tentar novamente',
+                                  label: bandText(
+                                    context,
+                                    '重试',
+                                    'Retry',
+                                    'Tentar novamente',
+                                  ),
                                   variant: AppButtonVariant.secondary,
                                   onPressed: controller.refresh,
                                 ),
@@ -109,15 +125,30 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
                                 Expanded(
                                   child: _Identity(
                                     label: device.connected
-                                        ? 'CONECTADA A'
-                                        : 'PULSEIRA PAREADA',
+                                        ? bandText(
+                                            context,
+                                            '已连接',
+                                            'CONNECTED TO',
+                                            'CONECTADA A',
+                                          )
+                                        : bandText(
+                                            context,
+                                            '已配对手环',
+                                            'PAIRED BAND',
+                                            'PULSEIRA PAREADA',
+                                          ),
                                     value: device.displayName,
                                   ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: _Identity(
-                                    label: 'ÚLTIMA SINCRONIZAÇÃO',
+                                    label: bandText(
+                                      context,
+                                      '最近同步',
+                                      'LAST SYNC',
+                                      'ÚLTIMA SINCRONIZAÇÃO',
+                                    ),
                                     value: _syncLabel(device.lastSyncedAt),
                                     right: true,
                                   ),
@@ -130,7 +161,10 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
                           child: Padding(
                             padding: const EdgeInsets.only(top: 22),
                             child: AppUnderlineTabs(
-                              labels: const ['Estado', 'Avançada'],
+                              labels: [
+                                bandText(context, '状态', 'Status', 'Estado'),
+                                bandText(context, '高级', 'Advanced', 'Avançada'),
+                              ],
                               selectedIndex: _tab,
                               onChanged: (index) =>
                                   setState(() => _tab = index),
@@ -184,7 +218,12 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
               children: [
                 Expanded(
                   child: _SmallInfo(
-                    label: 'ID da pulseira',
+                    label: bandText(
+                      context,
+                      '手环 ID',
+                      'Band ID',
+                      'ID da pulseira',
+                    ),
                     value: device.serialNumber,
                   ),
                 ),
@@ -194,24 +233,51 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
                 ),
                 Expanded(
                   child: _SmallInfo(
-                    label: 'Firmware',
+                    label: bandText(context, '固件', 'Firmware', 'Firmware'),
                     value:
-                        '${device.firmwareVersion.isEmpty ? '—' : device.firmwareVersion}${controller.isDemo ? ' · atualizado' : ''}',
+                        '${device.firmwareVersion.isEmpty ? '—' : device.firmwareVersion}${controller.isDemo ? bandText(context, ' · 已是最新', ' · up to date', ' · atualizado') : ''}',
                   ),
                 ),
               ],
             ),
           ),
         ),
+        if (!controller.isDemo)
+          _action(
+            bandTitle(context),
+            bandText(
+              context,
+              '自动监测、身体资料与血压校准',
+              'Schedules, body profile and BP calibration',
+              'Horários, perfil e calibração de pressão',
+            ),
+            AppSvgAssets.devicePair,
+            () => _open(BandSettingsPage(device)),
+          ),
         _action(
-          'Parear outra pulseira',
-          'Conecte uma pulseira BYND nova. Ela substitui a que está pareada agora.',
+          bandText(
+            context,
+            '配对其他手环',
+            'Pair another band',
+            'Parear outra pulseira',
+          ),
+          bandText(
+            context,
+            '连接新手环将替换当前配对的手环。',
+            'Connect a new BYND band to replace the current one.',
+            'Conecte uma pulseira BYND nova. Ela substitui a que está pareada agora.',
+          ),
           AppSvgAssets.devicePair,
           () => _open(const DevicePairingPage()),
         ),
         _action(
-          'Desparear a pulseira',
-          'Remove a ligação Bluetooth entre esta pulseira e o app.',
+          bandText(context, '取消配对', 'Unpair band', 'Desparear a pulseira'),
+          bandText(
+            context,
+            '解除此手环与应用的蓝牙连接。',
+            'Remove the Bluetooth link between this band and the app.',
+            'Remove a ligação Bluetooth entre esta pulseira e o app.',
+          ),
           AppSvgAssets.deviceUnpair,
           () => _confirm(controller, BandAction.unpair),
         ),
@@ -222,14 +288,29 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
           () => _open(const DeviceFirmwarePage()),
         ),
         _action(
-          'Reiniciar a pulseira',
-          'Desliga e liga de novo. Seus dados ficam guardados.',
+          bandText(context, '重启手环', 'Restart band', 'Reiniciar a pulseira'),
+          bandText(
+            context,
+            '重启手环，保留数据。',
+            'Restart the band and keep your data.',
+            'Desliga e liga de novo. Seus dados ficam guardados.',
+          ),
           AppSvgAssets.deviceRestart,
           () => _confirm(controller, BandAction.restart),
         ),
         _action(
-          'Segurança e normas',
-          'Informações de segurança, certificações e cuidados com a pulseira.',
+          bandText(
+            context,
+            '安全与合规',
+            'Safety and compliance',
+            'Segurança e normas',
+          ),
+          bandText(
+            context,
+            '查看安全信息、认证和保养说明。',
+            'Safety, certifications and band care.',
+            'Informações de segurança, certificações e cuidados com a pulseira.',
+          ),
           AppSvgAssets.deviceSafety,
           () => _open(const DeviceInformationPage(safety: true)),
         ),
@@ -266,7 +347,7 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
         local.year == now.year &&
             local.month == now.month &&
             local.day == now.day
-        ? 'hoje'
+        ? bandText(context, '今天', 'today', 'hoje')
         : '${local.day}/${local.month}';
     return '$day, ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
   }
@@ -288,7 +369,11 @@ class _DeviceHeader extends SliverPersistentHeaderDelegate {
     color: overlapsContent
         ? AppColors.profileMiddle.withValues(alpha: .96)
         : Colors.transparent,
-    child: AppDetailHeader(title: 'Pulseira', onClose: onClose, onInfo: onInfo),
+    child: AppDetailHeader(
+      title: bandText(context, '手环', 'Band', 'Pulseira'),
+      onClose: onClose,
+      onInfo: onInfo,
+    ),
   );
   @override
   bool shouldRebuild(covariant _DeviceHeader oldDelegate) => true;
@@ -379,7 +464,19 @@ class _DeviceStatus extends StatelessWidget {
         DeviceConnectionScene(connected: device.connected),
         const SizedBox(height: 18),
         Text(
-          device.connected ? 'PULSEIRA CONECTADA' : 'PULSEIRA DESCONECTADA',
+          device.connected
+              ? bandText(
+                  context,
+                  '手环已连接',
+                  'BAND CONNECTED',
+                  'PULSEIRA CONECTADA',
+                )
+              : bandText(
+                  context,
+                  '手环未连接',
+                  'BAND DISCONNECTED',
+                  'PULSEIRA DESCONECTADA',
+                ),
           textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 13,
@@ -393,9 +490,24 @@ class _DeviceStatus extends StatelessWidget {
           child: Text(
             device.connected
                 ? isDemo
-                      ? 'Bateria em ${device.batteryPercent}%, dura mais uns 3 dias. Os dados chegam ao app a cada 5 minutos.'
-                      : 'Bateria em ${device.batteryPercent ?? '—'}%. Os dados aparecem aqui após a sincronização com a pulseira.'
-                : 'Aproxime a pulseira do celular e confira se o Bluetooth está ativado.',
+                      ? bandText(
+                          context,
+                          '电量 ${device.batteryPercent}%，同步后显示数据。',
+                          'Battery ${device.batteryPercent}%. Data appears after sync.',
+                          'Bateria em ${device.batteryPercent}%, dura mais uns 3 dias. Os dados chegam ao app a cada 5 minutos.',
+                        )
+                      : bandText(
+                          context,
+                          '电量 ${device.batteryPercent ?? '—'}%，同步后显示数据。',
+                          'Battery ${device.batteryPercent ?? '—'}%. Data appears after sync.',
+                          'Bateria em ${device.batteryPercent ?? '—'}%. Os dados aparecem aqui após a sincronização com a pulseira.',
+                        )
+                : bandText(
+                    context,
+                    '请将手环靠近手机并开启蓝牙。',
+                    'Bring the band near your phone and turn on Bluetooth.',
+                    'Aproxime a pulseira do celular e confira se o Bluetooth está ativado.',
+                  ),
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 14,
@@ -408,7 +520,12 @@ class _DeviceStatus extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 20),
             child: AppButton(
-              label: 'Conectar pulseira',
+              label: bandText(
+                context,
+                '连接手环',
+                'Connect band',
+                'Conectar pulseira',
+              ),
               variant: AppButtonVariant.secondary,
               onPressed: onPair,
             ),
@@ -422,7 +539,7 @@ class _DeviceStatus extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _Metric(
-                      'Bateria',
+                      bandText(context, '电量', 'Battery', 'Bateria'),
                       device.connected && device.batteryPercent != null
                           ? '${device.batteryPercent}%'
                           : '—',
@@ -434,8 +551,14 @@ class _DeviceStatus extends StatelessWidget {
                   ),
                   Expanded(
                     child: _Metric(
-                      'Sinal',
-                      device.connected ? device.signalLabel : '—',
+                      bandText(context, '信号', 'Signal', 'Sinal'),
+                      !device.connected || device.rssi == null
+                          ? '—'
+                          : device.rssi! >= -65
+                          ? bandText(context, '强', 'Strong', 'Forte')
+                          : device.rssi! >= -85
+                          ? bandText(context, '中', 'Medium', 'Médio')
+                          : bandText(context, '弱', 'Weak', 'Fraco'),
                     ),
                   ),
                   const VerticalDivider(
@@ -444,7 +567,7 @@ class _DeviceStatus extends StatelessWidget {
                   ),
                   Expanded(
                     child: _Metric(
-                      'Firmware',
+                      bandText(context, '固件', 'Firmware', 'Firmware'),
                       device.firmwareVersion.isEmpty
                           ? '—'
                           : device.firmwareVersion,
@@ -499,13 +622,23 @@ class _EmptyDevice extends StatelessWidget {
           excludeFromSemantics: true,
         ),
         const SizedBox(height: 28),
-        const Text(
-          'Sua próxima conexão.',
+        Text(
+          bandText(
+            context,
+            '连接手环',
+            'Connect your band',
+            'Sua próxima conexão.',
+          ),
           style: TextStyle(fontSize: 26, fontWeight: FontWeight.w300),
         ),
         const SizedBox(height: 12),
-        const Text(
-          'Conecte sua pulseira BYND para acompanhar o corpo, todos os dias.',
+        Text(
+          bandText(
+            context,
+            '连接 BYND 手环，查看每日健康数据。',
+            'Connect your BYND band to track your daily health.',
+            'Conecte sua pulseira BYND para acompanhar o corpo, todos os dias.',
+          ),
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 14,
@@ -514,7 +647,11 @@ class _EmptyDevice extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 28),
-        AppButton(label: 'Parear pulseira', expanded: true, onPressed: onPair),
+        AppButton(
+          label: bandText(context, '配对手环', 'Pair band', 'Parear pulseira'),
+          expanded: true,
+          onPressed: onPair,
+        ),
       ],
     ),
   );

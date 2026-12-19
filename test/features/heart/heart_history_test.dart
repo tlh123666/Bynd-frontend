@@ -214,7 +214,13 @@ void main() {
       expect((jsonDecode(requests[0].body)['samples'] as List).length, 500);
       expect((jsonDecode(requests[1].body)['samples'] as List).length, 1);
       final vital = jsonDecode(requests[2].body);
-      expect((vital['records'] as List).length, 3);
+      expect((vital['records'] as List).length, 2);
+      expect(
+        (vital['records'] as List).any(
+          (r) => r['metricType'] == 'blood_pressure',
+        ),
+        isFalse,
+      );
       expect(vital['deviceId'], 'cloud-id');
       await sync.sync(device);
       expect(

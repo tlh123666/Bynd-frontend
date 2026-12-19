@@ -7,6 +7,7 @@ import '../../../../l10n/app_localizations_context.dart';
 import '../../application/device_controller.dart';
 import '../../application/device_scope.dart';
 import '../../domain/device_models.dart';
+import 'band_settings_page.dart';
 
 class DevicePairingPage extends StatefulWidget {
   const DevicePairingPage({super.key});
@@ -133,6 +134,16 @@ class _DevicePairingPageState extends State<DevicePairingPage> {
               ? context.l10n.devicePairingDemoSuccess
               : context.l10n.devicePairingSuccess,
         );
+        final device = controller.device;
+        if (!controller.isDemo &&
+            device != null &&
+            device.bindingId != null &&
+            device.transportId != null) {
+          await Navigator.of(context).push<void>(
+            MaterialPageRoute(builder: (_) => BandSettingsPage(device)),
+          );
+          if (!mounted) return;
+        }
         Navigator.pop(context, true);
       }
     } catch (error) {
