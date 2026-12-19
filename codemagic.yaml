@@ -11,6 +11,7 @@
 #        CERTIFICATE_PRIVATE_KEY       (签名证书对应的 RSA 私钥，设为 Secret)
 #        REVENUECAT_APPLE_API_KEY      (RevenueCat → BYND (App Store) 的
 #                                       Public SDK key，appl_ 开头；不是私钥)
+#        ESRI_BASEMAP_API_KEY       (Codemagic secure variable for map tiles)
 #        BUNDLE_ID = com.byndhealth.app
 #      此工作流使用 ASC API key；不能使用 Sign in with Apple 登录私钥代替。
 #   4. Start build → 产物自动签名并上传 TestFlight。
@@ -37,6 +38,7 @@ workflows:
       - name: Bootstrap
         script: |
           set -e
+          : "${ESRI_BASEMAP_API_KEY:?Missing Esri basemap key in bynd_ios}"
           flutter --version
           flutter doctor
           flutter pub get
@@ -63,6 +65,7 @@ workflows:
           keychain add-certificates
           xcode-project use-profiles --export-options-plist "$HOME/export_options.plist"
           flutter build ipa --release \
+            --dart-define=ESRI_BASEMAP_API_KEY="$ESRI_BASEMAP_API_KEY" \
             --dart-define=REVENUECAT_APPLE_API_KEY="$REVENUECAT_APPLE_API_KEY" \
             --dart-define=REVENUECAT_ENTITLEMENT_ID=premium \
             --export-options-plist="$HOME/export_options.plist"
