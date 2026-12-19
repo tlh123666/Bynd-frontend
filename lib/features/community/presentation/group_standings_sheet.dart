@@ -10,7 +10,20 @@ bool _sleep(CommunityGoal? goal) =>
     (goal?.category.startsWith('sleep') ?? false);
 String _number(double n) => n.toStringAsFixed(n == n.roundToDouble() ? 0 : 1);
 
+double standingBar(double value, double high, double low) {
+  if (low < 0) {
+    // Use relative positions when values include declines.
+    final span = high - low;
+    if (span == 0) return 1;
+    return ((value - low) / span).clamp(0, 1);
+  }
+  return high > 0 ? (value / high).clamp(0, 1) : 0;
+}
+
 String standingValue(double value, CommunityGoal? goal) {
+  if (goal?.aggregation == 'improvement') {
+    return '${value > 0 ? "+" : ""}${_number(value)}%';
+  }
   if (_sleep(goal) && ['min', 'minutes', 'minutos'].contains(goal?.unit)) {
     final minutes = value.round();
     return '${minutes ~/ 60}h${(minutes % 60).toString().padLeft(2, '0')}';
@@ -197,6 +210,14 @@ class _GroupStandingsSheetState extends State<GroupStandingsSheet> {
         end != null &&
         [6, 7].contains(date(end).difference(date(start)).inDays);
     final type = switch (g?.metric) {
+      'bedtime' => t('dormir cedo', 'early bedtime', '早睡'),
+      'wake_time' => t('acordar', 'wake time', '规律起床'),
+      'sleep_regular' => t('regularidade', 'sleep consistency', '睡眠规律'),
+      'active_calories' => t('calorias ativas', 'active calories', '活动热量'),
+      'zone2_minutes' => t('zona 2', 'zone 2', '心率二区'),
+      'meal_steps' => t('caminhada', 'after-meal walk', '饭后散步'),
+      'active_hours' => t('horas ativas', 'active hours', '久坐打断'),
+      'recovery_score' => t('recuperação', 'recovery', '恢复目标'),
       'hrv_ms' => t('VFC', 'HRV', '心率变异性'),
       'steps' => t('passos', 'steps', '步数'),
       'sleep_score' => t('nota de sono', 'sleep score', '睡眠评分'),
@@ -232,8 +253,9 @@ class _GroupStandingsSheetState extends State<GroupStandingsSheet> {
         : days == 1
         ? t('Falta um dia.', 'One day left.', '还剩一天。')
         : t('Faltam $days dias.', '$days days left.', '还剩 $days 天。');
+    final low = entries.isEmpty ? 0.0 : entries.last.currentValue;
     final leader = entries.fold<double>(
-      0,
+      entries.isEmpty ? 0.0 : entries.first.currentValue,
       (n, e) => math.max(n, e.currentValue),
     );
     const divider = VerticalDivider(width: 32, color: stroke);
@@ -486,9 +508,7 @@ class _GroupStandingsSheetState extends State<GroupStandingsSheet> {
                       SizedBox(
                         width: MediaQuery.sizeOf(context).width * .186,
                         child: LinearProgressIndicator(
-                          value: leader > 0
-                              ? (r.currentValue / leader).clamp(0, 1)
-                              : 0,
+                          value: standingBar(r.currentValue, leader, low),
                           minHeight: 2,
                           backgroundColor: const Color(0x18ffffff),
                           color: r.isMe ? orange : const Color(0xb3ffffff),

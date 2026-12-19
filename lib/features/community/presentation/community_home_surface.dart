@@ -669,7 +669,7 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
     final mine = entries.where((r) => r.isMe).firstOrNull;
     final visibleEntries = entries.take(4).toList();
     final leader = entries.fold<double>(
-      0,
+      entries.isEmpty ? 0.0 : entries.first.currentValue,
       (max, r) => r.currentValue > max ? r.currentValue : max,
     );
     if (mine != null && !visibleEntries.contains(mine)) {
@@ -789,9 +789,11 @@ class _CommunityHomeSurfaceState extends State<_CommunityHomeSurface> {
                                 : 70,
                             child: LinearProgressIndicator(
                               minHeight: 2,
-                              value: leader > 0
-                                  ? (r.currentValue / leader).clamp(0.0, 1.0)
-                                  : 0.0,
+                              value: standingBar(
+                                r.currentValue,
+                                leader,
+                                entries.last.currentValue,
+                              ),
                               backgroundColor: const Color(0xFF30363B),
                               color: r.isMe
                                   ? const Color(0xFFFF6900)

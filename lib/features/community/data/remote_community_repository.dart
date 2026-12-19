@@ -570,6 +570,27 @@ class RemoteCommunityRepository {
     );
   }
 
+  Future<CommunityMessage?> publicAtlasReply(
+    String groupId,
+    String messageId,
+    String locale,
+  ) async {
+    final result = await client.request(
+      'POST',
+      '${ApiEndpoints.communityGroupAtlas(groupId)}/reply',
+      expectedAccessToken: expectedAccessToken,
+      responseTimeout: const Duration(seconds: 35),
+      body: {'messageId': messageId, 'locale': locale},
+    );
+    if (result['premium'] != true) return null;
+    final message = CommunityMessage.fromJson(
+      result['message'] as Map<String, dynamic>,
+    );
+    _version++;
+    _recent.removeWhere((key, _) => key.endsWith('/messages'));
+    return message;
+  }
+
   Future<List<CommunityAtlasInsight>> groupAtlas(String groupId) async {
     final data = await _call('GET', ApiEndpoints.communityGroupAtlas(groupId));
     return (data['items'] as List<Object?>? ?? const [])

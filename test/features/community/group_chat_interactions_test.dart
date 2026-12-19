@@ -48,7 +48,7 @@ class ChatServer {
   String role = 'owner', targetRole = 'member';
   final requests = <http.Request>[];
   bool standings = false, premium = true, history = false;
-  Completer<void>? waitRanking;
+  Completer<void>? waitRanking, waitAtlas;
   bool failSend = false, liked = false, failAudio = false;
   late final api = ApiClient(
     baseUrl: Uri.parse('https://example.test/api/v1'),
@@ -58,7 +58,16 @@ class ChatServer {
       final path = r.url.path;
       Object data;
       if (path.endsWith('/atlas/reply')) {
+        final body = jsonDecode(r.body) as Map;
+        if (body['messageId'] != null) await waitAtlas?.future;
         data = {
+          if (premium && body['messageId'] != null)
+            'message': {
+              ...message('answer', 'Placar ao vivo: Bruno 7h54'),
+              'authorUserId': 'atlas',
+              'authorDisplayName': 'Atlas',
+              'createdAt': '2026-12-09T10:01:00Z',
+            },
           'premium': premium,
           if (premium) 'answer': 'Placar ao vivo: Bruno 7h54',
         };
@@ -568,6 +577,39 @@ void main() {
     },
   );
 
+  testWidgets('public mention is sent and cleared before Atlas replies', (
+    tester,
+  ) async {
+    final server = ChatServer()..waitAtlas = Completer<void>();
+    await mount(tester, server);
+    final field = find.byKey(const Key('group-message-draft'));
+    await tester.enterText(field, '@Atlas Como foi o treino?');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Enviar'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+    expect(find.text('@Atlas Como foi o treino?'), findsOneWidget);
+    expect(find.textContaining('Placar ao vivo:'), findsNothing);
+    final posts = server.requests
+        .where(
+          (r) =>
+              r.method == 'POST' &&
+              (r.url.path.endsWith('/messages') ||
+                  r.url.path.endsWith('/atlas/reply')),
+        )
+        .toList();
+    expect(jsonDecode(posts[1].body)['content'], '@Atlas Como foi o treino?');
+    expect(jsonDecode(posts[2].body)['messageId'], 'new');
+    server.waitAtlas!.complete();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Placar ao vivo:'), findsOneWidget);
+    expect(find.text('@Atlas Como foi o treino?'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('@Atlas Como foi o treino?')).dy,
+      lessThan(tester.getTopLeft(find.textContaining('Placar ao vivo:')).dy),
+    );
+  });
   for (final paid in [true, false]) {
     testWidgets('Atlas mention checks access without a goal, premium=$paid', (
       tester,
@@ -600,7 +642,7 @@ void main() {
         server.requests.any(
           (r) => r.method == 'POST' && r.url.path.endsWith('/messages'),
         ),
-        isFalse,
+        paid,
       );
     });
   }
