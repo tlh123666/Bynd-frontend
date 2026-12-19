@@ -7,9 +7,9 @@ import ContactsUI
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, CNContactPickerDelegate {
   private var activityShareChannel: FlutterMethodChannel?
-  private var bandPlugin: BYNDBandPlugin?
   private var faceIdChannel: FlutterMethodChannel?
   private var communityContactsChannel: FlutterMethodChannel?
+  private weak var activePicker: CNContactPickerViewController?
   private var contactResult: FlutterResult?
   override func application(
     _ application: UIApplication,
@@ -21,7 +21,11 @@ import ContactsUI
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let messenger = engineBridge.applicationRegistrar.messenger()
-    bandPlugin = BYNDBandPlugin(messenger: messenger)
+    let registry = engineBridge.pluginRegistry
+    if !registry.hasPlugin("BYNDBandPlugin"),
+       let registrar = registry.registrar(forPlugin: "BYNDBandPlugin") {
+      BYNDBandPlugin.register(with: registrar)
+    }
     let contacts = FlutterMethodChannel(name: "com.bynd/community_contacts", binaryMessenger: messenger)
     communityContactsChannel = contacts
     contacts.setMethodCallHandler { [weak self] call, result in
@@ -98,23 +102,33 @@ import ContactsUI
       return
     }
     while let presented = presenter.presentedViewController { presenter = presented }
+    guard presenter.viewIfLoaded?.window != nil, !presenter.isBeingDismissed,
+          !presenter.isBeingPresented else {
+      result(FlutterError(code: "contacts_unavailable", message: nil, details: nil))
+      return
+    }
     let picker = CNContactPickerViewController()
     picker.delegate = self
     picker.displayedPropertyKeys = [CNContactEmailAddressesKey]
     picker.predicateForEnablingContact = NSPredicate(format: "emailAddresses.@count > 0")
     picker.predicateForSelectionOfContact = NSPredicate(value: false)
     picker.predicateForSelectionOfProperty = NSPredicate(format: "key == %@", CNContactEmailAddressesKey)
+    activePicker = picker
     contactResult = result
     presenter.present(picker, animated: true)
   }
 
   func contactPickerDidCancel(_ picker: CNContactPickerViewController) {
+    guard picker === activePicker else { return }
+    activePicker = nil
     let result = contactResult
     contactResult = nil
     result?(nil)
   }
 
   func contactPicker(_ picker: CNContactPickerViewController, didSelect property: CNContactProperty) {
+    guard picker === activePicker else { return }
+    activePicker = nil
     let result = contactResult
     contactResult = nil
     if let address = property.value as? String, !address.isEmpty {

@@ -1,3 +1,4 @@
+import 'band_sample_time.dart';
 import 'heart_models.dart';
 
 /// Timestamped V8 facts only. Cached top-level metrics have no measurement
@@ -9,14 +10,6 @@ Map<String, List<Map<String, dynamic>>> heartVitalsFromHistory(
   int? integer(Object? value) {
     final number = value is num ? value : num.tryParse('$value');
     return number != null && number.isFinite ? number.round() : null;
-  }
-
-  DateTime? localSampleTime(Object? value) {
-    final text = '$value'.trim().replaceFirstMapped(
-      RegExp(r'^(\d{4})\.(\d{2})\.(\d{2})'),
-      (m) => '${m[1]}-${m[2]}-${m[3]}',
-    );
-    return DateTime.tryParse(text)?.toLocal();
   }
 
   void put(
@@ -42,7 +35,7 @@ Map<String, List<Map<String, dynamic>>> heartVitalsFromHistory(
   }
 
   for (final r in heartMaps(history['hrv'])) {
-    final at = localSampleTime(r['date']);
+    final at = bandLocalSampleTime(r['date']);
     if (at == null) continue;
     final hrv = integer(r['hrv'] ?? r['hrvValue']);
     if (hrv != null && hrv > 0 && hrv <= 500) {
@@ -73,7 +66,7 @@ Map<String, List<Map<String, dynamic>>> heartVitalsFromHistory(
     }
   }
   for (final r in heartMaps(history['bloodOxygen'])) {
-    final at = localSampleTime(r['date']),
+    final at = bandLocalSampleTime(r['date']),
         oxygen = integer(r['Blood_oxygen'] ?? r['automaticSpo2Data']);
     if (at != null && oxygen != null && oxygen >= 50 && oxygen <= 100) {
       put('spo2', at, value: oxygen, unit: '%');
@@ -82,7 +75,7 @@ Map<String, List<Map<String, dynamic>>> heartVitalsFromHistory(
   // 手环自动皮温（dataType 59/腋温历史）：10 分钟一条，单位摄氏度。
   // 后端批次接口按 skin_temperature 校验 20–45 °C。
   for (final r in heartMaps(history['temperature'])) {
-    final at = DateTime.tryParse('${r['date']}'.replaceAll('.', '-')),
+    final at = bandLocalSampleTime(r['date']),
         temp = double.tryParse('${r['temperature']}');
     if (at != null && temp != null && temp >= 20 && temp <= 45) {
       put('skin_temperature', at, value: temp, unit: 'celsius');
@@ -93,8 +86,8 @@ Map<String, List<Map<String, dynamic>>> heartVitalsFromHistory(
   // Include the count in the reading ID so a later sync can update today's
   // total. The backend merges cumulative records by max rather than summing.
   for (final r in heartMaps(history['totalActivity'])) {
-    final at = DateTime.tryParse('${r['date']}'.replaceAll('.', '-'));
-    final steps = integer(r['steps']);
+    final at = bandLocalSampleTime(r['date']);
+    final steps = integer(r['step'] ?? r['steps']);
     if (at == null || steps == null || steps < 0 || steps > 200000) continue;
     final day = heartDate(at);
     final key = '$day:steps';

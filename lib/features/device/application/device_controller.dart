@@ -52,14 +52,25 @@ class DeviceController extends ChangeNotifier {
   int _linkRevision = 0;
   String? _bindingTransport;
   bool _bindingLost = false;
-  int? _ownerRevision;
+  final int _ownerRevision = AuthSession.instance.revision;
+  bool get _activeOwner =>
+      !_disposed && (isDemo || _ownerRevision == AuthSession.instance.revision);
+
+  void _requireOwner() {
+    if (!_activeOwner) {
+      throw const DeviceFailure('Account changed', code: 'account_changed');
+    }
+  }
+
   bool _reconnectBlocked = false;
+  bool _permissionBlocked = false;
 
   void _cancelReconnect({bool blocked = false}) {
     _retry?.cancel();
     _retry = null;
     _attempt = 0;
     _reconnectBlocked = blocked;
+    _permissionBlocked = false;
   }
 
   static const _delays = [2, 5, 15];
@@ -67,16 +78,28 @@ class DeviceController extends ChangeNotifier {
   Future<void> _initialize() async {
     final driver = gateway;
     if (!isDemo && driver is ReconnectingDeviceGateway) {
-      _ownerRevision = AuthSession.instance.revision;
-      (driver as ReconnectingDeviceGateway).listenForDisconnect((id) {
-        if (_disposed) return;
-        if (id == _bindingTransport) _bindingLost = true;
-        if (device?.transportId != id) return;
-        _linkRevision++;
-        device = device!.copyWith(connected: false);
-        _emit();
-        _scheduleReconnect();
-      });
+      (driver as ReconnectingDeviceGateway).listenForDisconnect(
+        (id) {
+          if (_disposed || _ownerRevision != AuthSession.instance.revision) {
+            return;
+          }
+          if (id == _bindingTransport) _bindingLost = true;
+          if (device?.transportId != id) return;
+          _linkRevision++;
+          device = device!.copyWith(connected: false);
+          _emit();
+          _scheduleReconnect();
+        },
+        onBluetoothReady: () {
+          if (_disposed || _ownerRevision != AuthSession.instance.revision) {
+            return;
+          }
+          // A power transition may lift a permission block, never an identity block.
+          if (_permissionBlocked) _cancelReconnect();
+          _attempt = 0;
+          _scheduleReconnect();
+        },
+      );
       _lifecycle = AppLifecycleListener(
         onResume: () {
           _attempt = 0;
@@ -125,13 +148,21 @@ class DeviceController extends ChangeNotifier {
           target,
         );
         if (!valid() || link != _linkRevision) return;
-        if (!sameBandIdentity(target.serialNumber, live.serialNumber)) return;
+        if (!sameBandIdentity(target.serialNumber, live.serialNumber)) {
+          _cancelReconnect(blocked: true);
+          return;
+        }
+        if (!live.connected) {
+          _scheduleReconnect();
+          return;
+        }
         device = live;
         _attempt = 0;
       } on DeviceFailure catch (e) {
         if (valid() &&
             (e.code == 'identity_mismatch' || e.code == 'permission_denied')) {
           _cancelReconnect(blocked: true);
+          _permissionBlocked = e.code == 'permission_denied';
         } else if (valid() &&
             const {
               'busy',
@@ -142,6 +173,7 @@ class DeviceController extends ChangeNotifier {
               'device_timeout',
               'bluetooth_off',
               'service_discovery_failed',
+              'characteristic_discovery_failed',
               'notification_failed',
               'identity_missing',
             }.contains(e.code)) {
@@ -155,6 +187,10 @@ class DeviceController extends ChangeNotifier {
   }
 
   Future<void> refresh({bool throwOnFailure = false}) async {
+    if (!_activeOwner) {
+      if (throwOnFailure) _requireOwner();
+      return;
+    }
     if (loading || busy) {
       if (throwOnFailure) {
         throw const DeviceFailure('Device refresh is busy', code: 'busy');
@@ -170,18 +206,23 @@ class DeviceController extends ChangeNotifier {
         : null;
     Future<DeviceSnapshot> readBand(DeviceSnapshot target) async {
       try {
+        _requireOwner();
         final link = _linkRevision;
         final live = await gateway.read(target);
-        if (_disposed || link != _linkRevision) {
+        _requireOwner();
+        if (link != _linkRevision) {
           return target.copyWith(connected: false);
         }
         await localRepository?.cacheSnapshot(live);
-        return live;
+        _requireOwner();
+        return link == _linkRevision ? live : live.copyWith(connected: false);
       } on DeviceFailure catch (failure) {
+        _requireOwner();
         if (failure.code == 'busy' && target.connected) return target;
         if (failure.code == 'identity_mismatch' ||
             failure.code == 'permission_denied') {
           _cancelReconnect(blocked: true);
+          _permissionBlocked = failure.code == 'permission_denied';
         }
         if (throwOnFailure) rethrow;
         return target.copyWith(connected: false);
@@ -190,7 +231,9 @@ class DeviceController extends ChangeNotifier {
 
     try {
       if (device == null) {
-        device = await localRepository?.restoreLocal();
+        final local = await localRepository?.restoreLocal();
+        _requireOwner();
+        device = local;
         if (device != null) _emit();
       }
       final localTarget = device;
@@ -198,7 +241,11 @@ class DeviceController extends ChangeNotifier {
         device = await readBand(device!);
         _emit(); // Publish local Bluetooth data before any cloud request.
       }
+      _requireOwner();
       final restored = await repository.restore();
+      // Restoring a binding can finish after sign-out or disposal. Do not
+      // reopen the old peripheral on the shared native driver.
+      _requireOwner();
       if (restored == null) {
         device = null;
       } else if (isDemo) {
@@ -217,6 +264,7 @@ class DeviceController extends ChangeNotifier {
       // takes precedence over a cached or remote connection flag.
       if (!isDemo && device != null) {
         try {
+          _requireOwner();
           await repository.saveTelemetry(device!);
         } on ApiException catch (cause) {
           if (cause.code == 'authentication_required' ||
@@ -227,6 +275,10 @@ class DeviceController extends ChangeNotifier {
         }
       }
     } catch (cause) {
+      if (!_activeOwner) {
+        if (throwOnFailure) _requireOwner();
+        return;
+      }
       error = _failure(cause).message;
       device ??= previous;
       if (throwOnFailure) {
@@ -266,6 +318,7 @@ class DeviceController extends ChangeNotifier {
     Future<T> Function() action, {
     bool backgroundHistorySync = false,
   }) async {
+    _requireOwner();
     if (busy || loading) {
       throw const DeviceFailure(
         'Aguarde a operação atual terminar.',
@@ -449,7 +502,9 @@ class DeviceController extends ChangeNotifier {
           code: 'unsupported_operation',
         );
       }
+      _requireOwner();
       final current = await gateway.read(before);
+      _requireOwner();
       device = current;
       if (!current.connected) {
         throw const DeviceFailure(
@@ -467,12 +522,14 @@ class DeviceController extends ChangeNotifier {
           code: 'battery_low',
         );
       }
+      _requireOwner();
       final operation = await repository.beginOperation(
         current,
         type,
         _requestId(),
         release: release,
       );
+      _requireOwner();
       if (operation.status == 'succeeded') return;
       if (operation.status != 'pending') {
         throw const DeviceFailure(

@@ -161,7 +161,7 @@ class RemoteDeviceRepository
     Future<bool> Function()? confirmSkipQuestionnaire,
   }) async {
     final token = await _ownerToken();
-    Future<Map<String, dynamic>> submit() => api.request(
+    Future<Map<String, dynamic>> postBinding() => api.request(
       'POST',
       '/me/devices/bind',
       expectedAccessToken: token,
@@ -177,6 +177,54 @@ class RemoteDeviceRepository
         'replaceDeviceId': ?replacingDeviceId,
       },
     );
+    Future<Map<String, dynamic>> submit() async {
+      // A timeout can occur after the binding transaction commits. Replay
+      // once with the original idempotency key and the original account.
+      for (var attempt = 0; ; attempt++) {
+        try {
+          final response = await postBinding();
+          final id = response['deviceId'];
+          if (id is! String || id.trim().isEmpty) {
+            throw const ApiException(
+              'Missing bound device',
+              code: 'invalid_response',
+            );
+          }
+          final serial = response['serialNumber'];
+          if (serial != null &&
+              (serial is! String ||
+                  !sameBandIdentity(serial, connected.serialNumber))) {
+            throw const ApiException(
+              'Unexpected bound device',
+              code: 'identity_mismatch',
+            );
+          }
+          return response;
+        } on ApiException catch (error) {
+          final transient =
+              const {
+                'request_timeout',
+                'network_error',
+                'invalid_response',
+              }.contains(error.code) ||
+              const {502, 503, 504}.contains(error.statusCode);
+          final delay = error.retryAfter ?? const Duration(milliseconds: 500);
+          if (!transient ||
+              attempt != 0 ||
+              delay > const Duration(seconds: 10)) {
+            rethrow;
+          }
+          await Future<void>.delayed(delay);
+          if (await _ownerToken() != token) {
+            throw const ApiException(
+              'Account changed',
+              code: 'account_changed',
+            );
+          }
+        }
+      }
+    }
+
     late final Map<String, dynamic> data;
     try {
       data = await submit();

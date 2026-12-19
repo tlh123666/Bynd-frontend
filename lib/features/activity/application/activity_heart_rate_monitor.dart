@@ -48,6 +48,8 @@ class ActivityHeartRateMonitor {
       if (error is PlatformException &&
           const {
             'identity_mismatch',
+            'unsupported_platform',
+            'invalid_device',
             'permission_denied',
           }.contains(error.code)) {
         _running = false;

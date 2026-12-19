@@ -33,12 +33,14 @@ class BandSettings {
 
   Future<BandValues> read(String kind, {BandValues? write}) async {
     _check();
-    final data = await channel.invokeMapMethod<String, int>('bandSetting', {
-      'deviceId': device.transportId,
-      'serialNumber': device.serialNumber,
-      'kind': kind,
-      'values': ?write,
-    });
+    final data = await channel
+        .invokeMapMethod<String, int>('bandSetting', {
+          'deviceId': device.transportId,
+          'serialNumber': device.serialNumber,
+          'kind': kind,
+          'values': ?write,
+        })
+        .timeout(const Duration(seconds: 90));
     _check();
     if (data == null) throw const FormatException();
     return data;

@@ -9277,6 +9277,53 @@ class AppLocalizationsEn extends AppLocalizations {
       'Turn on Bluetooth and allow BYND to use it in Settings.';
 
   @override
+  String get deviceBluetoothDenied =>
+      'Allow Bluetooth access for BYND in Settings, then scan again.';
+
+  @override
+  String get deviceBluetoothOff => 'Turn on Bluetooth, then scan again.';
+
+  @override
+  String get deviceServiceMissing =>
+      'This device does not offer the required band service. Select a compatible BYND band.';
+
+  @override
+  String get devicePairingBusy =>
+      'Another band operation is in progress. Wait for it to finish and try again.';
+
+  @override
+  String get devicePairingConnectionFailed =>
+      'Could not connect. If the band is connected to another phone, disconnect it there and try again.';
+
+  @override
+  String get deviceCharacteristicReadFailed =>
+      'Could not read the band’s Bluetooth characteristics. Keep it nearby and reconnect.';
+
+  @override
+  String get deviceCharacteristicMissing =>
+      'The band does not provide the required Bluetooth channels for commands and updates. Check the selected device.';
+
+  @override
+  String get deviceInfoInvalid =>
+      'The band sent unreadable device information. Reconnect and try again.';
+
+  @override
+  String get deviceServiceDiscoveryFailed =>
+      'Could not read the band’s Bluetooth services. Keep it nearby and try again.';
+
+  @override
+  String get deviceNotificationFailed =>
+      'Connected, but the band could not send updates. Reconnect and try again.';
+
+  @override
+  String get deviceIdentityMismatch =>
+      'This band does not match the one linked to your account. Select the linked band.';
+
+  @override
+  String get devicePairingTimedOut =>
+      'Connection timed out. Move the band closer and try again.';
+
+  @override
   String get deviceIdentityFailed =>
       'Could not verify this band. Check the device and scan again.';
 

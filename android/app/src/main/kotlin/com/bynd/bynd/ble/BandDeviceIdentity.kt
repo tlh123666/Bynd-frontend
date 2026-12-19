@@ -23,10 +23,18 @@ internal object BandDeviceIdentity {
         else -> null
     }
 
+    private val macPattern = Regex("(?:[0-9A-F]{12}|(?:[0-9A-F]{2}:){5}[0-9A-F]{2}|(?:[0-9A-F]{2}-){5}[0-9A-F]{2})")
+
+    private fun canonical(value: String): String {
+        val serial = value.trim()
+        val upper = serial.uppercase()
+        return if (macPattern.matches(upper)) upper.replace(":", "").replace("-", "") else serial
+    }
+
     fun serial(info: Map<String, Any?>): String? {
         find(info, setOf("serialnumber"))?.let { return it }
         val mac = find(info, setOf("macaddress", "devicemacaddress")) ?: return null
-        val key = mac.filter { it.isLetterOrDigit() }.uppercase()
+        val key = canonical(mac)
         return mac.takeIf { key.matches(Regex("[0-9A-F]{12}")) && key != "000000000000" && key != "FFFFFFFFFFFF" }
     }
 
@@ -34,8 +42,7 @@ internal object BandDeviceIdentity {
         find(info, setOf("firmwareversion", "deviceversion", "version"))
 
     fun matches(expected: String, actual: String): Boolean {
-        fun normalized(value: String) = value.filter { it.isLetterOrDigit() }.uppercase()
-        val key = normalized(expected)
-        return key.isNotEmpty() && key == normalized(actual)
+        val key = canonical(expected)
+        return key.isNotEmpty() && key == canonical(actual)
     }
 }

@@ -91,9 +91,20 @@ class BandHistoryUpload {
     check();
     final rows =
         (body['records'] ?? body['samples'] ?? body['sessions']) as List;
+    // Only non-negative integer counts constitute an acknowledgement.
+    // A malformed counter must not cancel out another one in the sum.
+    bool count(String key) => data[key] is int && (data[key] as int) >= 0;
     final confirmed = body.containsKey('records')
-        ? data['acceptedCount'] == rows.length && data['rejectedCount'] == 0
-        : data['accepted'] is int &&
+        ? count('acceptedCount') &&
+              count('rejectedCount') &&
+              data['acceptedCount'] == rows.length &&
+              data['rejectedCount'] == 0
+        : count('accepted') &&
+              [
+                'duplicated',
+                'updated',
+                'filtered',
+              ].every((key) => !data.containsKey(key) || count(key)) &&
               (data['accepted'] as int) +
                       (data['duplicated'] as int? ?? 0) +
                       (data['updated'] as int? ?? 0) ==

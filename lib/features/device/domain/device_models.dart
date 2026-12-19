@@ -1,6 +1,17 @@
+// Keep punctuation in non-MAC serials, as the binding API does.
+final _bandMac = RegExp(
+  r'^(?:[0-9A-F]{12}|(?:[0-9A-F]{2}:){5}[0-9A-F]{2}|(?:[0-9A-F]{2}-){5}[0-9A-F]{2})$',
+);
+
 bool sameBandIdentity(String first, String second) {
-  String canonical(String value) =>
-      value.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toUpperCase();
+  String canonical(String value) {
+    final serial = value.trim();
+    final upper = serial.toUpperCase();
+    return _bandMac.hasMatch(upper)
+        ? upper.replaceAll(':', '').replaceAll('-', '')
+        : serial;
+  }
+
   final identity = canonical(first);
   return identity.isNotEmpty && identity == canonical(second);
 }

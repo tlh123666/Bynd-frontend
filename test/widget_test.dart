@@ -68,6 +68,7 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
     expect(find.byType(AppBottomNav), findsOneWidget);
     for (final asset in [
@@ -118,6 +119,7 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
     final destination = find.bySemanticsLabel('Saúde');
     final scaleFinder = find.descendant(
@@ -159,6 +161,7 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
     await tester.tap(find.bySemanticsLabel('Ações rápidas'));
     await tester.pump();
@@ -277,6 +280,7 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Ações rápidas'));
     await tester.pumpAndSettle();
 
@@ -301,6 +305,7 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Ações rápidas'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(AppQuickAction.startActivity.label));
@@ -332,6 +337,7 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Ações rápidas'));
     await tester.pumpAndSettle();
 

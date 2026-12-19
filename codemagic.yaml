@@ -40,14 +40,15 @@ workflows:
           set -e
           flutter --version
           flutter doctor
-          flutter pub get
-          cd ios && pod install && cd ..
+          flutter pub get --enforce-lockfile
+          (cd ios && pod install --deployment)
       # 预编译+测试（fail fast）
       - name: Tests
-        script: flutter test
+        script: flutter test --no-pub
       - name: Build ipa
         script: |
           set -e
+          set +x
           : "${APP_STORE_CONNECT_ISSUER_ID:?Missing App Store Connect issuer ID}"
           : "${APP_STORE_CONNECT_KEY_IDENTIFIER:?Missing App Store Connect key ID}"
           : "${APP_STORE_CONNECT_PRIVATE_KEY:?Missing App Store Connect API private key}"
@@ -57,7 +58,6 @@ workflows:
             appl_?*) ;;
             *) echo "REVENUECAT_APPLE_API_KEY must be an Apple public SDK key (appl_)." >&2; exit 1 ;;
           esac
-          set +x
           defines_dir="$(mktemp -d)"
           trap 'rm -f "$defines_dir/test.json"; rmdir "$defines_dir"' EXIT
           python3 - "$defines_dir/test.json" <<'PY'
@@ -66,8 +66,8 @@ workflows:
           config = json.loads(Path('config/test.json').read_text(encoding='utf-8'))
           if config.get('APP_ENV') != 'testing' or not config.get('API_BASE_URL'):
               raise SystemExit('Expected a testing configuration with an API endpoint')
-          if 'WEATHER_API_KEY' in config:
-              raise SystemExit('WeatherAPI credentials must stay on the server')
+          if {'WEATHER_API_KEY', 'CMS_INTERNAL_TOKEN'} & config.keys():
+              raise SystemExit('Server credentials must stay on the server')
           key = os.getenv('ESRI_BASEMAP_API_KEY') or config.get('ESRI_BASEMAP_API_KEY')
           if not isinstance(key, str) or not key or any(c.isspace() for c in key) or key.lower().startswith('replace'):
               raise SystemExit('Invalid Esri key in bynd_ios or config/test.json')
@@ -89,7 +89,7 @@ workflows:
             --create
           keychain add-certificates
           xcode-project use-profiles --export-options-plist "$HOME/export_options.plist"
-          flutter build ipa --release --dart-define-from-file="$defines_dir/test.json" \
+          flutter build ipa --release --no-pub --dart-define-from-file="$defines_dir/test.json" \
             --export-options-plist="$HOME/export_options.plist"
       - name: Upload to TestFlight
         script: |
@@ -104,3 +104,46 @@ workflows:
         notify:
           success: true
           failure: true
+
+  # Manual verification only. No signing group, publishing step or notifications.
+  ios-verify:
+    name: BYND Health iOS verification
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      flutter: 3.47.2
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Verify toolchain and install locked dependencies
+        script: |
+          set -eu
+          git rev-parse HEAD
+          flutter --version
+          xcodebuild -version
+          pod --version
+          flutter pub get --enforce-lockfile
+          (cd ios && pod install --deployment)
+      - name: Analyze and test
+        script: |
+          set -eu
+          flutter analyze --no-pub
+          flutter test --no-pub
+      - name: Build unsigned iPhone apps
+        script: |
+          set -eu
+          # Keep this workflow unsigned. Never echo client configuration.
+          set +x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          config = json.loads(Path('config/test.json').read_text(encoding='utf-8'))
+          if config.get('APP_ENV') != 'testing' or not config.get('API_BASE_URL'):
+              raise SystemExit('Expected a testing configuration with an API endpoint')
+          if {'WEATHER_API_KEY', 'CMS_INTERNAL_TOKEN'} & config.keys():
+              raise SystemExit('Server credentials must stay on the server')
+          if any(config.get(k) is not False for k in ('DEVICE_DEMO', 'MAPA_USE_DEMO_DATA')):
+              raise SystemExit('Disable demo data before verification')
+          PY
+          flutter build ios --debug --no-pub --no-codesign --dart-define-from-file=config/test.json
+          flutter build ios --release --no-pub --no-codesign --dart-define-from-file=config/test.json --dart-define=ENABLE_NETWORK_LOGS=false

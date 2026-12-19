@@ -187,26 +187,87 @@ class MethodChannelDeviceGateway
     };
   }
 
+  Never _invalidReply() => throw const DeviceFailure(
+    'Resposta inválida da pulseira.',
+    code: 'invalid_reply',
+  );
+
+  // Validate the platform payload before converting it to a cloud snapshot.
+  // Never let a native status packet replace ownership or binding fields.
+  Map<String, dynamic> _status(Object? value, String transport) {
+    if (value is! Map) _invalidReply();
+    for (final key in ['deviceId', 'transportId']) {
+      if (value[key] != null && value[key] != transport) _invalidReply();
+    }
+    final result = <String, dynamic>{};
+    for (final key in [
+      'serialNumber',
+      'manufacturer',
+      'modelCode',
+      'modelName',
+      'firmwareVersion',
+      'hardwareRevision',
+    ]) {
+      final entry = value[key];
+      if (entry != null && entry is! String) _invalidReply();
+      if (entry != null) result[key] = entry;
+    }
+    for (final key in ['batteryPercent', 'rssi']) {
+      final entry = value[key];
+      if (entry != null &&
+          (entry is! num || !entry.isFinite || entry != entry.truncate())) {
+        _invalidReply();
+      }
+      if (key == 'batteryPercent' &&
+          entry != null &&
+          (entry < 0 || entry > 100)) {
+        _invalidReply();
+      }
+      if (value.containsKey(key)) result[key] = entry;
+    }
+    if (value.containsKey('connected')) {
+      if (value['connected'] is! bool) _invalidReply();
+      result['connected'] = value['connected'];
+    }
+    return result;
+  }
+
   @override
   Future<List<DiscoveredBand>> scan() async {
-    final values = await _call<List>('scanDevices') ?? [];
-    return values.map((value) {
-      final item = (value as Map).cast<String, dynamic>();
+    final values = await _call<Object>('scanDevices');
+    if (values is! List) _invalidReply();
+    return values.map((item) {
+      if (item is! Map) _invalidReply();
+      final id = item['deviceId'], name = item['name'], rssi = item['rssi'];
+      if (id is! String ||
+          id.trim().isEmpty ||
+          (name != null && name is! String) ||
+          rssi is! num ||
+          !rssi.isFinite ||
+          rssi != rssi.truncate()) {
+        _invalidReply();
+      }
       return DiscoveredBand(
-        transportId: item['deviceId'] as String,
-        name: (item['name'] as String?)?.trim() ?? '',
-        rssi: (item['rssi'] as num).toInt(),
+        transportId: id,
+        name: (name as String?)?.trim() ?? '',
+        rssi: rssi.toInt(),
       );
     }).toList();
   }
 
   @override
   Future<DeviceSnapshot> connect(DiscoveredBand band) async {
-    final data = (await _call<Map>('connect', {
-      'deviceId': band.transportId,
-    }))?.cast<String, dynamic>();
-    if (data == null ||
-        (data['serialNumber'] as String? ?? '').trim().isEmpty) {
+    final data = _status(
+      await _call<Object>('connect', {'deviceId': band.transportId}),
+      band.transportId,
+    );
+    if (data['connected'] == false) {
+      throw const DeviceFailure(
+        'A pulseira desconectou.',
+        code: 'disconnected',
+      );
+    }
+    if ((data['serialNumber'] as String? ?? '').trim().isEmpty) {
       throw const DeviceFailure(
         'Não foi possível confirmar o número de série da pulseira.',
         code: 'identity_missing',
@@ -227,7 +288,10 @@ class MethodChannelDeviceGateway
   }
 
   @override
-  void listenForDisconnect(void Function(String)? listener) {
+  void listenForDisconnect(
+    void Function(String)? listener, {
+    void Function()? onBluetoothReady,
+  }) {
     channel.setMethodCallHandler(
       listener == null
           ? null
@@ -235,6 +299,8 @@ class MethodChannelDeviceGateway
               if (call.method == 'bandDisconnected' &&
                   call.arguments is String) {
                 listener(call.arguments as String);
+              } else if (call.method == 'bandBluetoothReady') {
+                onBluetoothReady?.call();
               }
             },
     );
@@ -251,13 +317,14 @@ class MethodChannelDeviceGateway
     DeviceSnapshot device, {
     bool automatic = false,
   }) async {
-    final data = (await _call<Map>('readStatus', {
-      ..._args(device),
-      if (automatic) 'automatic': true,
-    }))?.cast<String, dynamic>();
-    if (data == null) {
-      throw const DeviceFailure('Não foi possível ler o estado da pulseira.');
-    }
+    final args = _args(device);
+    final data = _status(
+      await _call<Object>('readStatus', {
+        ...args,
+        if (automatic) 'automatic': true,
+      }),
+      device.transportId!,
+    );
     final actualSerial = data['serialNumber'] as String?;
     if (actualSerial == null ||
         !sameBandIdentity(actualSerial, device.serialNumber)) {
@@ -303,12 +370,20 @@ class MethodChannelDeviceGateway
         code: 'invalid_firmware',
       );
     }
+    if (!await supportsOperation(DeviceOperationType.firmwareUpdate)) {
+      throw const DeviceFailure(
+        'Atualização de firmware indisponível.',
+        code: 'unsupported_operation',
+      );
+    }
     StreamSubscription<dynamic>? subscription;
     try {
       subscription = events.receiveBroadcastStream().listen((event) {
         if (event is Map &&
             event['deviceId'] == device.transportId &&
-            event['type'] == 'firmwareProgress') {
+            event['type'] == 'firmwareProgress' &&
+            event['progress'] is num &&
+            (event['progress'] as num).isFinite) {
           onProgress(((event['progress'] as num).toDouble()).clamp(0, 1));
         }
       }, onError: (_) {});

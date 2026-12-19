@@ -4,10 +4,46 @@ import 'package:flutter/material.dart';
 
 import '../../../../design_system/design_system.dart';
 import '../../../../l10n/app_localizations_context.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../application/device_controller.dart';
 import '../../application/device_scope.dart';
 import '../../domain/device_models.dart';
 import 'band_settings_page.dart';
+
+String? pairingFailureMessage(AppLocalizations s, String code) {
+  return switch (code) {
+    'pair_cancelled' => null,
+    'busy' => s.devicePairingBusy,
+    'connection_failed' => s.devicePairingConnectionFailed,
+    'characteristic_discovery_failed' => s.deviceCharacteristicReadFailed,
+    'characteristic_missing' => s.deviceCharacteristicMissing,
+    'invalid_reply' => s.deviceInfoInvalid,
+    'location_disabled' => s.deviceScanLocationDisabled,
+    'unsupported_platform' ||
+    'bluetooth_unavailable' => s.deviceBluetoothUnavailable,
+    'permission_denied' => s.deviceBluetoothDenied,
+    'bluetooth_off' => s.deviceBluetoothOff,
+    'service_discovery_failed' => s.deviceServiceDiscoveryFailed,
+    'notification_failed' => s.deviceNotificationFailed,
+    'unsupported_device' => s.deviceServiceMissing,
+    'identity_missing' => s.deviceIdentityFailed,
+    'identity_mismatch' => s.deviceIdentityMismatch,
+    'connection_timeout' ||
+    'operation_timeout' ||
+    'device_timeout' => s.devicePairingTimedOut,
+    'disconnected' => s.deviceConnectionLost,
+    'authentication_required' ||
+    'account_changed' ||
+    'http_401' => s.authSessionExpired,
+    'network_error' || 'request_timeout' => s.authNetworkError,
+    'http_409' => s.deviceBindingConflict,
+    'telemetry_pending' => s.devicePairedPending,
+    'http_400' => s.deviceBindingRejected,
+    _ when code.startsWith('http_') || code == 'invalid_response' =>
+      s.deviceBindingUnavailable,
+    _ => s.deviceConnectionLost,
+  };
+}
 
 class DevicePairingPage extends StatefulWidget {
   const DevicePairingPage({super.key});
@@ -44,35 +80,10 @@ class _DevicePairingPageState extends State<DevicePairingPage> {
     super.dispose();
   }
 
-  String? _message(Object error) {
-    final s = context.l10n;
-    final code = error is DeviceFailure ? error.code : '';
-    return switch (code) {
-      'pair_cancelled' => null,
-      'busy' => s.deviceFirmwareWait,
-      'location_disabled' => s.deviceScanLocationDisabled,
-      'unsupported_platform' ||
-      'bluetooth_unavailable' => s.deviceBluetoothUnavailable,
-      'permission_denied' || 'bluetooth_off' => s.deviceBluetoothAccess,
-      'identity_missing' ||
-      'identity_mismatch' ||
-      'unsupported_device' => s.deviceIdentityFailed,
-      'connection_timeout' ||
-      'operation_timeout' ||
-      'device_timeout' ||
-      'disconnected' => s.deviceConnectionLost,
-      'authentication_required' ||
-      'account_changed' ||
-      'http_401' => s.authSessionExpired,
-      'network_error' || 'request_timeout' => s.authNetworkError,
-      'http_409' => s.deviceBindingConflict,
-      'telemetry_pending' => s.devicePairedPending,
-      'http_400' => s.deviceBindingRejected,
-      _ when code.startsWith('http_') || code == 'invalid_response' =>
-        s.deviceBindingUnavailable,
-      _ => s.deviceConnectionLost,
-    };
-  }
+  String? _message(Object error) => pairingFailureMessage(
+    context.l10n,
+    error is DeviceFailure ? error.code : '',
+  );
 
   Future<void> _scan() async {
     final controller = DeviceScope.of(context);

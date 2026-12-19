@@ -12,6 +12,34 @@ import '../../support/auth_fakes.dart' show MemoryAccessStorage;
 import 'heart_test_support.dart';
 
 void main() {
+  test('invalid band dates and clocks cannot roll into another day', () {
+    final samples = heartRateSamplesFromHistory({
+      'staticHeartRate': [
+        {'date': '2025.02.29 10:00:00', 'staticHR': 70},
+        {'date': '2026-11-13T24:30:00Z', 'staticHR': 71},
+        {'date': '2026.11.13 23:60:00', 'staticHR': 72},
+        {'date': '2024-02-29T23:59:59.125-03:00', 'staticHR': 73},
+      ],
+    });
+    expect(samples.map((s) => s.bpm), [73]);
+    expect(samples.single.measuredAt, DateTime.utc(2024, 3, 1, 2, 59, 59, 125));
+  });
+
+  test(
+    'invalid calendar dates never create daily totals or oxygen readings',
+    () {
+      final rows = heartVitalsFromHistory({
+        'totalActivity': [
+          {'date': '2026.04.31', 'steps': 1700},
+        ],
+        'bloodOxygen': [
+          {'date': '2026-11-13T12:59:60Z', 'Blood_oxygen': 98},
+        ],
+      });
+      expect(rows, isEmpty);
+    },
+  );
+
   test('HRV accepts SDK aliases and skips zero and repeated samples', () {
     final rows = heartVitalsFromHistory({
       'hrv': [
@@ -35,12 +63,25 @@ void main() {
     expect(rows[day]!.single['value'], 98);
     expect(rows[day]!.single['measuredAt'], instant.toIso8601String());
   });
+  test('temperature preserves subsecond precision across local dates', () {
+    final stamp = DateTime.utc(2025, 1, 1, 23, 59, 40, 456);
+    final rows = heartVitalsFromHistory({
+      'temperature': [
+        {'date': stamp.toIso8601String(), 'temperature': 34.5},
+      ],
+    });
+    expect(
+      rows.keys.single,
+      stamp.toLocal().toIso8601String().split('T').first,
+    );
+    expect(rows.values.single.single['measuredAt'], stamp.toIso8601String());
+  });
   test('iOS daily steps are cumulative, including zero and later totals', () {
     final records = heartVitalsFromHistory({
       'totalActivity': [
         {'date': '2026.11.13', 'steps': 0},
         {'date': '2026.11.14', 'steps': 2400},
-        {'date': '2026.11.14', 'steps': 2700},
+        {'date': '2026.11.14', 'step': 2700},
         {'date': '2026.11.14', 'steps': 'NaN'},
       ],
     });
@@ -148,6 +189,29 @@ void main() {
       expect(skin['unit'], 'celsius');
     },
   );
+  for (final count in [0, 1, 49, 50, 51, 100, 1000, 10000]) {
+    test('heart history: $count readings survive overlap and reordering', () {
+      final start = DateTime(2025, 1, 1, 23, 59, 50);
+      final rows = [
+        for (var i = 0; i < count; i++)
+          <String, dynamic>{
+            'date': start.add(Duration(seconds: i * 10)).toIso8601String(),
+            'staticHR': 70,
+          },
+      ];
+      final actual = heartRateSamplesFromHistory({
+        'staticHeartRate': [...rows.reversed, ...rows],
+      });
+      expect(actual, hasLength(count));
+      for (var i = 0; i < count; i++) {
+        expect(
+          actual[i].measuredAt,
+          start.add(Duration(seconds: i * 10)).toUtc(),
+        );
+      }
+    });
+  }
+
   test(
     'sync chunks heart samples and submits deterministic complete-day vital batches',
     () async {
@@ -165,6 +229,10 @@ void main() {
               {
                 'date': '2026.11.14 00:00:00',
                 'arrayDynamicHR': List.filled(501, 60),
+              },
+              {
+                'date': '2099.01.01 00:00:00',
+                'arrayDynamicHR': [80],
               },
             ],
             'hrv': [
