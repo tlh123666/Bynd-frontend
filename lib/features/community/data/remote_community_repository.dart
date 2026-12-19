@@ -732,11 +732,14 @@ class RemoteCommunityRepository {
   }
 
   /// 用真实运动记录回填精选挑战打卡（`sync-workouts`）。
-  Future<void> syncChallengeWorkouts(String challengeId) => _call(
-    'POST',
-    ApiEndpoints.communityChallengeSyncWorkouts(challengeId),
-    body: const {},
-  );
+  Future<CuratedChallenge> syncChallengeWorkouts(String challengeId) async =>
+      CuratedChallenge.fromJson(
+        await _call(
+          'POST',
+          ApiEndpoints.communityChallengeSyncWorkouts(challengeId),
+          body: const {},
+        ),
+      );
 }
 
 class RemoteGroupMetricConsentStore implements GroupMetricConsentStore {

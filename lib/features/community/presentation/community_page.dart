@@ -17,6 +17,7 @@ import '../data/remote_community_repository.dart';
 import '../../membership/presentation/pages/subscription_page.dart';
 import '../domain/community_models.dart';
 import 'community_avatar.dart';
+import 'group_activities_page.dart' show metricLabel, activityMetrics;
 import 'community_invitations_page.dart';
 import 'community_new_page.dart';
 import 'community_style.dart';
@@ -162,12 +163,16 @@ class _CommunityPageState extends State<CommunityPage> {
       final invitations = initial[1] as List<CommunityInvitation>;
       final catalog = initial[2] as List<CuratedChallenge>;
       final stories = initial[3] as List<CommunityStory>;
-      // New servers include a compact personal summary. Older deployments keep
-      // working via detail requests; opening the hub never marks days as read/done.
+      // Reconcile verified tasks after device sync, without marking manual days.
       final mine = await Future.wait(
         catalog.where((c) => c.enrolled).map((challenge) async {
-          if (challenge.progressSummaryAvailable) return challenge;
           try {
+            if (challenge.accessState != 'locked' &&
+                challenge.enrollmentStatus == 'participating' &&
+                challenge.today?.automatic == true) {
+              return await _repo.syncChallengeWorkouts(challenge.id);
+            }
+            if (challenge.progressSummaryAvailable) return challenge;
             return await _repo.challengeDetail(challenge.id);
           } catch (_) {
             return challenge;
@@ -256,9 +261,7 @@ class _CommunityPageState extends State<CommunityPage> {
 
   Future<void> _markDone(CuratedChallenge challenge) async {
     final today = challenge.today;
-    if (today == null ||
-        today.trackingMode == 'workout' ||
-        challenge.isCompleted) {
+    if (today == null || today.automatic || challenge.isCompleted) {
       return;
     }
     try {
@@ -901,7 +904,19 @@ class _CommunityPageState extends State<CommunityPage> {
       return;
     }
     try {
-      challenge = await _repo.challengeDetail(challenge.id);
+      challenge =
+          challenge.enrollmentStatus == 'participating' &&
+              challenge.accessState != 'locked'
+          ? await _repo.syncChallengeWorkouts(challenge.id)
+          : await _repo.challengeDetail(challenge.id);
+      if (mounted && challenge.enrolled) {
+        setState(
+          () => _mine = [
+            for (final entry in _mine)
+              if (entry.id == challenge.id) challenge else entry,
+          ],
+        );
+      }
     } on ApiException catch (error) {
       if (!mounted) return;
       if (_premiumDenied(error, challenge)) {
@@ -921,14 +936,30 @@ class _CommunityPageState extends State<CommunityPage> {
         ? (strings.communityConcluded, CommunityStyle.text72)
         : _seloHoje(challenge, strings);
     final done = challenge.today?.completed ?? false;
+    final days = [...challenge.days];
+    final current = days.indexWhere(
+      (d) => d.dayNumber == challenge.today?.dayNumber,
+    );
+    if (current > 0) days.insert(0, days.removeAt(current));
+    final count = days.where((day) => day.completed).length;
+    final total = challenge.durationDays;
+    String number(double value) =>
+        value.toStringAsFixed(value == value.roundToDouble() ? 0 : 1);
+    String local(String pt, String en, String zh) =>
+        switch (Localizations.localeOf(context).languageCode) {
+          'zh' => zh,
+          'en' => en,
+          _ => pt,
+        };
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: CommunityStyle.sheet,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
+      isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -968,9 +999,86 @@ class _CommunityPageState extends State<CommunityPage> {
                   fontFamily: 'Urbanist',
                 ),
               ),
+              if (challenge.enrolled && days.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        local('Meu progresso', 'My progress', '我的进度'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '$count / $total',
+                      style: const TextStyle(color: Color(0xff9ed5b5)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                LinearProgressIndicator(
+                  value: total > 0 ? (count / total).clamp(0, 1) : 0,
+                  minHeight: 5,
+                  color: const Color(0xff9ed5b5),
+                  backgroundColor: Colors.white12,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  height: days.length > 3 ? 230 : days.length * 78.0,
+                  child: ListView.builder(
+                    itemExtent: 78,
+                    controller: null,
+                    primary: false,
+                    itemCount: days.length,
+                    itemBuilder: (context, index) {
+                      final day = days[index];
+                      final active =
+                          day.dayNumber == challenge.today?.dayNumber;
+                      final unit = activityMetrics[day.metric]?.$4 ?? '';
+                      return ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        tileColor: active ? Colors.white10 : null,
+                        leading: Icon(
+                          day.completed
+                              ? Icons.check_circle
+                              : Icons.radio_button_unchecked,
+                          color: day.completed
+                              ? const Color(0xff9ed5b5)
+                              : active
+                              ? Colors.orange
+                              : Colors.white38,
+                        ),
+                        title: Text(
+                          '${active ? local("Hoje · ", "Today · ", "今天 · ") : ""}${local("Dia", "Day", "第")} ${day.dayNumber} · ${day.title}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                        subtitle: Text(
+                          day.automatic && day.target != null
+                              ? '${metricLabel(context, day.metric)} · ${number(day.value)} / ${number(day.target!)} $unit'
+                              : day.action,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white60),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
               if (challenge.today != null &&
                   !challenge.isCompleted &&
-                  challenge.today?.trackingMode != 'workout') ...[
+                  challenge.today?.automatic != true) ...[
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,

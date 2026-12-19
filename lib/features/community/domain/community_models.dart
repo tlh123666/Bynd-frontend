@@ -224,6 +224,9 @@ class ChallengeDay {
     required this.completed,
     this.trackingMode = '',
     this.checkedIn = false,
+    this.metric = '',
+    this.target,
+    this.value = 0,
   });
 
   factory ChallengeDay.fromJson(Map<String, dynamic> json) => ChallengeDay(
@@ -233,6 +236,9 @@ class ChallengeDay {
     completed: json['completed'] as bool? ?? false,
     trackingMode: json['trackingMode'] as String? ?? '',
     checkedIn: json['checkedIn'] == true,
+    metric: json['workoutMetric'] as String? ?? '',
+    target: (json['targetValue'] as num?)?.toDouble(),
+    value: (json['verifiedValue'] as num?)?.toDouble() ?? 0,
   );
 
   final int dayNumber;
@@ -241,6 +247,10 @@ class ChallengeDay {
   final bool completed;
   final String trackingMode;
   final bool checkedIn;
+  final String metric;
+  final double? target;
+  final double value;
+  bool get automatic => trackingMode == 'workout' || trackingMode == 'health';
 }
 
 /// 精选挑战，对应 `CuratedChallengeData`。

@@ -17,6 +17,25 @@ import 'package:new_jcvital/features/community/domain/community_models.dart';
 
 /// 复现真机社区页黑屏：用与后端一致形状的响应 pump 真实 CommunityPage。
 void main() {
+  test('personal challenge reads verified progress without group rankings', () {
+    final c = CuratedChallenge.fromJson({
+      'id': 'hrv',
+      'durationDays': 7,
+      'enrollmentStatus': 'participating',
+      'progressSummaryAvailable': true,
+      'today': {
+        'dayNumber': 1,
+        'trackingMode': 'health',
+        'workoutMetric': 'hrv_ms',
+        'verifiedValue': 46,
+        'targetValue': 50,
+      },
+    });
+    expect(c.today?.automatic, isTrue);
+    expect(c.today?.value, 46);
+    expect(c.today?.target, 50);
+    expect(c.today?.completed, isFalse);
+  });
   test('last pending day stays active and leaving is not an enrollment', () {
     final pending = CuratedChallenge.fromJson({
       'id': 'pending',

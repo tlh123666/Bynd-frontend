@@ -29,6 +29,7 @@ String activityAggregation(BuildContext c, String mode) => switch (mode) {
 };
 const activityMetrics = {
   'steps': ('步数', 'Steps', 'Passos', 'steps'),
+  'hrv_ms': ('心率变异性', 'HRV', 'VFC', 'ms'),
   'sleep_minutes': ('睡眠时长', 'Sleep duration', 'Duração do sono', 'min'),
   'sleep_score': ('睡眠评分', 'Sleep score', 'Nota do sono', 'points'),
   'distance_km': ('运动距离', 'Distance', 'Distância', 'km'),
@@ -111,6 +112,11 @@ class _ActivitiesState extends State<GroupActivitiesPage> {
     final id = goal['id'] as String;
     final edit = ac(context, '编辑活动', 'Edit activity', 'Editar atividade');
     final end = ac(context, '结束活动', 'End activity', 'Encerrar atividade');
+    final delete = ac(context, '删除活动', 'Delete activity', 'Excluir atividade');
+    final active =
+        goal['status'] == 'active' &&
+        !(DateTime.tryParse('${goal['endsAt']}')?.isBefore(DateTime.now()) ??
+            false);
     final action = await AppFrostedModalSheet.show<String>(
       context,
       waitForExit: true,
@@ -119,27 +125,65 @@ class _ActivitiesState extends State<GroupActivitiesPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              leading: const Icon(Icons.edit_outlined, color: Colors.white),
-              title: Text(edit, style: const TextStyle(color: Colors.white)),
-              onTap: () => Navigator.pop(ctx, 'edit'),
-            ),
+            if (active)
+              ListTile(
+                leading: const Icon(Icons.edit_outlined, color: Colors.white),
+                title: Text(edit, style: const TextStyle(color: Colors.white)),
+                onTap: () => Navigator.pop(ctx, 'edit'),
+              ),
+            if (active)
+              ListTile(
+                leading: const Icon(
+                  Icons.flag_outlined,
+                  color: Color(0xffff9488),
+                ),
+                title: Text(
+                  end,
+                  style: const TextStyle(color: Color(0xffff9488)),
+                ),
+                onTap: () => Navigator.pop(ctx, 'end'),
+              ),
             ListTile(
               leading: const Icon(
-                Icons.flag_outlined,
+                Icons.delete_outline,
                 color: Color(0xffff9488),
               ),
               title: Text(
-                end,
+                delete,
                 style: const TextStyle(color: Color(0xffff9488)),
               ),
-              onTap: () => Navigator.pop(ctx, 'end'),
+              onTap: () => Navigator.pop(ctx, 'delete'),
             ),
           ],
         ),
       ),
     );
     if (!mounted || action == null) return;
+    if (action == 'delete') {
+      final ok = await confirmGroupChange(
+        context,
+        goal['title'] as String,
+        ac(
+          context,
+          '永久删除活动、打卡和排名？群消息和原始健康记录会保留。',
+          'Delete activity, check-ins and rankings permanently? Messages and original health data remain.',
+          'Excluir atividade, registros e placar para sempre? Mensagens e dados de saúde originais serão mantidos.',
+        ),
+        delete,
+      );
+      if (!ok || !mounted) return;
+      try {
+        await widget.repository.activityRequest(
+          'DELETE',
+          widget.groupId,
+          suffix: '/$id',
+        );
+        if (mounted) await _load();
+      } catch (e) {
+        if (mounted) AppNotice.error(context, e.toString());
+      }
+      return;
+    }
     if (action == 'edit') {
       final saved = await editGroupInfo(
         context,
@@ -229,13 +273,7 @@ class _ActivitiesState extends State<GroupActivitiesPage> {
                       subtitle: Text(
                         '${metricLabel(c, '${g['metric']}')} · ${g['status']} · ${g['myCurrentValue']} ${g['scoreUnit'] ?? g['unit']}',
                       ),
-                      trailing:
-                          _manage &&
-                              g['status'] == 'active' &&
-                              !(DateTime.tryParse(
-                                    '${g['endsAt']}',
-                                  )?.isBefore(DateTime.now()) ??
-                                  false)
+                      trailing: _manage
                           ? IconButton(
                               key: ValueKey('manage-activity-${g['id']}'),
                               tooltip: ac(
@@ -299,7 +337,7 @@ class _ActivityEditorState extends State<_ActivityEditor> {
       _source = 'health',
       _aggregation = 'sum',
       _sport = '';
-  bool _manual = false, _saving = false;
+  bool _manual = true, _saving = false;
   String? _error;
   List<(String, String)> _sports = [];
   @override
@@ -463,14 +501,23 @@ class _ActivityEditorState extends State<_ActivityEditor> {
           items: [
             for (final k in activityMetrics.keys.where(
               (k) =>
-                  _source == 'manual' ||
-                  (_source == 'health'
-                      ? k != 'workout_count'
-                      : !k.startsWith('sleep')),
+                  (k != 'hrv_ms' || _source == 'health') &&
+                  (_source == 'manual' ||
+                      (_source == 'health'
+                          ? k != 'workout_count'
+                          : !k.startsWith('sleep'))),
             ))
               DropdownMenuItem(value: k, child: Text(metricLabel(c, k))),
           ],
-          onChanged: _saving ? null : (v) => setState(() => _metric = v!),
+          onChanged: _saving
+              ? null
+              : (v) => setState(() {
+                  _metric = v!;
+                  if (v == 'hrv_ms') {
+                    _aggregation = 'days';
+                    _target.clear();
+                  }
+                }),
           decoration: InputDecoration(
             labelText: ac(c, '统计指标', 'Metric', 'Métrica'),
           ),
@@ -498,6 +545,7 @@ class _ActivityEditorState extends State<_ActivityEditor> {
             ),
           ),
         DropdownButtonFormField<String>(
+          key: ValueKey('aggregation-$_metric'),
           initialValue: _aggregation,
           items: [
             for (final s in ['sum', 'average', 'days'])
@@ -515,7 +563,9 @@ class _ActivityEditorState extends State<_ActivityEditor> {
                 }),
               ),
           ],
-          onChanged: _saving ? null : (v) => setState(() => _aggregation = v!),
+          onChanged: _saving || _metric == 'hrv_ms'
+              ? null
+              : (v) => setState(() => _aggregation = v!),
         ),
         TextField(
           controller: _target,
@@ -599,7 +649,9 @@ class _ActivityDetailState extends State<_ActivityDetail> {
     _load();
   }
 
+  int _revision = 0;
   Future<void> _load() async {
+    final revision = ++_revision;
     try {
       final d = await widget.repository.activityRequest(
         'GET',
@@ -607,14 +659,16 @@ class _ActivityDetailState extends State<_ActivityDetail> {
         suffix:
             '/${widget.goalId}/activity${_date == null ? '' : '?date=$_date'}',
       );
-      if (mounted) {
+      if (mounted && revision == _revision) {
         setState(() {
           _data = d;
           _error = null;
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted && revision == _revision) {
+        setState(() => _error = e.toString());
+      }
     }
   }
 
@@ -647,6 +701,7 @@ class _ActivityDetailState extends State<_ActivityDetail> {
         groupId: widget.groupId,
         goal: g,
         previous: previous,
+        records: (_data?['days'] as List? ?? []).whereType<Map>().toList(),
       ),
     );
     if (mounted) await _load();
@@ -681,6 +736,9 @@ class _ActivityDetailState extends State<_ActivityDetail> {
   @override
   Widget build(BuildContext c) {
     final rows = (_data?['days'] as List? ?? []).whereType<Map>().toList();
+    final today = rows
+        .where((r) => r['date'] == activityDate(DateTime.now().toUtc()))
+        .firstOrNull;
     final rank = (_data?['ranking'] as Map? ?? {})['items'] as List? ?? [];
     return Scaffold(
       appBar: AppBar(
@@ -708,9 +766,9 @@ class _ActivityDetailState extends State<_ActivityDetail> {
               Text(
                 ac(
                   c,
-                  '参加活动即同意向本群展示所选指标和排名，手动补录会替代当天的自动值。',
-                  'Joining shares the metric and rank with this group. Manual entries replace the same day’s automatic value.',
-                  'Participar compartilha a métrica e posição com o grupo. Registro manual substitui o valor automático do dia.',
+                  '参加活动即同意向本群展示所选指标和排名，仅缺失时可补录，同步后优先使用设备值。',
+                  'Joining shares the metric and rank with this group. Synced readings take priority over manual entries.',
+                  'Participar compartilha a métrica e posição com o grupo. Dados sincronizados têm prioridade sobre registros manuais.',
                 ),
               ),
               if (g['myParticipationState'] == 'participating' ||
@@ -740,14 +798,28 @@ class _ActivityDetailState extends State<_ActivityDetail> {
                   g['myParticipationState'] == 'participating')
                 FilledButton.tonal(
                   key: const Key('activity-checkin'),
-                  onPressed: () => _day(),
+                  onPressed: () => _day(today),
                   child: Text(
-                    ac(
-                      c,
-                      '今日打卡 / 补录',
-                      'Check in / edit day',
-                      'Registrar / corrigir dia',
-                    ),
+                    today == null && g['trackingMode'] != 'manual'
+                        ? (g['allowManual'] == true
+                              ? ac(
+                                  c,
+                                  '今日暂无同步数据 · 手动打卡',
+                                  'No reading today · Add manually',
+                                  'Sem dados hoje · Registrar manualmente',
+                                )
+                              : ac(
+                                  c,
+                                  '等待同步 · 查看日期',
+                                  'Awaiting sync · Check dates',
+                                  'Aguardando sincronização · Ver datas',
+                                ))
+                        : ac(
+                            c,
+                            '今日打卡 / 补录',
+                            'Check in / edit day',
+                            'Registrar / corrigir dia',
+                          ),
                   ),
                 ),
               const SizedBox(height: 20),
@@ -766,9 +838,27 @@ class _ActivityDetailState extends State<_ActivityDetail> {
                       _load();
                     },
                   ),
+                  for (final period in [
+                    'week',
+                    activityDate(
+                      DateTime.now().toUtc().subtract(const Duration(days: 1)),
+                    ),
+                  ])
+                    ChoiceChip(
+                      label: Text(
+                        period == 'week'
+                            ? ac(c, '本周', 'This week', 'Esta semana')
+                            : ac(c, '昨日', 'Yesterday', 'Ontem'),
+                      ),
+                      selected: _date == period,
+                      onSelected: (_) {
+                        setState(() => _date = period);
+                        _load();
+                      },
+                    ),
                   ActionChip(
                     label: Text(
-                      _date ??
+                      (_date == 'week' ? null : _date) ??
                           ac(
                             c,
                             '选择每日榜',
@@ -887,11 +977,13 @@ class _DailyEditor extends StatefulWidget {
     required this.groupId,
     required this.goal,
     this.previous,
+    required this.records,
   });
   final RemoteCommunityRepository repository;
   final String groupId;
   final Map<String, dynamic> goal;
   final Map? previous;
+  final List<Map> records;
   @override
   State<_DailyEditor> createState() => _DailyEditorState();
 }
@@ -905,7 +997,8 @@ class _DailyEditorState extends State<_DailyEditor> {
       widget.previous?['date'] as String? ??
       activityDate(DateTime.now().toUtc());
   late String _source =
-      widget.previous?['source'] == 'manual' ||
+      (widget.previous == null && widget.goal['allowManual'] == true) ||
+          widget.previous?['source'] == 'manual' ||
           widget.goal['trackingMode'] == 'manual'
       ? 'manual'
       : 'device';
@@ -1022,11 +1115,32 @@ class _DailyEditorState extends State<_DailyEditor> {
                     firstDate: DateTime.parse('${widget.goal['startsAt']}'),
                     lastDate: DateTime.now().toUtc(),
                   );
-                  if (d != null) setState(() => _date = activityDate(d));
+                  if (d != null && mounted && activityDate(d) != _date) {
+                    setState(() {
+                      _date = activityDate(d);
+                      final row = widget.records
+                          .where((r) => r['date'] == _date)
+                          .firstOrNull;
+                      _photoId = row?['photoMessageId'] as String?;
+                      _photo = null;
+                      _value.text = '${row?['value'] ?? ''}';
+                      _note.text = '${row?['note'] ?? ''}';
+                      _source =
+                          widget.goal['trackingMode'] == 'manual' ||
+                              row?['source'] == 'manual' ||
+                              (row == null &&
+                                  widget.goal['allowManual'] == true)
+                          ? 'manual'
+                          : 'device';
+                      _request = DateTime.now().microsecondsSinceEpoch
+                          .toRadixString(36);
+                    });
+                  }
                 },
           child: Text('$_date · UTC'),
         ),
         DropdownButtonFormField<String>(
+          key: ValueKey(_date),
           initialValue: _source,
           items: [
             if (widget.goal['trackingMode'] != 'manual')
@@ -1042,7 +1156,10 @@ class _DailyEditorState extends State<_DailyEditor> {
                 ),
               ),
             if (widget.goal['trackingMode'] == 'manual' ||
-                widget.goal['allowManual'] == true)
+                (widget.goal['allowManual'] == true &&
+                    !widget.records.any(
+                      (r) => r['date'] == _date && r['source'] != 'manual',
+                    )))
               DropdownMenuItem(
                 value: 'manual',
                 child: Text(ac(c, '手动录入', 'Manual entry', 'Registro manual')),

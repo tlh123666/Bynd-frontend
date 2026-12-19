@@ -128,7 +128,7 @@ void main() {
     expect(body['description'], 'Walk every day');
     expect(body['aggregation'], 'sum');
     expect(body['trackingMode'], 'health');
-    expect(body['allowManual'], false);
+    expect(body['allowManual'], true);
     expect(body['endsAt'], isNotNull);
     expect(t.takeException(), isNull);
   });
@@ -160,6 +160,21 @@ void main() {
       'description': 'Sleep daily',
     });
   });
+  testWidgets('admin deletion requires explicit confirmation', (t) async {
+    final requests = <http.Request>[];
+    await mount(t, requests, role: 'admin');
+    await t.tap(find.byKey(const ValueKey('manage-activity-a1')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Delete activity'));
+    await t.pumpAndSettle();
+    expect(requests.where((r) => r.method == 'DELETE'), isEmpty);
+    await t.tap(find.byKey(const Key('confirm-group-action')));
+    await t.pumpAndSettle();
+    expect(
+      requests.singleWhere((r) => r.method == 'DELETE').url.path,
+      endsWith('/goals/a1'),
+    );
+  });
   testWidgets('member cannot access activity publication UI', (t) async {
     await mount(t, [], role: 'member');
     expect(find.byKey(const Key('create-group-activity')), findsNothing);
@@ -174,10 +189,7 @@ void main() {
     expect(find.text('2 days · 1 manual'), findsOneWidget);
     await t.tap(find.byKey(const Key('activity-checkin')));
     await t.pumpAndSettle();
-    await t.tap(find.text('Use synced reading'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Manual entry').last);
-    await t.pumpAndSettle();
+    expect(find.text('Manual entry'), findsOneWidget);
     await t.enterText(find.byKey(const Key('activity-daily-value')), '482');
     await t.ensureVisible(find.text('Save check-in'));
     await t.tap(find.text('Save check-in'));

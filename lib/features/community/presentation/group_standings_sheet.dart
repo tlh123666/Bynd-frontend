@@ -197,6 +197,7 @@ class _GroupStandingsSheetState extends State<GroupStandingsSheet> {
         end != null &&
         [6, 7].contains(date(end).difference(date(start)).inDays);
     final type = switch (g?.metric) {
+      'hrv_ms' => t('VFC', 'HRV', '心率变异性'),
       'steps' => t('passos', 'steps', '步数'),
       'sleep_score' => t('nota de sono', 'sleep score', '睡眠评分'),
       'active_minutes' => t('atividade', 'activity', '活跃时长'),
