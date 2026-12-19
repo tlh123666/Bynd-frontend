@@ -2891,6 +2891,12 @@ abstract class AppLocalizations {
   /// **'passos e movimento'**
   String get activityHintStepsMovement;
 
+  /// No description provided for @activityHintIntervals.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'intervalos'**
+  String get activityHintIntervals;
+
   /// No description provided for @activityHintMachineDistance.
   ///
   /// In pt_BR, this message translates to:
@@ -16316,7 +16322,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsUnpairBody.
   ///
   /// In pt_BR, this message translates to:
-  /// **'A pulseira será desvinculada da sua conta. Os dados já sincronizados ficam guardados.'**
+  /// **'Desparear mantém os dados sincronizados na conta e não apaga a pulseira. Antes de passá-la para outra pessoa, sincronize os dados e confirme a restauração de fábrica da pulseira.'**
   String get settingsUnpairBody;
 
   /// No description provided for @settingsUnpairConfirm.
@@ -16864,6 +16870,78 @@ abstract class AppLocalizations {
   /// In pt_BR, this message translates to:
   /// **'Procurando pulseiras…'**
   String get devicePairingScanning;
+
+  /// No description provided for @deviceQuestionnaireTitle.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Questionário corporal'**
+  String get deviceQuestionnaireTitle;
+
+  /// No description provided for @deviceQuestionnaireMessage.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Para parear a pulseira, conclua o questionário corporal ou pule por enquanto. Deseja pular e continuar o pareamento?'**
+  String get deviceQuestionnaireMessage;
+
+  /// No description provided for @deviceQuestionnaireSkip.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pular e parear'**
+  String get deviceQuestionnaireSkip;
+
+  /// No description provided for @deviceScanLocationDisabled.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ative a localização para procurar pulseiras nesta versão do Android.'**
+  String get deviceScanLocationDisabled;
+
+  /// No description provided for @deviceBluetoothUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O Bluetooth da pulseira não está disponível neste aparelho ou nesta versão do app.'**
+  String get deviceBluetoothUnavailable;
+
+  /// No description provided for @deviceBluetoothAccess.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Ative o Bluetooth e permita o acesso da BYND nos ajustes.'**
+  String get deviceBluetoothAccess;
+
+  /// No description provided for @deviceIdentityFailed.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível identificar a pulseira. Confira o dispositivo e busque novamente.'**
+  String get deviceIdentityFailed;
+
+  /// No description provided for @deviceConnectionLost.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível conectar à pulseira. Mantenha-a por perto e busque novamente.'**
+  String get deviceConnectionLost;
+
+  /// No description provided for @deviceBindingConflict.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Confira se a pulseira está vinculada a outra conta. Se estiver, desvincule-a nessa conta primeiro.'**
+  String get deviceBindingConflict;
+
+  /// No description provided for @deviceBindingRejected.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'O servidor não validou o pareamento. Confira a configuração da conta e os dados da pulseira.'**
+  String get deviceBindingRejected;
+
+  /// No description provided for @deviceBindingUnavailable.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Não foi possível vincular a pulseira à conta. Tente novamente mais tarde.'**
+  String get deviceBindingUnavailable;
+
+  /// No description provided for @devicePairedPending.
+  ///
+  /// In pt_BR, this message translates to:
+  /// **'Pulseira pareada. Atualize para sincronizar o estado.'**
+  String get devicePairedPending;
 
   /// No description provided for @devicePairingConnecting.
   ///

@@ -1,193 +1,115 @@
 import 'dart:async';
-
+import 'package:flutter/services.dart';
 import '../../device/domain/device_models.dart';
-import '../../heart/data/heart_band_gateway.dart';
 import '../domain/models/activity_workout_heart_rate_sample.dart';
 
-/// Captures one real 30-second band PPG reading every five minutes.
-///
-/// The current vendor SDK exposes a bounded PPG measurement, not a continuous
-/// workout stream. We therefore keep a modest sampling cadence and never
-/// manufacture values between captures.
+/// Owns only the workout stream. No samples are synthesized between packets.
 class ActivityHeartRateMonitor {
   ActivityHeartRateMonitor({
-    required this.gateway,
     required this.device,
     required this.onSample,
     DateTime Function()? clock,
-    this.sampleInterval = const Duration(minutes: 5),
+    this.channel = const EventChannel('com.bynd/workout_pulse'),
   }) : _clock = clock ?? DateTime.now;
 
-  final HeartBandGateway gateway;
   final DeviceSnapshot device;
-  final ActivityHeartRateSampleCallback onSample;
+  final EventChannel channel;
   final DateTime Function() _clock;
-  final Duration sampleInterval;
-
-  StreamSubscription<Map<String, dynamic>>? _events;
-  Timer? _nextCapture;
-  Timer? _captureWatchdog;
-  DateTime? _captureStartedAt;
-  DateTime? _pendingMeasuredAt;
-  int? _pendingBpm;
-  bool _running = false;
-  bool _capturing = false;
-  bool _disposed = false;
+  final FutureOr<void> Function(ActivityWorkoutHeartRateSample) onSample;
+  StreamSubscription<dynamic>? _subscription;
+  Timer? _retry;
+  Timer? _watchdog;
   int _generation = 0;
-
+  DateTime? _last;
+  bool _disposed = false;
+  bool _running = false;
   bool get isRunning => _running;
 
   Future<void> start() async {
-    if (_running || _disposed) return;
-    _running = true;
-    final generation = ++_generation;
-    try {
-      _events ??= gateway.events.listen(
-        (event) => unawaited(_onEvent(event)),
-        // This subscription survives pause/resume. Use the active generation.
-        onError: (Object _) => _onStreamError(_generation),
-      );
-      await _capture(generation);
-    } catch (_) {
-      _capturing = false;
-      _scheduleNext(generation);
+    if (_running ||
+        _disposed ||
+        !device.connected ||
+        device.transportId == null) {
+      return;
     }
+    _running = true;
+    _listen(++_generation);
+  }
+
+  void _listen(int generation) {
+    if (!_running || generation != _generation) return;
+    final since = _clock().toUtc();
+    void restart([Object? error]) {
+      if (!_running || _generation != generation) return;
+      final next = ++_generation;
+      _watchdog?.cancel();
+      unawaited(_subscription?.cancel());
+      _subscription = null;
+      if (error is PlatformException &&
+          const {
+            'identity_mismatch',
+            'permission_denied',
+          }.contains(error.code)) {
+        _running = false;
+        return;
+      }
+      _retry = Timer(const Duration(seconds: 5), () => _listen(next));
+    }
+
+    void arm() {
+      _watchdog?.cancel();
+      _watchdog = Timer(const Duration(seconds: 75), restart);
+    }
+
+    arm();
+    _subscription = channel
+        .receiveBroadcastStream({
+          'workout': true,
+          'deviceId': device.transportId,
+          'serialNumber': device.serialNumber,
+        })
+        .listen(
+          (event) async {
+            if (!_running || generation != _generation || event is! Map) return;
+            final bpm = event['bpm'];
+            final millis = event['at'];
+            if (bpm is! int ||
+                bpm < 20 ||
+                bpm > 250 ||
+                millis is! int ||
+                millis < since.millisecondsSinceEpoch ||
+                millis > _clock().millisecondsSinceEpoch + 1000) {
+              return;
+            }
+            final at = DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true);
+            final last = _last;
+            if (last != null &&
+                millis ~/ 1000 <= last.millisecondsSinceEpoch ~/ 1000) {
+              return;
+            }
+            _last = at;
+            arm();
+            await onSample(
+              ActivityWorkoutHeartRateSample(measuredAt: at, bpm: bpm),
+            );
+          },
+          onError: restart,
+          onDone: restart,
+        );
   }
 
   Future<void> stop() async {
-    if (!_running && !_capturing) return;
     _running = false;
     _generation++;
-    _nextCapture?.cancel();
-    _nextCapture = null;
-    _captureWatchdog?.cancel();
-    _captureWatchdog = null;
-    _capturing = false;
-    _pendingBpm = null;
-    _pendingMeasuredAt = null;
-    _captureStartedAt = null;
-    try {
-      await gateway.stop();
-    } catch (_) {
-      // Ending or pausing a workout must not fail because BLE teardown failed.
-    }
+    _watchdog?.cancel();
+    _retry?.cancel();
+    final subscription = _subscription;
+    _subscription = null;
+    await subscription?.cancel();
   }
 
   Future<void> dispose() async {
-    if (_disposed) return;
-    await stop();
     _disposed = true;
-    await _events?.cancel();
-    _events = null;
-    gateway.dispose();
-  }
-
-  Future<void> _capture(int generation) async {
-    if (!_running || _disposed || generation != _generation || _capturing) {
-      return;
-    }
-    _capturing = true;
-    _pendingBpm = null;
-    _pendingMeasuredAt = null;
-    _captureStartedAt = _clock().toUtc();
-    try {
-      await gateway.start(device).timeout(const Duration(seconds: 25));
-      if (_running && !_disposed && generation == _generation && _capturing) {
-        _captureWatchdog?.cancel();
-        _captureWatchdog = Timer(const Duration(seconds: 75), () {
-          if (!_capturing || generation != _generation) return;
-          _capturing = false;
-          _pendingBpm = null;
-          _pendingMeasuredAt = null;
-          unawaited(gateway.stop().catchError((Object _) {}));
-          _scheduleNext(generation);
-        });
-      }
-    } catch (_) {
-      if (generation == _generation) {
-        _capturing = false;
-        unawaited(gateway.stop().catchError((Object _) {}));
-        _scheduleNext(generation);
-      }
-    }
-  }
-
-  Future<void> _onEvent(Map<String, dynamic> event) async {
-    if (!_running || _disposed || !_capturing) return;
-    switch (event['event']) {
-      case 'ecg_started':
-        final startedMillis = event['startedAtMillis'];
-        if (startedMillis is num && startedMillis.isFinite) {
-          _captureStartedAt = DateTime.fromMillisecondsSinceEpoch(
-            startedMillis.round(),
-            isUtc: true,
-          );
-        } else {
-          _captureStartedAt = _clock().toUtc();
-        }
-      case 'ecg_metrics':
-        final bpm = event['heartRate'];
-        if (bpm is num && bpm.isFinite && bpm >= 20 && bpm <= 250) {
-          _pendingBpm = bpm.round();
-          _pendingMeasuredAt = _clock().toUtc();
-        }
-      case 'ecg_completed':
-        final generation = _generation;
-        // Ignore duplicate completion events while the sample is being saved.
-        // Some band SDKs can emit the terminal event more than once.
-        if (!_capturing) return;
-        _capturing = false;
-        final bpm = _pendingBpm;
-        final measuredAt = _pendingMeasuredAt;
-        if (bpm != null && measuredAt != null) {
-          try {
-            await onSample(
-              ActivityWorkoutHeartRateSample(measuredAt: measuredAt, bpm: bpm),
-            );
-          } catch (_) {
-            // A local persistence failure is retried by the session checkpoint.
-          }
-        }
-        // Persistence can complete after the user has resumed a new capture.
-        if (_generation == generation) _finishCapture();
-      case 'ecg_failed' || 'ecg_cancelled':
-        _finishCapture();
-    }
-  }
-
-  void _finishCapture() {
-    _capturing = false;
-    _captureWatchdog?.cancel();
-    _captureWatchdog = null;
-    _pendingBpm = null;
-    _pendingMeasuredAt = null;
-    final generation = _generation;
-    _scheduleNext(generation);
-  }
-
-  void _onStreamError(int generation) {
-    if (!_running || !_capturing || generation != _generation) return;
-    _capturing = false;
-    _captureWatchdog?.cancel();
-    _captureWatchdog = null;
-    _pendingBpm = null;
-    _pendingMeasuredAt = null;
-    unawaited(gateway.stop().catchError((Object _) {}));
-    _scheduleNext(generation);
-  }
-
-  void _scheduleNext(int generation) {
-    if (!_running || _disposed || generation != _generation) return;
-    _nextCapture?.cancel();
-    final startedAt = _captureStartedAt;
-    final dueAt = startedAt?.add(sampleInterval);
-    final delay = dueAt == null ? sampleInterval : dueAt.difference(_clock());
-    _nextCapture = Timer(
-      delay.isNegative ? Duration.zero : delay,
-      () => unawaited(_capture(generation)),
-    );
+    await stop();
   }
 }
-
-typedef ActivityHeartRateSampleCallback =
-    FutureOr<void> Function(ActivityWorkoutHeartRateSample sample);

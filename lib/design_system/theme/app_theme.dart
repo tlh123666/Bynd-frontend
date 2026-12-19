@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
 import '../tokens/app_colors.dart';
@@ -16,8 +17,8 @@ abstract final class AppTheme {
     fontFamily: AppFontFamilies.geist,
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
-        TargetPlatform.android: AppPageTransitionsBuilder(),
-        TargetPlatform.iOS: AppPageTransitionsBuilder(),
+        TargetPlatform.android: AppAndroidTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         TargetPlatform.macOS: AppPageTransitionsBuilder(),
         TargetPlatform.windows: AppPageTransitionsBuilder(),
         TargetPlatform.linux: AppPageTransitionsBuilder(),

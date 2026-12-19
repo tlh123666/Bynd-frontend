@@ -90,18 +90,22 @@ class _CommunityPageState extends State<CommunityPage> {
   }
 
   Future<void> _openStory(CommunityStory story) async {
-    final seen = await Navigator.of(context).push<List<String>>(
+    final viewed = <String>{};
+    final result = await Navigator.of(context).push<List<String>>(
       MaterialPageRoute(
         builder: (_) => CommunityStoryViewer(
           stories: _stories,
           initialStory: story,
           repository: _repo,
           viewerSnapshot: _storySnapshot,
+          onViewed: viewed.add,
         ),
       ),
     );
     if (!mounted) return;
-    if (seen != null) {
+    // System back completes the route without an explicit result.
+    final seen = result ?? viewed.toList();
+    if (seen.isNotEmpty) {
       setState(
         () => _stories = _stories
             .map((s) => seen.contains(s.seenKey) ? s.markViewed() : s)

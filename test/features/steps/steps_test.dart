@@ -8,6 +8,95 @@ import 'package:new_jcvital/l10n/generated/app_localizations.dart';
 
 void main() {
   test(
+    'handoff suppresses shared day totals and the interval spanning pairing',
+    () {
+      final rows = bandStepRecords(
+        {
+          'totalActivity': [
+            {
+              'date': '2026.12.07',
+              'step': 9999,
+              'calories': 300,
+              'distance': 4.2,
+            },
+            {'date': '2026.12.08', 'step': 20},
+          ],
+          'detailActivity': [
+            {'date': '2026.12.07 12:00:00', 'step': 99},
+            {'date': '2026.12.07 12:10:00', 'step': 8},
+          ],
+        },
+        'B1',
+        DateTime(2026, 12, 8, 13),
+        boundAt: DateTime(2026, 12, 7, 12, 5),
+      );
+      expect(rows.map((r) => r['value']), [20, 8]);
+    },
+  );
+  test('daily kcal without a valid step count survive independently', () {
+    final rows = bandStepRecords(
+      {
+        'totalActivity': [
+          {'date': '2026.12.07', 'step': -1, 'calories': '52.80'},
+          {'date': '2026.12.07', 'calories': 25},
+          {'date': '2026.12.07', 'calories': 'NaN'},
+          {'date': '2026.12.06', 'calories': 0},
+        ],
+      },
+      'B1',
+      DateTime(2026, 12, 7, 10),
+    );
+    expect(rows.map((r) => r['value']), [0, 53]);
+    expect(
+      rows.every(
+        (r) => r['context'] == 'band_activity_kcal' && r['unit'] == 'kcal',
+      ),
+      isTrue,
+    );
+  });
+  test(
+    'V8 daily distance is converted to metres once, independent of step availability',
+    () {
+      final rows = bandStepRecords(
+        {
+          'totalActivity': [
+            {'date': '2026.12.07', 'distance': '5.21'},
+            {'date': '2026.12.07', 'distance': 3.6},
+            {'date': '2026.12.07', 'distance': 301},
+            {'date': '2026.12.06', 'distance': 0},
+          ],
+          'detailActivity': [
+            {'date': '2026.12.07 09:00:00', 'distance': 1.3},
+          ],
+        },
+        'B1',
+        DateTime(2026, 12, 7, 10),
+      );
+      expect(rows.map((r) => r['value']), [0, 5210]);
+      expect(
+        rows.every((r) => r['metricType'] == 'distance' && r['unit'] == 'm'),
+        isTrue,
+      );
+    },
+  );
+  test(
+    'future and invalid device times cannot replace the current daily count',
+    () {
+      final rows = bandStepRecords(
+        {
+          'totalActivity': [
+            {'date': '2026.12.07 10:01:00', 'step': 400},
+            {'date': '2026.12.07 09:00:00', 'step': 300},
+            {'date': '2026.11.37', 'step': 500},
+          ],
+        },
+        'B1',
+        DateTime(2026, 12, 7, 10),
+      );
+      expect(rows.single['value'], 300);
+    },
+  );
+  test(
     'band activity energy stays separate from steps and exercise sessions',
     () {
       final records = bandStepRecords(

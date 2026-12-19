@@ -1643,6 +1643,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityHintStepsMovement => 'steps and movement';
 
   @override
+  String get activityHintIntervals => 'intervals';
+
+  @override
   String get activityHintMachineDistance => 'machine distance';
 
   @override
@@ -8942,7 +8945,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsUnpairBody =>
-      'The band will be removed from your account. Data that already synced will remain in your account.';
+      'Unpairing keeps synced data in your account and does not erase the band. Before giving it to someone else, sync your data and confirm a factory reset on the band.';
 
   @override
   String get settingsUnpairConfirm => 'Unpair';
@@ -9250,6 +9253,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devicePairingScanning => 'Searching for bands…';
+
+  @override
+  String get deviceQuestionnaireTitle => 'Body questionnaire';
+
+  @override
+  String get deviceQuestionnaireMessage =>
+      'To pair your band, complete the body questionnaire or skip it for now. Would you like to skip it and continue pairing?';
+
+  @override
+  String get deviceQuestionnaireSkip => 'Skip and pair';
+
+  @override
+  String get deviceScanLocationDisabled =>
+      'Turn on location services to scan for bands on this version of Android.';
+
+  @override
+  String get deviceBluetoothUnavailable =>
+      'Band Bluetooth is unavailable on this device or app version.';
+
+  @override
+  String get deviceBluetoothAccess =>
+      'Turn on Bluetooth and allow BYND to use it in Settings.';
+
+  @override
+  String get deviceIdentityFailed =>
+      'Could not verify this band. Check the device and scan again.';
+
+  @override
+  String get deviceConnectionLost =>
+      'Could not connect to the band. Keep it nearby and scan again.';
+
+  @override
+  String get deviceBindingConflict =>
+      'Check whether this band is linked to another account. If so, unpair it there first.';
+
+  @override
+  String get deviceBindingRejected =>
+      'The server could not validate the pairing request. Check your account setup and band details.';
+
+  @override
+  String get deviceBindingUnavailable =>
+      'Could not link the band to your account. Try again later.';
+
+  @override
+  String get devicePairedPending => 'Band paired. Refresh to sync its status.';
 
   @override
   String get devicePairingConnecting => 'Connecting to your band…';

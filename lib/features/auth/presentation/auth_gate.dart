@@ -176,10 +176,13 @@ class _AuthNavigatorState extends State<_AuthNavigator> {
     selection: _tabSelection,
     child: NavigatorPopHandler<Object?>(
       onPopWithResult: (result) => _navigator.currentState?.maybePop(result),
-      child: Navigator(
-        key: _navigator,
-        onGenerateRoute: (_) =>
-            MaterialPageRoute<void>(builder: (_) => widget.page),
+      child: AppNavigatorVisibility(
+        active: ModalRoute.isCurrentOf(context) ?? true,
+        child: Navigator(
+          key: _navigator,
+          onGenerateRoute: (_) =>
+              MaterialPageRoute<void>(builder: (_) => widget.page),
+        ),
       ),
     ),
   );

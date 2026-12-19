@@ -498,7 +498,7 @@ class _HealthPanelPageState extends State<HealthPanelPage> {
               AppDetailHeader(
                 title: title,
                 closeLabel: context.l10n.homeClose,
-                onClose: () => Navigator.pop(context),
+                onClose: () => Navigator.maybePop(context),
               ),
               Expanded(child: SingleChildScrollView(child: content)),
             ],

@@ -214,7 +214,7 @@ class _DiaryPageState extends State<DiaryPage> {
         padding: EdgeInsets.zero,
         leading: IconButton(
           tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: _pending ? null : () => Navigator.pop(context),
+          onPressed: _pending ? null : () => Navigator.maybePop(context),
           icon: const DiaryIcon('volta', size: 22),
         ),
         title: Text(
@@ -512,7 +512,7 @@ class DiarySessionGuard extends StatelessWidget {
                 children: [
                   AppDetailHeader(
                     title: context.l10n.diaryUiDiary,
-                    onClose: () => Navigator.pop(context),
+                    onClose: () => Navigator.maybePop(context),
                   ),
                   Expanded(
                     child: Center(

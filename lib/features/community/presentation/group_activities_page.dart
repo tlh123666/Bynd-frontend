@@ -434,7 +434,10 @@ class _ActivityEditorState extends State<_ActivityEditor> {
   }
 
   @override
-  Widget build(BuildContext c) => Scaffold(
+  Widget build(BuildContext c) =>
+      PopScope(canPop: !_saving, child: _buildContent(c));
+
+  Widget _buildContent(BuildContext c) => Scaffold(
     appBar: AppBar(
       title: Text(ac(c, '发布活动', 'Publish activity', 'Criar atividade')),
     ),

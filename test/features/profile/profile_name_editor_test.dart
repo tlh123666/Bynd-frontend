@@ -109,4 +109,37 @@ void main() {
     expect(find.byType(ProfileNameEditor), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'a dialog covering a pending back never authorizes later unsaved edits',
+    (tester) async {
+      final pending = Completer<void>();
+      await openEditor(tester, (_) => pending.future);
+      final editor = find.byType(ProfileNameEditor);
+      final context = tester.element(editor);
+      final route = ModalRoute.of(context)!;
+      await tester.enterText(find.byType(TextField), 'First');
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      showDialog<void>(
+        context: context,
+        builder: (_) => const AlertDialog(title: Text('dialog')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      pending.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('dialog'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(editor, findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Second');
+      await tester.pump();
+      expect(route.popDisposition, RoutePopDisposition.doNotPop);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(route.popDisposition, RoutePopDisposition.pop);
+    },
+  );
 }

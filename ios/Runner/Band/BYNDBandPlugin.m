@@ -87,6 +87,9 @@ static NSString *BYNDWallTime(NSString *value) {
 @interface BYNDBandPlugin () <CBCentralManagerDelegate, CBPeripheralDelegate, FlutterStreamHandler>
 @property(nonatomic, strong) FlutterMethodChannel *methods;
 @property(nonatomic, strong) FlutterEventChannel *heartEvents;
+@property(nonatomic, strong) FlutterEventChannel *workoutEvents;
+@property(nonatomic, copy) FlutterEventSink workoutSink;
+@property(nonatomic, strong) NSTimer *workoutTimer;
 @property(nonatomic, copy) FlutterEventSink heartSink;
 @property(nonatomic, strong) CBCentralManager *central;
 @property(nonatomic, strong) CBPeripheral *band;
@@ -147,6 +150,8 @@ static NSString *BYNDWallTime(NSString *value) {
     _methods = [FlutterMethodChannel methodChannelWithName:@"com.bynd/device_management" binaryMessenger:messenger];
     _heartEvents = [FlutterEventChannel eventChannelWithName:@"com.bynd/heart_events" binaryMessenger:messenger];
     [_heartEvents setStreamHandler:self];
+    _workoutEvents = [FlutterEventChannel eventChannelWithName:@"com.bynd/workout_pulse" binaryMessenger:messenger];
+    [_workoutEvents setStreamHandler:self];
     __weak typeof(self) weakSelf = self;
     [_methods setMethodCallHandler:^(FlutterMethodCall *call, FlutterResult result) {
         BYNDBandPlugin *plugin = weakSelf;
@@ -157,14 +162,48 @@ static NSString *BYNDWallTime(NSString *value) {
 }
 
 - (FlutterError *)onListenWithArguments:(id)arguments eventSink:(FlutterEventSink)events {
+    if ([arguments isKindOfClass:NSDictionary.class] && arguments[@"workout"]) {
+        NSString *serial = BYNDText(arguments[@"serialNumber"]);
+        if (self.operation != BYNDBandIdle || self.workoutSink) {
+            events(BYNDError(@"busy", @"Band in use."));
+        } else if (!self.ready || ![self.band.identifier.UUIDString isEqual:arguments[@"deviceId"]]) {
+            events(BYNDError(@"disconnected", @"Band not connected."));
+        } else if (!serial || !self.serial || ![BYNDIdentity(serial) isEqualToString:BYNDIdentity(self.serial)]) {
+            events(BYNDError(@"identity_mismatch", @"Wrong band."));
+        } else {
+            self.workoutSink = events;
+            [self send:[[BleSDK_V8 sharedManager] RealTimeDataWithType:1]];
+            __weak typeof(self) weakSelf = self;
+            self.workoutTimer = [NSTimer scheduledTimerWithTimeInterval:55 repeats:YES block:^(NSTimer *timer) {
+                [weakSelf send:[[BleSDK_V8 sharedManager] manualMeasurementWithDataType:heartRateData_V8 measurementTime:60 open:YES]];
+            }];
+            [self.workoutTimer fire];
+        }
+        return nil;
+    }
     self.heartSink = events;
     return nil;
 }
 
 - (FlutterError *)onCancelWithArguments:(id)arguments {
+    if ([arguments isKindOfClass:NSDictionary.class] && arguments[@"workout"]) {
+        [self stopWorkoutPulse];
+        return nil;
+    }
     self.heartSink = nil;
     [self cancelPPG];
     return nil;
+}
+
+- (void)stopWorkoutPulse {
+    [self.workoutTimer invalidate];
+    self.workoutTimer = nil;
+    if (!self.workoutSink) return;
+    self.workoutSink = nil;
+    if (self.ready && self.band.state == CBPeripheralStateConnected) {
+        [self send:[[BleSDK_V8 sharedManager] manualMeasurementWithDataType:heartRateData_V8 measurementTime:60 open:NO]];
+        [self send:[[BleSDK_V8 sharedManager] RealTimeDataWithType:0]];
+    }
 }
 
 - (void)handleCall:(FlutterMethodCall *)call result:(FlutterResult)result {
@@ -221,7 +260,7 @@ static NSString *BYNDWallTime(NSString *value) {
         result(FlutterMethodNotImplemented);
         return;
     }
-    if (self.operation != BYNDBandIdle) {
+    if (self.workoutSink || self.operation != BYNDBandIdle) {
         result(BYNDError(@"busy", @"A band operation is already running."));
         return;
     }
@@ -298,6 +337,7 @@ static NSString *BYNDWallTime(NSString *value) {
 }
 
 - (void)detachBand {
+    [self stopWorkoutPulse];
     CBPeripheral *band = self.band;
     self.band = nil;
     self.ready = NO;
@@ -384,6 +424,7 @@ static NSString *BYNDWallTime(NSString *value) {
     if (self.waitingForBluetooth) {
         [self useBluetoothIfReady];
     } else if (central.state != CBManagerStatePoweredOn) {
+        if (self.ready) [self.methods invokeMethod:@"bandDisconnected" arguments:self.band.identifier.UUIDString];
         [self detachBand];
         [self.disconnecting removeAllObjects];
         if (self.operation != BYNDBandIdle) {
@@ -430,6 +471,7 @@ static NSString *BYNDWallTime(NSString *value) {
         return;
     }
     if (peripheral != self.band) return;
+    if (self.ready) [self.methods invokeMethod:@"bandDisconnected" arguments:peripheral.identifier.UUIDString];
     [self detachBand];
     if (self.operation != BYNDBandIdle && self.operation != BYNDBandScan) {
         [self fail:@"disconnected" message:@"The band connection was lost."];
@@ -755,7 +797,7 @@ static NSString *BYNDWallTime(NSString *value) {
             break;
         case HRVData_V8:
             arrayKey = @"arrayHrvData";
-            fields = @{@"hrv": @"hrv", @"highBP": @"systolicBP", @"lowBP": @"diastolicBP"};
+            fields = @{@"hrv": @"hrv", @"stress": @"stress", @"heartRate": @"heartRate", @"highBP": @"systolicBP", @"lowBP": @"diastolicBP"};
             break;
         case AutomaticSpo2Data_V8:
             arrayKey = @"arrayAutomaticSpo2Data";
@@ -767,7 +809,7 @@ static NSString *BYNDWallTime(NSString *value) {
             break;
         case TotalActivityData_V8:
             arrayKey = @"arrayTotalActivityData";
-            fields = @{@"step": @"step", @"calories": @"calories"};
+            fields = @{@"step": @"step", @"calories": @"calories", @"distance": @"distance"};
             break;
         case DetailActivityData_V8:
             arrayKey = @"arrayDetailActivityData";
@@ -782,6 +824,10 @@ static NSString *BYNDWallTime(NSString *value) {
         default: return @[];
     }
     id raw = packet.dicData[arrayKey];
+    // V8 returns arrayemperatureData, while the newer header documents arrayTemperatureData.
+    if (packet.dataType == TemperatureData_V8 && ![raw isKindOfClass:NSArray.class]) {
+        raw = packet.dicData[@"arrayTemperatureData"];
+    }
     if (![raw isKindOfClass:NSArray.class]) return @[];
     NSMutableArray *records = [NSMutableArray array];
     for (id entry in raw) {
@@ -876,6 +922,13 @@ static NSString *BYNDWallTime(NSString *value) {
 #pragma mark - PPG and on-demand SpO2
 
 - (void)receivePacket:(DeviceData_V8 *)packet {
+    if (self.workoutSink && (packet.dataType == RealTimeStep_V8 || packet.dataType == DeviceMeasurement_HR_V8)) {
+        NSNumber *bpm = BYNDNumber(packet.dicData[@"heartRate"]);
+        if (bpm.doubleValue >= 20 && bpm.doubleValue <= 250) {
+            self.workoutSink(@{@"bpm": bpm, @"at": @(llround(NSDate.date.timeIntervalSince1970 * 1000))});
+        }
+        return;
+    }
     if (self.statusReply != DataError_V8 && self.operation != BYNDBandIdle && self.operation != BYNDBandScan) {
         [self receiveIdentityOrStatus:packet];
         return;

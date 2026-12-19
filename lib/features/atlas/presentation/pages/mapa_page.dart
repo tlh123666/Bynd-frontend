@@ -2171,7 +2171,7 @@ class _DiscoveriesPageState extends State<_DiscoveriesPage> {
                   Positioned(
                     left: 8,
                     child: IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
+                      onPressed: () => Navigator.maybePop(context),
                       icon: const Icon(Icons.arrow_back_ios_new, size: 18),
                       color: AppColors.textPrimary,
                     ),

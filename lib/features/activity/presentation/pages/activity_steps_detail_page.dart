@@ -141,7 +141,7 @@ class _ActivityStepsDetailPageState extends State<ActivityStepsDetailPage> {
                     ),
                     leading: IconButton(
                       tooltip: l.back,
-                      onPressed: () => Navigator.of(context).pop(),
+                      onPressed: () => Navigator.maybePop(context),
                       icon: const AppSvgIcon(AppSvgAssets.back, size: 21),
                     ),
                   ),

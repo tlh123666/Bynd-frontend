@@ -51,7 +51,7 @@ class _DiaryChaptersPageState extends State<DiaryChaptersPage> {
               ),
               leading: IconButton(
                 tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                onPressed: () => Navigator.pop(context),
+                onPressed: () => Navigator.maybePop(context),
                 icon: const DiaryIcon('volta', size: 22),
               ),
             ),

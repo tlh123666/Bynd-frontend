@@ -34,6 +34,8 @@ class DeviceSnapshot {
     this.batteryPercent,
     this.rssi,
     this.connected = false,
+    this.bindingId,
+    this.boundAt,
     this.lastSyncedAt,
     this.observedAt,
     this.transportId,
@@ -52,10 +54,24 @@ class DeviceSnapshot {
       connected ? batteryPercent?.clamp(0, 100) : null;
   final int? rssi;
   final bool connected;
+  final String? bindingId;
+  final DateTime? boundAt;
   final DateTime? lastSyncedAt;
   final DateTime? observedAt;
   // A BLE address belongs to this installation, never to the cloud identity.
   final String? transportId;
+
+  // Use the server's ownership boundary. Never infer it from BLE connect time.
+  DateTime get historyStart {
+    final start = boundAt;
+    if (start == null) {
+      throw const DeviceFailure(
+        'Refresh band binding',
+        code: 'device_not_connected',
+      );
+    }
+    return start;
+  }
 
   String get shortSerial => serialNumber.split(RegExp(r'[ -]')).first;
   String get displayName => '$modelName · $shortSerial';
@@ -74,6 +90,8 @@ class DeviceSnapshot {
     int? batteryPercent,
     int? rssi,
     bool? connected,
+    String? bindingId,
+    DateTime? boundAt,
     DateTime? lastSyncedAt,
     DateTime? observedAt,
     String? transportId,
@@ -88,6 +106,8 @@ class DeviceSnapshot {
     batteryPercent: batteryPercent ?? this.batteryPercent,
     rssi: rssi ?? this.rssi,
     connected: connected ?? this.connected,
+    bindingId: bindingId ?? this.bindingId,
+    boundAt: boundAt ?? this.boundAt,
     lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
     observedAt: observedAt ?? this.observedAt,
     transportId: transportId ?? this.transportId,
@@ -104,6 +124,8 @@ class DeviceSnapshot {
     batteryPercent: (json['batteryPercent'] as num?)?.toInt(),
     rssi: (json['rssi'] as num?)?.toInt(),
     connected: json['connected'] == true,
+    bindingId: json['bindingId'] as String?,
+    boundAt: DateTime.tryParse(json['boundAt'] as String? ?? '')?.toUtc(),
     lastSyncedAt: DateTime.tryParse(json['lastSyncedAt'] as String? ?? ''),
     observedAt: DateTime.tryParse(json['observedAt'] as String? ?? ''),
     transportId: json['transportId'] as String?,
@@ -120,6 +142,8 @@ class DeviceSnapshot {
     'batteryPercent': batteryPercent,
     'rssi': rssi,
     'connected': connected,
+    'bindingId': ?bindingId,
+    'boundAt': ?boundAt?.toUtc().toIso8601String(),
     'lastSyncedAt': lastSyncedAt?.toUtc().toIso8601String(),
     'observedAt': observedAt?.toUtc().toIso8601String(),
     'transportId': transportId,
@@ -127,6 +151,7 @@ class DeviceSnapshot {
 
   static DeviceSnapshot reference() => DeviceSnapshot(
     id: 'demo-bynd-one',
+    boundAt: DateTime.utc(2000),
     serialNumber: '5A0047 1901',
     firmwareVersion: '2.4.1',
     hardwareRevision: '1.0',

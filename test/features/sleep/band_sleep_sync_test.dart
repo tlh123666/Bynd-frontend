@@ -14,7 +14,8 @@ import '../../support/auth_fakes.dart' show MemoryAccessStorage;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('sleep-sync-test');
-  const device = DeviceSnapshot(
+  final device = DeviceSnapshot(
+    boundAt: DateTime(2026, 9, 24),
     id: 'linked-device',
     serialNumber: 'B1',
     transportId: 'BLE-ID',
@@ -42,6 +43,14 @@ void main() {
               'historyComplete': true,
               'history': {
                 'sleep': [
+                  {
+                    'date': '2026-09-23 23:50:00',
+                    'arraySleepQuality': [1, 2, 3, 1],
+                  },
+                  {
+                    'date': '2026-09-28 01:00:00',
+                    'arraySleepQuality': [0, 5],
+                  },
                   for (var day = 1; day <= 25; day++)
                     {
                       'date':

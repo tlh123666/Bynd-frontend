@@ -23,6 +23,24 @@ List<(SleepStageType, int, int)> spanValues(SleepSessionDraft session) {
 }
 
 void main() {
+  test(
+    'partially overlapping samples retain the uncovered minutes across midnight',
+    () {
+      final night = buildSleepSessions([
+        record('2026-09-13T23:55:00.000Z', '01'),
+        {
+          'date': '2026-09-13T23:58:00.000Z',
+          'arraySleepQuality': [2, 3, 0],
+        },
+      ], deviceSerial: 'B1').single;
+      expect(spanValues(night), [
+        (SleepStageType.deep, 0, 5),
+        (SleepStageType.light, 5, 3),
+        (SleepStageType.rem, 8, 5),
+        (SleepStageType.awake, 13, 5),
+      ]);
+    },
+  );
   test('nested records never shorten or split a continuous sleep window', () {
     final drafts = buildSleepSessions([
       record('2026-09-13 22:00:00', List.filled(24, '02').join(' ')),

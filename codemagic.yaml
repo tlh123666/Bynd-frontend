@@ -11,6 +11,7 @@
 #        CERTIFICATE_PRIVATE_KEY       (签名证书对应的 RSA 私钥，设为 Secret)
 #        REVENUECAT_APPLE_API_KEY      (RevenueCat → BYND (App Store) 的
 #                                       Public SDK key，appl_ 开头；不是私钥)
+#        ESRI_BASEMAP_API_KEY       (optional override for config/test.json)
 #        BUNDLE_ID = com.byndhealth.app
 #      此工作流使用 ASC API key；不能使用 Sign in with Apple 登录私钥代替。
 #   4. Start build → 产物自动签名并上传 TestFlight。
@@ -56,15 +57,39 @@ workflows:
             appl_?*) ;;
             *) echo "REVENUECAT_APPLE_API_KEY must be an Apple public SDK key (appl_)." >&2; exit 1 ;;
           esac
+          set +x
+          defines_dir="$(mktemp -d)"
+          trap 'rm -f "$defines_dir/test.json"; rmdir "$defines_dir"' EXIT
+          python3 - "$defines_dir/test.json" <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          config = json.loads(Path('config/test.json').read_text(encoding='utf-8'))
+          if config.get('APP_ENV') != 'testing' or not config.get('API_BASE_URL'):
+              raise SystemExit('Expected a testing configuration with an API endpoint')
+          if 'WEATHER_API_KEY' in config:
+              raise SystemExit('WeatherAPI credentials must stay on the server')
+          key = os.getenv('ESRI_BASEMAP_API_KEY') or config.get('ESRI_BASEMAP_API_KEY')
+          if not isinstance(key, str) or not key or any(c.isspace() for c in key) or key.lower().startswith('replace'):
+              raise SystemExit('Invalid Esri key in bynd_ios or config/test.json')
+          # Forward only client settings. Do not pass keys on the command line.
+          Path(sys.argv[1]).write_text(json.dumps({
+              'APP_ENV': config['APP_ENV'],
+              'API_BASE_URL': config['API_BASE_URL'],
+              'DEVICE_DEMO': False,
+              'MAPA_USE_DEMO_DATA': False,
+              'ENABLE_NETWORK_LOGS': False,
+              'ESRI_BASEMAP_API_KEY': key,
+              'REVENUECAT_APPLE_API_KEY': os.environ['REVENUECAT_APPLE_API_KEY'],
+              'REVENUECAT_ENTITLEMENT_ID': 'premium',
+          }), encoding='utf-8')
+          PY
           keychain initialize
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
             --type IOS_APP_STORE \
             --create
           keychain add-certificates
           xcode-project use-profiles --export-options-plist "$HOME/export_options.plist"
-          flutter build ipa --release \
-            --dart-define=REVENUECAT_APPLE_API_KEY="$REVENUECAT_APPLE_API_KEY" \
-            --dart-define=REVENUECAT_ENTITLEMENT_ID=premium \
+          flutter build ipa --release --dart-define-from-file="$defines_dir/test.json" \
             --export-options-plist="$HOME/export_options.plist"
       - name: Upload to TestFlight
         script: |

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:new_jcvital/core/auth/auth_token_store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_jcvital/features/device/application/device_controller.dart';
@@ -29,6 +30,30 @@ class _IosDeviceGateway extends TestDeviceGateway {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('account change during BLE connection cancels before binding', () async {
+    final tokens = AuthTokenStore.instance;
+    final original = tokens.accessToken;
+    addTearDown(() => tokens.setAccessToken(original));
+    tokens.setAccessToken('first');
+    final gateway = TestDeviceGateway();
+    final repository = TestDeviceRepository(testDeviceStore());
+    final controller = DeviceController(
+      repository: repository,
+      gateway: gateway,
+      isDemo: false,
+    );
+    addTearDown(controller.dispose);
+    final pending = controller.pair((await gateway.scan()).first);
+    tokens.setAccessToken('second');
+    await expectLater(
+      pending,
+      throwsA(
+        isA<DeviceFailure>().having((e) => e.code, 'code', 'account_changed'),
+      ),
+    );
+    expect(gateway.disconnects, 1);
+    expect(controller.device, isNull);
+  });
   test('pairing on iPhone retains the same band cloud identity', () async {
     final repository = TestDeviceRepository(testDeviceStore());
     final previous = await repository.bind(

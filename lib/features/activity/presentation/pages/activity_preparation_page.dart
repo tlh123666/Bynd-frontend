@@ -349,7 +349,7 @@ class _ActivityPreparationPageState extends State<ActivityPreparationPage>
                 _PreparationHeader(
                   activityName: activityName,
                   activity: _activity,
-                  onClose: () => Navigator.of(context).pop(),
+                  onClose: () => Navigator.maybePop(context),
                   onChangeActivity: _changeActivity,
                 ),
                 Expanded(

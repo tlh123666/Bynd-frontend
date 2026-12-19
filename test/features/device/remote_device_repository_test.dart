@@ -8,6 +8,131 @@ import 'package:new_jcvital/features/device/data/remote_device_repository.dart';
 import 'package:new_jcvital/features/device/domain/device_models.dart';
 
 void main() {
+  test('pairing keeps the canonical serial for workout uploads', () async {
+    final api = ApiClient(
+      baseUrl: Uri.parse('https://example.org/api/v1'),
+      tokenProvider: () async => 'alice',
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'code': 200,
+            'data': {
+              'deviceId': 'cloud',
+              'serialNumber': 'AABBCC9AC98D',
+              'bindingId': 'binding2',
+              'boundAt': '2026-10-01T12:00:00Z',
+            },
+          }),
+          200,
+        ),
+      ),
+    );
+    addTearDown(api.close);
+    final bound = await RemoteDeviceRepository(api, MemoryDeviceStore()).bind(
+      DeviceSnapshot.reference().copyWith(
+        serialNumber: 'AA:BB:CC:9A:C9:8D',
+        transportId: 'ios-uuid',
+      ),
+      requestId: 'req',
+    );
+    expect(bound.serialNumber, 'AABBCC9AC98D');
+    expect(bound.transportId, 'ios-uuid');
+    final cached = DeviceSnapshot.fromJson(
+      bound.copyWith(connected: false).toJson(),
+    );
+    expect(cached.bindingId, 'binding2');
+    expect(cached.boundAt, DateTime.utc(2026, 10, 1, 12));
+  });
+
+  for (final mode in [
+    'skip',
+    'cancel',
+    'completed',
+    'switch',
+    'conflict',
+    'retryFailed',
+  ]) {
+    test('binding questionnaire recovery: $mode', () async {
+      var token = 'alice';
+      var attempts = 0, prompts = 0, skips = 0, checks = 0;
+      final api = ApiClient(
+        baseUrl: Uri.parse('https://example.org/api/v1'),
+        tokenProvider: () async => token,
+        client: MockClient((r) async {
+          http.Response ok(Map<String, Object> data) =>
+              http.Response(jsonEncode({'code': 200, 'data': data}), 200);
+          switch (r.url.path) {
+            case '/api/v1/me/devices/bind':
+              attempts++;
+              expect(jsonDecode(r.body)['clientRequestId'], 'req');
+              if (mode == 'conflict') {
+                return http.Response('{"code":100009}', 409);
+              }
+              if (attempts == 1 || mode == 'retryFailed') {
+                return http.Response('{"code":100002}', 400);
+              }
+              return ok({'deviceId': 'paired'});
+            case '/api/v1/me/guidance/body-foundations':
+              checks++;
+              return ok({
+                'questionnaire': {
+                  'status': mode == 'completed' ? 'completed' : 'not_started',
+                },
+              });
+            case '/api/v1/me/guidance/body-foundations/questionnaire/skip':
+              skips++;
+              return ok({'status': 'skipped'});
+            default:
+              throw StateError('unexpected request');
+          }
+        }),
+      );
+      addTearDown(api.close);
+      final result = RemoteDeviceRepository(api, MemoryDeviceStore()).bind(
+        DeviceSnapshot.reference(),
+        requestId: 'req',
+        confirmSkipQuestionnaire: () async {
+          prompts++;
+          if (mode == 'switch') token = 'bob';
+          return mode != 'cancel';
+        },
+      );
+      if (mode == 'skip') {
+        expect((await result).id, 'paired');
+      } else if (mode == 'cancel') {
+        await expectLater(
+          result,
+          throwsA(
+            isA<DeviceFailure>().having(
+              (e) => e.code,
+              'code',
+              'pair_cancelled',
+            ),
+          ),
+        );
+      } else {
+        await expectLater(
+          result,
+          throwsA(
+            isA<ApiException>().having(
+              (e) => e.code,
+              'code',
+              mode == 'switch'
+                  ? 'account_changed'
+                  : mode == 'conflict'
+                  ? 'http_409'
+                  : 'http_400',
+            ),
+          ),
+        );
+      }
+      expect(checks, mode == 'conflict' ? 0 : 1);
+      expect(prompts, mode == 'completed' || mode == 'conflict' ? 0 : 1);
+      expect(skips, mode == 'skip' || mode == 'retryFailed' ? 1 : 0);
+      expect(attempts, 1 + skips);
+    });
+  }
+
   test('未登录和过期会话会返回明确错误', () async {
     var requests = 0;
     final api = ApiClient(

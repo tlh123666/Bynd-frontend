@@ -14,8 +14,8 @@ typedef NS_ENUM(NSInteger, DATATYPE_V8) {
     SetDeviceTime_V8 = 1,
     GetPersonalInfo_V8 = 2,
     SetPersonalInfo_V8 = 3,
-    GetDeviceInfo_V8 = 4,
-    SetDeviceInfo_V8 = 5,
+    GetContinuousHeartRateEnabled_V8 = 4,
+    SetContinuousHeartRateEnabled_V8 = 5,
     SetDeviceID_V8 = 6,
     GetDeviceGoal_V8 = 7,
     SetDeviceGoal_V8 = 8,
@@ -94,6 +94,8 @@ typedef NS_ENUM(NSInteger, DATATYPE_V8) {
     DeviceMeasurement_V8 =  80,
     DetailSleepAndActivityData_V8 =  81,
     ppiData_V8 = 82,
+    setBloodPressureCalibration_V8 = 83,
+    getBloodPressureCalibration_V8 = 84,
     
     
     DataError_V8 =  255
@@ -178,8 +180,10 @@ typedef struct AutomaticMonitoring_V8 {
     int endTime_Minutes;
     MyWeeks_V8 weeks;
     int intervalTime;
-    int dataType;// 1 means heartRate  2 means spo2  3 means temperature  4 means HRV
+    int dataType;// 1 means heartRate  2 means spo2  3 means temperature  4 means HRV  5 means PPG
+    int ppgMeasureTime;// PPG measurement duration in seconds (valid when dataType == 5), can not exceed 60. PPG测量时长，单位秒，dataType为5时有效，不能超过60
 } MyAutomaticMonitoring_V8;
+
 
 
 

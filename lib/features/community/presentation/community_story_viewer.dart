@@ -16,7 +16,9 @@ class CommunityStoryViewer extends StatefulWidget {
     required this.initialStory,
     required this.repository,
     this.viewerSnapshot = const {},
+    this.onViewed,
   });
+  final ValueChanged<String>? onViewed;
   final List<CommunityStory> stories;
   final CommunityStory initialStory;
   final RemoteCommunityRepository repository;
@@ -141,7 +143,7 @@ class _CommunityStoryViewerState extends State<CommunityStoryViewer>
     final story = _story;
     _seenTimer = Timer(const Duration(milliseconds: 400), () {
       if (!mounted || _story.seenKey != story.seenKey || !_foreground) return;
-      _viewed.add(story.seenKey);
+      if (_viewed.add(story.seenKey)) widget.onViewed?.call(story.seenKey);
       unawaited(_cache.merge({story.seenKey: true}));
       unawaited(widget.repository.viewStory(story.id).catchError((_) {}));
     });

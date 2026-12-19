@@ -66,6 +66,7 @@ class ActivityLiveDashboard extends StatefulWidget {
     this.plan,
     this.periodEnds = const [],
     this.maxHeartRate,
+    this.zoneMinimums,
     this.clock = DateTime.now,
     this.heartRateSamples = const [],
     required this.onFinish,
@@ -78,6 +79,7 @@ class ActivityLiveDashboard extends StatefulWidget {
   final TrainingGoal? plan;
   final List<DateTime> periodEnds;
   final int? maxHeartRate;
+  final List<int>? zoneMinimums;
   final DateTime Function() clock;
   final String activityName;
   final ActivityType? activity;
@@ -111,6 +113,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
       (widget.startedAsFreeStrength ?? widget.workout == null);
   int _page = 0;
   int? _maxHeartRate;
+  List<int>? _zoneMinimums;
   bool _requestedMax = false;
 
   Future<void> _resolveMaximum() async {
@@ -128,7 +131,23 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
       );
       final max = data['maxHeartRate'];
       if (mounted && max is int && max > 50 && max <= 250) {
-        setState(() => _maxHeartRate = max);
+        final zones = data['zones'];
+        final minima = <int>[];
+        if (zones is List && zones.length >= 2 && zones.length <= 10) {
+          for (final zone in zones) {
+            if (zone is! Map || zone['index'] != minima.length + 1) return;
+            final min = zone['minBpm'];
+            if (min is! int ||
+                (minima.isEmpty ? min != 0 : min <= minima.last)) {
+              return;
+            }
+            minima.add(min);
+          }
+        }
+        setState(() {
+          _maxHeartRate = max;
+          _zoneMinimums = minima.isEmpty ? null : minima;
+        });
       }
     } catch (_) {
       // Current bpm remains available without a personalized zone scale.
@@ -285,6 +304,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
   _LivePulse get _reading => _LivePulse(
     widget.heartRateSamples,
     widget.maxHeartRate ?? _maxHeartRate,
+    widget.zoneMinimums ?? _zoneMinimums,
     widget.periodEnds,
     widget.running,
     widget.clock(),
@@ -705,7 +725,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                   children: [
                     if (_page == 2 && (_freeStrength || _hasStrengthPlan))
                       _TrainingPanelBody(
-                        pulse: SessionPulse(widget.heartRateSamples),
+                        pulse: reading.stats,
                         plan: _hasStrengthPlan ? _liveWorkout : null,
                         completedSets: _completedSets,
                         exerciseIndex: _strengthExercise,
@@ -729,7 +749,7 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
                         child: SingleChildScrollView(
                           child: _LiveHeartStatsPanel(
                             elapsed: widget.elapsed,
-                            samples: widget.heartRateSamples,
+                            pulse: reading.stats,
                           ),
                         ),
                       ),
@@ -905,15 +925,14 @@ class _ActivityLiveDashboardState extends State<ActivityLiveDashboard> {
 
 /// Shared summary for non-route sessions. Use only recorded measurements.
 class _LiveHeartStatsPanel extends StatelessWidget {
-  const _LiveHeartStatsPanel({required this.elapsed, required this.samples});
+  const _LiveHeartStatsPanel({required this.elapsed, required this.pulse});
 
   final Duration elapsed;
-  final List<ActivityWorkoutHeartRateSample> samples;
+  final SessionPulse pulse;
 
   @override
   Widget build(BuildContext context) {
     final zh = Localizations.localeOf(context).languageCode == 'zh';
-    final pulse = SessionPulse(samples);
     final foreground = AppColors.textPrimary;
     final muted = AppColors.textMuted;
     return Container(

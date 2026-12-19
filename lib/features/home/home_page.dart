@@ -82,6 +82,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String? _lastBandId;
   String? _lastBandAccount;
   bool _lastSyncComplete = false;
+  bool _bandWasConnected = false;
   String? _bandActivityAccount;
   List<HomeBandActivity> _bandActivities = const [];
 
@@ -101,6 +102,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final tabChanged = selectedIndex != _selectedIndex;
     _selectedIndex = selectedIndex;
     _devices = DeviceScope.maybeOf(context);
+    final connected = _devices?.device?.connected == true;
+    if (connected &&
+        !_bandWasConnected &&
+        !_lastSyncComplete &&
+        !_syncingBand) {
+      _lastBandSync = null;
+    }
+    _bandWasConnected = connected;
     final revision = _devices?.healthHistoryRevision ?? 0;
     final historyChanged = revision != _healthHistoryRevision;
     _healthHistoryRevision = revision;
@@ -166,7 +175,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _checkHealth();
+    if (state == AppLifecycleState.resumed) {
+      if (!_lastSyncComplete && !_syncingBand) _lastBandSync = null;
+      _checkHealth();
+    }
   }
 
   bool get _healthViewVisible =>
@@ -201,6 +213,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final device = devices?.device;
     final auth = AuthScope.maybeOf(context);
     final token = AuthSession.instance.accessToken;
+    final revision = AuthSession.instance.revision;
     if (_syncingBand ||
         !supportsNativeBand ||
         _home.demoData ||
@@ -237,8 +250,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     bool canContinue() =>
         _healthViewVisible &&
         AuthSession.instance.accessToken == token &&
+        AuthSession.instance.revision == revision &&
         identical(_devices, devices) &&
         devices.device?.id == device.id &&
+        devices.device?.bindingId == device.bindingId &&
+        devices.device?.boundAt == device.boundAt &&
         devices.device?.connected == true;
 
     Future<bool> importSignals(Future<int> Function() sync) async {
@@ -272,15 +288,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             () => HeartHistorySync(client, gateway).sync(current),
           );
           if (!canContinue()) return;
-          _lastSyncComplete = steps && sleep && heart;
           if (account == null) return;
-          await _importHistory(() async {
+          final exercise = await _importHistory(() async {
             final activities = await HomeBandActivityStore(
               account,
             ).read(current, DateTime.now());
-            if (mounted &&
-                AuthSession.instance.accessToken == token &&
-                _devices?.device?.id == current.id) {
+            if (canContinue() && _devices?.device?.id == current.id) {
               setState(() {
                 _bandActivityAccount = account;
                 _bandActivities = activities;
@@ -288,12 +301,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             }
             return activities.length;
           });
+          if (canContinue()) {
+            _lastSyncComplete = steps && sleep && heart && exercise;
+          }
         });
       } finally {
         gateway.dispose();
         client.close();
       }
+    } catch (error) {
+      // Connection may be lost between refresh and acquiring the BLE operation.
+      debugPrint('Band history interrupted: ${error.runtimeType}');
     } finally {
+      _lastBandSync = DateTime.now();
       _syncingBand = false;
     }
   }
@@ -321,6 +341,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         .where(
           (activity) =>
               activity.device.id == deviceId &&
+              activity.device.bindingId == _devices?.device?.bindingId &&
+              activity.device.boundAt == _devices?.device?.boundAt &&
               DateUtils.isSameDay(activity.started, now),
         )
         .firstOrNull;

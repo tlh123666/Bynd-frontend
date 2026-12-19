@@ -7,8 +7,23 @@ import org.junit.Test
 
 class BandHistoryReadTest {
     @Test
+    fun lateAndMissingPagesCannotFinishTheWrongStream() {
+        val read = BandHistoryRead(linkedSetOf("total", "detail"))
+        read.receivePage("detail", true)
+        assertEquals("total", read.current)
+        assertTrue(read.completedStreams.isEmpty())
+        read.skipCurrent()
+        read.receivePage("total", true)
+        assertEquals("detail", read.current)
+        read.receivePage("detail", true)
+        assertTrue(read.exhausted)
+        assertFalse(read.complete)
+        assertEquals(setOf("detail"), read.completedStreams)
+    }
+
+    @Test
     fun onlyRequestedStreamsWithEndMarkersComplete() {
-        val read = BandHistoryRead(setOf("dynamicHeartRate", "temperature"))
+        val read = BandHistoryRead(linkedSetOf("temperature", "dynamicHeartRate"))
 
         assertFalse(read.receivePage("hrv", ended = true))
         assertFalse(read.receivePage("temperature", ended = true))

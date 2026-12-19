@@ -55,7 +55,7 @@ lib/design_system/tokens/app_heart_style.dart
 
 ## 真机能力与运行
 
-Android 的 `BleConst.Getppg / DeviceKey.arrayPpgRawData` 和 iOS 的 `realtimePPGData_V8 / arrayPPGData` 提供光学脉搏波，记录为 `ppg`。iOS 的通用 HRV 波形字段没有在当前型号上核实采集传感器，记录为 `unknown`。同一采集中途改变信号类型时，客户端会丢弃这次波形并提示重测。报告、PDF 和 CSV 依据采集来源标识。心律分析保持「未分类」，设备设置中的心律提醒不可启用。
+Android V8 9.0 的 `BleConst.GetECG / DeviceKey.arrayEcgRawData` 对应共用 HRV 采集路径，按 `unknown` 处理。仅旧版明确的 `arrayPpgRawData` 和 iOS 的 `realtimePPGData_V8 / arrayPPGData` 提供光学脉搏波，记录为 `ppg`。iOS 的通用 HRV 波形字段没有在当前型号上核实采集传感器，记录为 `unknown`。同一采集中途改变信号类型时，客户端会丢弃这次波形并提示重测。报告、PDF 和 CSV 依据采集来源标识。心律分析保持「未分类」，设备设置中的心律提醒不可启用。
 
 Android 和 iPhone 通过各自的 V8 原生桥接采集约 30 秒。保存前检查绑定身份和波形质量。后端记录 `band_ppg` 或 `band_waveform`，并要求电极 ECG 来自另行验证的采集集成。已有记录继续可查看、导出和幂等重试。Web 可查看历史，demo 环境可独立演示。
 

@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import '../../../core/auth/auth_session.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/local_timezone.dart';
+import '../../device/data/band_history_upload.dart';
 import '../../device/domain/device_models.dart';
 import '../data/heart_band_gateway.dart';
 import '../domain/heart_models.dart';
@@ -26,31 +27,26 @@ class HeartHistorySync {
         code: 'authentication_required',
       );
     }
+    final upload = BandHistoryUpload(client, session, token, device, 'heart');
     _busy = true;
-    void check() {
-      if (token != session.accessToken) {
-        throw const ApiException('Account changed', code: 'account_changed');
-      }
-    }
-
     try {
       final data = await gateway.readHistory(device);
-      check();
+      upload.check();
+      final boundary = device.historyStart;
       final history = heartMap(data['history']);
       final samples = heartRateSamplesFromHistory({
         for (final e in history.entries) e.key: heartMaps(e.value),
-      });
+      }).where((s) => !s.measuredAt.isBefore(boundary)).toList();
       var written = 0;
       for (var start = 0; start < samples.length; start += 500) {
-        check();
+        upload.check();
         final batch = samples.sublist(
           start,
           math.min(start + 500, samples.length),
         );
-        final r = await client.request(
-          'POST',
+        final r = await upload.send(
           '/me/heart-rate/samples',
-          expectedAccessToken: token,
+          partialCode: 'partial_sync',
           body: HeartRateSampleUploadCommand(
             timezone: localIanaTimezone(),
             deviceSerial: device.serialNumber,
@@ -58,49 +54,41 @@ class HeartHistorySync {
             samples: batch,
           ).toJson(),
         );
-        check();
+        upload.check();
         written += (r['accepted'] as num? ?? 0).round();
-        if ((r['filtered'] as num? ?? 0) > 0) {
-          throw const ApiException(
-            'Some samples were rejected',
-            code: 'partial_sync',
-          );
-        }
       }
-      // Keep a complete day's ancillary samples together: the existing health
-      // batch service materializes a daily mean from the submitted facts.
-      for (final group in heartVitalsFromHistory(history).values) {
-        check();
-        if (group.length > 5000) {
-          throw const ApiException(
-            'Too many vital samples in one day',
-            code: 'vital_batch_too_large',
+      // The server rebuilds daily aggregates from persisted, unique readings.
+      const pageSize = 1000;
+      final zone = localIanaTimezone();
+      for (final rows in heartVitalsFromHistory(history).values) {
+        final day = rows.where((row) {
+          final at = DateTime.tryParse(
+            '${row['measuredAt'] ?? row['statDate']}',
           );
-        }
-        final fingerprint = sha256.convert(
-          utf8.encode(
-            jsonEncode([device.serialNumber, localIanaTimezone(), group]),
-          ),
-        );
-        final r = await client.request(
-          'POST',
-          '/me/health-data/batches',
-          expectedAccessToken: token,
-          body: {
-            'clientBatchId': 'heart-vitals-$fingerprint',
-            'deviceId': device.id,
-            'deviceSerial': device.serialNumber,
-            'timezone': localIanaTimezone(),
-            'source': 'device',
-            'records': group,
-          },
-        );
-        check();
-        if ((r['rejectedCount'] as num? ?? 0) > 0) {
-          throw const ApiException(
-            'Some vital samples were rejected',
-            code: 'partial_sync',
+          return at != null && !at.isBefore(boundary);
+        }).toList();
+        for (var start = 0; start < day.length; start += pageSize) {
+          upload.check();
+          final group = day.sublist(
+            start,
+            math.min(start + pageSize, day.length),
           );
+          final fingerprint = sha256.convert(
+            utf8.encode(jsonEncode([device.serialNumber, zone, group])),
+          );
+          await upload.send(
+            '/me/health-data/batches',
+            partialCode: 'partial_sync',
+            body: {
+              'clientBatchId': 'heart-vitals-$fingerprint',
+              'deviceId': device.id,
+              'deviceSerial': device.serialNumber,
+              'timezone': zone,
+              'source': 'device',
+              'records': group,
+            },
+          );
+          upload.check();
         }
       }
       if (data['historyComplete'] != true) {
@@ -109,6 +97,7 @@ class HeartHistorySync {
           code: 'partial_sync',
         );
       }
+      await upload.finish();
       return written;
     } finally {
       _busy = false;

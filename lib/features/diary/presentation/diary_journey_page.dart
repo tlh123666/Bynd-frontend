@@ -105,7 +105,7 @@ class _DiaryJourneyPageState extends State<DiaryJourneyPage> {
             leading: IconButton(
               tooltip: dateLabels.backButtonTooltip,
               icon: const DiaryIcon('volta', size: 22),
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.maybePop(context),
             ),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,

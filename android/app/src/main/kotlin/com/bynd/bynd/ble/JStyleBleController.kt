@@ -38,6 +38,7 @@ class JStyleBleController(
     private val onRealtimeEvent: ((Map<String, Any?>) -> Unit)? = null,
     private val onEcgEvent: ((Map<String, Any?>) -> Unit)? = null,
     private val enableRealtimeMeasurements: Boolean = true,
+    private val onLinkLost: ((String) -> Unit)? = null,
 ) {
     private val appContext = context.applicationContext
     private val ppgHistory = BandPpgHistory(appContext)
@@ -65,6 +66,8 @@ class JStyleBleController(
     private var connectTimeout: Runnable? = null
     private var pendingHistoryResult: MethodChannel.Result? = null
     private var pendingHistory: BandHistoryRead? = null
+    private var historyCommands = emptyMap<String, ByteArray>()
+    private var historyIdle: Runnable? = null
     private var pendingHrvWindows: List<BandPpgWindow>? = null
     private var historyTimeout: Runnable? = null
     private var managementResult: MethodChannel.Result? = null
@@ -216,7 +219,7 @@ class JStyleBleController(
             return
         }
 
-        stopScanInternal()
+        cancelScan()
         failHistoryRead("disconnected", "The band connection changed.")
         clearGatt()
         resetMetrics()
@@ -262,6 +265,7 @@ class JStyleBleController(
 
     fun disconnect(result: MethodChannel.Result? = null) {
         Log.d(TAG, "disconnect() called from " + Throwable().stackTrace.take(6).joinToString(" <- "))
+        stopWorkoutPulse()
         cancelScan()
         failManagement("device_disconnected", "The band disconnected.")
         finishRestart("device_disconnected")
@@ -339,10 +343,39 @@ class JStyleBleController(
                 mainHandler.postDelayed(it, timeout)
             }
 
-        // Send the detailed step command after the daily stream's end marker.
-        // Older V8 firmware can use the same transfer buffer for these streams.
-        enqueueCommands(if (kind == HistoryKind.STEPS) listOf(commands.getValue("totalActivity"))
-            else commands.values.toList())
+        // A continuation uses the current V8 transfer buffer. Do not interleave streams.
+        historyCommands = commands
+        nextHistoryStream()
+    }
+
+    private fun nextHistoryStream() {
+        val history = pendingHistory ?: return
+        val stream = history.current
+        if (stream == null) {
+            finishHistoryRead()
+            if (!history.complete) clearGatt()
+            return
+        }
+        armHistoryIdle(history, stream)
+        enqueueCommands(listOf(historyCommands.getValue(stream)))
+    }
+
+    private fun armHistoryIdle(history: BandHistoryRead, stream: String) {
+        historyIdle?.let { mainHandler.removeCallbacks(it) }
+        historyIdle = Runnable {
+            if (pendingHistory === history && history.current == stream) {
+                history.skipCurrent()
+                nextHistoryStream()
+            }
+        }.also { mainHandler.postDelayed(it, 8000L) }
+    }
+
+    private fun clearHistoryTimers() {
+        historyTimeout?.let { mainHandler.removeCallbacks(it) }
+        historyTimeout = null
+        historyIdle?.let { mainHandler.removeCallbacks(it) }
+        historyIdle = null
+        historyCommands = emptyMap()
     }
 
     fun syncUserProfile(
@@ -417,7 +450,7 @@ class JStyleBleController(
         durationSeconds: Int,
         result: MethodChannel.Result,
     ) {
-        Log.d(TAG, "ecg start requested deviceId=$deviceId currentDevice=${currentDevice?.id} ready=$connectionReady gatt=${currentGatt != null} active=$ecgActive duration=$durationSeconds")
+        Log.d(TAG, "ecg start requested ready=$connectionReady gatt=${currentGatt != null} active=$ecgActive duration=$durationSeconds")
         if (!ensureConnectPermission(result)) return
         if (!connectionReady || currentGatt == null || currentDevice == null) {
             result.error("disconnected", "The band is not connected.", null)
@@ -496,12 +529,12 @@ class JStyleBleController(
         Log.d(TAG, "ecg start command sent: AutoHRV ${durationSeconds * 1000L}ms realtime=true")
         // 手环可能拒绝 HRV 启动（测量槽被自动监测/刚结束的会话占用，ACK
         // open=0），且冷却时间不定。波形出现前每 2.5s 重发启动命令，最多
-        // 3 次；波形出现（Getppg）即停。重试窗口在 Dart 侧 15s 停摆阈值内。
+        // 3 次；波形出现（GetECG）即停。重试窗口在 Dart 侧 15s 停摆阈值内。
         ecgHrvRetries = 0
         ecgWaveformSeen = false
         scheduleEcgStartRetry()
         // 测量结束以手环的 ECGResult 结果包为准：软结束（发 OFF）在波形
-        // 出现后 duration+grace 才排程（见 Getppg 分支），结果包到达才算
+        // 出现后 duration+grace 才排程（见 GetECG 分支），结果包到达才算
         // 完成并落值，硬超时兜底。不在启动时就排程——手环侧启动可能晚
         // 于命令（测量槽被占），按命令时间排程会掐断结果。
         result.success(null)
@@ -509,7 +542,7 @@ class JStyleBleController(
 
     // 波形出现前的启动重试：每 3s 重发 HRV ON + 实时使能，最多 12 次
     // （~36s，足够跨过一轮 35s 的心率/血氧测量）。每次重试向 Dart 发
-    // ecg_retry 事件刷新其停摆看门狗。波形一旦出现（Getppg）即停止。
+    // ecg_retry 事件刷新其停摆看门狗。波形一旦出现（GetECG）即停止。
     private fun scheduleEcgStartRetry() {
         ecgRetryRunnable?.let { mainHandler.removeCallbacks(it) }
         if (ecgWaveformSeen || !ecgActive || ecgHrvRetries >= ECG_START_MAX_RETRIES) return
@@ -657,7 +690,7 @@ class JStyleBleController(
                     else -> spo2StreamResult
                 }
                 if (preferred != null) {
-                    Log.d(TAG, "spo2 on-demand stream fallback result: $preferred")
+                    Log.d(TAG, "spo2 on-demand stream fallback received")
                     completeSpo2OnDemand(resultValue = preferred)
                 } else {
                     Log.d(TAG, "spo2 on-demand no valid stream value at fallback point")
@@ -784,8 +817,6 @@ class JStyleBleController(
     private fun finishManagement() {
         val result = managementResult ?: return
         val serial = BandDeviceIdentity.serial(deviceInfo)
-        // 调试：身份结算快照——deviceInfo 全量 + 提取出的序列号。
-        Log.d(TAG, "BLE finishManagement deviceInfo=$deviceInfo serial=$serial expected=$managementExpectedSerial")
         if (serial == null) { failManagement("identity_missing", "The band did not report its hardware identity."); return }
         if (managementExpectedSerial?.let { !BandDeviceIdentity.matches(it, serial) } == true) {
             failManagement("identity_mismatch", "This is not the band bound to this account.")
@@ -836,6 +867,7 @@ class JStyleBleController(
     private fun addScanResult(result: ScanResult, source: ScanCallback) {
         mainHandler.post {
             if (scanCallback !== source) return@post
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !result.isConnectable) return@post
             val record = result.device.toRecord(result.rssi, result.scanRecord?.deviceName)
             if (record.shouldKeep()) {
                 discoveredDevices[record.id] = record
@@ -895,6 +927,7 @@ class JStyleBleController(
                             failManagement("device_disconnected", "The band disconnected while reading status.")
                             finishRestart("device_disconnected")
                             val wasReady = connectionReady
+                            if (wasReady) currentDevice?.id?.let { onLinkLost?.invoke(it) }
                             clearGatt(gatt)
                             if (!wasReady) {
                                 failConnect("connection_failed", "The band disconnected before setup completed.")
@@ -924,7 +957,8 @@ class JStyleBleController(
                     writeCharacteristic = service.getCharacteristic(WRITE_CHARACTERISTIC_UUID)
                     notifyCharacteristic = service.getCharacteristic(NOTIFY_CHARACTERISTIC_UUID)
 
-                    if (writeCharacteristic == null || notifyCharacteristic == null) {
+                    if (BandGatt.writeType(writeCharacteristic?.properties ?: 0) == null ||
+                        BandGatt.subscription(notifyCharacteristic?.properties ?: 0) == null) {
                         failConnect("unsupported_device", "Required JStyle BLE characteristics were not found.")
                         return@post
                     }
@@ -1007,6 +1041,7 @@ class JStyleBleController(
         characteristic: BluetoothGattCharacteristic?,
     ): Boolean {
         characteristic ?: return false
+        val subscription = BandGatt.subscription(characteristic.properties) ?: return false
 
         return try {
             val descriptor = characteristic.getDescriptor(CLIENT_CHARACTERISTIC_CONFIG_UUID)
@@ -1016,11 +1051,11 @@ class JStyleBleController(
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) ==
+                gatt.writeDescriptor(descriptor, subscription) ==
                     BluetoothGatt.GATT_SUCCESS
             } else {
                 @Suppress("DEPRECATION")
-                descriptor.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                descriptor.value = subscription
                 @Suppress("DEPRECATION")
                 gatt.writeDescriptor(descriptor)
             }
@@ -1031,14 +1066,6 @@ class JStyleBleController(
     }
 
     private fun enqueueCommands(commands: List<ByteArray>) {
-        // 调试：原始 TX 命令（长度 + 前若干字节十六进制）。
-        commands.forEach { command ->
-            Log.d(
-                TAG,
-                "BLE tx len=" + command.size +
-                    " head=" + command.take(12).joinToString("") { "%02X".format(it) },
-            )
-        }
         writeQueue.addAll(commands)
         writeNext()
     }
@@ -1049,6 +1076,7 @@ class JStyleBleController(
 
         val gatt = currentGatt ?: return
         val characteristic = writeCharacteristic ?: return
+        val writeType = BandGatt.writeType(characteristic.properties) ?: return
         val value = writeQueue.poll() ?: return
 
         try {
@@ -1058,12 +1086,12 @@ class JStyleBleController(
                     gatt.writeCharacteristic(
                         characteristic,
                         value,
-                        BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT,
+                        writeType,
                     ) == BluetoothGatt.GATT_SUCCESS
                 } else {
                     @Suppress("DEPRECATION")
                     characteristic.value = value
-                    characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                    characteristic.writeType = writeType
                     @Suppress("DEPRECATION")
                     gatt.writeCharacteristic(characteristic)
                 }
@@ -1079,13 +1107,6 @@ class JStyleBleController(
     }
 
     private fun parseIncoming(value: ByteArray, sourceGatt: BluetoothGatt) {
-        // 调试：原始 RX 字节（长度 + 前若干字节十六进制），区分「手环没发」
-        // 与「发了但 DataParsingWithData 静默丢弃」。
-        Log.d(
-            TAG,
-            "BLE raw rx len=" + value.size +
-                " head=" + value.take(12).joinToString("") { "%02X".format(it) },
-        )
         mainHandler.post {
             if (sourceGatt != currentGatt) return@post
             try {
@@ -1102,8 +1123,6 @@ class JStyleBleController(
         // Parse/store this reply first, then complete the management read.
         if (managementResult != null && dataType in setOf(BleConst.GetDeviceMacAddress, BleConst.GetDeviceBatteryLevel, BleConst.GetDeviceVersion)) {
             managementReplies.add(dataType)
-            // 调试：设备身份读取（MAC/电量/固件）的原始回复，排查新表绑定失败。
-            Log.d(TAG, "BLE management reply dataType=$dataType raw=$maps replies=${managementReplies.toList()}")
             if (managementReplies.size == 3) mainHandler.post { finishManagement() }
         }
         Log.d(TAG, "BLE parsed dataType=$dataType")
@@ -1115,8 +1134,11 @@ class JStyleBleController(
                     disconnect()
                 }
             }
-            BleConst.Getppg -> {
+            BleConst.GetECG -> {
                 if (!ecgActive) return
+                val entry = payloadMap(maps)
+                val samples = BandWaveform.samples(entry)
+                if (samples.isEmpty()) return
                 if (!ecgWaveformSeen) {
                     // 手环真正开始测量的时刻：从现在起 duration+grace 后软结束
                     ecgWaveformSeen = true
@@ -1126,17 +1148,14 @@ class JStyleBleController(
                     ecgFinishRunnable = Runnable { softFinishEcgMeasurement() }
                         .also { mainHandler.postDelayed(it, ecgDurationSeconds * 1000L + ECG_FINISH_GRACE_MS) }
                 }
-                val entry = payloadMap(maps)
-                val samples = entry.tokens(DeviceKey.arrayPpgRawData).mapNotNull { it.toIntOrNull() }
-                if (samples.isNotEmpty()) {
-                    onEcgEvent?.invoke(
-                        mapOf(
-                            "event" to "ecg_waveform",
-                            "packetId" to entry.intValue(DeviceKey.packetID),
-                            "samples" to samples,
-                        ),
-                    )
-                }
+                onEcgEvent?.invoke(
+                    mapOf(
+                        "event" to "ecg_waveform",
+                        "packetId" to entry.intValue(DeviceKey.packetID),
+                        "samples" to samples,
+                        "waveformKind" to BandWaveform.kind(entry),
+                    ),
+                )
             }
             BleConst.ECGResult -> {
                 if (!ecgActive || !ecgWaveformSeen) return
@@ -1179,14 +1198,8 @@ class JStyleBleController(
                 distance = entry.doubleValue(DeviceKey.Distance) ?: distance
                 exerciseTime = entry.intValue(DeviceKey.ActiveMinutes) ?: exerciseTime
                 exerciseMinutes = entry.intValue(DeviceKey.ExerciseMinutes) ?: exerciseMinutes
-                val startDetails = maps.dataEnded() && pendingHistory?.let {
-                    it.isPending("totalActivity") && it.isPending("detailActivity")
-                } == true
                 receiveHistoryPage("totalActivity", maps) {
                     BleSDK.GetTotalActivityDataWithMode(READ_CONTINUE, "")
-                }
-                if (startDetails) {
-                    enqueueCommands(listOf(BleSDK.GetDetailActivityDataWithMode(READ_START, "")))
                 }
             }
 
@@ -1369,20 +1382,21 @@ class JStyleBleController(
                 pushRealtimeUpdate("measurement")
                 if (spo2OnDemandActive && dataType == BleConst.MeasurementOxygenCallback) {
                     val spo2Value = entry.intValue(DeviceKey.Blood_oxygen) ?: 0
-                    Log.d(TAG, "spo2 on-demand packet: oxygen=$spo2Value hr=${entry.intValue(DeviceKey.HeartRate)} entry=$entry")
                     if (spo2Value in 1..100) {
                         completeSpo2OnDemand(resultValue = spo2Value)
                     } else {
                         Log.d(TAG, "spo2 on-demand zero packet, waiting for the result packet")
                     }
                 } else if (spo2OnDemandActive && dataType == BleConst.StopMeasurementOxygenCallback) {
-                    Log.d(TAG, "spo2 on-demand stop packet while waiting: $entry")
+                    Log.d(TAG, "spo2 on-demand stop packet while waiting")
                 }
             }
 
             BleConst.RealTimeStep,
             BleConst.SportData -> {
                 val entry = payloadMap(maps)
+                // Never reuse a previous reading when a new packet lacks HR.
+                entry.intValue(DeviceKey.HeartRate)?.takeIf { it in 20..250 }?.let { workoutPulse?.invoke(it) }
                 steps = entry.intValue(DeviceKey.Step) ?: steps
                 heartRate = entry.intValue(DeviceKey.HeartRate) ?: heartRate
                 calories = entry.intValue(DeviceKey.Calories) ?: calories
@@ -1399,10 +1413,10 @@ class JStyleBleController(
                     if (spo2Value in 1..99) spo2LastNonCapped = spo2Value
                     Log.d(
                         TAG,
-                        "spo2 on-demand stream value: $spo2Value (valid readings: $spo2StreamValidCount)",
+                        "spo2 on-demand valid readings: $spo2StreamValidCount",
                     )
                     if (spo2StreamValidCount >= 3 && spo2Value in 1..99) {
-                        Log.d(TAG, "spo2 on-demand result from realtime stream: $spo2Value")
+                        Log.d(TAG, "spo2 on-demand result from realtime stream")
                         completeSpo2OnDemand(resultValue = spo2Value)
                     }
                 }
@@ -1471,8 +1485,7 @@ class JStyleBleController(
 
     private fun failHistoryRead(code: String, message: String) {
         val result = pendingHistoryResult ?: return
-        historyTimeout?.let { mainHandler.removeCallbacks(it) }
-        historyTimeout = null
+        clearHistoryTimers()
         pendingHistoryResult = null
         pendingHistory = null
         pendingHrvWindows = null
@@ -1485,17 +1498,20 @@ class JStyleBleController(
         continuation: () -> ByteArray,
     ) {
         val history = pendingHistory ?: return
-        if (history.receivePage(stream, page.dataEnded())) {
-            enqueueCommands(listOf(continuation()))
+        if (stream != history.current) return
+        val more = history.receivePage(stream, page.dataEnded())
+        if (history.current != stream) {
+            nextHistoryStream()
+        } else {
+            armHistoryIdle(history, stream)
+            if (more) enqueueCommands(listOf(continuation()))
         }
-        if (history.complete) finishHistoryRead()
     }
 
     private fun finishHistoryRead() {
         val result = pendingHistoryResult ?: return
         val history = pendingHistory ?: return
-        historyTimeout?.let { mainHandler.removeCallbacks(it) }
-        historyTimeout = null
+        clearHistoryTimers()
         pendingHistoryResult = null
         pendingHistory = null
         pendingHrvWindows = null
@@ -1524,6 +1540,39 @@ class JStyleBleController(
         profileSyncTimeout = null
         pendingProfileSyncResult = null
         result.success(null)
+    }
+
+    private var workoutPulse: ((Int) -> Unit)? = null
+    val workoutActive get() = workoutPulse != null
+    private val renewPulse = object : Runnable {
+        override fun run() {
+            if (!workoutActive || !connectionReady) return
+            enqueueCommands(listOf(BleSDK.SetDeviceMeasurementWithType(AutoTestMode.AutoHeartRate, 60L, true)))
+            mainHandler.postDelayed(this, 55000L)
+        }
+    }
+
+    fun startWorkoutPulse(address: String?, serial: String?, emit: (Int) -> Unit): String? {
+        if (!connectionReady || currentDevice?.id != address || address == null) return "disconnected"
+        if (ecgActive || spo2OnDemandActive || managementResult != null || pendingHistoryResult != null ||
+            pendingProfileSyncResult != null || restartResult != null || workoutActive) return "busy"
+        val actual = BandDeviceIdentity.serial(deviceInfo) ?: return "identity_missing"
+        if (serial == null || !BandDeviceIdentity.matches(serial, actual)) return "identity_mismatch"
+        workoutPulse = emit
+        startRealtimeStep()
+        renewPulse.run()
+        return null
+    }
+
+    fun stopWorkoutPulse() {
+        if (!workoutActive) return
+        workoutPulse = null
+        mainHandler.removeCallbacks(renewPulse)
+        realtimeStepActive = false
+        if (connectionReady) enqueueCommands(listOf(
+            BleSDK.SetDeviceMeasurementWithType(AutoTestMode.AutoHeartRate, 60L, false),
+            BleSDK.RealTimeStep(false, false),
+        ))
     }
 
     private fun startRealtimeStep() {
@@ -1666,6 +1715,8 @@ class JStyleBleController(
         records: List<Map<String, Any?>>,
     ): List<Map<String, Any?>> {
         if (records.isEmpty()) return emptyList()
+        val history = pendingHistory
+        if (history != null && history.current != key) return emptyList()
 
         val bucket = historyData.getOrPut(key) { mutableListOf() }
         records.forEach { record ->
@@ -1755,6 +1806,8 @@ class JStyleBleController(
     }
 
     private fun clearConnectionState() {
+        workoutPulse = null
+        mainHandler.removeCallbacks(renewPulse)
         if (ecgActive) {
             ecgActive = false
             earlierPpgWindows = emptyList()
@@ -1950,7 +2003,7 @@ class JStyleBleController(
         private const val SCAN_DURATION_MS = 8000L
         private const val CONNECT_TIMEOUT_MS = 18000L
         // Full reads may span several pages of history stored on the band.
-        private const val HISTORY_TIMEOUT_MS = 60000L
+        private const val HISTORY_TIMEOUT_MS = 100000L
         private const val CLOSE_DELAY_MS = 500L
         private const val COMMAND_WRITE_GAP_MS = 180L
         private const val HEART_MEASUREMENT_SECONDS = 35L

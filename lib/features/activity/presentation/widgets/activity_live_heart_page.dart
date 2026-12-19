@@ -80,7 +80,7 @@ class _HeartPage extends StatelessWidget {
                                       Text(
                                         z == null
                                             ? s.liveHeart.toUpperCase()
-                                            : '${s.liveZone} $z',
+                                            : '${s.liveZone} ${pulse.label(z)}',
                                         style: AppTypography.kicker.copyWith(
                                           color: pulse.color,
                                         ),
@@ -128,12 +128,12 @@ class _HeartPage extends StatelessWidget {
                         ? const ColoredBox(color: AppColors.glassBorderStrong)
                         : Row(
                             children: [
-                              for (var i = 0; i < 6; i++)
+                              for (var i = 0; i < pulse.count; i++)
                                 if (pulse.durations[i] > 0)
                                   Expanded(
                                     flex: pulse.durations[i],
                                     child: ColoredBox(
-                                      color: _bandColors[i],
+                                      color: _bandColors[pulse.scale(i)],
                                       child: const SizedBox.expand(),
                                     ),
                                   ),
@@ -144,14 +144,14 @@ class _HeartPage extends StatelessWidget {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    for (var i = 0; i < 6; i++)
+                    for (var i = 0; i < pulse.count; i++)
                       Expanded(
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Column(
                             children: [
                               Text(
-                                '$i',
+                                '${pulse.label(i)}',
                                 style: AppTypography.body.copyWith(
                                   color: z == i
                                       ? AppColors.textPrimary
@@ -163,7 +163,7 @@ class _HeartPage extends StatelessWidget {
                                 width: 18,
                                 height: 3,
                                 decoration: BoxDecoration(
-                                  color: _bandColors[i],
+                                  color: _bandColors[pulse.scale(i)],
                                   borderRadius: BorderRadius.circular(3),
                                 ),
                               ),

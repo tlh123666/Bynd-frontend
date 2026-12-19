@@ -1655,6 +1655,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get activityHintStepsMovement => 'passos e movimento';
 
   @override
+  String get activityHintIntervals => 'intervalos';
+
+  @override
   String get activityHintMachineDistance => 'distância da máquina';
 
   @override
@@ -8845,7 +8848,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsUnpairBody =>
-      'A pulseira será desvinculada da tua conta. Os dados já sincronizados ficam guardados.';
+      'Desemparelhar mantém os dados sincronizados na conta e não apaga os registos da pulseira. Antes de a entregares a outra pessoa, sincroniza os dados e confirma a reposição de fábrica.';
 
   @override
   String get settingsUnpairConfirm => 'Desemparelhar';
@@ -9156,6 +9159,52 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get devicePairingScanning => 'A procurar pulseiras…';
+
+  @override
+  String get deviceQuestionnaireTitle => 'Questionário corporal';
+
+  @override
+  String get deviceQuestionnaireMessage =>
+      'Para parear a pulseira, conclua o questionário corporal ou pule por enquanto. Deseja pular e continuar o pareamento?';
+
+  @override
+  String get deviceQuestionnaireSkip => 'Pular e parear';
+
+  @override
+  String get deviceScanLocationDisabled =>
+      'Ative a localização para procurar pulseiras nesta versão do Android.';
+
+  @override
+  String get deviceBluetoothUnavailable =>
+      'O Bluetooth da pulseira não está disponível neste aparelho ou nesta versão do app.';
+
+  @override
+  String get deviceBluetoothAccess =>
+      'Ative o Bluetooth e permita o acesso da BYND nos ajustes.';
+
+  @override
+  String get deviceIdentityFailed =>
+      'Não foi possível identificar a pulseira. Confira o dispositivo e busque novamente.';
+
+  @override
+  String get deviceConnectionLost =>
+      'Não foi possível conectar à pulseira. Mantenha-a por perto e busque novamente.';
+
+  @override
+  String get deviceBindingConflict =>
+      'Confira se a pulseira está vinculada a outra conta. Se estiver, desvincule-a nessa conta primeiro.';
+
+  @override
+  String get deviceBindingRejected =>
+      'O servidor não validou o pareamento. Confira a configuração da conta e os dados da pulseira.';
+
+  @override
+  String get deviceBindingUnavailable =>
+      'Não foi possível vincular a pulseira à conta. Tente novamente mais tarde.';
+
+  @override
+  String get devicePairedPending =>
+      'Pulseira pareada. Atualize para sincronizar o estado.';
 
   @override
   String get devicePairingConnecting => 'A ligar à pulseira…';
@@ -11093,6 +11142,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get activityHintStepsMovement => 'passos e movimento';
+
+  @override
+  String get activityHintIntervals => 'intervalos';
 
   @override
   String get activityHintMachineDistance => 'distância da máquina';
@@ -18284,7 +18336,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get settingsUnpairBody =>
-      'A pulseira será desvinculada da sua conta. Os dados já sincronizados ficam guardados.';
+      'Desparear mantém os dados sincronizados na conta e não apaga a pulseira. Antes de passá-la para outra pessoa, sincronize os dados e confirme a restauração de fábrica da pulseira.';
 
   @override
   String get settingsUnpairConfirm => 'Desparear';
@@ -18595,6 +18647,52 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get devicePairingScanning => 'Procurando pulseiras…';
+
+  @override
+  String get deviceQuestionnaireTitle => 'Questionário corporal';
+
+  @override
+  String get deviceQuestionnaireMessage =>
+      'Para parear a pulseira, conclua o questionário corporal ou pule por enquanto. Deseja pular e continuar o pareamento?';
+
+  @override
+  String get deviceQuestionnaireSkip => 'Pular e parear';
+
+  @override
+  String get deviceScanLocationDisabled =>
+      'Ative a localização para procurar pulseiras nesta versão do Android.';
+
+  @override
+  String get deviceBluetoothUnavailable =>
+      'O Bluetooth da pulseira não está disponível neste aparelho ou nesta versão do app.';
+
+  @override
+  String get deviceBluetoothAccess =>
+      'Ative o Bluetooth e permita o acesso da BYND nos ajustes.';
+
+  @override
+  String get deviceIdentityFailed =>
+      'Não foi possível identificar a pulseira. Confira o dispositivo e busque novamente.';
+
+  @override
+  String get deviceConnectionLost =>
+      'Não foi possível conectar à pulseira. Mantenha-a por perto e busque novamente.';
+
+  @override
+  String get deviceBindingConflict =>
+      'Confira se a pulseira está vinculada a outra conta. Se estiver, desvincule-a nessa conta primeiro.';
+
+  @override
+  String get deviceBindingRejected =>
+      'O servidor não validou o pareamento. Confira a configuração da conta e os dados da pulseira.';
+
+  @override
+  String get deviceBindingUnavailable =>
+      'Não foi possível vincular a pulseira à conta. Tente novamente mais tarde.';
+
+  @override
+  String get devicePairedPending =>
+      'Pulseira pareada. Atualize para sincronizar o estado.';
 
   @override
   String get devicePairingConnecting => 'Conectando pulseira…';

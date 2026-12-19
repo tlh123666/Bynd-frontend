@@ -59,7 +59,7 @@ class _HomeSignalDetailPageState extends State<HomeSignalDetailPage> {
             children: [
               AppDetailHeader(
                 title: widget.signal.label(s.localeName),
-                onClose: () => Navigator.pop(context),
+                onClose: () => Navigator.maybePop(context),
                 closeLabel: s.back,
               ),
               DayStrip(day: _day, onDayChanged: _select),

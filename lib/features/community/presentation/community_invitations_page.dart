@@ -204,7 +204,7 @@ class _CommunityInvitationsPageState extends State<CommunityInvitationsPage> {
                             tooltip: MaterialLocalizations.of(
                               context,
                             ).backButtonTooltip,
-                            onPressed: () => Navigator.of(context).pop(),
+                            onPressed: () => Navigator.maybePop(context),
                             icon: const AppSvgIcon(AppSvgAssets.back, size: 22),
                           ),
                         ),

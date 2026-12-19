@@ -715,7 +715,10 @@ class _BandWristPageState extends State<BandWristPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PopScope(canPop: !_saving, child: _buildContent(context));
+
+  Widget _buildContent(BuildContext context) {
     final l = context.l10n;
     return AppReferencePage(
       title: l.settingsWrist,

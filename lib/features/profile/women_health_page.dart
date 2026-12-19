@@ -391,7 +391,7 @@ class _WomenHealthPageState extends State<WomenHealthPage> {
               AppPageHeader(
                 title: Text('Saúde da mulher', style: _style(17)),
                 leading: IconButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => Navigator.maybePop(context),
                   icon: const Icon(Icons.chevron_left),
                 ),
                 trailing: IconButton(

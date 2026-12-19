@@ -106,7 +106,7 @@ class _DeviceFirmwarePageState extends State<DeviceFirmwarePage> {
               children: [
                 AppDetailHeader(
                   title: 'Firmware',
-                  onClose: _installing ? null : () => Navigator.pop(context),
+                  onClose: _installing ? null : () => Navigator.maybePop(context),
                 ),
                 Expanded(
                   child: SingleChildScrollView(

@@ -37,7 +37,7 @@ class DeviceInformationPage extends StatelessWidget {
             children: [
               AppDetailHeader(
                 title: 'Sobre a pulseira',
-                onClose: () => Navigator.pop(context),
+                onClose: () => Navigator.maybePop(context),
               ),
               Expanded(
                 child: ListView(
